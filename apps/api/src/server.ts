@@ -29,6 +29,7 @@ import { handleRunMonitorRoute } from './routes/runMonitorRoute.js';
 import { handleSystemMonitorRoute } from './routes/systemMonitorRoute.js';
 import { handleMemoryRoute } from './routes/memoryRoute.js';
 import { handleThreadRoutes } from './routes/threadRoutes.js';
+import { saveComposerDraftTextFile } from './services/composerDraft.js';
 import { harnessRuntimeRegistry } from './services/harnessRuntime.js';
 import { terminateAllProcessTrees } from '@suanlizi/tools';
 import { startTaskRunRecovery } from './services/taskRecovery.js';
@@ -522,6 +523,22 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
         publishEvent: publishTenantEvent,
         publishCompletedItems,
       });
+      return;
+    }
+
+    if (action === 'composer-draft-text') {
+      const body = await readJson<{ name: string; content: string }>(req, { maxBytes: 2 * 1024 * 1024 });
+      const config = await getThreadRunConfig(threadId);
+      try {
+        const draft = await saveComposerDraftTextFile(
+          { store, dataDir: config.dataDir },
+          threadId,
+          { name: body.name, content: body.content },
+        );
+        sendJson(res, 200, { draft });
+      } catch (error) {
+        sendError(res, 400, error instanceof Error ? error.message : String(error));
+      }
       return;
     }
 

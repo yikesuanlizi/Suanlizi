@@ -5,6 +5,7 @@ import type { ComposerExecutionMode, ComposerThinkingMode } from '../features/co
 import type { SlashCommandOption } from '../features/slash/slashCommands.js';
 import { resizeTextareaToContent } from '../shared/composer.js';
 import { t } from '../shared/i18n.js';
+import type { ComposerDraftTextFile } from '../api/composerDraftClient.js';
 import { DropdownSelect } from './DropdownSelect.js';
 import { Icon } from './Icon.js';
 import { ModelBrandIcon } from './ModelBrandIcon.js';
@@ -49,6 +50,9 @@ type FileMentionEntry = {
   path: string;
 };
 
+type ComposerTextFile = ComposerDraftTextFile;
+type ComposerTextPreview = { fileId: string; name: string; content: string } | null;
+
 export function ComposerBar({
   activeSlashOption,
   activeThreadId,
@@ -69,12 +73,16 @@ export function ComposerBar({
   images,
   input,
   fileReferences = [],
+  composerTextFiles = [],
+  composerTextPreview = null,
   modelPresets,
   providers = [],
   openRemoteAssistants,
   thinkingMode = config.reasoningEffort as ComposerThinkingMode,
   onThinkingModeChange = () => undefined,
   onClearExecutionMode = () => undefined,
+  onOpenTextFile = () => undefined,
+  onRemoveTextFile = () => undefined,
   persistThreadConfigOverrides = async () => undefined,
   saveDraftText = () => undefined,
   saveDraftImages = () => undefined,
@@ -113,6 +121,8 @@ export function ComposerBar({
   images: ComposerImage[];
   input: string;
   fileReferences?: string[];
+  composerTextFiles?: ComposerTextFile[];
+  composerTextPreview?: ComposerTextPreview;
   modelPresets: ModelPreset[];
   providers?: ProviderEntry[];
   openRemoteAssistants: (platform: RemoteAssistantPlatform) => void;
@@ -120,6 +130,8 @@ export function ComposerBar({
   thinkingMode?: ComposerThinkingMode;
   onThinkingModeChange?: (mode: ComposerThinkingMode) => void;
   onClearExecutionMode?: () => void;
+  onOpenTextFile?: (file: ComposerTextFile) => void;
+  onRemoveTextFile?: (fileId: string) => void;
   persistThreadConfigOverrides?: (overrides: ThreadConfigOverrides) => Promise<void>;
   saveDraftText?: (text: string) => void;
   saveDraftImages?: (images: ComposerImage[]) => void;
@@ -185,8 +197,13 @@ export function ComposerBar({
   const commandInputClassName = [
     'commandInputRow',
     !workflowMode && activeSlashOption ? 'active' : '',
-    urlTokens.length > 0 ? 'withTokens' : '',
+    urlTokens.length > 0 || composerTextFiles.length > 0 ? 'withTokens' : '',
   ].filter(Boolean).join(' ');
+  const formatTextFileSize = (size: number): string => size < 1024
+    ? `${size} B`
+    : size < 1024 * 1024
+      ? `${(size / 1024).toFixed(1)} KB`
+      : `${(size / (1024 * 1024)).toFixed(1)} MB`;
   const fileMentionMatch = !workflowMode ? input.match(/(?:^|\s)@([^\s@"]*)$/) : null;
   const fileMentionQuery = fileMentionMatch?.[1] ?? '';
 
@@ -410,6 +427,33 @@ export function ComposerBar({
                     <span>{summarizeUrlToken(token.value)}</span>
                   </span>
                 ))}
+              </div>
+            ) : null}
+            {composerTextFiles.length > 0 ? (
+              <div className="composerTextFileRow" aria-label={config.locale === 'zh' ? '已折叠长文本' : 'Folded long text'}>
+                {composerTextFiles.map((file) => (
+                  <span className={'composerTextFileChip' + (composerTextPreview?.fileId === file.id ? ' active' : '')} key={file.id} title={file.name}>
+                    <button type="button" className="composerTextFileButton" onClick={() => onOpenTextFile(file)}>
+                      <Icon name="fileOutline" />
+                      <span>{file.name}</span>
+                      <small>{formatTextFileSize(file.size)}</small>
+                    </button>
+                    <button type="button" className="composerTextFileRemove" onClick={() => onRemoveTextFile(file.id)} title={config.locale === 'zh' ? '移除折叠文本' : 'Remove folded text'} aria-label={config.locale === 'zh' ? '移除折叠文本' : 'Remove folded text'}>
+                      <Icon name="x" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            {composerTextPreview ? (
+              <div className="composerTextPreview" role="region" aria-label={config.locale === 'zh' ? '长文本预览' : 'Long text preview'}>
+                <div className="composerTextPreviewHeader">
+                  <strong>{composerTextPreview.name}</strong>
+                  <button type="button" onClick={() => onRemoveTextFile(composerTextPreview.fileId)} title={config.locale === 'zh' ? '关闭并移除' : 'Close and remove'} aria-label={config.locale === 'zh' ? '关闭并移除' : 'Close and remove'}>
+                    <Icon name="x" />
+                  </button>
+                </div>
+                <pre>{composerTextPreview.content}</pre>
               </div>
             ) : null}
             {fileReferences.length > 0 ? (

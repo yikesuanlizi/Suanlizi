@@ -19,6 +19,7 @@ export interface ComposerDraftImage {
 
 export interface ComposerDraft {
   text: string;
+  textFiles: ComposerDraftTextFile[];
   fileReferences: string[];
   images: ComposerDraftImage[];
 }
@@ -28,8 +29,16 @@ export interface ComposerDraftStoreOptions {
   dataDir: string;
 }
 
+export interface ComposerDraftTextFile {
+  id: string;
+  name: string;
+  path: string;
+  size: number;
+}
+
 interface StoredComposerDraft {
   text?: unknown;
+  textFiles?: unknown;
   fileReferences?: unknown;
   images?: Array<{
     id?: unknown;
@@ -62,8 +71,18 @@ function normalizeDraft(value: StoredComposerDraft | null | undefined): Composer
     if (!id || !name || !mimeType.startsWith('image/') || !url) continue;
     images.push({ id, name, mimeType, size, url });
   }
+  const textFiles: ComposerDraftTextFile[] = [];
+  for (const file of Array.isArray(value?.textFiles) ? value!.textFiles : []) {
+    const id = typeof file?.id === 'string' ? file.id.trim() : '';
+    const name = typeof file?.name === 'string' ? file.name.trim() : '';
+    const filePath = typeof file?.path === 'string' ? file.path.trim() : '';
+    const size = typeof file?.size === 'number' && Number.isSafeInteger(file.size) && file.size >= 0 ? file.size : 0;
+    if (!id || !name || !filePath) continue;
+    textFiles.push({ id, name, path: filePath, size });
+  }
   return {
     text: typeof value?.text === 'string' ? value.text.slice(0, 1_000_000) : '',
+    textFiles,
     fileReferences,
     images,
   };
@@ -102,6 +121,73 @@ function extensionForImage(mimeType: string, originalName: string): string {
     'image/webp': '.webp',
     'image/svg+xml': '.svg',
   }[mimeType as 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp' | 'image/svg+xml'] ?? '.img';
+}
+
+function draftTextFileName(dataDir: string, threadId: string, textFileId: string): string {
+  const safeId = textFileId.replace(/[^a-zA-Z0-9-]/g, '');
+  if (!safeId || safeId !== textFileId) throw new Error('Invalid draft text file id');
+  return path.join(path.resolve(dataDir), 'draft-attachments', threadId, 'text', `${safeId}.txt`);
+}
+
+export async function saveComposerDraftTextFile(
+  options: ComposerDraftStoreOptions,
+  threadId: string,
+  input: { name: string; content: string },
+): Promise<ComposerDraft> {
+  const thread = await options.store.getThread(threadId as never);
+  if (!thread) throw new Error('Thread not found');
+  const content = typeof input.content === 'string' ? input.content : '';
+  if (!content.trim()) throw new Error('Draft text content is empty');
+  if (content.length > 1_000_000) throw new Error('Draft text must not exceed 1,000,000 characters');
+  const current = await getComposerDraft(options, threadId);
+  const id = randomUUID();
+  const safeName = path.basename((input.name || 'draft.txt').trim() || 'draft.txt').slice(0, 120) || 'draft.txt';
+  const targetPath = draftTextFileName(options.dataDir, threadId, id);
+  await fs.mkdir(path.dirname(targetPath), { recursive: true });
+  await fs.writeFile(targetPath, content, 'utf-8');
+  const textFiles = [...current.textFiles, {
+    id,
+    name: safeName,
+    path: targetPath,
+    size: Buffer.byteLength(content, 'utf-8'),
+  }];
+  const next: ComposerDraft = { ...current, text: '', textFiles };
+  await options.store.setSetting(draftKey(threadId), next);
+  return next;
+}
+
+export async function readComposerDraftTextFile(
+  options: ComposerDraftStoreOptions,
+  threadId: string,
+  textFileId: string,
+): Promise<string> {
+  const current = await getComposerDraft(options, threadId);
+  const file = current.textFiles.find((item) => item.id === textFileId);
+  if (!file) throw new Error('Draft text not found');
+  const expected = path.resolve(file.path);
+  const root = path.resolve(options.dataDir);
+  if (!expected.startsWith(`${root}${path.sep}`)) throw new Error('Draft text not found');
+  return fs.readFile(expected, 'utf-8');
+}
+
+export async function removeComposerDraftTextFile(
+  options: ComposerDraftStoreOptions,
+  threadId: string,
+  textFileId: string,
+): Promise<ComposerDraft> {
+  const current = await getComposerDraft(options, threadId);
+  const file = current.textFiles.find((item) => item.id === textFileId);
+  if (!file) return current;
+  const target = path.resolve(file.path);
+  const root = path.resolve(options.dataDir);
+  if (target !== path.join(root, 'draft-attachments', threadId, 'text', `${textFileId}.txt`)) {
+    throw new Error('Invalid draft text file');
+  }
+  await fs.rm(target, { force: true });
+  const textFiles = current.textFiles.filter((item) => item.id !== textFileId);
+  const next: ComposerDraft = { ...current, textFiles };
+  await options.store.setSetting(draftKey(threadId), next);
+  return next;
 }
 
 export async function getComposerDraft(options: ComposerDraftStoreOptions, threadId: string): Promise<ComposerDraft> {

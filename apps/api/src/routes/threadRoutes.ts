@@ -16,7 +16,7 @@ import type { ActiveRunRegistry } from '../runtime/activeRunRegistry.js';
 import { buildThreadChildInfos } from '../services/threadChildren.js';
 import { usageForThreadTree, usageFromThread } from '../services/usage.js';
 import { clearRemoteBotBindingsForDeletedThread } from './threadDeletion.js';
-import { clearComposerDraft, getComposerDraft, saveComposerDraft, type ComposerDraftStoreOptions } from '../services/composerDraft.js';
+import { clearComposerDraft, getComposerDraft, readComposerDraftTextFile, removeComposerDraftTextFile, saveComposerDraft, type ComposerDraftStoreOptions } from '../services/composerDraft.js';
 import { handlePatchThread } from './threadMetadata.js';
 import { handleWorkflowRoute } from './workflowRoute.js';
 import { handleHarnessRoute } from './harnessRoute.js';
@@ -191,6 +191,32 @@ export async function handleThreadRoutes(
     const thread = await store.getThread(threadId);
     if (!thread) { sendError(res, 404, 'Thread not found'); return true; }
     sendJson(res, 200, { draft: await getComposerDraft(composerDraftOptions(ctx), threadId) });
+    return true;
+  }
+
+  // GET /api/threads/:id/composer-draft/text/:fileId
+  if (req.method === 'GET' && segments[3] === 'composer-draft' && segments[4] === 'text' && segments.length === 6) {
+    const thread = await store.getThread(threadId);
+    if (!thread) { sendError(res, 404, 'Thread not found'); return true; }
+    try {
+      const content = await readComposerDraftTextFile(composerDraftOptions(ctx), threadId, segments[5]);
+      sendJson(res, 200, { content });
+    } catch {
+      sendError(res, 404, 'Draft text not found');
+    }
+    return true;
+  }
+
+  // DELETE /api/threads/:id/composer-draft/text/:fileId
+  if (req.method === 'DELETE' && segments[3] === 'composer-draft' && segments[4] === 'text' && segments.length === 6) {
+    const thread = await store.getThread(threadId);
+    if (!thread) { sendError(res, 404, 'Thread not found'); return true; }
+    try {
+      const draft = await removeComposerDraftTextFile(composerDraftOptions(ctx), threadId, segments[5]);
+      sendJson(res, 200, { draft });
+    } catch {
+      sendError(res, 404, 'Draft text not found');
+    }
     return true;
   }
 

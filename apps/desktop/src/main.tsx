@@ -55,7 +55,7 @@ import { useRunMonitor } from './features/monitor/runMonitor.js';
 import { useTaskRuntimeMonitor, isTaskRuntimeEvent } from './features/monitor/taskRuntimeMonitor.js';
 import { useWebProviderSettings, type SettingsResponseWithWebProvider } from './api/webProviderClient.js';
 import { fetchThreadConfigOverrides, patchThreadConfigOverrides, type ThreadConfigOverrides } from './api/threadConfigClient.js';
-import { clearComposerDraftRemote, fetchComposerDraft, patchComposerDraft } from './api/composerDraftClient.js';
+import { clearComposerDraftRemote, fetchComposerDraft, fetchComposerDraftText, patchComposerDraft, removeComposerDraftTextFile, saveComposerDraftTextFile, type ComposerDraftTextFile } from './api/composerDraftClient.js';
 import { createTask, startTask } from './api/taskClient.js';
 import { proposeWorkflowRun } from './api/workflowScriptClient.js';
 import { HIGH_AUTONOMY_OVERRIDES, createInitialWorkflowScript, type ComposerExecutionMode, type ComposerThinkingMode } from './features/composer/executionMode.js';
@@ -76,6 +76,7 @@ import './styles.css';
 import './knowledgeBaseVisualization.css';
 import './components/settings/ModelsPage.css';
 type ComposerImage = { name: string; dataUrl: string; draftId?: string };
+type ComposerTextFile = ComposerDraftTextFile;
 type PreparingTurn = { threadId: string; turnId?: string };
 type RuntimeStateSnapshot = { executionStatus?: string; decisionRequest?: AgentDecisionRequest | null };
 type OpsTaskAction = OpsAnchorAction | 'pause' | 'resume' | 'propose_patch' | 'approve_patch' | 'reject_patch';
@@ -202,14 +203,18 @@ function App() {
   const composerDraftTextTimerRef = useRef<number | null>(null);
   const composerDraftImagesRef = useRef<ComposerImage[]>([]);
   const composerDraftFileReferencesRef = useRef<string[]>([]);
+  const composerTextFilesRef = useRef<ComposerTextFile[]>([]);
   composerDraftImagesRef.current = images;
   composerDraftFileReferencesRef.current = composerFileReferences;
+  composerTextFilesRef.current = composerTextFiles;
   // 窄屏 sidebar 抽屉开关 — Chinese: narrow-screen sidebar drawer toggle
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeSlashOption, setActiveSlashOption] = useState<SlashCommandOption | null>(null);
   const [executionMode, setExecutionMode] = useState<ComposerExecutionMode>('chat');
   const [thinkingMode, setThinkingMode] = useState<ComposerThinkingMode>(() => config.reasoningEffort);
   const [images, setImages] = useState<ComposerImage[]>([]);
+  const [composerTextFiles, setComposerTextFiles] = useState<ComposerTextFile[]>([]);
+  const [composerTextPreview, setComposerTextPreview] = useState<{ fileId: string; name: string; content: string } | null>(null);
   const [draggingImage, setDraggingImage] = useState(false), [busy, setBusy] = useState(false), [preparingTurn, setPreparingTurn] = useState<PreparingTurn | null>(null), [actionBusy, setActionBusy] = useState(false);
   const [workflowPlanning, setWorkflowPlanning] = useState(false), [workflowSaving, setWorkflowSaving] = useState(false), [workflowRuntimeBusy, setWorkflowRuntimeBusy] = useState(false), [workflowComponents, setWorkflowComponents] = useState<WorkflowComponentDefinition[]>([]), [workflowBlueprint, setWorkflowBlueprint] = useState<WorkflowBlueprintCompileResult | null>(null), [workflowPlanDraft, setWorkflowPlanDraft] = useState<WorkflowPlanDraft | null>(null), [workflowSelectedNodeIds, setWorkflowSelectedNodeIds] = useState<string[]>([]);
   const [workspaceView, setWorkspaceView] = useState<'chat' | 'workflow'>('chat');
@@ -1053,6 +1058,8 @@ function App() {
           if (!isCurrent() || threadIdRef.current !== id) return;
           setInput(draft.text);
           setComposerFileReferences(draft.fileReferences);
+          setComposerTextFiles(draft.textFiles);
+          composerTextFilesRef.current = draft.textFiles;
           const draftImages = draft.images.map((image) => ({ name: image.name, dataUrl: image.url, draftId: image.id }));
           composerDraftImagesRef.current = draftImages;
           composerDraftFileReferencesRef.current = draft.fileReferences;
@@ -1873,6 +1880,24 @@ function App() {
       });
     }
   }
+  async function handleComposerTextPaste(file: File): Promise<void> {
+    const text = await file.text();
+    if (text.length > 1000) {
+      const converted = await convertLongComposerText(text, file.name || 'pasted-text.txt');
+      if (converted) {
+        setInput('');
+        saveComposerDraftText('');
+        return;
+      }
+      setInput(text);
+      saveComposerDraftText(text);
+      return;
+    }
+    const next = input + (input && !input.endsWith(('\n')) ? '\n' : '') + text;
+    setInput(next);
+    saveComposerDraftText(next);
+  }
+
   function handlePaste(event: React.ClipboardEvent<HTMLTextAreaElement>) {
     const items = event.clipboardData?.items;
     if (!items) return;
@@ -1888,6 +1913,11 @@ function App() {
         };
         reader.readAsDataURL(file);
       }
+    }
+    const textFile = Array.from(event.clipboardData?.files ?? []).find((file) => file.type.startsWith('text/') || /\.(?:txt|md|json|csv|ya?ml)$/i.test(file.name));
+    if (textFile) {
+      event.preventDefault();
+      void handleComposerTextPaste(textFile);
     }
   }
   function addImageFiles(files: FileList | File[]) {
@@ -1910,8 +1940,27 @@ function App() {
   function handleDrop(event: React.DragEvent<HTMLElement>) {
     event.preventDefault();
     setDraggingImage(false);
+    const textFile = Array.from(event.dataTransfer.files).find((file) => file.type.startsWith('text/') || /\.(?:txt|md|json|csv|ya?ml)$/i.test(file.name));
+    if (textFile) {
+      void handleComposerTextPaste(textFile);
+      return;
+    }
     addImageFiles(event.dataTransfer.files);
   }
+  function removeComposerTextFile(fileId: string) {
+    const currentThreadId = threadIdRef.current;
+    const next = composerTextFilesRef.current.filter((file) => file.id !== fileId);
+    composerTextFilesRef.current = next;
+    setComposerTextFiles(next);
+    setComposerTextPreview((current) => current?.fileId === fileId ? null : current);
+    if (!currentThreadId) return;
+    void removeComposerDraftTextFile(currentThreadId, fileId).then((draft) => {
+      if (threadIdRef.current !== currentThreadId) return;
+      composerTextFilesRef.current = draft.textFiles;
+      setComposerTextFiles(draft.textFiles);
+    }).catch(() => undefined);
+  }
+
   function removeImage(index: number) {
     const next = composerDraftImagesRef.current.filter((_, i) => i !== index);
     setImages(next);
@@ -2101,8 +2150,20 @@ function App() {
     rawObjective: string,
     attachments?: { fileReferences?: string[]; imageNames?: string[] },
   ): Promise<boolean> {
-    const objective = mergeComposerFileReferences(rawObjective, attachments?.fileReferences ?? []);
+    const fileReferences = attachments?.fileReferences ?? composerFileReferences;
+    let objective = mergeComposerFileReferences(rawObjective, fileReferences);
     if (!objective.trim()) return true;
+    if ((mode === 'chat' || mode === 'plan') && !fileReferences.length && rawObjective.trim().length > 1000) {
+      const converted = await convertLongComposerText(rawObjective.trim());
+      if (converted) {
+        const textFile = composerTextFilesRef.current.at(-1);
+        if (!textFile) return false;
+        setInput('');
+        saveComposerDraftText('');
+        objective = `@${textFile.path} `;
+        setComposerTextPreview(null);
+      }
+    }
 
     if (mode === 'chat') {
       await sendMessage(objective);
@@ -2572,7 +2633,34 @@ function App() {
     if (!currentThreadId) return;
     composerDraftImagesRef.current = [];
     composerDraftFileReferencesRef.current = [];
+    composerTextFilesRef.current = [];
+    setComposerTextFiles([]);
+    setComposerTextPreview(null);
     void clearComposerDraftRemote(currentThreadId).catch(() => undefined);
+  }
+
+  async function openComposerTextFile(file: ComposerTextFile): Promise<void> {
+    const currentThreadId = threadIdRef.current;
+    if (!currentThreadId) return;
+    try {
+      const content = await fetchComposerDraftText(currentThreadId, file.id);
+      setComposerTextPreview({ fileId: file.id, name: file.name, content });
+    } catch {
+      setComposerTextPreview({ fileId: file.id, name: file.name, content: config.locale === 'zh' ? '无法读取草稿文本。' : 'Unable to load draft text.' });
+    }
+  }
+
+  async function convertLongComposerText(text: string, name = 'pasted-text.txt'): Promise<boolean> {
+    const currentThreadId = threadIdRef.current;
+    if (!currentThreadId) return false;
+    try {
+      const draft = await saveComposerDraftTextFile(currentThreadId, { name, content: text });
+      setComposerTextFiles(draft.textFiles);
+      composerTextFilesRef.current = draft.textFiles;
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function appendComposerImages(added: ComposerImage[]): void {
@@ -3506,7 +3594,7 @@ function App() {
         {pendingDecision && pendingDecision.threadId === threadId ? (
           <AgentDecisionCard request={pendingDecision} locale={config.locale} busy={actionBusy} onSubmit={submitAgentDecision} />
         ) : null}
-        <ComposerBar activeSlashOption={activeSlashOption} activeThreadId={threadId} actionBusy={actionBusy} addFileReference={addWorkspaceFileToComposer} applyModelPreset={applyModelPreset} botConfig={botConfig} botStatus={botStatus} busy={busy} composerInputRef={composerInputRef} config={config} executionMode={executionMode} thinkingMode={thinkingMode} onThinkingModeChange={(mode) => { void selectThinkingMode(mode).catch(reportThinkingModeError); }} onClearExecutionMode={clearExecutionMode} draggingImage={draggingImage} filteredSlashOptions={filteredSlashOptions} handleDrop={handleDrop} handleFileSelect={handleFileSelect} handlePaste={handlePaste} images={images} input={input} fileReferences={composerFileReferences} modelPresets={modelPresets} providers={providers} openRemoteAssistants={openRemoteAssistants} persistThreadConfigOverrides={saveThreadModelOverrides} saveDraftText={saveComposerDraftText} saveDraftImages={saveComposerDraftImages} saveDraftFileReferences={saveComposerDraftFileReferences} removeImage={removeImage} removeFileReference={(path) => { const next = composerDraftFileReferencesRef.current.filter((item) => item !== path); setComposerFileReferences(next); saveComposerDraftFileReferences(next); }} rightPaneVisible={showRightPane} selectSlashOption={selectSlashOption} setActiveSlashOption={setActiveSlashOption} setConfig={setConfig} setDraggingImage={setDraggingImage} setInput={setInput} slashVisible={slashVisible} stopTurn={stopTurn} submitComposer={submitComposer} workflowMode={workspaceView === 'workflow'} workflowPlanning={workflowPlanning} workspaceRoot={activeWorkspaceRoot} />
+        <ComposerBar activeSlashOption={activeSlashOption} activeThreadId={threadId} actionBusy={actionBusy} addFileReference={addWorkspaceFileToComposer} applyModelPreset={applyModelPreset} botConfig={botConfig} botStatus={botStatus} busy={busy} composerInputRef={composerInputRef} config={config} executionMode={executionMode} thinkingMode={thinkingMode} onThinkingModeChange={(mode) => { void selectThinkingMode(mode).catch(reportThinkingModeError); }} onClearExecutionMode={clearExecutionMode} draggingImage={draggingImage} filteredSlashOptions={filteredSlashOptions} handleDrop={handleDrop} handleFileSelect={handleFileSelect} handlePaste={handlePaste} images={images} input={input} fileReferences={composerFileReferences} composerTextFiles={composerTextFiles} composerTextPreview={composerTextPreview} onOpenTextFile={(file) => { void openComposerTextFile(file); }} onRemoveTextFile={removeComposerTextFile} modelPresets={modelPresets} providers={providers} openRemoteAssistants={openRemoteAssistants} persistThreadConfigOverrides={saveThreadModelOverrides} saveDraftText={saveComposerDraftText} saveDraftImages={saveComposerDraftImages} saveDraftFileReferences={saveComposerDraftFileReferences} removeImage={removeImage} removeFileReference={(path) => { const next = composerDraftFileReferencesRef.current.filter((item) => item !== path); setComposerFileReferences(next); saveComposerDraftFileReferences(next); }} rightPaneVisible={showRightPane} selectSlashOption={selectSlashOption} setActiveSlashOption={setActiveSlashOption} setConfig={setConfig} setDraggingImage={setDraggingImage} setInput={setInput} slashVisible={slashVisible} stopTurn={stopTurn} submitComposer={submitComposer} workflowMode={workspaceView === 'workflow'} workflowPlanning={workflowPlanning} workspaceRoot={activeWorkspaceRoot} />
       </section>
       {settingsOpen ? (
         <SettingsDrawer

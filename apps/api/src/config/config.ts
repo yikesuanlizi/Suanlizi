@@ -15,6 +15,7 @@ import {
   normalizeReasoningEffort,
   redactAccessPolicyForPublicConfig,
   type AccessPolicyConfig,
+  type AccessRule,
   type ModelPresetConfig,
   type PermissionPresetId,
   type ReasoningEffort,
@@ -714,6 +715,14 @@ export function createConfigRepository(store: ThreadStore) {
       persistentRules: [
         ...globalAccessPolicy.persistentRules,
         ...(threadAccessPolicy?.persistentRules ?? []),
+        {
+          id: 'composer-draft-text-read',
+          effect: 'allow',
+          access: 'read',
+          target: { kind: 'path', path: path.join(path.resolve(config.dataDir), 'draft-attachments') },
+          scope: 'global',
+          reason: '输入框长文本草稿',
+        },
       ],
       temporaryGrants: [],
     });

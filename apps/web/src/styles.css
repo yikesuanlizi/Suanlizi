@@ -21146,6 +21146,156 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   line-height: 1.25;
 }
 
+.appShell .composerTextFileRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 1px 0 4px;
+}
+
+.appShell .composerTextFileChip {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--nx-accent) 48%, var(--nx-control-border));
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--nx-accent) 9%, transparent);
+  color: var(--nx-text);
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.appShell .composerTextFileChip.active {
+  border-color: var(--nx-accent);
+  background: color-mix(in srgb, var(--nx-accent) 16%, transparent);
+}
+
+.appShell .composerTextFileButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 3px 4px 3px 7px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.appShell .composerTextFileButton svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  color: var(--nx-accent);
+}
+
+.appShell .composerTextFileButton > span {
+  min-width: 0;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appShell .composerTextFileButton small {
+  flex: 0 0 auto;
+  color: var(--nx-muted);
+  font-size: 11px;
+}
+
+.appShell .composerTextFileRemove {
+  display: grid;
+  width: 18px;
+  height: 20px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0 4px 4px 0;
+  background: transparent;
+  color: var(--nx-muted);
+  cursor: pointer;
+}
+
+.appShell .composerTextFileRemove:hover {
+  background: var(--nx-hover);
+  color: var(--nx-text);
+}
+
+.appShell .composerTextFileRemove svg {
+  width: 11px;
+  height: 11px;
+  color: currentColor;
+}
+
+.appShell .composerTextPreview {
+  margin: 2px 0 4px;
+  border: 1px solid color-mix(in srgb, var(--nx-accent) 35%, var(--nx-control-border));
+  border-radius: 6px;
+  background: var(--nx-surface-raised);
+  overflow: hidden;
+}
+
+.appShell .composerTextPreviewHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 7px;
+  border-bottom: 1px solid var(--nx-border);
+}
+
+.appShell .composerTextPreviewHeader strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--nx-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appShell .composerTextPreviewHeader button {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--nx-muted);
+  cursor: pointer;
+}
+
+.appShell .composerTextPreviewHeader button:hover {
+  background: var(--nx-hover);
+  color: var(--nx-text);
+}
+
+.appShell .composerTextPreviewHeader svg {
+  width: 11px;
+  height: 11px;
+}
+
+.appShell .composerTextPreview pre {
+  max-height: 180px;
+  margin: 0;
+  padding: 8px 9px;
+  overflow: auto;
+  color: var(--nx-chat-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .appShell .commandFileToken svg { width: 13px; height: 13px; flex: 0 0 13px; color: var(--nx-accent); }
 .appShell .commandFileToken > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .appShell .commandFileToken button { display: grid; width: 16px; height: 16px; place-items: center; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--nx-muted); }
