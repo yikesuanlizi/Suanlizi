@@ -24,9 +24,6 @@ export type PaletteOption = SlashCommandOption & (
 // 输入历史在 localStorage 中的键。
 // Storage key for composer history in localStorage.
 export const COMPOSER_HISTORY_STORAGE_KEY = 'suanlizi.composer.history.v1';
-// 输入草稿在 localStorage 中的键（用于刷新后恢复）。
-// Storage key for composer draft in localStorage (used to restore after refresh).
-export const COMPOSER_DRAFT_STORAGE_KEY = 'suanlizi.composer.draft.v1';
 // 保留的历史条目上限。
 // Maximum number of history entries to keep.
 const COMPOSER_HISTORY_LIMIT = 100;
@@ -43,6 +40,8 @@ function providerIcon(
   const selected = providers.find((provider) => provider.id === providerId);
   return <ModelBrandIcon model={model} provider={providerId} providerName={selected?.name} iconUrl={selected?.iconUrl} baseUrl={selected?.baseUrl} />;
 }
+
+export type ComposerImage = { name: string; dataUrl: string; draftId?: string };
 
 type FileMentionEntry = {
   kind: 'directory' | 'file';
@@ -77,6 +76,9 @@ export function ComposerBar({
   onThinkingModeChange = () => undefined,
   onClearExecutionMode = () => undefined,
   persistThreadConfigOverrides = async () => undefined,
+  saveDraftText = () => undefined,
+  saveDraftImages = () => undefined,
+  saveDraftFileReferences = () => undefined,
   removeImage,
   removeFileReference = () => undefined,
   rightPaneVisible,
@@ -108,7 +110,7 @@ export function ComposerBar({
   handleDrop: (event: React.DragEvent<HTMLElement>) => void;
   handleFileSelect: (event: React.ChangeEvent<HTMLInputElement>) => void;
   handlePaste: (event: React.ClipboardEvent<HTMLTextAreaElement>) => void;
-  images: Array<{ name: string; dataUrl: string }>;
+  images: ComposerImage[];
   input: string;
   fileReferences?: string[];
   modelPresets: ModelPreset[];
@@ -119,6 +121,9 @@ export function ComposerBar({
   onThinkingModeChange?: (mode: ComposerThinkingMode) => void;
   onClearExecutionMode?: () => void;
   persistThreadConfigOverrides?: (overrides: ThreadConfigOverrides) => Promise<void>;
+  saveDraftText?: (text: string) => void;
+  saveDraftImages?: (images: ComposerImage[]) => void;
+  saveDraftFileReferences?: (paths: string[]) => void;
   removeImage: (index: number) => void;
   removeFileReference?: (path: string) => void;
   rightPaneVisible: boolean;
@@ -265,17 +270,12 @@ export function ComposerBar({
 
   React.useEffect(() => {
     historyRef.current = readComposerHistory();
-    const draft = readComposerDraft();
-    if (draft && !input.trim()) {
-      setInput(draft);
-      window.requestAnimationFrame(() => resizeTextareaToContent(composerInputRef.current));
-    }
   }, []);
 
   function updateComposerInput(next: string) {
     setHistoryCursor(null);
     setInput(next);
-    writeComposerDraft(next);
+    saveDraftText(next);
     window.requestAnimationFrame(() => resizeTextareaToContent(composerInputRef.current));
   }
 
@@ -286,7 +286,7 @@ export function ComposerBar({
       historyRef.current = writeComposerHistory(text, historyRef.current);
     }
     setHistoryCursor(null);
-    clearComposerDraft();
+    saveDraftText('');
   }
 
   function browseComposerHistory(direction: 'up' | 'down'): boolean {
@@ -297,7 +297,7 @@ export function ComposerBar({
       const nextCursor = historyCursor === null ? history.length - 1 : Math.max(0, historyCursor - 1);
       setHistoryCursor(nextCursor);
       setInput(history[nextCursor]);
-      writeComposerDraft(history[nextCursor]);
+      saveDraftText(history[nextCursor]);
       window.requestAnimationFrame(() => resizeTextareaToContent(composerInputRef.current));
       return true;
     }
@@ -306,11 +306,11 @@ export function ComposerBar({
     if (nextCursor >= history.length) {
       setHistoryCursor(null);
       setInput('');
-      clearComposerDraft();
+      saveDraftText('');
     } else {
       setHistoryCursor(nextCursor);
       setInput(history[nextCursor]);
-      writeComposerDraft(history[nextCursor]);
+      saveDraftText(history[nextCursor]);
     }
     window.requestAnimationFrame(() => resizeTextareaToContent(composerInputRef.current));
     return true;
@@ -603,31 +603,6 @@ function writeComposerHistory(text: string, current: string[]): string[] {
     // localStorage can fail in private or constrained browser contexts.
   }
   return next;
-}
-
-function readComposerDraft(): string {
-  try {
-    return window.localStorage.getItem(COMPOSER_DRAFT_STORAGE_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-function writeComposerDraft(text: string): void {
-  try {
-    if (text) window.localStorage.setItem(COMPOSER_DRAFT_STORAGE_KEY, text);
-    else window.localStorage.removeItem(COMPOSER_DRAFT_STORAGE_KEY);
-  } catch {
-    // Draft persistence is best-effort UX state.
-  }
-}
-
-function clearComposerDraft(): void {
-  try {
-    window.localStorage.removeItem(COMPOSER_DRAFT_STORAGE_KEY);
-  } catch {
-    // Draft persistence is best-effort UX state.
-  }
 }
 
 function modelPresetSummary(config: Partial<RunConfig>): string {

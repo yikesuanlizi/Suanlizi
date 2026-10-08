@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import * as os from 'node:os';
 import * as path from 'node:path';
 import type { Locale } from '@suanlizi/i18n';
 import {
@@ -147,6 +146,7 @@ export interface TurnRequest {
   modeInstruction?: string;
   config?: Partial<AgentRunConfig>;
   images?: Array<{ name: string; dataUrl: string }>;
+  draftImageIds?: string[];
 }
 
 // API 密钥状态 — Chinese: api key state
@@ -287,7 +287,7 @@ export const defaultConfig: AgentRunConfig = {
     temporaryGrants: [],
   },
   dataDir: resolveAppDataRoot(),
-  skillsRoot: path.join(os.homedir(), '.suanlizi', 'skills'),
+  skillsRoot: path.join(resolveAppDataRoot(), 'skills'),
   webSearchMode: 'auto',
   webProvider: 'native_fetch',
   webProviderKeySource: 'config',

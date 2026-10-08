@@ -95,10 +95,10 @@ describe('ComposerBar', () => {
     expect(source).not.toContain('wideWidth');
   });
 
-  it('keeps composer history and draft as UX-only local storage', () => {
+  it('keeps composer history as UX-only local storage', () => {
     const source = readFileSync(join(here, 'ComposerBar.tsx'), 'utf-8');
     expect(source).toContain('suanlizi.composer.history.v1');
-    expect(source).toContain('suanlizi.composer.draft.v1');
+    expect(source).not.toContain('suanlizi.composer.draft.v1');
     expect(source).toContain("event.key === 'ArrowUp'");
     expect(source).toContain("event.key === 'ArrowDown'");
   });

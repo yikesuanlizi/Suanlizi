@@ -66,6 +66,7 @@ describe('thread deletion route', () => {
       saveThreadAccessPolicy: vi.fn() as never,
       publicThreadRunConfig: vi.fn() as never,
       closeThreadEventClients: vi.fn(),
+      dataDir: process.cwd(),
       activeRunRegistry: registry,
     };
     const res = response();

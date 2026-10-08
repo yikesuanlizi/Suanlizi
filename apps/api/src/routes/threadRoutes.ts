@@ -16,6 +16,7 @@ import type { ActiveRunRegistry } from '../runtime/activeRunRegistry.js';
 import { buildThreadChildInfos } from '../services/threadChildren.js';
 import { usageForThreadTree, usageFromThread } from '../services/usage.js';
 import { clearRemoteBotBindingsForDeletedThread } from './threadDeletion.js';
+import { clearComposerDraft, getComposerDraft, saveComposerDraft, type ComposerDraftStoreOptions } from '../services/composerDraft.js';
 import { handlePatchThread } from './threadMetadata.js';
 import { handleWorkflowRoute } from './workflowRoute.js';
 import { handleHarnessRoute } from './harnessRoute.js';
@@ -37,12 +38,17 @@ export interface ThreadRouteContext {
   publicThreadRunConfig: (config: AgentRunConfig, thread: { tags?: Record<string, string> } | null) => AgentRunConfig;
   closeThreadEventClients: (threadId: ThreadId, tenantId: string) => void;
   activeRunRegistry?: ActiveRunRegistry;
+  dataDir: string;
   /** 目标任务影子写端口（计划 §14.6 影子写期）；缺省时 harness 不写 task 表。 */
   taskStore?: TaskStorePort;
 }
 
 const THREAD_DELETE_WAIT_MS = 5_000;
 const deletingThreads = new Set<string>();
+
+function composerDraftOptions(ctx: ThreadRouteContext): ComposerDraftStoreOptions {
+  return { store: ctx.store, dataDir: ctx.dataDir };
+}
 
 /**
  * 处理 /api/threads/:id/* 的所有子路由。
@@ -139,6 +145,7 @@ export async function handleThreadRoutes(
       ctx.closeThreadEventClients(threadId, tenantContext.tenantId);
       await store.deleteThreadWorkingSet?.(threadId);
       await store.deleteThread(threadId);
+      await clearComposerDraft(composerDraftOptions(ctx), threadId);
       await clearRemoteBotBindingsForDeletedThread(store, threadId);
       sendJson(res, 200, { ok: true, status: 'deleted' });
     } finally {
@@ -176,6 +183,40 @@ export async function handleThreadRoutes(
       ? undefined
       : redactAccessPolicyForPublicConfig(await ctx.saveThreadAccessPolicy(threadId, body.accessPolicy));
     sendJson(res, 200, { overrides, accessPolicy });
+    return true;
+  }
+
+  // GET /api/threads/:id/composer-draft
+  if (req.method === 'GET' && segments[3] === 'composer-draft' && segments.length === 4) {
+    const thread = await store.getThread(threadId);
+    if (!thread) { sendError(res, 404, 'Thread not found'); return true; }
+    sendJson(res, 200, { draft: await getComposerDraft(composerDraftOptions(ctx), threadId) });
+    return true;
+  }
+
+  // PATCH /api/threads/:id/composer-draft
+  if (req.method === 'PATCH' && segments[3] === 'composer-draft' && segments.length === 4) {
+    const thread = await store.getThread(threadId);
+    if (!thread) { sendError(res, 404, 'Thread not found'); return true; }
+    try {
+      const body = await readJson<{
+        text?: unknown;
+        fileReferences?: unknown;
+        images?: Array<{ id?: unknown; name?: unknown; dataUrl?: unknown }>;
+      }>(req, { maxBytes: 30 * 1024 * 1024 });
+      const draft = await saveComposerDraft(composerDraftOptions(ctx), threadId, body);
+      sendJson(res, 200, { draft });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      sendError(res, message.includes('exceed') || message.includes('must be between') ? 413 : 400, message);
+    }
+    return true;
+  }
+
+  // DELETE /api/threads/:id/composer-draft
+  if (req.method === 'DELETE' && segments[3] === 'composer-draft' && segments.length === 4) {
+    await clearComposerDraft(composerDraftOptions(ctx), threadId);
+    sendJson(res, 200, { ok: true, draft: { text: '', fileReferences: [], images: [] } });
     return true;
   }
 

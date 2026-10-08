@@ -1,4 +1,4 @@
-// Node 标准库：用于读写 ~/.suanlizi/config.json
+// Node 标准库：用于读写 app-data/provider-config.json
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
@@ -417,10 +417,12 @@ export function detectAvailableProviders(): ProviderEntry[] {
 }
 
 // ─── Config File Persistence ────────────────────────────────────────────────
-// 配置文件位置：~/.suanlizi/config.json
+// 配置文件位置：应用数据目录下的 provider-config.json
 
-const CONFIG_DIR = path.join(os.homedir(), '.suanlizi');
-const CONFIG_FILE = path.join(CONFIG_DIR, 'config.json');
+const CONFIG_DIR = process.env.SUANLIZI_DATA_DIR?.trim()
+  || process.env.SUANLIZI_PORTABLE_DATA_DIR?.trim()
+  || path.join(process.cwd(), 'app-data');
+const CONFIG_FILE = path.join(CONFIG_DIR, 'provider-config.json');
 // 本地持久化的用户配置
 // 英文说明：Interface for the locally persisted user config
 interface SuanliziConfig {
@@ -482,7 +484,7 @@ export function saveConfig(patch: Partial<SuanliziConfig>): void {
 }
 
 /** Persist an API key to the config file. */
-// 把指定 provider 的 API key 持久化到配置文件；英文说明：Persist an API key to ~/.suanlizi/config.json
+// 把指定 provider 的 API key 持久化到应用数据目录的 provider-config.json
 export function saveApiKey(providerId: string, apiKey: string): void {
   saveConfig({ apiKeys: { [normalizeProviderId(providerId)]: apiKey } });
 }

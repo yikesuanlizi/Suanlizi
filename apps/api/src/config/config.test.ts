@@ -1,4 +1,3 @@
-import * as os from 'node:os';
 import * as path from 'node:path';
 import type { ThreadId, ThreadMeta } from '@suanlizi/protocol';
 import type { ThreadStore } from '@suanlizi/storage';
@@ -45,8 +44,8 @@ function fakeThread(threadId: ThreadId, patch: Partial<ThreadMeta> = {}): Thread
 }
 
 describe('AgentRunConfig skillsRoot', () => {
-  it('defaults skillsRoot to the current user home directory', () => {
-    expect(defaultConfig.skillsRoot).toBe(path.join(os.homedir(), '.suanlizi', 'skills'));
+  it('defaults skillsRoot to application data', () => {
+    expect(defaultConfig.skillsRoot).toBe(path.join(path.resolve('app-data'), 'skills'));
   });
 
   it('resolves configured skillsRoot to an absolute path', () => {

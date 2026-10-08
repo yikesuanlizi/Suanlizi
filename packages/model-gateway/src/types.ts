@@ -15,7 +15,7 @@ export interface ModelConfig {
   // 模型名（例如 gpt-4o、deepseek-chat）
   model: string;
   /** API key override — if empty, resolved from env var or config file. */
-  // 显式 API key；为空时从环境变量或 ~/.suanlizi/config.json 解析
+  // 显式 API key；为空时从环境变量或应用数据目录的 provider-config.json 解析
   apiKey?: string;
   /** 单次响应最大 token 数 */
   maxTokens?: number;

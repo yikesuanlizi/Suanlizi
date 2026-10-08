@@ -3,6 +3,8 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { UserInput } from '@suanlizi/protocol';
 import type { TurnRequest } from '../config/config.js';
+import { draftImageAbsolutePath } from './composerDraft.js';
+import { promises as draftFs } from 'node:fs';
 
 const MAX_TURN_IMAGES = 4;
 const MAX_TURN_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -12,6 +14,18 @@ export async function buildUserInputFromTurnRequest(
   options: { threadId: string; workspaceRoot?: string; dataDir: string },
 ): Promise<UserInput> {
   const modeInstruction = body.modeInstruction?.trim() || undefined;
+  if (body.draftImageIds?.length) {
+    if (body.images?.length) throw new Error('Use draft images or uploaded images, not both');
+    const images = await persistDraftImages(body.draftImageIds, options);
+    return {
+      type: 'multimodal',
+      modeInstruction,
+      parts: [
+        { type: 'text', text: body.input || 'See attached image(s).' },
+        ...images,
+      ],
+    };
+  }
   if (body.images && body.images.length > 0) {
     const images = await persistTurnImages(body.images, options);
     return {
@@ -24,6 +38,45 @@ export async function buildUserInputFromTurnRequest(
     };
   }
   return { type: 'text', text: body.input, modeInstruction };
+}
+
+async function persistDraftImages(
+  imageIds: string[],
+  options: { threadId: string; workspaceRoot?: string; dataDir: string },
+) {
+  if (imageIds.length > MAX_TURN_IMAGES) {
+    throw new Error(`At most ${MAX_TURN_IMAGES} draft images are allowed per turn`);
+  }
+  return Promise.all(imageIds.map(async (imageId, index) => {
+    const id = imageId.replace(/[^a-zA-Z0-9-]/g, '');
+    if (!id || id !== imageId) throw new Error('Invalid draft image id');
+    const filePath = draftImageAbsolutePath(options.dataDir, options.threadId, id);
+    const content = await draftFs.readFile(filePath);
+    if (content.byteLength === 0 || content.byteLength > MAX_TURN_IMAGE_BYTES) {
+      throw new Error('Draft image attachment must be between 1 byte and 20 MB');
+    }
+    const extension = path.extname(filePath).toLowerCase();
+    const mimeType = ({
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.png': 'image/png',
+      '.gif': 'image/gif',
+      '.webp': 'image/webp',
+      '.svg': 'image/svg+xml',
+    } as Record<string, string>)[extension] ?? 'application/octet-stream';
+    if (!mimeType.startsWith('image/')) throw new Error('Unsupported draft attachment type');
+    const relativePath = path.join('attachments', options.threadId, `${Date.now()}-${index + 1}-${id.slice(0, 8)}${extension}`);
+    const targetPath = path.join(options.dataDir, relativePath);
+    await draftFs.mkdir(path.dirname(targetPath), { recursive: true });
+    await draftFs.copyFile(filePath, targetPath);
+    return {
+      type: 'image_path' as const,
+      path: targetPath,
+      name: `draft-${index + 1}${extension}`,
+      mimeType,
+      url: `/api/workspaces/raw?root=${encodeURIComponent(options.dataDir)}&path=${encodeURIComponent(relativePath)}`,
+    };
+  }));
 }
 
 async function persistTurnImages(

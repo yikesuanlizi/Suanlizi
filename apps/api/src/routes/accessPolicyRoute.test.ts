@@ -145,6 +145,7 @@ describe('access policy routes', () => {
       saveThreadAccessPolicy: (id, policy) => repo.saveThreadAccessPolicy(id, policy),
       publicThreadRunConfig: (config, thread) => repo.publicThreadRunConfig(config, thread),
       closeThreadEventClients: vi.fn(),
+      dataDir: process.cwd(),
     };
 
     const handled = await handleThreadRoutes(

@@ -9,8 +9,11 @@ import os from 'node:os';
 const requireFromHere = createRequire(import.meta.url);
 const PORT = Number(process.env.SUANLIZI_WEIXIN_BRIDGE_PORT || 18790);
 const API_URL = (process.env.SUANLIZI_API_URL || 'http://127.0.0.1:4127').replace(/\/+$/, '');
-const STATE_ROOT = process.env.SUANLIZI_WEIXIN_STATE_DIR || join(os.homedir(), '.suanlizi', 'weixin-bridge');
-const LOG_DIR = process.env.SUANLIZI_LOG_DIR || join(os.homedir(), '.suanlizi', 'logs');
+const SUANLIZI_DATA_ROOT = process.env.SUANLIZI_DATA_DIR?.trim()
+  || process.env.SUANLIZI_PORTABLE_DATA_DIR?.trim()
+  || join(process.cwd(), 'app-data');
+const STATE_ROOT = process.env.SUANLIZI_WEIXIN_STATE_DIR || join(SUANLIZI_DATA_ROOT, 'weixin-bridge');
+const LOG_DIR = process.env.SUANLIZI_LOG_DIR || join(SUANLIZI_DATA_ROOT, 'logs');
 const BRIDGE_LOG_PATH = join(LOG_DIR, 'weixin-bridge.log');
 const WEIXIN_PLUGIN_ID = 'openclaw-weixin';
 const WEIXIN_API_BASE_URL = 'https://ilinkai.weixin.qq.com';

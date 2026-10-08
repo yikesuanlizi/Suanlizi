@@ -72,6 +72,7 @@ function makeContext(store: ThreadStore, state: Record<string, unknown>, registr
     publicThreadRunConfig: vi.fn() as never,
     closeThreadEventClients: vi.fn(),
     activeRunRegistry: registry as never,
+    dataDir: process.cwd(),
   };
 }
 

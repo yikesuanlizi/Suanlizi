@@ -12,7 +12,6 @@
 import type { AccessDecision, AccessRequest, ActionIntent, Observation, PageGraph } from '@suanlizi/protocol';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { type ToolContext, type ToolDefinition, type ToolResult } from './registry.js';
 
@@ -92,8 +91,10 @@ function browserMemoryPath(workspaceRoot: string, threadId: string): string {
   const suffix = createHash('sha256').update(threadId).digest('hex').slice(0, 12);
   const safeThreadId = `${safePrefix}-${suffix}`;
   const workspaceId = createHash('sha256').update(workspaceRoot).digest('hex').slice(0, 16);
-  const dataRoot = process.env.LOCALAPPDATA ?? join(homedir(), '.suanlizi');
-  return join(dataRoot, 'Suanlizi', 'browser-memory', workspaceId, `${safeThreadId}.json`);
+  const dataRoot = process.env.SUANLIZI_DATA_DIR?.trim()
+    || process.env.SUANLIZI_PORTABLE_DATA_DIR?.trim()
+    || join(process.cwd(), 'app-data');
+  return join(dataRoot, 'browser-memory', workspaceId, `${safeThreadId}.json`);
 }
 
 function memoryEntry(observation: Observation): BrowserMemoryEntry {

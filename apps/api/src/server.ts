@@ -460,7 +460,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     return;
   }
 
-  if (await handleThreadRoutes(req, res, url, segments, { store, tenantContext, taskStore, createTenantAgent, getTenantDefaultAgent, publishTenantEvent, getThreadRunConfig, saveThreadRunConfig, getThreadConfigOverrides, updateThreadConfigOverrides, getThreadAccessPolicy, saveThreadAccessPolicy, publicThreadRunConfig, closeThreadEventClients, activeRunRegistry: tenantRuntime.activeRunRegistry })) return;
+  if (await handleThreadRoutes(req, res, url, segments, { store, tenantContext, taskStore, createTenantAgent, getTenantDefaultAgent, publishTenantEvent, getThreadRunConfig, saveThreadRunConfig, getThreadConfigOverrides, updateThreadConfigOverrides, getThreadAccessPolicy, saveThreadAccessPolicy, publicThreadRunConfig, closeThreadEventClients, activeRunRegistry: tenantRuntime.activeRunRegistry, dataDir: tenantRuntime.config.dataDir })) return;
 
   if (req.method === 'GET' && segments[0] === 'api' && segments[1] === 'events' && segments[2]) {
     const threadId = segments[2];
