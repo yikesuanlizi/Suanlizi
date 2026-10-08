@@ -2564,6 +2564,10 @@ function App() {
   }
 
   function clearComposerDraftNow(threadId: string | undefined): void {
+    if (composerDraftTextTimerRef.current !== null) {
+      window.clearTimeout(composerDraftTextTimerRef.current);
+      composerDraftTextTimerRef.current = null;
+    }
     const currentThreadId = threadId || threadIdRef.current;
     if (!currentThreadId) return;
     composerDraftImagesRef.current = [];
