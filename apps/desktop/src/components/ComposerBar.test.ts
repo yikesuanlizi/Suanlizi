@@ -204,7 +204,7 @@ describe('ComposerBar', () => {
     expect(goalHtml).not.toContain('spark');
     expect(source).not.toContain('executionModeSelect');
     expect(source).toContain("value: 'workflow'");
-    expect(source).toContain("label: config.locale === 'zh' ? '动态工作流'");
+
     expect(source).toContain('ComposerThinkingMode');
     expect(styles).toContain('.modeIndicator');
     expect(styles).toContain('modeIndicatorDismiss');
@@ -240,8 +240,9 @@ describe('ComposerBar', () => {
     expect(source).toContain(`<Icon name="messageShield" />`);
     expect(source).toContain(`<Icon name="shieldAlert" />`);
     expect(source).toContain("tone: 'warning'");
-    expect(source).toContain(`icon: <Icon name="layers" />`);
-    expect(source).toContain(`icon: <Icon name="workflow" />`);
+    // 思考档位为无图标滑动控件，Workflow 仍是独立档位。
+    expect(source).toContain("thinkingSlider");
+    expect(source).toContain("value: 'workflow'");
     expect(source).toContain(`icon: <Icon name="listChecks" />`);
     expect(source).toContain(`<Icon name="imagePlus" />`);
     expect(source).toContain("'folderOutline' : 'fileOutline'");

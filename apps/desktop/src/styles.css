@@ -27545,3 +27545,99 @@ main.appShell.theme-light .miniIconButton svg {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* 思考程度滑动档位：Codex / Claude Code 同款分段滑块，不用下拉与图标。 */
+.appShell .thinkingSlider {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  width: fit-content;
+  height: 26px;
+  padding: 2px;
+  border: 1px solid var(--nx-control-border);
+  border-radius: 8px;
+  background: var(--nx-surface-raised);
+  overflow: hidden;
+}
+
+.appShell .thinkingSlider::before {
+  content: "";
+  position: absolute;
+  inset: 2px calc(100% / 6 + 1px) 2px 2px;
+  border-radius: 6px;
+  background: var(--nx-accent-soft);
+  transform: translateX(calc(var(--thinking-index, 0) * (100% + 2px)));
+  transition: transform .18s cubic-bezier(.32,.72,.32,1);
+  pointer-events: none;
+}
+
+.appShell .thinkingSliderOption {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 22px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--nx-text-muted);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color .14s ease, background .14s ease;
+}
+
+.appShell .thinkingSliderOption:hover {
+  color: var(--nx-text-primary);
+}
+
+.appShell .thinkingSliderOption.active,
+.appShell .thinkingSliderOption:focus-visible {
+  color: var(--nx-text-primary);
+  outline: none;
+}
+
+.appShell .thinkingSliderOption:nth-child(n + 7)::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 5px;
+  bottom: 5px;
+  width: 1px;
+  background: var(--nx-control-border);
+}
+
+.appShell.theme-light .thinkingSlider {
+  border-color: #cbd5e1;
+  background: #ffffff;
+}
+
+.appShell.theme-light .thinkingSlider::before {
+  background: #e2e8f0;
+}
+
+.appShell.theme-light .thinkingSliderOption {
+  color: #64748b;
+}
+
+.appShell.theme-light .thinkingSliderOption:hover,
+.appShell.theme-light .thinkingSliderOption.active,
+.appShell.theme-light .thinkingSliderOption:focus-visible {
+  color: #0f172a;
+}
+
+main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .reasoningSelect.thinkingSlider {
+  width: fit-content !important;
+  height: 26px !important;
+  max-width: 100% !important;
+}
+
+main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .thinkingSlider .thinkingSliderOption {
+  min-width: 32px;
+  height: 22px !important;
+}

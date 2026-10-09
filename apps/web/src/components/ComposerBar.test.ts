@@ -63,7 +63,7 @@ describe('ComposerBar', () => {
     expect(goalHtml).toContain('modeIndicatorDismiss');
     expect(goalHtml).not.toContain('spark');
     expect(source).not.toContain('executionModeSelect');
-    expect(source).toContain("label: config.locale === 'zh' ? '动态工作流'");
+    expect(source).toContain("value: 'workflow'");
     expect(styles).toContain('.modeIndicator');
     expect(styles).toContain('modeIndicatorDismiss');
     expect(styles).toContain('pointer-events: auto;');
@@ -212,11 +212,9 @@ describe('ComposerBar', () => {
     expect(source).toContain(`<Icon name="messageShield" />`);
     expect(source).toContain(`<Icon name="shieldAlert" />`);
     expect(source).toContain("tone: 'warning'");
-    // 思考四档：快速 / 均衡 / 深度 / 动态工作流
-    expect(source).toContain(`icon: <Icon name="gauge" />`);
-    expect(source).toContain(`icon: <Icon name="balance" />`);
-    expect(source).toContain(`icon: <Icon name="layers" />`);
-    expect(source).toContain(`icon: <Icon name="workflow" />`);
+    // 思考档位为无图标滑动控件，Workflow 仍是独立档位。
+    expect(source).toContain("thinkingSlider");
+    expect(source).toContain("value: 'workflow'");
     // Plan 状态、附件、文件与目录引用
     expect(source).toContain(`icon: <Icon name="listChecks" />`);
     expect(source).toContain(`<Icon name="imagePlus" />`);
@@ -230,7 +228,7 @@ describe('ComposerBar', () => {
     expect(icons).not.toContain('@fortawesome');
 
     // Web 与 Desktop 输入框图标保持一致
-    for (const semantic of ['hand', 'messageShield', 'shieldAlert', 'imagePlus', 'fileOutline', 'folderOutline', 'listChecks', 'layers']) {
+    for (const semantic of ['hand', 'messageShield', 'shieldAlert', 'imagePlus', 'fileOutline', 'folderOutline', 'listChecks']) {
       expect(source).toContain(semantic);
       expect(desktopSource).toContain(semantic);
       expect(icons).toContain(`${semantic}: <>`);

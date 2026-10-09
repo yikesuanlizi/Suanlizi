@@ -181,10 +181,10 @@ export function ComposerBar({
         ? { className: 'modeIndicatorOps', label: 'Ops', icon: <Icon name="monitor" /> }
         : null;
   const thinkingOptions: Array<{ value: ComposerThinkingMode; label: string }> = [
-    { value: 'no', label: 'Fast' },
-    { value: 'medium', label: 'Balanced' },
-    { value: 'high', label: 'Deep' },
-    { value: 'xhigh', label: 'Deeper' },
+    { value: 'no', label: 'Low' },
+    { value: 'medium', label: 'Medium' },
+    { value: 'high', label: 'High' },
+    { value: 'xhigh', label: 'XHigh' },
     { value: 'max', label: 'Max' },
     { value: 'workflow', label: 'Workflow' },
   ];
@@ -621,7 +621,28 @@ export function ComposerBar({
             </span>
           ) : null}
           <DropdownSelect ariaLabel={config.locale === 'zh' ? '权限模式' : 'Permission mode'} className="modeSelect permissionSelect" title={config.locale === 'zh' ? '权限模式' : 'Permission mode'} value={config.permissions} onChange={(permissions) => updateThreadChoice('permissions', permissions as NonNullable<ThreadConfigOverrides['permissions']>)} options={[{ value: 'read_only', label: config.locale === 'zh' ? '只读审阅' : 'Read only', icon: <Icon name="hand" /> }, { value: 'workspace', label: config.locale === 'zh' ? '工作区写入' : 'Workspace write', icon: <Icon name="messageShield" /> }, { value: 'danger_full_access', label: config.locale === 'zh' ? '完全自主' : 'Full autonomy', icon: <Icon name="shieldAlert" />, tone: 'warning' }]} />
-          <DropdownSelect ariaLabel={config.locale === 'zh' ? '思考程度' : 'Reasoning effort'} className="modeSelect reasoningSelect" title={config.locale === 'zh' ? '思考程度' : 'Reasoning effort'} value={thinkingMode} onChange={updateThinkingMode} options={thinkingOptions} />
+          <div
+            className="modeSelect reasoningSelect thinkingSlider"
+            role="radiogroup"
+            aria-label={config.locale === 'zh' ? '思考程度' : 'Reasoning effort'}
+            title={config.locale === 'zh' ? '思考程度' : 'Reasoning effort'}
+            style={{ ['--thinking-index' as string]: thinkingOptions.findIndex((option) => option.value === thinkingMode) }}
+          >
+            <span aria-hidden="true" className="thinkingSliderThumb" />
+            {thinkingOptions.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={thinkingMode === option.value}
+                className={thinkingMode === option.value ? 'thinkingSliderOption active' : 'thinkingSliderOption'}
+                title={option.label}
+                onClick={() => updateThinkingMode(option.value)}
+              >
+                <span>{option.label}</span>
+              </button>
+            ))}
+          </div>
           </div>
         </>
         )}
