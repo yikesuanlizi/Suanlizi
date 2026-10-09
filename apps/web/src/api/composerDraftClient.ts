@@ -28,7 +28,7 @@ export interface ComposerDraftPatch {
 
 export async function fetchComposerDraft(threadId: string): Promise<ComposerDraft> {
   const response = await fetch(`/api/threads/${threadId}/composer-draft`);
-  if (!response.ok) return { text: '', fileReferences: [], images: [] };
+  if (!response.ok) return { text: '', textFiles: [], fileReferences: [], images: [] };
   const data = (await response.json()) as { draft?: ComposerDraft };
   return {
     text: data.draft?.text ?? '',

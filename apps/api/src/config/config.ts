@@ -646,8 +646,8 @@ export function createConfigRepository(store: ThreadStore) {
   async function getGlobalAccessPolicy(): Promise<AccessPolicyConfig> {
     const stored = await store.getSetting<Partial<AccessPolicyConfig>>(ACCESS_POLICY_KEY);
     if (stored) return normalizePersistentAccessPolicy(stored);
-    const config = await getDefaultRunConfig();
-    return normalizePersistentAccessPolicy(config.accessPolicy);
+    const resolved = await getDefaultRunConfig();
+    return normalizePersistentAccessPolicy(resolved.accessPolicy);
   }
 
   async function saveGlobalAccessPolicy(input: unknown): Promise<AccessPolicyConfig> {
@@ -719,7 +719,7 @@ export function createConfigRepository(store: ThreadStore) {
           id: 'composer-draft-text-read',
           effect: 'allow',
           access: 'read',
-          target: { kind: 'path', path: path.join(path.resolve(config.dataDir), 'draft-attachments') },
+          target: { kind: 'path', path: path.join(path.resolve(base.dataDir), 'draft-attachments') },
           scope: 'global',
           reason: '输入框长文本草稿',
         },

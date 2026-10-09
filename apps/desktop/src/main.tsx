@@ -200,13 +200,6 @@ function App() {
   const activeThread = threads.find((thread) => thread.threadId === threadId);
   const hasActiveThread = Boolean(threadId && activeThread);
   const [composerFileReferences, setComposerFileReferences] = useState<string[]>([]);
-  const composerDraftTextTimerRef = useRef<number | null>(null);
-  const composerDraftImagesRef = useRef<ComposerImage[]>([]);
-  const composerDraftFileReferencesRef = useRef<string[]>([]);
-  const composerTextFilesRef = useRef<ComposerTextFile[]>([]);
-  composerDraftImagesRef.current = images;
-  composerDraftFileReferencesRef.current = composerFileReferences;
-  composerTextFilesRef.current = composerTextFiles;
   // 窄屏 sidebar 抽屉开关 — Chinese: narrow-screen sidebar drawer toggle
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeSlashOption, setActiveSlashOption] = useState<SlashCommandOption | null>(null);
@@ -214,6 +207,13 @@ function App() {
   const [thinkingMode, setThinkingMode] = useState<ComposerThinkingMode>(() => config.reasoningEffort);
   const [images, setImages] = useState<ComposerImage[]>([]);
   const [composerTextFiles, setComposerTextFiles] = useState<ComposerTextFile[]>([]);
+  const composerDraftTextTimerRef = useRef<number | null>(null);
+  const composerDraftImagesRef = useRef<ComposerImage[]>([]);
+  const composerDraftFileReferencesRef = useRef<string[]>([]);
+  const composerTextFilesRef = useRef<ComposerTextFile[]>([]);
+  composerDraftImagesRef.current = images;
+  composerDraftFileReferencesRef.current = composerFileReferences;
+  composerTextFilesRef.current = composerTextFiles;
   const [composerTextPreview, setComposerTextPreview] = useState<{ fileId: string; name: string; content: string } | null>(null);
   const [draggingImage, setDraggingImage] = useState(false), [busy, setBusy] = useState(false), [preparingTurn, setPreparingTurn] = useState<PreparingTurn | null>(null), [actionBusy, setActionBusy] = useState(false);
   const [workflowPlanning, setWorkflowPlanning] = useState(false), [workflowSaving, setWorkflowSaving] = useState(false), [workflowRuntimeBusy, setWorkflowRuntimeBusy] = useState(false), [workflowComponents, setWorkflowComponents] = useState<WorkflowComponentDefinition[]>([]), [workflowBlueprint, setWorkflowBlueprint] = useState<WorkflowBlueprintCompileResult | null>(null), [workflowPlanDraft, setWorkflowPlanDraft] = useState<WorkflowPlanDraft | null>(null), [workflowSelectedNodeIds, setWorkflowSelectedNodeIds] = useState<string[]>([]);
@@ -2504,7 +2504,7 @@ function App() {
         config.locale === 'zh' ? `已生成 Skill 草稿：${data.draft?.name ?? text}` : `Skill draft ready: ${data.draft?.name ?? text}`,
       ));
       setStatus(t(config.locale, 'idle'));
-      clearComposerDraftNow(activeThreadId);
+      clearComposerDraftNow(threadIdRef.current);
     } catch (error) {
       const readableError = formatSuanliziErrorMessage(undefined, error instanceof Error ? error.message : String(error), config.locale);
       setStatus(readableError);

@@ -165,6 +165,9 @@ function App() {
   const [executionMode, setExecutionMode] = useState<ComposerExecutionMode>('chat');
   const [thinkingMode, setThinkingMode] = useState<ComposerThinkingMode>(() => config.reasoningEffort);
   const [composerFileReferences, setComposerFileReferences] = useState<string[]>([]);
+  const [activeSlashOption, setActiveSlashOption] = useState<SlashCommandOption | null>(null);
+  const [images, setImages] = useState<ComposerImage[]>([]);
+  const [composerTextFiles, setComposerTextFiles] = useState<ComposerTextFile[]>([]);
   const composerDraftTextTimerRef = useRef<number | null>(null);
   const composerDraftImagesRef = useRef<ComposerImage[]>([]);
   const composerDraftFileReferencesRef = useRef<string[]>([]);
@@ -172,9 +175,6 @@ function App() {
   composerDraftImagesRef.current = images;
   composerDraftFileReferencesRef.current = composerFileReferences;
   composerTextFilesRef.current = composerTextFiles;
-  const [activeSlashOption, setActiveSlashOption] = useState<SlashCommandOption | null>(null);
-  const [images, setImages] = useState<ComposerImage[]>([]);
-  const [composerTextFiles, setComposerTextFiles] = useState<ComposerTextFile[]>([]);
   const [composerTextPreview, setComposerTextPreview] = useState<{ fileId: string; name: string; content: string } | null>(null);
   const [draggingImage, setDraggingImage] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -2117,7 +2117,7 @@ function App() {
         config.locale === 'zh' ? `已生成 Skill 草稿：${data.draft?.name ?? text}` : `Skill draft ready: ${data.draft?.name ?? text}`,
       ));
       setStatus(t(config.locale, 'idle'));
-      clearComposerDraftNow(activeThreadId);
+      clearComposerDraftNow(threadIdRef.current);
     } catch (error) {
       const readableError = formatSuanliziErrorMessage(undefined, error instanceof Error ? error.message : String(error), config.locale);
       setStatus(readableError);

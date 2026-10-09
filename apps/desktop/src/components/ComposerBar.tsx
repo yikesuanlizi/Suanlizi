@@ -66,6 +66,8 @@ export function ComposerBar({
   fileReferences = [],
   composerTextFiles = [],
   composerTextPreview = null,
+  onOpenTextFile = () => undefined,
+  onRemoveTextFile = () => undefined,
   modelPresets,
   providers = [],
   openRemoteAssistants,
@@ -136,6 +138,8 @@ export function ComposerBar({
   thinkingMode?: ComposerThinkingMode;
   onThinkingModeChange?: (mode: ComposerThinkingMode) => void;
   onClearExecutionMode?: () => void;
+  onOpenTextFile?: (file: ComposerTextFile) => void;
+  onRemoveTextFile?: (fileId: string) => void;
   workflowMode?: boolean;
   workflowPlanning?: boolean;
   workspaceRoot?: string;

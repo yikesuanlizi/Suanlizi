@@ -11,6 +11,7 @@ import type { ThreadStore } from '@suanlizi/storage';
 import { BUILTIN_TOOLS, ToolRegistry } from '@suanlizi/tools';
 import { createDynamicContextProvider } from '../services/dynamicContext.js';
 import { createDingtalkForwardToolsForStore, dingtalkForwardingSystemPrompt } from '../services/dingtalkForwardTool.js';
+import { resolveAppDataRoot } from '../config/appData.js';
 import {
   WEB_PROVIDER_SECRETS_KEY,
   A2A_CONFIG_KEY,
@@ -77,6 +78,7 @@ export interface TenantRuntime {
     tenantContext?: TenantContext,
   ): Promise<ProviderModelList>;
   activeRunRegistry: ActiveRunRegistry;
+  dataDir: string;
 }
 
 export function createLlamaSlotLeaseManager(slotCount: unknown): LlamaSlotLeaseManager | undefined {
@@ -487,6 +489,7 @@ For one-off scripts and disposable caches, use the application-managed tmp direc
     probeModelCapabilities,
     listProviderModels,
     activeRunRegistry,
+    dataDir: path.resolve(resolveAppDataRoot()),
   };
 }
 

@@ -221,12 +221,13 @@ export async function saveComposerDraft(
     images: patch.images === undefined ? current.images : [],
   };
 
-  if (patch.images !== undefined) {
-    if (patch.images.length > MAX_DRAFT_IMAGES) {
+  const draftImages = patch.images;
+  if (draftImages !== undefined) {
+    if (draftImages.length > MAX_DRAFT_IMAGES) {
       throw new Error(`At most ${MAX_DRAFT_IMAGES} draft images are allowed`);
     }
     const existingById = new Map(current.images.map((image) => [image.id, image]));
-    const persistedImages = patch.images.map((image, index) => {
+    const persistedImages = draftImages.map((image, index) => {
       if (typeof image.id !== 'string' || !image.id.trim()) return null;
       const existing = existingById.get(image.id.trim());
       if (!existing) throw new Error('Draft image not found');
@@ -235,7 +236,7 @@ export async function saveComposerDraft(
     const decodedImages = persistedImages.map((persisted, index) => (
       persisted?.index === index
         ? { content: Buffer.alloc(0), mimeType: persisted.image.mimeType, originalName: persisted.image.name }
-        : decodeImage(patch.images[index], index)
+        : decodeImage(draftImages[index], index)
     ));
     const totalBytes = decodedImages.reduce((total, image, index) => (
       total + (persistedImages[index]?.index === index ? persistedImages[index]!.image.size : image.content.byteLength)
