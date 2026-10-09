@@ -2164,14 +2164,28 @@ function App() {
         setComposerTextPreview(null);
       }
     }
+    const sentTextFile = /^@(?:.*)\/draft-attachments\/([^/]+)\/text\/[^/]+\.txt\s*$/.exec(objective.trim());
+    const sentTextFileId = sentTextFile?.[1];
 
     if (mode === 'chat') {
       await sendMessage(objective);
+      if (sentTextFileId) {
+        const threadIdForCleanup = threadIdRef.current;
+        if (threadIdForCleanup) await removeComposerDraftTextFile(threadIdForCleanup, sentTextFileId).catch(() => undefined);
+        composerTextFilesRef.current = composerTextFilesRef.current.filter((item) => item.id !== sentTextFileId);
+        setComposerTextFiles(composerTextFilesRef.current);
+      }
       setComposerFileReferences([]);
       return true;
     }
     if (mode === 'plan') {
       await sendMessage(modeInstructionFor('plan', config.locale), objective);
+      if (sentTextFileId) {
+        const threadIdForCleanup = threadIdRef.current;
+        if (threadIdForCleanup) await removeComposerDraftTextFile(threadIdForCleanup, sentTextFileId).catch(() => undefined);
+        composerTextFilesRef.current = composerTextFilesRef.current.filter((item) => item.id !== sentTextFileId);
+        setComposerTextFiles(composerTextFilesRef.current);
+      }
       setComposerFileReferences([]);
       return true;
     }

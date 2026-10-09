@@ -199,6 +199,12 @@ export function ComposerBar({
     !workflowMode && activeSlashOption ? 'active' : '',
     urlTokens.length > 0 || composerTextFiles.length > 0 ? 'withTokens' : '',
   ].filter(Boolean).join(' ');
+  const formatDraftTextFileLabel = (name: string): string => {
+    const base = name.trim() || '折叠文本';
+    const firstLine = base.split(/\r?\n/, 1)[0]?.trim() || base;
+    return firstLine.length > 16 ? `${firstLine.slice(0, 16)}...` : firstLine;
+  };
+
   const formatTextFileSize = (size: number): string => size < 1024
     ? `${size} B`
     : size < 1024 * 1024
@@ -432,10 +438,10 @@ export function ComposerBar({
             {composerTextFiles.length > 0 ? (
               <div className="composerTextFileRow" aria-label={config.locale === 'zh' ? '已折叠长文本' : 'Folded long text'}>
                 {composerTextFiles.map((file) => (
-                  <span className={'composerTextFileChip' + (composerTextPreview?.fileId === file.id ? ' active' : '')} key={file.id} title={file.name}>
+                  <span className={'composerTextFileChip' + (composerTextPreview?.fileId === file.id ? ' active' : '')} key={file.id} title={file.path}>
                     <button type="button" className="composerTextFileButton" onClick={() => onOpenTextFile(file)}>
                       <Icon name="fileOutline" />
-                      <span>{file.name}</span>
+                      <span>{formatDraftTextFileLabel(file.name)}</span>
                       <small>{formatTextFileSize(file.size)}</small>
                     </button>
                     <button type="button" className="composerTextFileRemove" onClick={() => onRemoveTextFile(file.id)} title={config.locale === 'zh' ? '移除折叠文本' : 'Remove folded text'} aria-label={config.locale === 'zh' ? '移除折叠文本' : 'Remove folded text'}>

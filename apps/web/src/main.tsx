@@ -1762,6 +1762,7 @@ function App() {
 
   async function submitExecutionMode(mode: ComposerExecutionMode, rawObjective = input): Promise<void> {
     if (busy || actionBusy) return;
+    const currentThreadId = threadIdRef.current;
     const objective = rawObjective.trim();
 
     if (mode === 'chat') {
@@ -1774,6 +1775,9 @@ function App() {
           saveComposerDraftText('');
           setComposerTextPreview(null);
           await sendMessage(undefined, `@${file.path} `);
+          await removeComposerDraftTextFile(currentThreadId, file.id).catch(() => undefined);
+          composerTextFilesRef.current = composerTextFilesRef.current.filter((item) => item.id !== file.id);
+          setComposerTextFiles(composerTextFilesRef.current);
           setComposerFileReferences([]);
           return;
         }
@@ -1793,6 +1797,9 @@ function App() {
           saveComposerDraftText('');
           setComposerTextPreview(null);
           await sendMessage(modeInstructionFor('plan', config.locale), `@${file.path} `);
+          await removeComposerDraftTextFile(currentThreadId, file.id).catch(() => undefined);
+          composerTextFilesRef.current = composerTextFilesRef.current.filter((item) => item.id !== file.id);
+          setComposerTextFiles(composerTextFilesRef.current);
           setComposerFileReferences([]);
           return;
         }

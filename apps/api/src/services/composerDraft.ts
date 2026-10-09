@@ -210,6 +210,7 @@ export async function saveComposerDraft(
   const current = await getComposerDraft(options, threadId);
   const next: ComposerDraft = {
     text: patch.text === undefined ? current.text : (typeof patch.text === 'string' ? patch.text.slice(0, 1_000_000) : ''),
+    textFiles: current.textFiles,
     fileReferences: patch.fileReferences === undefined
       ? current.fileReferences
       : (Array.isArray(patch.fileReferences)
