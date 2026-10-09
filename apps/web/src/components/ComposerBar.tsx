@@ -619,8 +619,14 @@ export function ComposerBar({
             role="radiogroup"
             aria-label={config.locale === 'zh' ? '思考程度' : 'Reasoning effort'}
             title={config.locale === 'zh' ? '思考程度' : 'Reasoning effort'}
-            style={{ ['--thinking-index' as string]: thinkingOptions.findIndex((option) => option.value === thinkingMode) }}
+            style={{
+              ['--thinking-index' as string]: thinkingOptions.findIndex((option) => option.value === thinkingMode),
+              ['--thinking-width' as string]: `${(((thinkingOptions.findIndex((option) => option.value === thinkingMode) + 1) / thinkingOptions.length) * 100).toFixed(2)}%`,
+            }}
           >
+            <span className="thinkingSliderValue">
+              {thinkingOptions.find((option) => option.value === thinkingMode)?.label ?? 'Low'}
+            </span>
             <span aria-hidden="true" className="thinkingSliderThumb" />
             {thinkingOptions.map((option) => (
               <button
@@ -629,10 +635,11 @@ export function ComposerBar({
                 role="radio"
                 aria-checked={thinkingMode === option.value}
                 className={thinkingMode === option.value ? 'thinkingSliderOption active' : 'thinkingSliderOption'}
+                data-label={option.label}
                 title={option.label}
                 onClick={() => updateThinkingMode(option.value)}
               >
-                <span>{option.label}</span>
+                <span className="thinkingSliderText">{option.label}</span>
               </button>
             ))}
           </div>
