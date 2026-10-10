@@ -26,7 +26,7 @@ import { defaultConfig, defaultMcps } from './config/defaults.js';
 import { saveGlobalDefaults } from './features/settings/settingsClient.js';
 import { contextTokensForSelectedModel } from './api/modelContextReferencesClient.js';
 import { t } from './shared/i18n.js';
-import { extractGitHubSkillInstallUrls } from './features/input/composerInput.js';
+import { composerAttachmentKind, extractGitHubSkillInstallUrls } from './features/input/composerInput.js';
 import { normalizeStoredMcps, resolveMcpDraftFromInput } from './features/settings/mcpConfig.js';
 import { getSlashCommandOptions, isSlashInput, parseSlashCommand, type SlashCommand, type SlashCommandOption } from './features/slash/slashCommands.js';
 import { localizedSkillDescription } from './features/settings/skillDescriptions.js';
@@ -1649,30 +1649,52 @@ function App() {
   }
   function addImageFiles(files: FileList | File[]) {
     for (const file of Array.from(files)) {
-      if (!file.type.startsWith('image/')) continue;
+      if (composerAttachmentKind(file) !== 'image') continue;
       const reader = new FileReader();
       reader.onload = () => {
-        const dataUrl = reader.result as string;
+        const dataUrl = reader.result;
+        if (typeof dataUrl !== 'string' || !dataUrl) return;
         appendComposerImages([{ name: file.name, dataUrl }]);
       };
       reader.readAsDataURL(file);
     }
   }
+  function attachComposerFiles(files: FileList | File[]) {
+    const images: File[] = [];
+    let skippedBinary = false;
+    for (const file of Array.from(files)) {
+      const kind = composerAttachmentKind(file);
+      if (kind === 'image') {
+        images.push(file);
+        continue;
+      }
+      const legacyPath = (file as File & { path?: unknown }).path;
+      const localPath = typeof legacyPath === 'string' ? legacyPath.trim() : '';
+      if (localPath) {
+        addWorkspaceFileToComposer(localPath);
+        continue;
+      }
+      if (kind === 'text') {
+        void handleComposerTextPaste(file);
+        continue;
+      }
+      skippedBinary = true;
+    }
+    if (images.length > 0) addImageFiles(images);
+    if (skippedBinary) {
+      showToast(config.locale === 'zh' ? '有文件读不到本地路径，没有加入对话。' : 'Some files had no local path and were not added.');
+    }
+  }
   function handleFileSelect(event: React.ChangeEvent<HTMLInputElement>) {
     const files = event.target.files;
     if (!files) return;
-    addImageFiles(files);
+    attachComposerFiles(files);
     event.target.value = '';
   }
   function handleDrop(event: React.DragEvent<HTMLElement>) {
     event.preventDefault();
     setDraggingImage(false);
-    const textFile = Array.from(event.dataTransfer.files).find((file) => file.type.startsWith('text/') || /\.(?:txt|md|json|csv|ya?ml)$/i.test(file.name));
-    if (textFile) {
-      void handleComposerTextPaste(textFile);
-      return;
-    }
-    addImageFiles(event.dataTransfer.files);
+    attachComposerFiles(event.dataTransfer.files);
   }
   function removeComposerTextFile(fileId: string) {
     const currentThreadId = threadIdRef.current;

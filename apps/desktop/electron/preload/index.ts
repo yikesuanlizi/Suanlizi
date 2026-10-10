@@ -5,7 +5,7 @@
 //   contextBridge. Never exposes ipcRenderer, raw channels, webContents or Node
 //   capabilities (§7). Sandboxed preloads must be CJS and may only require
 //   limited modules such as 'electron'.
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { DesktopCapabilitiesContract } from '../contracts/browserTypes.js';
 
 export interface SuanliziDesktopApi {
@@ -48,6 +48,8 @@ export interface SuanliziDesktopApi {
     capabilities(): Promise<DesktopCapabilitiesContract>;
     openPath(path: string): Promise<boolean>;
     showItemInFolder(path: string): Promise<void>;
+    pickComposerFiles(): Promise<Array<{ path: string; name: string; dataUrl?: string }>>;
+    filePath(file: unknown): string;
   };
   appearance: {
     setTheme(input: { source: 'light' | 'dark' | 'system'; resolved: 'light' | 'dark' }): Promise<void>;
@@ -116,6 +118,14 @@ const api: SuanliziDesktopApi = {
     capabilities: () => ipcRenderer.invoke('desktop:capabilities'),
     openPath: (path) => ipcRenderer.invoke('desktop:openPath', path),
     showItemInFolder: (path) => ipcRenderer.invoke('desktop:showItemInFolder', path),
+    pickComposerFiles: () => ipcRenderer.invoke('desktop:pickComposerFiles'),
+    filePath: (file) => {
+      try {
+        return webUtils.getPathForFile(file as Parameters<typeof webUtils.getPathForFile>[0]) || '';
+      } catch {
+        return '';
+      }
+    },
   },
   appearance: {
     setTheme: (input) => ipcRenderer.invoke('appearance:setTheme', input),

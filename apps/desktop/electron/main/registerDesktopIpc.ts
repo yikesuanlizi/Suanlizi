@@ -3,7 +3,9 @@
 // — English: desktop service IPC — window controls, capability query, open_path
 //   (replacing Tauri desktop_capabilities / open_path). Every handler validates
 //   its args and only acts while the host window is alive.
-import { ipcMain, nativeTheme, shell, type BrowserWindow } from 'electron';
+import { dialog, ipcMain, nativeTheme, shell, type BrowserWindow } from 'electron';
+import { readFile, stat } from 'node:fs/promises';
+import { basename, extname } from 'node:path';
 import type { DesktopCapabilitiesContract } from '../contracts/browserTypes.js';
 
 export interface DesktopIpcDeps {
@@ -19,6 +21,49 @@ function isAppearanceSource(value: unknown): value is AppearanceSource {
 
 function isVisualTheme(value: unknown): value is VisualTheme {
   return value === 'light' || value === 'dark';
+}
+
+const COMPOSER_IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.avif', '.svg', '.ico']);
+const MAX_COMPOSER_IMAGE_BYTES = 20 * 1024 * 1024;
+
+function composerImageMime(ext: string): string {
+  switch (ext) {
+    case '.jpg':
+    case '.jpeg':
+      return 'image/jpeg';
+    case '.svg':
+      return 'image/svg+xml';
+    case '.ico':
+      return 'image/x-icon';
+    default:
+      return `image/${ext.slice(1)}`;
+  }
+}
+
+interface ComposerPickedFile {
+  path: string;
+  name: string;
+  dataUrl?: string;
+}
+
+async function readComposerPickedFile(filePath: string): Promise<ComposerPickedFile | null> {
+  const name = basename(filePath);
+  const ext = extname(filePath).toLowerCase();
+  try {
+    const info = await stat(filePath);
+    if (!info.isFile()) return null;
+    if (COMPOSER_IMAGE_EXTENSIONS.has(ext) && info.size > 0 && info.size <= MAX_COMPOSER_IMAGE_BYTES) {
+      const data = await readFile(filePath);
+      return {
+        path: filePath,
+        name,
+        dataUrl: `data:${composerImageMime(ext)};base64,${data.toString('base64')}`,
+      };
+    }
+  } catch {
+    return { path: filePath, name };
+  }
+  return { path: filePath, name };
 }
 
 function applyWindowAppearance(host: BrowserWindow, visualTheme: VisualTheme): void {
@@ -96,6 +141,21 @@ export function registerDesktopIpc(deps: DesktopIpcDeps): void {
       throw new Error('path 必须为非空字符串');
     }
     shell.showItemInFolder(path);
+  });
+
+  ipcMain.handle('desktop:pickComposerFiles', async () => {
+    if (host.isDestroyed()) return [];
+    const result = await dialog.showOpenDialog(host, {
+      properties: ['openFile', 'multiSelections'],
+    });
+    if (result.canceled) return [];
+    const picked: ComposerPickedFile[] = [];
+    for (const filePath of result.filePaths) {
+      if (typeof filePath !== 'string' || filePath === '') continue;
+      const file = await readComposerPickedFile(filePath);
+      if (file) picked.push(file);
+    }
+    return picked;
   });
 
   ipcMain.handle('appearance:setTheme', (_event, input: unknown) => {

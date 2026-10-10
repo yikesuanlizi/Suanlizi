@@ -23104,6 +23104,12 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerBottom:not(.
   order: 1 !important;
 }
 
+main.appShell .composerBottom .remoteBindingRobot svg {
+  width: 16px !important;
+  height: 16px !important;
+  stroke-width: 1.55;
+}
+
 main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerBottom:not(.workflowMode) > .remoteAssistantPicker {
   order: 2 !important;
 }
@@ -23393,16 +23399,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .r
   width: 68px !important;
 }
 
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .reasoningSelect.thinkingSlider {
-  width: 124px !important;
-  height: 20px !important;
-  max-width: 100% !important;
-}
 
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .thinkingSlider .thinkingSliderOption {
-  min-width: 0 !important;
-  height: 20px !important;
-}
 
 main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerBottom,
 main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerMeta,
@@ -24570,105 +24567,119 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 
-/* 思考程度滑动档位：轨道式流式滑块，不用下拉与图标。 */
-.appShell .thinkingSlider {
-  position: relative;
-  display: flex;
-  flex: 0 0 auto;
-  width: 124px;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--nx-brand) 30%, var(--nx-surface-raised)) 0%, color-mix(in srgb, var(--nx-brand) 66%, var(--nx-surface-raised)) 62%, color-mix(in srgb, var(--nx-brand) 88%, var(--nx-surface-raised)) 100%);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-brand) 20%, transparent);
-  overflow: visible;
+/* 思考程度：点开下拉才出现可拖动滑条。粒子沿轨道加速，颜色用钢青，不抄紫色。 */
+.appShell .thinkingEffortPanel {
+  --thinking-spark: #8eacbf;
+  position: fixed;
+  z-index: 360;
+  box-sizing: border-box;
+  width: 232px;
+  margin: 0;
+  padding: 12px 14px 14px;
+  border: 1px solid color-mix(in srgb, var(--nx-chat-ink) 14%, transparent);
+  border-radius: 16px;
+  background: var(--nx-surface-raised);
+  box-shadow: 0 10px 28px color-mix(in srgb, #000 32%, transparent);
+  color: var(--nx-chat-ink);
 }
 
-.appShell .thinkingSlider::before {
-  content: "";
+.appShell .thinkingEffortLabel {
+  min-height: 16px;
+  margin: 0 0 10px;
+  color: var(--thinking-spark);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  letter-spacing: 0.01em;
+  user-select: none;
+}
+
+.appShell .thinkingEffortTrack {
+  position: relative;
+  height: 28px;
+  border-radius: 999px;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+
+.appShell .thinkingEffortTrack:focus-visible {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--thinking-spark) 55%, transparent);
+}
+
+.appShell .thinkingEffortRail {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--nx-chat-ink) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-chat-ink) 10%, transparent);
+}
+
+.appShell .thinkingEffortFill {
   position: absolute;
   top: 0;
   bottom: 0;
   left: 0;
-  width: calc(var(--thinking-width, 50%) + 20px);
-  border-radius: 999px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--nx-brand) 36%, transparent), color-mix(in srgb, var(--nx-brand) 78%, transparent));
-  transition: width .22s cubic-bezier(.32,.72,.32,1), opacity .22s ease;
-  pointer-events: none;
+  width: calc(var(--thinking-ratio, 0) * (100% - 26px) + 26px);
+  border-radius: inherit;
+  background: linear-gradient(90deg, #24313c 0%, #5f849c 100%);
+  transition: width .16s cubic-bezier(.32,.72,.32,1);
 }
 
-.appShell .thinkingSliderThumb {
+.appShell .thinkingEffortField {
   position: absolute;
-  top: 2px;
-  left: calc(var(--thinking-width, 50%) + 2px);
-  z-index: 3;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--nx-surface-canvas);
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--nx-chat-ink) 18%, transparent);
-  transform: translateX(calc(var(--thinking-width, 50%) * -1));
-  transition: left .22s cubic-bezier(.32,.72,.32,1), transform .22s cubic-bezier(.32,.72,.32,1);
+  inset: 0 auto 0 0;
+  width: calc(var(--thinking-ratio, 0) * (100% - 26px) + 26px);
+  height: 100%;
   pointer-events: none;
-}
-.appShell .thinkingSlider::after {
-  content: "";
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 9px;
-  right: 44px;
-  background-image: radial-gradient(circle at 18% 50%, color-mix(in srgb, var(--nx-surface-canvas) 54%, transparent) 1px, transparent 1.3px), radial-gradient(circle at 42% 35%, color-mix(in srgb, var(--nx-surface-canvas) 38%, transparent) .8px, transparent 1.1px), radial-gradient(circle at 63% 62%, color-mix(in srgb, var(--nx-surface-canvas) 48%, transparent) 1px, transparent 1.3px);
-  opacity: .55;
-  transition: right .22s cubic-bezier(.32,.72,.32,1);
-  pointer-events: none;
+  transition: width .16s cubic-bezier(.32,.72,.32,1);
 }
 
-.appShell .thinkingSliderOption {
-  position: relative;
+.appShell .thinkingEffortThumb {
+  position: absolute;
+  top: 1px;
+  left: calc(var(--thinking-ratio, 0) * (100% - 26px));
   z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: transparent;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color .16s ease;
-}
-
-.appShell .thinkingSliderValue {
-  position: absolute;
-  bottom: calc(100% + 5px);
-  left: 0;
-  right: 0;
-  z-index: 4;
-  color: var(--nx-chat-muted);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-  text-align: center;
-  white-space: nowrap;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #f4f7f8;
+  box-shadow: 0 1px 4px color-mix(in srgb, #000 35%, transparent);
   pointer-events: none;
+  transition: left .16s cubic-bezier(.32,.72,.32,1);
 }
 
-.appShell .thinkingSliderOption::before { display: none; }
-
-.appShell.theme-light .thinkingSliderValue { color: #64748b; }
-
-.appShell.theme-light .thinkingSlider {
-  background: linear-gradient(90deg, #dbeafe 0%, #c7d2fe 55%, #c4b5fd 100%);
-  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .08);
+.appShell .thinkingEffortTrack.isDragging .thinkingEffortFill,
+.appShell .thinkingEffortTrack.isDragging .thinkingEffortField,
+.appShell .thinkingEffortTrack.isDragging .thinkingEffortThumb {
+  transition: none;
 }
 
-.appShell.theme-light .thinkingSlider::before { background: linear-gradient(90deg, rgba(59,130,246,.45), rgba(124,58,237,.62)); }
+.appShell .thinkingEffortSelect.isOpen .dropdownButton svg {
+  transform: rotate(180deg);
+}
+
+.appShell.theme-light .thinkingEffortPanel {
+  --thinking-spark: #3d6c8c;
+  background: #fff;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, .12);
+}
+
+.appShell.theme-light .thinkingEffortFill {
+  background: linear-gradient(90deg, #d5e3ee 0%, #6f97b3 100%);
+}
+
+.appShell.theme-light .thinkingEffortThumb {
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .2), inset 0 0 0 1px rgba(15, 23, 42, .06);
+}
+
+main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .thinkingEffortSelect .dropdownButton {
+  width: auto !important;
+  min-width: 78px;
+  max-width: 112px;
+  padding-inline: 8px !important;
 }

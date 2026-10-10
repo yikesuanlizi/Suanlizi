@@ -25,11 +25,19 @@ interface DesktopBrowserBridge {
   listTabs?(input?: { threadId?: string }): Promise<DesktopBrowserTab[]>;
 }
 
+export interface ComposerPickedFile {
+  path: string;
+  name: string;
+  dataUrl?: string;
+}
+
 interface SuanliziDesktopBridge {
   desktop?: {
     capabilities?(): Promise<DesktopCapabilities>;
     openPath?(path: string): Promise<boolean>;
     showItemInFolder?(path: string): Promise<void>;
+    pickComposerFiles?(): Promise<ComposerPickedFile[]>;
+    filePath?(file: File): string;
   };
   browser?: DesktopBrowserBridge;
 }
@@ -79,6 +87,42 @@ export async function openInSystemEditor(filePath: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+function isComposerPickedFile(value: unknown): value is ComposerPickedFile {
+  if (!value || typeof value !== 'object') return false;
+  const file = value as { path?: unknown; name?: unknown; dataUrl?: unknown };
+  return typeof file.path === 'string'
+    && file.path.trim() !== ''
+    && typeof file.name === 'string'
+    && (file.dataUrl === undefined || typeof file.dataUrl === 'string');
+}
+
+/** 桌面原生选文件。没有桥接时返回 null，取消或失败返回空数组。 */
+export async function pickComposerFiles(): Promise<ComposerPickedFile[] | null> {
+  const pick = window.suanliziDesktop?.desktop?.pickComposerFiles;
+  if (!pick) return null;
+  try {
+    const files = await pick();
+    return Array.isArray(files) ? files.filter(isComposerPickedFile) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 渲染进程里的 File 在 sandbox 下没有 path，先问 preload。 */
+export function readLocalFilePath(file: File): string {
+  const fromBridge = window.suanliziDesktop?.desktop?.filePath;
+  if (fromBridge) {
+    try {
+      const bridged = fromBridge(file);
+      if (typeof bridged === 'string' && bridged.trim()) return bridged.trim();
+    } catch {
+      // 继续尝试旧的 File.path。
+    }
+  }
+  const legacy = (file as File & { path?: unknown }).path;
+  return typeof legacy === 'string' ? legacy.trim() : '';
 }
 
 /** 在系统文件管理器中显示并选中目标文件（或打开目标目录）。 */

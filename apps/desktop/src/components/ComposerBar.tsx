@@ -7,6 +7,7 @@ import { resizeTextareaToContent } from '../shared/composer.js';
 import { t } from '../shared/i18n.js';
 import type { ComposerDraftTextFile } from '../api/composerDraftClient.js';
 import { DropdownSelect } from './DropdownSelect.js';
+import { ThinkingEffortSelect } from './ThinkingEffortSelect.js';
 import { Icon } from './Icon.js';
 import { ModelBrandIcon } from './ModelBrandIcon.js';
 import type { BotConfig, BotStatus, ModelPreset, ProviderEntry } from '../shared/types.js';
@@ -60,6 +61,7 @@ export function ComposerBar({
   filteredSlashOptions,
   handleDrop,
   handleFileSelect,
+  pickComposerFiles,
   handlePaste,
   images,
   input,
@@ -108,6 +110,7 @@ export function ComposerBar({
   filteredSlashOptions: PaletteOption[];
   handleDrop: (event: React.DragEvent<HTMLElement>) => void;
   handleFileSelect: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  pickComposerFiles?: () => Promise<boolean>;
   handlePaste: (event: React.ClipboardEvent<HTMLTextAreaElement>) => void;
   images: ComposerImage[];
   input: string;
@@ -145,6 +148,7 @@ export function ComposerBar({
   workspaceRoot?: string;
 }) {
   const historyRef = React.useRef<string[]>([]);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [historyCursor, setHistoryCursor] = React.useState<number | null>(null);
   const [assistantMenuOpen, setAssistantMenuOpen] = React.useState(false);
   const [fileMentions, setFileMentions] = React.useState<FileMentionEntry[]>([]);
@@ -180,14 +184,6 @@ export function ComposerBar({
       : executionMode === 'ops'
         ? { className: 'modeIndicatorOps', label: 'Ops', icon: <Icon name="monitor" /> }
         : null;
-  const thinkingOptions: Array<{ value: ComposerThinkingMode; label: string }> = [
-    { value: 'no', label: 'Low' },
-    { value: 'medium', label: 'Medium' },
-    { value: 'high', label: 'High' },
-    { value: 'xhigh', label: 'XHigh' },
-    { value: 'max', label: 'Max' },
-    { value: 'workflow', label: 'Workflow' },
-  ];
   const urlTokens = React.useMemo(() => extractUrlTokens(input), [input]);
   const commandInputClassName = [
     'commandInputRow',
@@ -338,6 +334,11 @@ export function ComposerBar({
     }
     window.requestAnimationFrame(() => resizeTextareaToContent(composerInputRef.current));
     return true;
+  }
+
+  async function openAttachmentPicker(): Promise<void> {
+    if (pickComposerFiles && await pickComposerFiles()) return;
+    fileInputRef.current?.click();
   }
 
   function selectRemoteAssistant(platform: RemoteAssistantPlatform): void {
@@ -586,10 +587,10 @@ export function ComposerBar({
               </div>
             ) : null}
           </div>
-          <label className="fileButton" title={t(config.locale, 'attachImage')} aria-label={t(config.locale, 'attachImage')}>
-            <input type="file" accept="image/*" multiple onChange={handleFileSelect} hidden />
-            <Icon name="imagePlus" />
-          </label>
+          <button className="fileButton" type="button" title={t(config.locale, 'attachFile')} aria-label={t(config.locale, 'attachFile')} onClick={() => void openAttachmentPicker()}>
+            <Icon name="plus" />
+          </button>
+          <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} hidden />
           <div className="composerMeta">
           <DropdownSelect
             ariaLabel={config.locale === 'zh' ? '模型配置' : 'Model preset'}
@@ -621,35 +622,12 @@ export function ComposerBar({
             </span>
           ) : null}
           <DropdownSelect ariaLabel={config.locale === 'zh' ? '权限模式' : 'Permission mode'} className="modeSelect permissionSelect" title={config.locale === 'zh' ? '权限模式' : 'Permission mode'} value={config.permissions} onChange={(permissions) => updateThreadChoice('permissions', permissions as NonNullable<ThreadConfigOverrides['permissions']>)} options={[{ value: 'read_only', label: config.locale === 'zh' ? '只读审阅' : 'Read only', icon: <Icon name="hand" /> }, { value: 'workspace', label: config.locale === 'zh' ? '工作区写入' : 'Workspace write', icon: <Icon name="messageShield" /> }, { value: 'danger_full_access', label: config.locale === 'zh' ? '完全自主' : 'Full autonomy', icon: <Icon name="shieldAlert" />, tone: 'warning' }]} />
-          <div
-            className="modeSelect reasoningSelect thinkingSlider"
-            role="radiogroup"
-            aria-label={config.locale === 'zh' ? '思考程度' : 'Reasoning effort'}
-            title={config.locale === 'zh' ? '思考程度' : 'Reasoning effort'}
-            style={{
-              ['--thinking-index' as string]: thinkingOptions.findIndex((option) => option.value === thinkingMode),
-              ['--thinking-width' as string]: `${(((thinkingOptions.findIndex((option) => option.value === thinkingMode) + 1) / thinkingOptions.length) * 100).toFixed(2)}%`,
-            }}
-          >
-            <span className="thinkingSliderValue">
-              {thinkingOptions.find((option) => option.value === thinkingMode)?.label ?? 'Low'}
-            </span>
-            <span aria-hidden="true" className="thinkingSliderThumb" />
-            {thinkingOptions.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                role="radio"
-                aria-checked={thinkingMode === option.value}
-                className={thinkingMode === option.value ? 'thinkingSliderOption active' : 'thinkingSliderOption'}
-                data-label={option.label}
-                title={option.label}
-                onClick={() => updateThinkingMode(option.value)}
-              >
-                <span className="thinkingSliderText">{option.label}</span>
-              </button>
-            ))}
-          </div>
+          <ThinkingEffortSelect
+            ariaLabel={config.locale === 'zh' ? '思考程度' : 'Reasoning effort'}
+            className="modeSelect reasoningSelect"
+            value={thinkingMode}
+            onChange={updateThinkingMode}
+          />
           </div>
         </>
         )}

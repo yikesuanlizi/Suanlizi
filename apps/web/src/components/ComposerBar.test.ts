@@ -63,7 +63,7 @@ describe('ComposerBar', () => {
     expect(goalHtml).toContain('modeIndicatorDismiss');
     expect(goalHtml).not.toContain('spark');
     expect(source).not.toContain('executionModeSelect');
-    expect(source).toContain("value: 'workflow'");
+    expect(readFileSync(join(here, 'ThinkingEffortSelect.tsx'), 'utf-8')).toContain("value: 'workflow'");
     expect(styles).toContain('.modeIndicator');
     expect(styles).toContain('modeIndicatorDismiss');
     expect(styles).toContain('pointer-events: auto;');
@@ -175,7 +175,7 @@ describe('ComposerBar', () => {
     expect(html).not.toContain('绑定到其他对话');
   });
 
-  it('uses a robot icon when no remote assistant is bound', () => {
+  it('uses a message icon when no remote assistant is bound', () => {
     const html = renderComposer({ activeThreadId: 'thread_current' });
 
     expect(html).toContain('remoteBindingRobot');
@@ -212,12 +212,17 @@ describe('ComposerBar', () => {
     expect(source).toContain(`<Icon name="messageShield" />`);
     expect(source).toContain(`<Icon name="shieldAlert" />`);
     expect(source).toContain("tone: 'warning'");
-    // 思考档位为无图标滑动控件，Workflow 仍是独立档位。
-    expect(source).toContain("thinkingSlider");
-    expect(source).toContain("value: 'workflow'");
+    // 思考档位收进下拉滑条，Workflow 仍是独立档位。
+    expect(source).toContain("ThinkingEffortSelect");
+    expect(source).not.toContain("thinkingSlider");
+    const effort = readFileSync(join(here, 'ThinkingEffortSelect.tsx'), 'utf-8');
+    expect(effort).toContain("value: 'workflow'");
+    expect(effort).toContain("label: 'Low'");
+    expect(effort).toContain("label: 'XHigh'");
+    expect(effort).toContain('role="slider"');
     // Plan 状态、附件、文件与目录引用
     expect(source).toContain(`icon: <Icon name="listChecks" />`);
-    expect(source).toContain(`<Icon name="imagePlus" />`);
+    expect(source).toContain(`<Icon name="plus" />`);
     expect(source).toContain("'folderOutline' : 'fileOutline'");
     expect(source).toContain(`<Icon name="fileOutline" />`);
     // 运行模式已收敛：不再有「缓存优先 / 长运行」下拉，压缩阈值改在运行参数页设置。
@@ -228,7 +233,7 @@ describe('ComposerBar', () => {
     expect(icons).not.toContain('@fortawesome');
 
     // Web 与 Desktop 输入框图标保持一致
-    for (const semantic of ['hand', 'messageShield', 'shieldAlert', 'imagePlus', 'fileOutline', 'folderOutline', 'listChecks']) {
+    for (const semantic of ['hand', 'messageShield', 'shieldAlert', 'plus', 'fileOutline', 'folderOutline', 'listChecks']) {
       expect(source).toContain(semantic);
       expect(desktopSource).toContain(semantic);
       expect(icons).toContain(`${semantic}: <>`);

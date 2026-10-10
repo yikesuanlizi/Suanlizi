@@ -54,3 +54,22 @@ export function summarizeUrlToken(value: string): string {
 function stripUrlPunctuation(value: string): string {
   return value.replace(/[),.;:!?]+$/g, '').trim();
 }
+
+const TEXT_ATTACHMENT = /\.(txt|md|markdown|json|csv|tsv|ya?ml|log|xml|html?|css|scss|js|jsx|mjs|cjs|ts|tsx|py|rs|go|java|c|h|hpp|cpp|cs|toml|ini|cfg|sh|ps1|sql|vue|svelte)$/i;
+const IMAGE_ATTACHMENT = /\.(png|jpe?g|gif|webp|bmp|avif|svg|ico)$/i;
+
+/** 输入栏附件：图片走预览，文本可内联，其余只保留本地路径。 */
+export function composerAttachmentKind(file: { name: string; type?: string }): 'image' | 'text' | 'binary' {
+  const type = file.type ?? '';
+  const name = file.name ?? '';
+  if (type.startsWith('image/') || IMAGE_ATTACHMENT.test(name)) return 'image';
+  if (
+    type.startsWith('text/')
+    || type === 'application/json'
+    || type === 'application/xml'
+    || type === 'application/javascript'
+    || type === 'application/typescript'
+    || TEXT_ATTACHMENT.test(name)
+  ) return 'text';
+  return 'binary';
+}

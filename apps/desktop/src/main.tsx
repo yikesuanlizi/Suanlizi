@@ -20,7 +20,7 @@ import {
   writeStoredWorkbenchVisibility,
 } from './components/workbench/workbenchState.js';
 import type { ExternalPreviewRequest } from './components/WorkspaceFilesPanel.js';
-import { openInSystemEditor } from './api/desktopBridge.js';
+import { openInSystemEditor, pickComposerFiles, readLocalFilePath } from './api/desktopBridge.js';
 import type { KnowledgeScopeSelection } from './api/knowledgeClient.js';
 import { WorkflowPanel } from './components/WorkflowPanel.js';
 import { RunMonitorDrawer } from './components/RunMonitorDrawer.js';
@@ -33,7 +33,7 @@ import { defaultConfig, defaultMcps } from './config/defaults.js';
 import { saveGlobalDefaults } from './features/settings/settingsClient.js';
 import { contextTokensForSelectedModel } from './api/modelContextReferencesClient.js';
 import { t } from './shared/i18n.js';
-import { extractGitHubSkillInstallUrls } from './features/input/composerInput.js';
+import { composerAttachmentKind, extractGitHubSkillInstallUrls } from './features/input/composerInput.js';
 import { normalizeStoredMcps, resolveMcpDraftFromInput } from './features/settings/mcpConfig.js';
 import { getSlashCommandOptions, isSlashInput, parseSlashCommand, type SlashCommand, type SlashCommandOption } from './features/slash/slashCommands.js';
 import { localizedSkillDescription } from './features/settings/skillDescriptions.js';
@@ -1922,30 +1922,64 @@ function App() {
   }
   function addImageFiles(files: FileList | File[]) {
     for (const file of Array.from(files)) {
-      if (!file.type.startsWith('image/')) continue;
+      if (composerAttachmentKind(file) !== 'image') continue;
       const reader = new FileReader();
       reader.onload = () => {
-        const dataUrl = reader.result as string;
+        const dataUrl = reader.result;
+        if (typeof dataUrl !== 'string' || !dataUrl) return;
         appendComposerImages([{ name: file.name, dataUrl }]);
       };
       reader.readAsDataURL(file);
     }
   }
+  function attachComposerFiles(files: FileList | File[]) {
+    const images: File[] = [];
+    let skippedBinary = false;
+    for (const file of Array.from(files)) {
+      const kind = composerAttachmentKind(file);
+      if (kind === 'image') {
+        images.push(file);
+        continue;
+      }
+      const localPath = readLocalFilePath(file);
+      if (localPath) {
+        addWorkspaceFileToComposer(localPath);
+        continue;
+      }
+      if (kind === 'text') {
+        void handleComposerTextPaste(file);
+        continue;
+      }
+      skippedBinary = true;
+    }
+    if (images.length > 0) addImageFiles(images);
+    if (skippedBinary) {
+      showToast(config.locale === 'zh' ? '有文件读不到本地路径，没有加入对话。' : 'Some files had no local path and were not added.');
+    }
+  }
+  async function pickLocalComposerFiles(): Promise<boolean> {
+    const picked = await pickComposerFiles();
+    if (picked === null) return false;
+    const images = picked.flatMap((file) => (
+      file.dataUrl ? [{ name: file.name || 'image', dataUrl: file.dataUrl }] : []
+    ));
+    if (images.length > 0) appendComposerImages(images);
+    for (const file of picked) {
+      if (file.dataUrl) continue;
+      addWorkspaceFileToComposer(file.path);
+    }
+    return true;
+  }
   function handleFileSelect(event: React.ChangeEvent<HTMLInputElement>) {
     const files = event.target.files;
     if (!files) return;
-    addImageFiles(files);
+    attachComposerFiles(files);
     event.target.value = '';
   }
   function handleDrop(event: React.DragEvent<HTMLElement>) {
     event.preventDefault();
     setDraggingImage(false);
-    const textFile = Array.from(event.dataTransfer.files).find((file) => file.type.startsWith('text/') || /\.(?:txt|md|json|csv|ya?ml)$/i.test(file.name));
-    if (textFile) {
-      void handleComposerTextPaste(textFile);
-      return;
-    }
-    addImageFiles(event.dataTransfer.files);
+    attachComposerFiles(event.dataTransfer.files);
   }
   function removeComposerTextFile(fileId: string) {
     const currentThreadId = threadIdRef.current;
@@ -3608,7 +3642,7 @@ function App() {
         {pendingDecision && pendingDecision.threadId === threadId ? (
           <AgentDecisionCard request={pendingDecision} locale={config.locale} busy={actionBusy} onSubmit={submitAgentDecision} />
         ) : null}
-        <ComposerBar activeSlashOption={activeSlashOption} activeThreadId={threadId} actionBusy={actionBusy} addFileReference={addWorkspaceFileToComposer} applyModelPreset={applyModelPreset} botConfig={botConfig} botStatus={botStatus} busy={busy} composerInputRef={composerInputRef} config={config} executionMode={executionMode} thinkingMode={thinkingMode} onThinkingModeChange={(mode) => { void selectThinkingMode(mode).catch(reportThinkingModeError); }} onClearExecutionMode={clearExecutionMode} draggingImage={draggingImage} filteredSlashOptions={filteredSlashOptions} handleDrop={handleDrop} handleFileSelect={handleFileSelect} handlePaste={handlePaste} images={images} input={input} fileReferences={composerFileReferences} composerTextFiles={composerTextFiles} composerTextPreview={composerTextPreview} onOpenTextFile={(file) => { void openComposerTextFile(file); }} onRemoveTextFile={removeComposerTextFile} modelPresets={modelPresets} providers={providers} openRemoteAssistants={openRemoteAssistants} persistThreadConfigOverrides={saveThreadModelOverrides} saveDraftText={saveComposerDraftText} saveDraftImages={saveComposerDraftImages} saveDraftFileReferences={saveComposerDraftFileReferences} removeImage={removeImage} removeFileReference={(path) => { const next = composerDraftFileReferencesRef.current.filter((item) => item !== path); setComposerFileReferences(next); saveComposerDraftFileReferences(next); }} rightPaneVisible={showRightPane} selectSlashOption={selectSlashOption} setActiveSlashOption={setActiveSlashOption} setConfig={setConfig} setDraggingImage={setDraggingImage} setInput={setInput} slashVisible={slashVisible} stopTurn={stopTurn} submitComposer={submitComposer} workflowMode={workspaceView === 'workflow'} workflowPlanning={workflowPlanning} workspaceRoot={activeWorkspaceRoot} />
+        <ComposerBar activeSlashOption={activeSlashOption} activeThreadId={threadId} actionBusy={actionBusy} addFileReference={addWorkspaceFileToComposer} applyModelPreset={applyModelPreset} botConfig={botConfig} botStatus={botStatus} busy={busy} composerInputRef={composerInputRef} config={config} executionMode={executionMode} thinkingMode={thinkingMode} onThinkingModeChange={(mode) => { void selectThinkingMode(mode).catch(reportThinkingModeError); }} onClearExecutionMode={clearExecutionMode} draggingImage={draggingImage} filteredSlashOptions={filteredSlashOptions} handleDrop={handleDrop} handleFileSelect={handleFileSelect} pickComposerFiles={pickLocalComposerFiles} handlePaste={handlePaste} images={images} input={input} fileReferences={composerFileReferences} composerTextFiles={composerTextFiles} composerTextPreview={composerTextPreview} onOpenTextFile={(file) => { void openComposerTextFile(file); }} onRemoveTextFile={removeComposerTextFile} modelPresets={modelPresets} providers={providers} openRemoteAssistants={openRemoteAssistants} persistThreadConfigOverrides={saveThreadModelOverrides} saveDraftText={saveComposerDraftText} saveDraftImages={saveComposerDraftImages} saveDraftFileReferences={saveComposerDraftFileReferences} removeImage={removeImage} removeFileReference={(path) => { const next = composerDraftFileReferencesRef.current.filter((item) => item !== path); setComposerFileReferences(next); saveComposerDraftFileReferences(next); }} rightPaneVisible={showRightPane} selectSlashOption={selectSlashOption} setActiveSlashOption={setActiveSlashOption} setConfig={setConfig} setDraggingImage={setDraggingImage} setInput={setInput} slashVisible={slashVisible} stopTurn={stopTurn} submitComposer={submitComposer} workflowMode={workspaceView === 'workflow'} workflowPlanning={workflowPlanning} workspaceRoot={activeWorkspaceRoot} />
       </section>
       {settingsOpen ? (
         <SettingsDrawer

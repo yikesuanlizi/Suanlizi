@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractGitHubSkillInstallUrls, extractUrlTokens, isGitHubSkillInstallUrl, summarizeUrlToken } from './composerInput.js';
+import { composerAttachmentKind, extractGitHubSkillInstallUrls, extractUrlTokens, isGitHubSkillInstallUrl, summarizeUrlToken } from './composerInput.js';
 
 describe('composerInput', () => {
   it('extracts and labels multiple urls from a single composer input', () => {
@@ -31,5 +31,11 @@ describe('composerInput', () => {
       'https://github.com/anthropics/skills/tree/main/skills/pdf',
       'https://github.com/anthropics/skills/tree/main/skills/docx',
     ]);
+  });
+
+  it('classifies composer attachments as images, text, or generic files', () => {
+    expect(composerAttachmentKind({ name: 'shot.png', type: 'image/png' })).toBe('image');
+    expect(composerAttachmentKind({ name: 'notes.md', type: '' })).toBe('text');
+    expect(composerAttachmentKind({ name: 'report.pdf', type: 'application/pdf' })).toBe('binary');
   });
 });

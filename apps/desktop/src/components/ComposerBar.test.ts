@@ -149,7 +149,7 @@ describe('ComposerBar', () => {
     expect(html).not.toContain('绑定到其他对话');
   });
 
-  it('uses a robot icon when no remote assistant is bound', () => {
+  it('uses a message icon when no remote assistant is bound', () => {
     const html = renderComposer({ activeThreadId: 'thread_current' });
 
     expect(html).toContain('remoteBindingRobot');
@@ -203,7 +203,7 @@ describe('ComposerBar', () => {
     expect(opsHtml).toContain('modeIndicatorDismiss');
     expect(goalHtml).not.toContain('spark');
     expect(source).not.toContain('executionModeSelect');
-    expect(source).toContain("value: 'workflow'");
+    expect(readFileSync(join(here, 'ThinkingEffortSelect.tsx'), 'utf-8')).toContain("value: 'workflow'");
 
     expect(source).toContain('ComposerThinkingMode');
     expect(styles).toContain('.modeIndicator');
@@ -240,11 +240,16 @@ describe('ComposerBar', () => {
     expect(source).toContain(`<Icon name="messageShield" />`);
     expect(source).toContain(`<Icon name="shieldAlert" />`);
     expect(source).toContain("tone: 'warning'");
-    // 思考档位为无图标滑动控件，Workflow 仍是独立档位。
-    expect(source).toContain("thinkingSlider");
-    expect(source).toContain("value: 'workflow'");
+    // 思考档位收进下拉滑条，Workflow 仍是独立档位。
+    expect(source).toContain("ThinkingEffortSelect");
+    expect(source).not.toContain("thinkingSlider");
+    const effort = readFileSync(join(here, 'ThinkingEffortSelect.tsx'), 'utf-8');
+    expect(effort).toContain("value: 'workflow'");
+    expect(effort).toContain("label: 'Low'");
+    expect(effort).toContain("label: 'XHigh'");
+    expect(effort).toContain('role="slider"');
     expect(source).toContain(`icon: <Icon name="listChecks" />`);
-    expect(source).toContain(`<Icon name="imagePlus" />`);
+    expect(source).toContain(`<Icon name="plus" />`);
     expect(source).toContain("'folderOutline' : 'fileOutline'");
     expect(source).toContain(`<Icon name="fileOutline" />`);
     // 运行模式已收敛：不再有「缓存优先 / 长运行」下拉。
