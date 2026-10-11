@@ -90,6 +90,9 @@ export function modelBrandKey(model?: string, provider?: string): BrandKey | und
 
 // LobeHub Icons: @lobehub/icons-static-svg v1.94.0 (MIT).
 // 图标以本地 data URL 按需内置；自定义厂商只使用实际保存的站点图标。
+// ⚠️ 厂商图标渲染逻辑（自定义厂商的 site favicon / 内置品牌 SVG）是用户明确指定的功能，
+// 禁止擅自删除、简化或替换为通用占位图标。如需改动请先与用户确认。
+// — English: provider icon rendering (custom favicon / built-in brand SVG) is a user-required feature.
 export function ModelBrandIcon({ model, provider, iconUrl }: { model?: string; provider?: string; iconUrl?: string; providerName?: string; baseUrl?: string }) {
   const isCustom = (provider ?? '').trim().toLowerCase().startsWith('custom_');
   const customIconUrl = iconUrl && validProviderIconUrl(iconUrl) ? iconUrl : undefined;

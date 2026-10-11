@@ -1,7 +1,7 @@
 import type React from 'react';
 import { formatSuanliziErrorMessage } from '@suanlizi/protocol';
 import { ErrorNotice } from '../features/chat/ErrorNotice.js';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Locale } from '../config/config.js';
@@ -106,7 +106,7 @@ function isTimedItem(item: ThreadItem): boolean {
     || item.type === 'file_change';
 }
 
-export function ItemView({
+export const ItemView = memo(function ItemView({
   item,
   locale,
   canRollback,
@@ -286,7 +286,7 @@ export function ItemView({
     );
   }
   return <InternalItemDetails item={item} locale={locale} />;
-}
+});
 
 function PersistedAttachments({ attachments }: { attachments?: Array<{ name: string; path: string; mimeType?: string; url?: string }> }) {
   if (!attachments?.length) return null;
@@ -305,7 +305,7 @@ export function TurnPreparingIndicator({ locale }: { locale: Locale }) {
   );
 }
 
-export function AssistantTurnView({
+export const AssistantTurnView = memo(function AssistantTurnView({
   group,
   locale,
   canRegenerate = false,
@@ -481,7 +481,7 @@ export function AssistantTurnView({
       </article>
     </MessageFrame>
   );
-}
+});
 
 /** 运行中只展示最新完成段落的首行，避免每个 delta 都驱动完整 Markdown 重排。 */
 function latestCompletedParagraphFirstLine(text: string): string {

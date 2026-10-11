@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import type { Locale } from '../config/config.js';
 import type { ThreadChildInfo, ThreadItem, ThreadMeta } from '../shared/types.js';
 import type { TaskRuntimeMonitorState } from '../features/monitor/taskRuntimeMonitor.js';
@@ -12,7 +12,7 @@ import { isPinnableWorkbenchTab, type PinnableWorkbenchTab, type WorkbenchTab } 
 
 export type RightPaneTab = WorkbenchTab;
 
-export function RightPane({
+export const RightPane = memo(function RightPane({
   activeTab: initialActiveTab,
   activeThreadId,
   activeThreadTitle,
@@ -146,7 +146,7 @@ export function RightPane({
       onOpsTaskAction={onOpsTaskAction}
     />
   );
-}
+});
 
 function pinnedTabsStorageKey(scope: string): string {
   return `suanlizi.workbench.pinnedTabs:${encodeURIComponent(scope)}`;

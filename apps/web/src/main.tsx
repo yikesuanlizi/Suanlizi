@@ -2571,7 +2571,7 @@ function App() {
       });
     }
   }
-  async function threadAction(action: 'compact' | 'fork' | 'rollback', count = 1) {
+  const threadAction = useCallback(async (action: 'compact' | 'fork' | 'rollback', count = 1) => {
     if (!threadId || busy || actionBusy) return;
     setActionBusy(true);
     try {
@@ -2596,8 +2596,8 @@ function App() {
     } finally {
       setActionBusy(false);
     }
-  }
-  function rollbackToTurn(turnId: string) {
+  }, [threadId, busy, actionBusy, threadApiConfig, addEvent, refreshThreads, loadThread, config.locale]);
+  const rollbackToTurn = useCallback((turnId: string) => {
     if (turnId !== latestRollbackTurnId) return;
     const count = rollbackCountForTurn(turnId, turns, items);
     const userText = items.find((item) => item.type === 'user_message' && item.turnId === turnId)?.text;
@@ -2609,8 +2609,8 @@ function App() {
       });
     }
     void threadAction('rollback', count);
-  }
-  async function regenerateFromTurn(turnId: string) {
+  }, [latestRollbackTurnId, turns, items, threadAction]);
+  const regenerateFromTurn = useCallback(async (turnId: string) => {
     if (!threadId || busy || actionBusy || turnId !== latestRollbackTurnId) return;
     const userText = items.find((item) => item.type === 'user_message' && item.turnId === turnId)?.text?.trim();
     if (!userText) return;
@@ -2644,8 +2644,8 @@ function App() {
     } finally {
       setActionBusy(false);
     }
-  }
-  async function branchFromTurn(turnId: string) {
+  }, [threadId, busy, actionBusy, latestRollbackTurnId, turns, items, threadApiConfig, addEvent, loadThread, sendMessage, config.locale]);
+  const branchFromTurn = useCallback(async (turnId: string) => {
     if (!threadId) return;
     const index = turns.findIndex((turn) => turn.turnId === turnId);
     const trailingTurns = index >= 0 ? Math.max(0, turns.length - index - 1) : 0;
@@ -2684,8 +2684,8 @@ function App() {
     } finally {
       setBusy(false);
     }
-  }
-  async function copyMessage(text: string) {
+  }, [threadId, turns, threadApiConfig, refreshThreads, loadThread, addEvent, config.locale]);
+  const copyMessage = useCallback(async (text: string) => {
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
@@ -2704,15 +2704,15 @@ function App() {
         tone: 'danger',
       });
     }
-  }
+  }, [showToast, config.locale, addEvent]);
   // 中文注释：点击工具条目"预览"按钮 → 切换右侧栏到文件标签并驱动预览
   // — Chinese: clicking "preview" on a tool item switches the right panel to Files tab and drives preview
-  function previewFileFromItem(path: string) {
+  const previewFileFromItem = useCallback((path: string) => {
     if (!path) return;
     if (!revealRightPaneForThread('files')) return;
     setPreviewRequest({ path, pin: true, nonce: Date.now() });
-  }
-  function addWorkspaceFileToComposer(path: string) {
+  }, [revealRightPaneForThread, setPreviewRequest]);
+  const addWorkspaceFileToComposer = useCallback((path: string) => {
     const normalized = path.trim();
     if (!normalized) return;
     if (composerDraftFileReferencesRef.current.includes(normalized)) return;
@@ -2720,7 +2720,7 @@ function App() {
     setComposerFileReferences(next);
     saveComposerDraftFileReferences(next);
     window.requestAnimationFrame(() => composerInputRef.current?.focus());
-  }
+  }, []);
   async function deleteConversation(id: string) {
     if (!id) return;
     const accepted = await requestDecisionDialog({
@@ -2783,7 +2783,7 @@ function App() {
     if (!response.ok || !data.thread) throw new Error(data.error ?? 'Rename failed');
     setThreads((current) => current.map((thread) => thread.threadId === id ? data.thread! : thread));
   }
-  async function toggleThreadMemoryExcluded(excluded: boolean) {
+  const toggleThreadMemoryExcluded = useCallback(async (excluded: boolean) => {
     if (!threadId) return;
     const response = await fetch(`/api/threads/${threadId}`, {
       method: 'PATCH',
@@ -2801,7 +2801,7 @@ function App() {
       return;
     }
     setThreads((current) => current.map((thread) => thread.threadId === threadId ? data.thread! : thread));
-  }
+  }, [threadId, addEvent, config.locale]);
   async function requestModelPresetName(defaultName: string): Promise<string | null> {
     const name = await requestTextDialog({
       title: t(config.locale, 'saveModelPreset'),
@@ -3010,26 +3010,6 @@ function App() {
             <strong>{activeThread?.title || t(config.locale, 'noConversation')}</strong>
             {hasActiveThread ? <span>{status}</span> : null}
           </div>
-          {hasActiveThread ? (
-            <div className="usage-strip" title={buildTokenTooltip(tokenUsage, displayCompactionPressure, config.locale)}>
-              <span className={["usage-item", "cache", tokenUsage?.cacheReported !== true ? "unknown" : ""].filter(Boolean).join(' ')}>
-                <b>{tokenUsage?.cacheReported === true
-                  ? `${config.locale === 'zh' ? '缓存命中' : 'Cache hit'} ${tokenUsage.hitRate ?? 0}%`
-                  : (config.locale === 'zh' ? '缓存未上报' : 'Cache unavailable')}</b>
-                {tokenUsage?.cacheReported === true ? <i><span style={{ width: `${tokenUsage.hitRate ?? 0}%` }} /></i> : null}
-              </span>
-              {hasContextPressure(displayCompactionPressure) ? (
-                <span className="usage-item context">
-                  <b>{config.locale === 'zh' ? '上下文' : 'Context'} {contextUsagePercent(displayCompactionPressure)}%</b>
-                  <i><span style={{ width: `${contextUsagePercent(displayCompactionPressure)}%` }} /></i>
-                </span>
-              ) : (
-                <span className="usage-item context unknown" title={config.locale === 'zh' ? '请在模型配置中填写上下文 Token 数' : 'Set context tokens in model settings'}>
-                  <b>{config.locale === 'zh' ? '上下文未配置' : 'Context unset'}</b>
-                </span>
-              )}
-            </div>
-          ) : null}
           <div className="actions">
             {/* 移动端菜单按钮，窄屏显示 — Chinese: mobile menu button, narrow-only */}
             <button type="button" className="iconButton mobileMenuButton" onClick={() => setSidebarOpen((value) => !value)} title={config.locale === 'zh' ? '菜单' : 'Menu'} aria-label={config.locale === 'zh' ? '菜单' : 'Menu'} aria-expanded={sidebarOpen}><Icon name="menu" /></button>
@@ -3133,7 +3113,26 @@ function App() {
             <Icon name="chevronDown" />
           </button>
         ) : null}
-        <ComposerBar activeSlashOption={activeSlashOption} activeThreadId={threadId} actionBusy={actionBusy} addFileReference={addWorkspaceFileToComposer} applyModelPreset={applyModelPreset} botConfig={botConfig} botStatus={botStatus} busy={busy} composerInputRef={composerInputRef} config={config} draggingImage={draggingImage} executionMode={executionMode} thinkingMode={thinkingMode} onThinkingModeChange={(mode) => { void selectThinkingMode(mode).catch(reportExecutionModeError); }} onClearExecutionMode={clearExecutionMode} filteredSlashOptions={filteredSlashOptions} handleDrop={handleDrop} handleFileSelect={handleFileSelect} handlePaste={handlePaste} images={images} input={input} fileReferences={composerFileReferences} composerTextFiles={composerTextFiles} composerTextPreview={composerTextPreview} onOpenTextFile={(file) => { void openComposerTextFile(file); }} onRemoveTextFile={removeComposerTextFile} modelPresets={modelPresets} providers={providers} openRemoteAssistants={openRemoteAssistants} persistThreadConfigOverrides={saveThreadModelOverrides} saveDraftText={saveComposerDraftText} saveDraftImages={saveComposerDraftImages} saveDraftFileReferences={saveComposerDraftFileReferences} removeImage={removeImage} removeFileReference={(path) => { const next = composerDraftFileReferencesRef.current.filter((item) => item !== path); setComposerFileReferences(next); saveComposerDraftFileReferences(next); }} rightPaneVisible={showRightPane} selectSlashOption={selectSlashOption} setActiveSlashOption={setActiveSlashOption} setConfig={setConfig} setDraggingImage={setDraggingImage} setInput={setInput} slashVisible={slashVisible} stopTurn={stopTurn} submitComposer={submitComposer} workflowMode={isWorkflowProject} workflowPlanning={workflowPlanning} workspaceRoot={activeWorkspaceRoot} />
+        <ComposerBar activeSlashOption={activeSlashOption} activeThreadId={threadId} actionBusy={actionBusy} addFileReference={addWorkspaceFileToComposer} applyModelPreset={applyModelPreset} botConfig={botConfig} botStatus={botStatus} busy={busy} composerInputRef={composerInputRef} config={config} draggingImage={draggingImage} executionMode={executionMode} thinkingMode={thinkingMode} onThinkingModeChange={(mode) => { void selectThinkingMode(mode).catch(reportExecutionModeError); }} onClearExecutionMode={clearExecutionMode} filteredSlashOptions={filteredSlashOptions} handleDrop={handleDrop} handleFileSelect={handleFileSelect} handlePaste={handlePaste} images={images} input={input} fileReferences={composerFileReferences} composerTextFiles={composerTextFiles} composerTextPreview={composerTextPreview} onOpenTextFile={(file) => { void openComposerTextFile(file); }} onRemoveTextFile={removeComposerTextFile} modelPresets={modelPresets} providers={providers} openRemoteAssistants={openRemoteAssistants} persistThreadConfigOverrides={saveThreadModelOverrides} saveDraftText={saveComposerDraftText} saveDraftImages={saveComposerDraftImages} saveDraftFileReferences={saveComposerDraftFileReferences} removeImage={removeImage} removeFileReference={(path) => { const next = composerDraftFileReferencesRef.current.filter((item) => item !== path); setComposerFileReferences(next); saveComposerDraftFileReferences(next); }} rightPaneVisible={showRightPane} selectSlashOption={selectSlashOption} setActiveSlashOption={setActiveSlashOption} setConfig={setConfig} setDraggingImage={setDraggingImage} setInput={setInput} slashVisible={slashVisible} stopTurn={stopTurn} submitComposer={submitComposer} workflowMode={isWorkflowProject} workflowPlanning={workflowPlanning} workspaceRoot={activeWorkspaceRoot} usageStrip={hasActiveThread ? (
+            <div className="usage-strip" title={buildTokenTooltip(tokenUsage, displayCompactionPressure, config.locale)}>
+              <span className={["usage-item", "cache", tokenUsage?.cacheReported !== true ? "unknown" : ""].filter(Boolean).join(' ')}>
+                <b>{tokenUsage?.cacheReported === true
+                  ? `${config.locale === 'zh' ? '缓存命中' : 'Cache hit'} ${tokenUsage.hitRate ?? 0}%`
+                  : (config.locale === 'zh' ? '缓存未上报' : 'Cache unavailable')}</b>
+                {tokenUsage?.cacheReported === true ? <i><span style={{ width: `${tokenUsage.hitRate ?? 0}%` }} /></i> : null}
+              </span>
+              {hasContextPressure(displayCompactionPressure) ? (
+                <span className="usage-item context">
+                  <b>{config.locale === 'zh' ? '上下文' : 'Context'} {contextUsagePercent(displayCompactionPressure)}%</b>
+                  <i><span style={{ width: `${contextUsagePercent(displayCompactionPressure)}%` }} /></i>
+                </span>
+              ) : (
+                <span className="usage-item context unknown" title={config.locale === 'zh' ? '请在模型配置中填写上下文 Token 数' : 'Set context tokens in model settings'}>
+                  <b>{config.locale === 'zh' ? '上下文未配置' : 'Context unset'}</b>
+                </span>
+              )}
+            </div>
+          ) : null} />
       </section>
       {settingsOpen ? (
         <SettingsDrawer

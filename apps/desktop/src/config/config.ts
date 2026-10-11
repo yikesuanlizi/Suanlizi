@@ -85,7 +85,6 @@ export interface RunConfig {
   throttleNewTasks: boolean;
   themeMode: ThemeMode;
   /** 是否全局固定右侧活动/智能体标签；未设置时用对话级 pin 状态。 */
-  workbenchPinnedTabs?: boolean;
   userAvatarId: UserAvatarId;
   customUserAvatarDataUrl: string;
   locale: Locale;
@@ -140,7 +139,6 @@ const USER_FIELDS: Array<keyof RunConfig> = [
   'memoryThresholdPercent',
   'throttleNewTasks',
   'themeMode',
-  'workbenchPinnedTabs',
   'userAvatarId',
   'customUserAvatarDataUrl',
 ];

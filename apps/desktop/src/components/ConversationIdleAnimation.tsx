@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import plumPixelSwingUrl from '../assets/plum-pixel-swing.svg';
 
 type IdleTheme = 'light' | 'dark';
 type Vector = { x: number; y: number; z: number };
@@ -202,7 +203,10 @@ export function ConversationIdleAnimation({ theme }: { theme: IdleTheme }) {
     <div className="conversationIdleAnimation" aria-label={theme === 'light' ? 'Suanlizi 空闲状态' : 'Suanlizi idle state'}>
       <canvas ref={canvasRef} className="conversationIdleAnimationCanvas" />
       <div className="conversationIdleCopy" aria-hidden="true">
-        <strong>Suanlizi</strong>
+        <div className="conversationIdleBrand">
+          <strong>Suanlizi</strong>
+          <img className="conversationIdlePlum" src={plumPixelSwingUrl} alt="" />
+        </div>
         <span>等待新的对话</span>
       </div>
     </div>

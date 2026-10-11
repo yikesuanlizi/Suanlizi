@@ -602,6 +602,7 @@ export function ModelsPage({
                   <span className="modelProviderCount">{presets.length}</span>
                   <span className="modelProviderActions">
                   <button className="miniIconButton" type="button" title={locale === 'zh' ? '添加模型' : 'Add model'} aria-label={locale === 'zh' ? '为' + (provider?.name ?? providerId) + '添加模型' : 'Add model to ' + (provider?.name ?? providerId)} onClick={() => beginCreate(providerId)}><Icon name="plus" /></button>
+                  {/* ⚠️ 自定义厂商的"设置厂商图标"按钮——用户明确要求保留此入口，禁止擅自删除。 */}
                   {providerId.startsWith('custom_') && provider ? <button className="miniIconButton" type="button" title={locale === 'zh' ? '设置厂商图标' : 'Set provider icon'} aria-label={locale === 'zh' ? '设置 ' + provider.name + ' 的图标' : 'Set icon for ' + provider.name} onClick={() => void openIconEditor(provider)}><Icon name="images" /></button> : null}
                   {providerId.startsWith('custom_') ? <button className="miniIconButton danger" type="button" title={locale === 'zh' ? '删除厂商' : 'Delete provider'} aria-label={locale === 'zh' ? '删除厂商 ' + (provider?.name ?? providerId) : 'Delete provider ' + (provider?.name ?? providerId)} onClick={() => setPendingDeleteProvider(providerId)}><Icon name="trash" /></button> : null}
                   </span>

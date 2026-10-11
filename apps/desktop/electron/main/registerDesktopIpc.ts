@@ -66,9 +66,18 @@ async function readComposerPickedFile(filePath: string): Promise<ComposerPickedF
   return { path: filePath, name };
 }
 
+// ⚠️ 主题背景色必须与 React 应用区的 --nx-bg CSS 变量保持一致
+//（浅色 #f8fafc / 深色 #18191b，见 apps/desktop/src/styles.css 主题变量）。
+// 同时更新 titleBarOverlay，保证原生标题栏和客户区颜色无缝。禁止擅自改回旧色值。
+// — English: must match the app shell --nx-bg token; also syncs the titleBarOverlay.
 function applyWindowAppearance(host: BrowserWindow, visualTheme: VisualTheme): void {
   const dark = visualTheme === 'dark';
-  host.setBackgroundColor(dark ? '#0f2026' : '#e7f4f6');
+  const bg = dark ? '#18191b' : '#f5f7fa';
+  host.setBackgroundColor(bg);
+  host.setTitleBarOverlay({
+    color: bg,
+    symbolColor: dark ? '#e6e8eb' : '#1a1d21',
+  });
 }
 
 function capabilities(): DesktopCapabilitiesContract {

@@ -6,9 +6,12 @@ export interface ProviderBrowserTab {
   visible?: boolean;
 }
 
+// ⚠️ 厂商图标 URL 白名单（data: URL 的 png/jpeg/gif/webp/svg+xml/x-icon 以及 https URL）。
+// 这是"设置厂商图标"功能的数据校验入口，禁止擅自删除任何已支持的格式或收紧校验。
+// — English: provider icon URL whitelist — validation entry for the "set provider icon" feature.
 export function validProviderIconUrl(value: string): boolean {
   if (!value || value.length > 64 * 1024) return false;
-  if (/^data:image\/(?:png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon);base64,[a-z\d+/]+={0,2}$/i.test(value)) return true;
+  if (/^data:image\/(?:png|jpeg|gif|webp|svg\+xml|x-icon|vnd\.microsoft\.icon);base64,[a-z\d+/]+={0,2}$/i.test(value)) return true;
   if (value.length > 2048) return false;
   try {
     const url = new URL(value);

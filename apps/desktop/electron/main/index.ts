@@ -133,7 +133,18 @@ app.whenReady().then(() => {
     // — English: keep the window hidden until React mounts (see showWhenReady),
     //   so the user never sees a blank window.
     show: false,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#202020' : '#f3f3f3',
+    // ⚠️ 窗口背景色必须与 React 应用区 --nx-bg CSS 变量一致
+    //（浅色 #f5f7fa / 深色 #18191b，见 apps/desktop/src/styles.css 主题变量块）。
+    // titleBarStyle 'hidden' 让原生标题栏透明，露出此背景色，实现顶部无缝。
+    // 禁止擅自改回 default 或改回旧的 #202020/#f3f3f3。
+    // — English: must match --nx-bg; 'hidden' makes the native title bar transparent so
+    //   this backgroundColor shows through seamlessly. Do not revert.
+    // ⚠️ frame:false 完全无边框，客户区背景色延伸到窗口顶部，实现真正的颜色无缝。
+    // 右上角窗口按钮由 React 顶栏渲染（见 main.tsx WindowControls），占 32px 高度不与内容重叠。
+    // 禁止擅自改回 frame:true 或加 titleBarStyle/titleBarOverlay，否则顶部会出现系统色标题栏断层。
+    // — English: frameless window; the React topbar renders window controls. Do not add back a native title bar.
+    frame: false,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#18191b' : '#f5f7fa',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,

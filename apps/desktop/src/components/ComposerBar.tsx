@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import type { RunConfig } from '../config/config.js';
 import { extractUrlTokens, summarizeUrlToken } from '../features/input/composerInput.js';
 import type { SlashCommandOption } from '../features/slash/slashCommands.js';
@@ -7,7 +7,7 @@ import { resizeTextareaToContent } from '../shared/composer.js';
 import { t } from '../shared/i18n.js';
 import type { ComposerDraftTextFile } from '../api/composerDraftClient.js';
 import { DropdownSelect } from './DropdownSelect.js';
-import { ThinkingEffortSelect } from './ThinkingEffortSelect.js';
+import { ModelThinkingSelect } from './ModelThinkingSelect.js';
 import { Icon } from './Icon.js';
 import { ModelBrandIcon } from './ModelBrandIcon.js';
 import type { BotConfig, BotStatus, ModelPreset, ProviderEntry } from '../shared/types.js';
@@ -46,7 +46,7 @@ type FileMentionEntry = {
 type ComposerTextFile = ComposerDraftTextFile;
 type ComposerTextPreview = { fileId: string; name: string; content: string } | null;
 
-export function ComposerBar({
+export const ComposerBar = memo(function ComposerBar({
   activeSlashOption,
   activeThreadId,
   addFileReference = () => undefined,
@@ -95,6 +95,7 @@ export function ComposerBar({
   workflowMode = false,
   workflowPlanning = false,
   workspaceRoot = '',
+  usageStrip,
 }: {
   activeSlashOption: SlashCommandOption | null;
   activeThreadId: string;
@@ -146,6 +147,7 @@ export function ComposerBar({
   workflowMode?: boolean;
   workflowPlanning?: boolean;
   workspaceRoot?: string;
+  usageStrip?: React.ReactNode;
 }) {
   const historyRef = React.useRef<string[]>([]);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -591,20 +593,6 @@ export function ComposerBar({
             <Icon name="plus" />
           </button>
           <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} hidden />
-          <div className="composerMeta">
-          <DropdownSelect
-            ariaLabel={config.locale === 'zh' ? '模型配置' : 'Model preset'}
-            className="modelPresetSelect"
-            title={config.locale === 'zh' ? '模型配置' : 'Model preset'}
-            value={modelPresetValue}
-            onChange={(presetId) => {
-              if (presetId === '__current__') return;
-              const preset = modelPresets.find((item) => item.id === presetId);
-              if (preset) applyModelPreset(preset);
-            }}
-            options={modelPresetOptions}
-          />
-          </div>
           <div className="composerActions">
           {modeIndicator ? (
             <span className={`modeIndicator ${modeIndicator.className}`} aria-label={modeIndicator.label} title={modeIndicator.label}>
@@ -622,19 +610,28 @@ export function ComposerBar({
             </span>
           ) : null}
           <DropdownSelect ariaLabel={config.locale === 'zh' ? '权限模式' : 'Permission mode'} className="modeSelect permissionSelect" title={config.locale === 'zh' ? '权限模式' : 'Permission mode'} value={config.permissions} onChange={(permissions) => updateThreadChoice('permissions', permissions as NonNullable<ThreadConfigOverrides['permissions']>)} options={[{ value: 'read_only', label: config.locale === 'zh' ? '只读审阅' : 'Read only', icon: <Icon name="hand" /> }, { value: 'workspace', label: config.locale === 'zh' ? '工作区写入' : 'Workspace write', icon: <Icon name="messageShield" /> }, { value: 'danger_full_access', label: config.locale === 'zh' ? '完全自主' : 'Full autonomy', icon: <Icon name="shieldAlert" />, tone: 'warning' }]} />
-          <ThinkingEffortSelect
-            ariaLabel={config.locale === 'zh' ? '思考程度' : 'Reasoning effort'}
-            className="modeSelect reasoningSelect"
-            value={thinkingMode}
-            onChange={updateThinkingMode}
+          <ModelThinkingSelect
+            locale={config.locale}
+            thinkingMode={thinkingMode}
+            modelLabel={modelDisplayName(config.model)}
+            modelIcon={providerIcon(providers, config.provider, config.model)}
+            onChange={(mode) => updateThinkingMode(mode)}
+            modelValue={modelPresetValue}
+            modelOptions={modelPresetOptions}
+            onModelChange={(presetId) => {
+              if (presetId === '__current__') return;
+              const preset = modelPresets.find((item) => item.id === presetId);
+              if (preset) applyModelPreset(preset);
+            }}
           />
           </div>
         </>
         )}
       </div>
+      {usageStrip}
     </footer>
   );
-}
+});
 
 /** 让输入提示直接说明当前提交会创建什么，避免把 Goal / Workflow 误当普通聊天。 */
 function executionModePlaceholder(mode: ComposerExecutionMode, locale: RunConfig['locale']): string {

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import type { RunConfig } from '../config/config.js';
 import { extractUrlTokens, summarizeUrlToken } from '../features/input/composerInput.js';
 import type { ComposerExecutionMode, ComposerThinkingMode } from '../features/composer/executionMode.js';
@@ -7,7 +7,7 @@ import { resizeTextareaToContent } from '../shared/composer.js';
 import { t } from '../shared/i18n.js';
 import type { ComposerDraftTextFile } from '../api/composerDraftClient.js';
 import { DropdownSelect } from './DropdownSelect.js';
-import { ThinkingEffortSelect } from './ThinkingEffortSelect.js';
+import { ModelThinkingSelect } from './ModelThinkingSelect.js';
 import { Icon } from './Icon.js';
 import { ModelBrandIcon } from './ModelBrandIcon.js';
 import type { BotConfig, BotStatus, ModelPreset, ProviderEntry } from '../shared/types.js';
@@ -54,7 +54,7 @@ type FileMentionEntry = {
 type ComposerTextFile = ComposerDraftTextFile;
 type ComposerTextPreview = { fileId: string; name: string; content: string } | null;
 
-export function ComposerBar({
+export const ComposerBar = memo(function ComposerBar({
   activeSlashOption,
   activeThreadId,
   addFileReference = () => undefined,
@@ -103,6 +103,7 @@ export function ComposerBar({
   workflowMode = false,
   workflowPlanning = false,
   workspaceRoot = '',
+  usageStrip,
 }: {
   activeSlashOption: SlashCommandOption | null;
   activeThreadId: string;
@@ -153,6 +154,7 @@ export function ComposerBar({
   workflowMode?: boolean;
   workflowPlanning?: boolean;
   workspaceRoot?: string;
+  usageStrip?: React.ReactNode;
 }) {
   const historyRef = React.useRef<string[]>([]);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -599,35 +601,25 @@ export function ComposerBar({
             <Icon name="plus" />
           </button>
           <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} hidden />
-          <div className="composerMeta">
-          <DropdownSelect
-            ariaLabel={config.locale === 'zh' ? '模型配置' : 'Model preset'}
-            className="modelPresetSelect"
-            title={config.locale === 'zh' ? '模型配置' : 'Model preset'}
-            value={modelPresetValue}
-            onChange={(presetId) => {
-              if (presetId === '__current__') return;
-              const preset = modelPresets.find((item) => item.id === presetId);
-              if (preset) applyModelPreset(preset);
-            }}
-            options={modelPresetOptions}
-          />
-          </div>
+
           <div className="composerActions">
           <DropdownSelect ariaLabel={t(config.locale, 'mode')} className="modeSelect permissionSelect" title={t(config.locale, 'mode')} value={config.permissions} onChange={(permissions) => updateThreadChoice('permissions', permissions as NonNullable<ThreadConfigOverrides['permissions']>)} options={[{ value: 'read_only', label: config.locale === 'zh' ? '只读' : 'Read', icon: <Icon name="hand" /> }, { value: 'workspace', label: config.locale === 'zh' ? '默认' : 'Default', icon: <Icon name="messageShield" /> }, { value: 'danger_full_access', label: config.locale === 'zh' ? '自主' : 'Auto', icon: <Icon name="shieldAlert" />, tone: 'warning' }]} />
-          <ThinkingEffortSelect
-            ariaLabel={config.locale === 'zh' ? '思考程度' : 'Reasoning effort'}
-            className="modeSelect reasoningSelect"
-            value={thinkingMode}
-            onChange={updateThinkingMode}
+          <ModelThinkingSelect
+            locale={config.locale}
+            thinkingMode={thinkingMode}
+            modelLabel={modelDisplayName(config.model)}
+            modelIcon={providerIcon(providers, config.provider, config.model)}
+            onChange={(mode: ComposerThinkingMode) => updateThinkingMode(mode)}
+            onModelClick={() => { /* 触发模型下拉 */ }}
           />
           </div>
         </>
         )}
       </div>
+      {usageStrip}
     </footer>
   );
-}
+});
 
 
 function executionModePlaceholder(mode: ComposerExecutionMode, locale: RunConfig['locale']): string {

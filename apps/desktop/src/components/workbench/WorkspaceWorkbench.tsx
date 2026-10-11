@@ -8,9 +8,9 @@ import { Icon } from '../Icon.js';
 import { buildAgentWorkbench } from '../../features/agents/agentWorkbenchModel.js';
 import { buildAgentStageRows, buildSubagentStatusRows } from '../../features/agents/subagents.js';
 import {
+  isNewTabWorkbenchTab,
   isTerminalUtilityWorkbenchTab,
   WorkbenchTabs,
-  type PinnableWorkbenchTab,
   type UtilityWorkbenchTab,
   type UtilityWorkbenchTabKind,
   type WorkbenchTab,
@@ -42,8 +42,6 @@ export function WorkspaceWorkbench({
   externalPreviewRequest,
   activeTab,
   onTabChange,
-  pinnedTabs = ['activity', 'agents'],
-  onTogglePinnedTab,
   openUtilityTabs,
   onOpenUtilityTab,
   onCloseUtilityTab,
@@ -84,8 +82,6 @@ export function WorkspaceWorkbench({
   externalPreviewRequest?: ExternalPreviewRequest | null;
   activeTab: WorkbenchTab;
   onTabChange(tab: WorkbenchTab): void;
-  pinnedTabs?: PinnableWorkbenchTab[];
-  onTogglePinnedTab?(tab: PinnableWorkbenchTab): void;
   openUtilityTabs: UtilityWorkbenchTab[];
   onOpenUtilityTab(tab: UtilityWorkbenchTabKind): UtilityWorkbenchTab;
   onCloseUtilityTab(tab: UtilityWorkbenchTab): void;
@@ -243,9 +239,12 @@ export function WorkspaceWorkbench({
   }, [selectedAgentId, mainAgentThreadId, threadChildren]);
 
   const memoryExcluded = activeThread?.tags?.memoryExcluded === 'true';
+  const shouldRenderActivityPanel = hasActiveThread && openUtilityTabs.includes('activity');
+  const shouldRenderAgentsPanel = hasActiveThread && openUtilityTabs.includes('agents');
   const shouldRenderFilesPanel = hasActiveThread && openUtilityTabs.includes('files');
   const shouldRenderBrowserWorkbench = hasActiveThread && openUtilityTabs.includes('browser');
   const terminalTabs = hasActiveThread ? openUtilityTabs.filter(isTerminalUtilityWorkbenchTab) : [];
+  const newTabTabs = hasActiveThread ? openUtilityTabs.filter(isNewTabWorkbenchTab) : [];
 
   const handleTabChange = (tab: WorkbenchTab) => {
     onTabChange(tab);
@@ -264,8 +263,6 @@ export function WorkspaceWorkbench({
       <WorkbenchTabs
         activeTab={activeTab}
         onTabChange={handleTabChange}
-        pinnedTabs={pinnedTabs}
-        onTogglePinnedTab={onTogglePinnedTab}
         openUtilityTabs={hasActiveThread ? openUtilityTabs : []}
         onOpenUtilityTab={onOpenUtilityTab}
         onCloseUtilityTab={onCloseUtilityTab}
@@ -287,6 +284,7 @@ export function WorkspaceWorkbench({
       ) : null}
 
       <div className="workbenchContent">
+        {shouldRenderActivityPanel ? (
         <div
           className={workbenchPanelClassName('activity', activeTab)}
           data-state={activeTab === 'activity' ? 'active' : 'inactive'}
@@ -306,7 +304,9 @@ export function WorkspaceWorkbench({
             locale={locale}
           /> : null}
         </div>
+        ) : null}
 
+        {shouldRenderAgentsPanel ? (
         <div
           className={workbenchPanelClassName('agents', activeTab)}
           data-state={activeTab === 'agents' ? 'active' : 'inactive'}
@@ -339,6 +339,7 @@ export function WorkspaceWorkbench({
             )
           ) : null}
         </div>
+        ) : null}
 
         {opsVisible ? (
           <div
@@ -431,6 +432,41 @@ export function WorkspaceWorkbench({
             />
           </div>
         ))}
+
+        {newTabTabs.map((tabId) => (
+          <div
+            className={workbenchPanelClassName(tabId, activeTab)}
+            data-state={activeTab === tabId ? 'active' : 'inactive'}
+            aria-hidden={activeTab !== tabId}
+            inert={activeTab !== tabId}
+            key={tabId}
+          >
+            <div className="workbenchNewTabPage">
+              <div className="workbenchNewTabGrid">
+                {([
+                  { id: 'activity' as const, icon: 'pulse' as const, label: zh ? '活动' : 'Activity', desc: zh ? '运行轨迹与实时事件' : 'Run timeline and live events' },
+                  { id: 'agents' as const, icon: 'agentGroup' as const, label: zh ? '智能体' : 'Agents', desc: zh ? '子智能体状态与对话' : 'Sub-agent status and chats' },
+                  { id: 'browser' as const, icon: 'browser' as const, label: zh ? '浏览器' : 'Browser', desc: zh ? '内置浏览器与页面操作' : 'Built-in browser and pages' },
+                  { id: 'files' as const, icon: 'folderOpen' as const, label: zh ? '文件' : 'Files', desc: zh ? '工作区文件与预览' : 'Workspace files and preview' },
+                  { id: 'terminal' as const, icon: 'terminal' as const, label: zh ? '终端' : 'Terminal', desc: zh ? '在工作区打开终端' : 'Open a terminal in workspace' },
+                ]).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="workbenchNewTabItem"
+                    onClick={() => onOpenUtilityTab(item.id)}
+                  >
+                    <span className="workbenchNewTabItemIcon">
+                      <Icon name={item.icon} />
+                    </span>
+                    <span className="workbenchNewTabItemLabel">{item.label}</span>
+                    <span className="workbenchNewTabItemDesc">{item.desc}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
 
       {activeThread && onToggleMemoryExcluded ? (
@@ -463,7 +499,7 @@ export function WorkspaceWorkbench({
 }
 
 function workbenchPanelClassName(tab: WorkbenchTab, activeTab: WorkbenchTab): string {
-  const base = tab === 'activity' ? 'workbenchActivity' : tab === 'agents' ? 'workbenchAgents' : tab === 'ops' ? 'workbenchOps' : tab === 'browser' ? 'workbenchBrowser' : isTerminalUtilityWorkbenchTab(tab) ? 'workbenchTerminal' : 'workbenchFiles';
+  const base = tab === 'activity' ? 'workbenchActivity' : tab === 'agents' ? 'workbenchAgents' : tab === 'ops' ? 'workbenchOps' : tab === 'browser' ? 'workbenchBrowser' : isTerminalUtilityWorkbenchTab(tab) ? 'workbenchTerminal' : isNewTabWorkbenchTab(tab) ? 'workbenchNewTab' : 'workbenchFiles';
   return `${base} workbenchPanel${tab === activeTab ? ' active' : ' inactive'}`;
 }
 

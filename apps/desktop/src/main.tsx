@@ -160,6 +160,36 @@ function runtimeConfigPayload(source: RunConfig): Partial<RunConfig> {
   return payload;
 }
 
+// ⚠️ 自定义窗口控制按钮（最小化/最大化/关闭）——Electron frame:false 无边框窗口必需。
+// 禁止擅自删除，否则用户无法操作窗口。按钮占 32px 高度，位于顶栏右侧不与内容重叠。
+// — English: window controls for frameless Electron window. Do not remove.
+function WindowControls() {
+  const desktop = (window as unknown as { suanliziDesktop?: {
+    windowControls?: {
+      minimize?: () => void;
+      toggleMaximize?: () => void;
+      close?: () => void;
+    };
+  } }).suanliziDesktop;
+  const wc = desktop?.windowControls;
+  if (!wc?.minimize || !wc?.close) return null;
+  const btn: React.CSSProperties = {
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    width: 40, height: 32, border: 'none', background: 'transparent',
+    color: 'inherit', cursor: 'pointer', fontSize: 12, padding: 0,
+  };
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 0, flexShrink: 0, marginLeft: 8 }}>
+      <button type="button" style={btn} title="最小化" aria-label="最小化" onClick={() => wc.minimize?.()}>─</button>
+      <button type="button" style={btn} title="最大化" aria-label="最大化" onClick={() => wc.toggleMaximize?.()}>□</button>
+      <button type="button" style={{ ...btn, width: 44 }} title="关闭" aria-label="关闭"
+        onMouseEnter={(e) => { (e.target as HTMLElement).style.background = '#e81123'; (e.target as HTMLElement).style.color = '#fff'; }}
+        onMouseLeave={(e) => { (e.target as HTMLElement).style.background = 'transparent'; (e.target as HTMLElement).style.color = 'inherit'; }}
+        onClick={() => wc.close?.()}>✕</button>
+    </div>
+  );
+}
+
 function App() {
   const isElectronShell = typeof (window as unknown as { suanliziDesktop?: unknown }).suanliziDesktop === 'object';
   useEffect(() => {
@@ -3393,6 +3423,14 @@ function App() {
     setConfig(nextGlobal);
   }
   const shortcutThemeMode = resolveThemeShortcutMode(config.themeMode);
+  // ⚠️ 主题切换时同步 Electron 窗口背景色和原生标题栏覆盖色（--nx-bg 对齐）。
+  // 禁止擅自删除，否则顶部标题栏和客户区会出现颜色断层。
+  useEffect(() => {
+    const desktop = (window as unknown as { suanliziDesktop?: {
+      appearance?: { setTheme?: (input: { source: string; resolved: string }) => void };
+    } }).suanliziDesktop;
+    desktop?.appearance?.setTheme?.({ source: shortcutThemeMode, resolved: shortcutThemeMode });
+  }, [shortcutThemeMode]);
   const themeShortcutLabel = shortcutThemeMode === 'dark'
     ? (config.locale === 'zh' ? '深色' : 'Dark')
     : (config.locale === 'zh' ? '浅色' : 'Light');
@@ -3452,26 +3490,6 @@ function App() {
             <strong>{activeThread?.title || workflowTitle || t(config.locale, 'noConversation')}</strong>
             {hasActiveThread ? <span>{status}</span> : null}
           </div>
-          {hasActiveThread ? (
-            <div className="usage-strip" title={buildTokenTooltip(tokenUsage, displayCompactionPressure, config.locale)}>
-              <span className={["usage-item", "cache", tokenUsage?.cacheReported !== true ? "unknown" : ""].filter(Boolean).join(' ')}>
-                <b>{tokenUsage?.cacheReported === true
-                  ? `${config.locale === 'zh' ? '缓存命中' : 'Cache hit'} ${tokenUsage.hitRate ?? 0}%`
-                  : (config.locale === 'zh' ? '缓存未上报' : 'Cache unavailable')}</b>
-                {tokenUsage?.cacheReported === true ? <i><span style={{ width: `${tokenUsage.hitRate ?? 0}%` }} /></i> : null}
-              </span>
-              {hasContextPressure(displayCompactionPressure) ? (
-                <span className="usage-item context">
-                  <b>{config.locale === 'zh' ? '上下文' : 'Context'} {contextUsagePercent(displayCompactionPressure)}%</b>
-                  <i><span style={{ width: `${contextUsagePercent(displayCompactionPressure)}%` }} /></i>
-                </span>
-              ) : (
-                <span className="usage-item context unknown" title={config.locale === 'zh' ? '请在模型配置中填写上下文 Token 数' : 'Set context tokens in model settings'}>
-                  <b>{config.locale === 'zh' ? '上下文未配置' : 'Context unset'}</b>
-                </span>
-              )}
-            </div>
-          ) : null}
           <div className="actions">
             {/* 移动端菜单按钮，窄屏显示 — Chinese: mobile menu button, narrow-only */}
             <button type="button" className="iconButton mobileMenuButton" onClick={() => setSidebarOpen((value) => !value)} title={config.locale === 'zh' ? '菜单' : 'Menu'} aria-label={config.locale === 'zh' ? '菜单' : 'Menu'} aria-expanded={sidebarOpen}><Icon name="menu" /></button>
@@ -3489,6 +3507,7 @@ function App() {
             <button className="iconButton helpButton" onClick={() => setSettingsHelpOpen(true)} title={config.locale === 'zh' ? '设置说明' : 'Settings guide'} aria-label={config.locale === 'zh' ? '设置说明' : 'Settings guide'}><Icon name="question" /></button>
             <button className={showRightPane ? 'iconButton panelButton rightPaneToggleButton active' : 'iconButton panelButton rightPaneToggleButton'} onClick={toggleRightPane} disabled={!hasActiveThread} title={config.locale === 'zh' ? '显示/隐藏右侧栏' : 'Show/hide right panel'} aria-label={config.locale === 'zh' ? '显示/隐藏右侧栏' : 'Show/hide right panel'}><Icon name="panel" /></button>
           </div>
+          <WindowControls />
         </header>
         <div className="contentGrid">
           <section className="transcript" ref={transcriptRef} onScroll={handleTranscriptScroll}>
@@ -3642,7 +3661,26 @@ function App() {
         {pendingDecision && pendingDecision.threadId === threadId ? (
           <AgentDecisionCard request={pendingDecision} locale={config.locale} busy={actionBusy} onSubmit={submitAgentDecision} />
         ) : null}
-        <ComposerBar activeSlashOption={activeSlashOption} activeThreadId={threadId} actionBusy={actionBusy} addFileReference={addWorkspaceFileToComposer} applyModelPreset={applyModelPreset} botConfig={botConfig} botStatus={botStatus} busy={busy} composerInputRef={composerInputRef} config={config} executionMode={executionMode} thinkingMode={thinkingMode} onThinkingModeChange={(mode) => { void selectThinkingMode(mode).catch(reportThinkingModeError); }} onClearExecutionMode={clearExecutionMode} draggingImage={draggingImage} filteredSlashOptions={filteredSlashOptions} handleDrop={handleDrop} handleFileSelect={handleFileSelect} pickComposerFiles={pickLocalComposerFiles} handlePaste={handlePaste} images={images} input={input} fileReferences={composerFileReferences} composerTextFiles={composerTextFiles} composerTextPreview={composerTextPreview} onOpenTextFile={(file) => { void openComposerTextFile(file); }} onRemoveTextFile={removeComposerTextFile} modelPresets={modelPresets} providers={providers} openRemoteAssistants={openRemoteAssistants} persistThreadConfigOverrides={saveThreadModelOverrides} saveDraftText={saveComposerDraftText} saveDraftImages={saveComposerDraftImages} saveDraftFileReferences={saveComposerDraftFileReferences} removeImage={removeImage} removeFileReference={(path) => { const next = composerDraftFileReferencesRef.current.filter((item) => item !== path); setComposerFileReferences(next); saveComposerDraftFileReferences(next); }} rightPaneVisible={showRightPane} selectSlashOption={selectSlashOption} setActiveSlashOption={setActiveSlashOption} setConfig={setConfig} setDraggingImage={setDraggingImage} setInput={setInput} slashVisible={slashVisible} stopTurn={stopTurn} submitComposer={submitComposer} workflowMode={workspaceView === 'workflow'} workflowPlanning={workflowPlanning} workspaceRoot={activeWorkspaceRoot} />
+        <ComposerBar activeSlashOption={activeSlashOption} activeThreadId={threadId} actionBusy={actionBusy} addFileReference={addWorkspaceFileToComposer} applyModelPreset={applyModelPreset} botConfig={botConfig} botStatus={botStatus} busy={busy} composerInputRef={composerInputRef} config={config} executionMode={executionMode} thinkingMode={thinkingMode} onThinkingModeChange={(mode) => { void selectThinkingMode(mode).catch(reportThinkingModeError); }} onClearExecutionMode={clearExecutionMode} draggingImage={draggingImage} filteredSlashOptions={filteredSlashOptions} handleDrop={handleDrop} handleFileSelect={handleFileSelect} pickComposerFiles={pickLocalComposerFiles} handlePaste={handlePaste} images={images} input={input} fileReferences={composerFileReferences} composerTextFiles={composerTextFiles} composerTextPreview={composerTextPreview} onOpenTextFile={(file) => { void openComposerTextFile(file); }} onRemoveTextFile={removeComposerTextFile} modelPresets={modelPresets} providers={providers} openRemoteAssistants={openRemoteAssistants} persistThreadConfigOverrides={saveThreadModelOverrides} saveDraftText={saveComposerDraftText} saveDraftImages={saveComposerDraftImages} saveDraftFileReferences={saveComposerDraftFileReferences} removeImage={removeImage} removeFileReference={(path) => { const next = composerDraftFileReferencesRef.current.filter((item) => item !== path); setComposerFileReferences(next); saveComposerDraftFileReferences(next); }} rightPaneVisible={showRightPane} selectSlashOption={selectSlashOption} setActiveSlashOption={setActiveSlashOption} setConfig={setConfig} setDraggingImage={setDraggingImage} setInput={setInput} slashVisible={slashVisible} stopTurn={stopTurn} submitComposer={submitComposer} workflowMode={workspaceView === 'workflow'} workflowPlanning={workflowPlanning} workspaceRoot={activeWorkspaceRoot} usageStrip={hasActiveThread ? (
+            <div className="usage-strip" title={buildTokenTooltip(tokenUsage, displayCompactionPressure, config.locale)}>
+              <span className={["usage-item", "cache", tokenUsage?.cacheReported !== true ? "unknown" : ""].filter(Boolean).join(' ')}>
+                <b>{tokenUsage?.cacheReported === true
+                  ? `${config.locale === 'zh' ? '缓存命中' : 'Cache hit'} ${tokenUsage.hitRate ?? 0}%`
+                  : (config.locale === 'zh' ? '缓存未上报' : 'Cache unavailable')}</b>
+                {tokenUsage?.cacheReported === true ? <i><span style={{ width: `${tokenUsage.hitRate ?? 0}%` }} /></i> : null}
+              </span>
+              {hasContextPressure(displayCompactionPressure) ? (
+                <span className="usage-item context">
+                  <b>{config.locale === 'zh' ? '上下文' : 'Context'} {contextUsagePercent(displayCompactionPressure)}%</b>
+                  <i><span style={{ width: `${contextUsagePercent(displayCompactionPressure)}%` }} /></i>
+                </span>
+              ) : (
+                <span className="usage-item context unknown" title={config.locale === 'zh' ? '请在模型配置中填写上下文 Token 数' : 'Set context tokens in model settings'}>
+                  <b>{config.locale === 'zh' ? '上下文未配置' : 'Context unset'}</b>
+                </span>
+              )}
+            </div>
+          ) : null} />
       </section>
       {settingsOpen ? (
         <SettingsDrawer

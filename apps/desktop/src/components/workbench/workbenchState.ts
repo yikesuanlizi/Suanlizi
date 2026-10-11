@@ -1,7 +1,6 @@
 import {
-  isPinnableWorkbenchTab,
+  isNewTabWorkbenchTab,
   isTerminalUtilityWorkbenchTab,
-  type PinnableWorkbenchTab,
   type UtilityWorkbenchTab,
   type WorkbenchTab,
 } from './WorkbenchTabs.js';
@@ -41,28 +40,26 @@ export function writeStoredWorkbenchVisibility(visible: boolean, scope?: string)
 export interface PersistedWorkbenchState {
   activeTab: WorkbenchTab;
   openUtilityTabs: UtilityWorkbenchTab[];
-  pinnedTabs?: PinnableWorkbenchTab[];
 }
 
 const DEFAULT_STATE: PersistedWorkbenchState = {
   activeTab: 'activity',
   openUtilityTabs: [],
-  pinnedTabs: ['activity', 'agents'],
 };
 
 function normalizeUtilityTab(tab: unknown): UtilityWorkbenchTab | null {
-  if (tab === 'files' || tab === 'browser') return tab;
-  return typeof tab === 'string' && isTerminalUtilityWorkbenchTab(tab) ? tab : null;
+  if (tab === 'activity' || tab === 'agents' || tab === 'files' || tab === 'browser') return tab;
+  return typeof tab === 'string' && (isTerminalUtilityWorkbenchTab(tab) || isNewTabWorkbenchTab(tab)) ? tab : null;
 }
 
 export function readStoredWorkbenchState(scope?: string): PersistedWorkbenchState {
   const normalized = scope?.trim();
   // Workbench state is conversation state. Do not revive a global tab while no conversation is selected.
-  if (!normalized) return { ...DEFAULT_STATE, openUtilityTabs: [], pinnedTabs: [...(DEFAULT_STATE.pinnedTabs ?? ['activity', 'agents'])] };
+  if (!normalized) return { ...DEFAULT_STATE, openUtilityTabs: [] };
   try {
     const raw = localStorage.getItem(storageKey(normalized));
     if (!raw) {
-      return { ...DEFAULT_STATE, openUtilityTabs: [], pinnedTabs: [...(DEFAULT_STATE.pinnedTabs ?? ['activity', 'agents'])] };
+      return { ...DEFAULT_STATE, openUtilityTabs: [] };
     }
     const parsed = JSON.parse(raw) as Partial<PersistedWorkbenchState>;
     const openUtilityTabs = Array.isArray(parsed.openUtilityTabs)
@@ -73,12 +70,9 @@ export function readStoredWorkbenchState(scope?: string): PersistedWorkbenchStat
       ?? (parsed.activeTab === 'agents' || parsed.activeTab === 'activity' || parsed.activeTab === 'ops' ? parsed.activeTab : 'activity');
     const normalizedTabs = [...new Set(openUtilityTabs)];
     if (utilityActiveTab && !normalizedTabs.includes(utilityActiveTab)) normalizedTabs.push(utilityActiveTab);
-    const pinnedTabs = Array.isArray(parsed.pinnedTabs)
-      ? parsed.pinnedTabs.filter(isPinnableWorkbenchTab)
-      : [...(DEFAULT_STATE.pinnedTabs ?? ['activity', 'agents'])];
-    return { activeTab, openUtilityTabs: normalizedTabs, pinnedTabs: [...new Set(pinnedTabs)] };
+    return { activeTab, openUtilityTabs: normalizedTabs };
   } catch {
-    return { ...DEFAULT_STATE, openUtilityTabs: [], pinnedTabs: [...(DEFAULT_STATE.pinnedTabs ?? ['activity', 'agents'])] };
+    return { ...DEFAULT_STATE, openUtilityTabs: [] };
   }
 }
 
@@ -89,7 +83,6 @@ export function writeStoredWorkbenchState(state: PersistedWorkbenchState, scope?
     localStorage.setItem(storageKey(normalized), JSON.stringify({
       activeTab: state.activeTab,
       openUtilityTabs: [...new Set(state.openUtilityTabs)],
-      pinnedTabs: [...new Set(state.pinnedTabs)],
     }));
   } catch {
     // UI state persistence is best effort.

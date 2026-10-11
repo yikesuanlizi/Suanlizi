@@ -40,7 +40,27 @@ export async function handleModelCatalogRoute(input: {
     return true;
   }
   if (req.method === 'GET' && pathname === '/api/providers') {
-    sendJson(res, 200, { providers: listAllProviders() });
+    const providers = listAllProviders();
+    // 兜底：provider-config.json 丢失/未写入时，从 model presets 反向合成 custom provider 记录，
+    // 保证设置页能渲染图标按钮和编辑入口，而不是出现"孤儿厂商"。
+    const knownIds = new Set(providers.map((provider) => provider.id));
+    const presets = await repo.listModelPresets();
+    const synthesized = new Map<string, { baseUrl: string }>();
+    for (const preset of presets) {
+      const providerId = String(preset.config.provider ?? '');
+      if (!providerId.startsWith('custom_') || knownIds.has(providerId) || synthesized.has(providerId)) continue;
+      synthesized.set(providerId, { baseUrl: String(preset.config.baseUrl ?? '') });
+    }
+    if (synthesized.size > 0) {
+      for (const [id, info] of synthesized) {
+        const name = id.replace(/^custom_/, '');
+        providers.push({
+          id, name, baseUrl: info.baseUrl, apiKeyEnvVar: '', protocol: 'openai',
+          isLocal: false, description: `Custom provider: ${name}`,
+        });
+      }
+    }
+    sendJson(res, 200, { providers });
     return true;
   }
 

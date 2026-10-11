@@ -95,44 +95,9 @@
   overflow: hidden;
 }
 
-.appShell .workbenchPrimaryTabs .workbenchPrimaryTabPin {
-  flex: 0 0 0 !important;
-  width: 0 !important;
-  min-width: 0 !important;
-  height: 22px;
-  padding: 0 !important;
-  margin: 0 !important;
-  border: 0 solid transparent !important;
-  border-radius: 6px;
-  overflow: hidden;
-  background: transparent;
-  color: var(--nx-text-primary);
-  cursor: pointer;
-  opacity: 0;
-  transition: width .12s ease, margin .12s ease, opacity .12s ease, background .12s ease, border-color .12s ease, color .12s ease;
-}
 
-.appShell .workbenchPrimaryTabPin svg {
-  flex: 0 0 auto;
-  width: 11px;
-  height: 11px;
-}
 
-.appShell .workbenchPrimaryTabWrap:hover .workbenchPrimaryTabPin,
-.appShell .workbenchPrimaryTabPin:focus-visible {
-  flex: 0 0 19px !important;
-  width: 19px !important;
-  margin-left: 2px !important;
-  border-width: 1px !important;
-  border-color: var(--nx-control-border) !important;
-  background: var(--nx-surface-raised);
-  opacity: 1;
-}
 
-.appShell .workbenchPrimaryTabPin:hover {
-  background: var(--nx-accent-soft);
-  color: var(--nx-text-primary);
-}
 @import "tailwindcss";
 @import "./plugin-mcp.css";
 
@@ -4110,6 +4075,20 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     gap: 10px;
     pointer-events: none;
     text-align: center;
+  }
+
+  .conversationIdleBrand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .conversationIdlePlum {
+    width: 40px;
+    height: 35px;
+    object-fit: contain;
+    object-position: left bottom;
+    image-rendering: pixelated;
   }
 
   .conversationIdleCopy strong {
@@ -9086,10 +9065,10 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
 
   /* suanlizi111 skin: shared web/desktop visual pass. */
   .appShell {
-    --nx-bg: #f8fafc;
+    --nx-bg: #f5f7fa;
     --nx-sidebar: #f1f5f9;
     --nx-panel: #ffffff;
-    --nx-canvas: #f8fafc;
+    --nx-canvas: #f5f7fa;
     --nx-card: #ffffff;
     --nx-soft: #f1f5f9;
     --nx-border: #e2e8f0;
@@ -9110,7 +9089,8 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     --bg-elevated: #ffffff;
     --border-subtle: #e2e8f0;
     background: var(--nx-bg);
-    color: var(--nx-text);
+    background: var(--nx-bg);
+
     letter-spacing: 0;
   }
 
@@ -12935,6 +12915,12 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
 
   .workbench-overlay {
     @apply bottom-0 right-0 top-0 w-[380px] border-l;
+  }
+
+  /* overlay/sheet 是 fixed 浮层，不受窄屏隐藏 .eventPane 的媒体查询影响 */
+  .eventPane.workbench-overlay,
+  .eventPane.workbench-sheet {
+    display: flex;
   }
 
   .workbench-sheet {
@@ -16783,8 +16769,15 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
 
 .appShell .topbar {
   min-height: 66px;
+  -webkit-app-region: drag; /* frameless 窗口：顶栏空白区可拖拽移动 */
+  padding-right: 0;
 }
-
+.appShell .topbar button,
+.appShell .topbar input,
+.appShell .topbar a,
+.appShell .topbar [role="button"] {
+  -webkit-app-region: no-drag;
+}
 .appShell .workspaceGroupList {
   display: block;
   gap: 0;
@@ -19196,9 +19189,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     justify-content: center;
   }
 
-  .appShell .workbenchPane .workbenchPrimaryTabPin {
-    display: none !important;
-  }
 
   .appShell .workbenchPane .workbenchTabs button > span:not(.workbenchTabBadge),
   .appShell .workbenchPane .workbenchDynamicTab > button:first-child > span {
@@ -23282,47 +23272,9 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   color: var(--nx-text-primary);
 }
 
-.appShell .workbenchUtilityMenu {
-  position: absolute;
-  z-index: 120;
-  display: grid;
-  width: 106px;
-  gap: 1px;
-  padding: 3px;
-  border: 1px solid var(--nx-control-border);
-  border-radius: 8px;
-  background: var(--nx-surface-raised);
-  box-shadow: 0 8px 18px color-mix(in srgb, #000 16%, transparent);
-}
 
-.appShell .workbenchPane .workbenchUtilityMenu button {
-  display: flex;
-  width: 100%;
-  min-width: 0 !important;
-  min-height: 29px;
-  height: 29px;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 7px;
-  padding: 0 8px;
-  border: 0 !important;
-  border-radius: 5px;
-  background: transparent;
-  box-shadow: none;
-  color: var(--nx-text-primary);
-  font-size: 12px;
-  line-height: 1;
-}
 
-.appShell .workbenchPane .workbenchUtilityMenu button svg {
-  flex: 0 0 15px;
-  width: 15px;
-  height: 15px;
-}
 
-.appShell .workbenchPane .workbenchUtilityMenu button:hover:not(:disabled) {
-  background: var(--nx-surface-hover);
-}
 
 .appShell .composerActions .modeSelect .dropdownMenu {
   width: max-content;
@@ -23594,13 +23546,13 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
 html[data-suanlizi-theme='light'],
 html[data-suanlizi-theme='light'] body.electron-shell,
 html[data-suanlizi-theme='light'] body.electron-shell #root {
-  background: linear-gradient(110deg, #f3f3f3 0%, #f5f2ef 46%, #f9f2eb 100%) !important;
+  background: #f5f7fa !important;
 }
 
 html[data-suanlizi-theme='dark'],
 html[data-suanlizi-theme='dark'] body.electron-shell,
 html[data-suanlizi-theme='dark'] body.electron-shell #root {
-  background: #202020 !important;
+  background: #18191b !important;
 }
 
 .electron-shell .appShell {
@@ -27668,4 +27620,746 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .t
   min-width: 78px;
   max-width: 112px;
   padding-inline: 8px !important;
+}
+
+
+/* ===== UI Polish: Composer, Topbar, Panels, Messages ===== */
+
+/* --- Composer 输入框优化 --- */
+.appShell .composer {
+  border-radius: 16px;
+  padding: 10px 14px 8px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.appShell .composer:focus-within {
+  border-color: var(--nx-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-accent) 18%, transparent);
+}
+
+.appShell .composer textarea {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* --- 顶栏优化 --- */
+.appShell .topbar {
+  min-height: 48px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.appShell .topbar .iconButton {
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+/* --- 右侧侧边栏 tab 优化 --- */
+.appShell .workbenchPane [role="tab"],
+.appShell .rightPane [role="tab"] {
+  position: relative;
+  transition: color 0.15s ease;
+}
+
+.appShell .workbenchPane [role="tab"][aria-selected="true"],
+.appShell .rightPane [role="tab"][aria-selected="true"] {
+  background: transparent;
+}
+
+.appShell .workbenchPane [role="tab"][aria-selected="true"]::after,
+.appShell .rightPane [role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--nx-accent);
+}
+
+/* --- 消息气泡优化 --- */
+.appShell .messageBlock.user {
+  border-radius: 14px;
+}
+
+.appShell .messageBlock.agent {
+  border: none;
+  background: transparent;
+}
+
+/* --- 空状态优化 --- */
+.appShell .empty {
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+/* --- usage-strip 融入 composer 底部 --- */
+.appShell .composer .usage-strip {
+  margin: 6px 0 0;
+  padding: 4px 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--nx-chat-ink) 8%, transparent);
+  font-size: 10px;
+  gap: 10px;
+}
+
+.appShell .composer .usage-strip .usage-item i {
+  height: 3px;
+  border-radius: 2px;
+}
+
+.appShell .composer .usage-strip .usage-item b {
+  font-size: 10px;
+  font-weight: 500;
+}
+
+/* --- 全局滚动条优化 --- */
+.appShell ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.appShell ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.appShell ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--nx-chat-ink) 18%, transparent);
+  border-radius: 3px;
+}
+
+.appShell ::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--nx-chat-ink) 32%, transparent);
+}
+
+/* --- 全局过渡动画 --- */
+.appShell .topbar,
+.appShell .composer,
+.appShell .sidebar,
+.appShell .workbenchPane,
+.appShell .messageBlock,
+.appShell .dropdownButton,
+.appShell .iconButton {
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* --- ModelThinkingSelect 双段胶囊 --- */
+.appShell .modelThinkingSelect {
+  position: relative;
+  display: inline-flex;
+}
+
+.appShell .modelThinkingCapsule {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  height: 32px;
+  border: 1px solid color-mix(in srgb, var(--nx-chat-ink) 14%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nx-surface-raised) 88%, transparent);
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.appShell .modelThinkingCapsule:hover {
+  border-color: color-mix(in srgb, var(--nx-chat-ink) 22%, transparent);
+}
+
+.appShell .modelThinkingSelect.isOpen .modelThinkingCapsule {
+  border-color: var(--nx-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-accent) 14%, transparent);
+}
+
+.appShell .modelThinkingModel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--nx-chat-ink);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.appShell .modelThinkingModel svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.appShell .modelThinkingModelName {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.appShell .modelThinkingDivider {
+  width: 1px;
+  height: 16px;
+  background: color-mix(in srgb, var(--nx-chat-ink) 12%, transparent);
+}
+
+.appShell .modelThinkingEffort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px 0 8px;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--nx-chat-ink);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.appShell .modelThinkingEffort:hover {
+  background: color-mix(in srgb, var(--nx-chat-ink) 6%, transparent);
+}
+
+.appShell .modelThinkingEffort svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0.6;
+  transition: transform 0.2s ease;
+}
+
+.appShell .modelThinkingSelect.isOpen .modelThinkingEffort svg {
+  transform: rotate(180deg);
+}
+
+.appShell .modelThinkingEffortLabel {
+  min-width: 40px;
+  text-align: center;
+}
+
+/* --- ModelThinkingSelect 弹出面板（复用 thinkingEffort 样式） --- */
+.appShell .modelThinkingSelect .thinkingEffortPanel {
+  z-index: 380;
+}
+
+
+
+/* --- ModelThinkingSelect 深色模式修复 --- */
+.appShell:is(.theme-dark, .theme-system) .modelThinkingCapsule {
+  border-color: color-mix(in srgb, var(--nx-chat-ink) 20%, transparent);
+  background: color-mix(in srgb, var(--nx-surface-raised) 92%, transparent);
+}
+
+.appShell:is(.theme-dark, .theme-system) .modelThinkingCapsule:hover {
+  border-color: color-mix(in srgb, var(--nx-chat-ink) 30%, transparent);
+}
+
+.appShell:is(.theme-dark, .theme-system) .modelThinkingModel {
+  color: var(--nx-text-primary);
+}
+
+.appShell:is(.theme-dark, .theme-system) .modelThinkingModel svg {
+  color: var(--nx-text-muted);
+}
+
+.appShell:is(.theme-dark, .theme-system) .modelThinkingEffort {
+  color: var(--nx-text-primary);
+}
+
+.appShell:is(.theme-dark, .theme-system) .modelThinkingEffort:hover {
+  background: color-mix(in srgb, var(--nx-chat-ink) 10%, transparent);
+}
+
+.appShell:is(.theme-dark, .theme-system) .modelThinkingEffort svg {
+  color: var(--nx-text-muted);
+}
+
+.appShell:is(.theme-dark, .theme-system) .modelThinkingDivider {
+  background: color-mix(in srgb, var(--nx-chat-ink) 18%, transparent);
+}
+
+/* --- 思考程度面板深色模式 --- */
+.appShell:is(.theme-dark, .theme-system) .thinkingEffortPanel {
+  background: var(--nx-surface-raised);
+  border-color: color-mix(in srgb, var(--nx-chat-ink) 18%, transparent);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.appShell:is(.theme-dark, .theme-system) .thinkingEffortLabel {
+  color: #8eacbf;
+}
+
+.appShell:is(.theme-dark, .theme-system) .thinkingEffortRail {
+  background: color-mix(in srgb, var(--nx-chat-ink) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-chat-ink) 14%, transparent);
+}
+
+.appShell:is(.theme-dark, .theme-system) .thinkingEffortFill {
+  background: linear-gradient(90deg, #24313c 0%, #5f849c 100%);
+}
+
+.appShell:is(.theme-dark, .theme-system) .thinkingEffortThumb {
+  background: #e8edf2;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4), 0 0 12px rgba(142, 172, 191, 0.25);
+}
+
+/* ===== UI Polish: Right Pane, Messages, Focus ===== */
+
+/* --- 1. 右侧侧边栏 tab：底部指示线替代背景色 --- */
+.appShell .workbenchTabs {
+  gap: 2px;
+}
+
+.appShell .workbenchTabs button {
+  position: relative;
+  border-radius: 0;
+  background: transparent;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.appShell .workbenchTabs button::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: transparent;
+  transition: background 0.2s ease;
+}
+
+.appShell .workbenchTabs button:hover:not(:disabled):not(.active) {
+  background: color-mix(in srgb, var(--nx-text) 4%, transparent);
+}
+
+.appShell .workbenchTabs button.active {
+  background: transparent;
+  font-weight: 600;
+}
+
+.appShell .workbenchTabs button.active::after {
+  background: var(--nx-accent);
+}
+
+/* rightPaneTabs 同步优化 */
+.appShell .rightPaneTabs button {
+  position: relative;
+  transition: color 0.15s ease;
+}
+
+.appShell .rightPaneTabs button::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  border-radius: 1px;
+  background: transparent;
+  transition: background 0.2s ease;
+}
+
+.appShell .rightPaneTabs button.active::after {
+  background: var(--nx-accent);
+}
+
+/* --- 2. 消息区域：间距、气泡、代码块 --- */
+.appShell .transcript {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.appShell .messageBlock + .messageBlock {
+  margin-top: 2px;
+}
+
+.appShell .messageBlock.user .message {
+  border-radius: 14px;
+  padding: 10px 16px;
+}
+
+.appShell .messageBlock.agent .message {
+  border: none;
+  background: transparent;
+  padding: 4px 0;
+}
+
+.appShell .message pre,
+.appShell .message code {
+  border-radius: 8px;
+}
+
+.appShell .message pre {
+  background: var(--nx-soft);
+  border: 1px solid var(--nx-border);
+  padding: 12px 14px;
+}
+
+.appShell .message :not(pre) > code {
+  background: var(--nx-soft);
+  padding: 2px 5px;
+  font-size: 0.92em;
+}
+
+/* 浅色模式：用户消息背景更淡 */
+.appShell.theme-light .messageBlock.user .message {
+  background: #f8fafc;
+  border: 1px solid #e8edf2;
+}
+
+/* 深色模式 */
+.appShell:is(.theme-dark, .theme-system) .messageBlock.user .message {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.appShell:is(.theme-dark, .theme-system) .message pre {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.appShell:is(.theme-dark, .theme-system) .message :not(pre) > code {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* --- 3. 空状态优化 --- */
+.appShell .empty {
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 48px 24px;
+}
+
+.appShell .empty::before {
+  content: "";
+  width: 40px;
+  height: 1px;
+  background: var(--nx-border);
+}
+
+/* --- 4. 全局滚动条 6px --- */
+.appShell ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.appShell ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.appShell ::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 3px;
+  transition: background 0.2s ease;
+}
+
+.appShell *:hover::-webkit-scrollbar-thumb,
+.appShell ::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--nx-text) 18%, transparent);
+}
+
+/* transcript 滚动条更明显 */
+.appShell .transcript::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--nx-text) 12%, transparent);
+}
+
+.appShell .transcript:hover::-webkit-scrollbar-thumb,
+.appShell .transcript::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--nx-text) 25%, transparent);
+}
+
+/* --- 5. 输入框聚焦效果 --- */
+.appShell .composer:focus-within {
+  border-color: var(--nx-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-accent) 14%, transparent);
+}
+
+/* --- 6. 按钮 hover 过渡 --- */
+.appShell .iconButton,
+.appShell .fileButton,
+.appShell .dropdownButton {
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+
+/* --- 思考程度刻度标记 --- */
+.appShell .thinkingEffortTicks {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.appShell .thinkingEffortTick {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--nx-chat-ink) 22%, transparent);
+  transform: translateX(-50%);
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.appShell .thinkingEffortTick.active {
+  background: var(--thinking-spark, #8eacbf);
+  transform: translateX(-50%) scale(1.3);
+}
+
+.appShell:is(.theme-dark, .theme-system) .thinkingEffortTick {
+  background: color-mix(in srgb, var(--nx-chat-ink) 28%, transparent);
+}
+
+.appShell:is(.theme-dark, .theme-system) .thinkingEffortTick.active {
+  background: #8eacbf;
+  box-shadow: 0 0 6px rgba(142, 172, 191, 0.4);
+}
+
+/* ===== Codex 风格重构：胶囊内模型下拉（单层无框） ===== */
+.appShell .modelThinkingSelect .modelThinkingModelDropdown {
+  position: relative;
+  display: inline-flex;
+}
+.appShell .modelThinkingSelect .modelThinkingModelDropdown .dropdownButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 8px 0 12px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--nx-chat-ink);
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+.appShell .modelThinkingSelect .modelThinkingModelDropdown .dropdownButton:hover {
+  background: color-mix(in srgb, var(--nx-chat-ink) 6%, transparent);
+  border: none;
+  box-shadow: none;
+}
+.appShell .modelThinkingSelect .modelThinkingModelDropdown .dropdownButton .dropdownIcon svg {
+  width: 16px;
+  height: 16px;
+}
+.appShell .modelThinkingSelect .modelThinkingModelDropdown .dropdownButton > svg {
+  width: 13px;
+  height: 13px;
+  opacity: 0.55;
+}
+.appShell .modelThinkingSelect .modelThinkingModelDropdown .dropdownButton .dropdownSelectedValue > span:last-child {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ===== Codex 风格滑块面板：平滑发光轨道 + 白色圆钮 ===== */
+.appShell .thinkingEffortPanel {
+  border-radius: 14px;
+  padding: 14px 16px 18px;
+}
+.appShell .thinkingEffortTrack {
+  --effort-accent: #8eacbf;
+  position: relative;
+  height: 30px;
+  margin-top: 10px;
+  cursor: pointer;
+  outline: none;
+}
+.appShell .thinkingEffortRail {
+  position: absolute;
+  left: 13px;
+  right: 13px;
+  top: 50%;
+  height: 14px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nx-chat-ink) 10%, transparent);
+  overflow: hidden;
+}
+.appShell .thinkingEffortFill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: calc(var(--thinking-ratio, 0) * 100%);
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--effort-accent) 55%, transparent),
+    var(--effort-accent));
+  transition: width 0.08s linear;
+}
+.appShell .thinkingEffortField {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.appShell .thinkingEffortThumb {
+  position: absolute;
+  top: 50%;
+  left: calc(13px + (100% - 26px) * var(--thinking-ratio, 0));
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #fff;
+  border: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28), 0 0 0 1px color-mix(in srgb, var(--nx-chat-ink) 8%, transparent);
+  transition: left 0.08s linear;
+}
+.appShell .thinkingEffortTrack.isDragging .thinkingEffortThumb {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32), 0 0 0 4px color-mix(in srgb, var(--effort-accent) 22%, transparent);
+}
+/* 隐藏刻度小圆点：Codex 风格为无刻度平滑轨道 */
+.appShell .thinkingEffortTicks { display: none; }
+.appShell:is(.theme-dark, .theme-system) .thinkingEffortThumb {
+  background: #f2f5f7;
+}
+
+/* ===== Codex 风格：右侧 tab 固定按钮（常驻清晰） ===== */
+/* 未固定：hover 才显现，避免视觉噪音 */
+/* 已固定：常驻高亮，一眼可见 */
+
+/* ===== Codex 风格：工具选择器为居中面板（非下拉列表） ===== */
+/* ─── Tab 固定按钮精简（用户要求顺眼） ─── */
+/* ─── Tab 激活态：底部指示线代替背景块 ─── */
+.appShell .workbenchTabs button.active {
+  background: transparent !important;
+  box-shadow: none !important;
+  ring: none !important;
+  --tw-ring-shadow: none !important;
+  position: relative;
+}
+.appShell .workbenchTabs button.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 12px;
+  right: 12px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--nx-accent);
+}
+.appShell.theme-dark .workbenchTabs button.active,
+.dark .workbenchTabs button.active {
+  background: transparent !important;
+}
+
+/* ===== 主题切换全局平滑过渡（修复深浅色切换局部卡顿/闪变） ===== */
+html, body, #root {
+  transition: background-color 0.18s ease;
+}
+
+.appShell,
+.appShell *::before,
+.appShell *::after {
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow;
+  transition-duration: 0.18s;
+  transition-timing-function: ease;
+}
+
+.appShell * {
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow, width, left, right, grid-template-columns, flex, opacity, transform;
+  transition-duration: 0.18s;
+  transition-timing-function: ease;
+}
+
+/* ===== 右侧栏"新标签页"工具选择页 ===== */
+.appShell .workbenchNewTab {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.appShell .workbenchNewTabPage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+.appShell .workbenchNewTabGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 360px;
+}
+
+.appShell .workbenchNewTabItem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--nx-control-border);
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  height: auto;
+  min-height: auto;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.appShell .workbenchNewTabItem:hover {
+  background: color-mix(in srgb, var(--nx-chat-ink) 5%, transparent);
+  border-color: color-mix(in srgb, var(--nx-accent) 40%, var(--nx-control-border));
+}
+
+.appShell .workbenchNewTabItemIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--nx-chat-ink) 5%, transparent);
+  color: var(--nx-text-primary);
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.appShell .workbenchNewTabItem:hover .workbenchNewTabItemIcon {
+  background: color-mix(in srgb, var(--nx-accent) 14%, transparent);
+  color: var(--nx-accent);
+}
+
+.appShell .workbenchNewTabItemIcon svg {
+  width: 15px;
+  height: 15px;
+  color: inherit;
+}
+
+.appShell .workbenchNewTabItemLabel {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--nx-text-primary);
+}
+
+.appShell .workbenchNewTabItemDesc {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--nx-text-muted);
+}
+
+/* ===== 强制修复：overlay/sheet 浮层必须显示（覆盖一切媒体查询） ===== */
+.appShell .eventPane.workbench-overlay,
+.appShell .eventPane.workbench-sheet,
+.eventPane.workbench-overlay,
+.eventPane.workbench-sheet {
+  display: flex !important;
 }

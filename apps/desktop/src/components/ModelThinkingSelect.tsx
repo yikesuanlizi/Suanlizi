@@ -1,0 +1,433 @@
+import React, { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { ComposerThinkingMode } from '../features/composer/executionMode.js';
+import { Icon } from './Icon.js';
+import { DropdownSelect, type DropdownOption } from './DropdownSelect.js';
+
+const LEVELS: Array<{ value: ComposerThinkingMode; label: string }> = [
+  { value: 'no', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' },
+  { value: 'xhigh', label: 'XHigh' },
+  { value: 'max', label: 'Max' },
+  { value: 'workflow', label: 'Workflow' },
+];
+
+const THUMB = 26;
+const PARTICLE_CAP = 52;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function indexOfMode(value: ComposerThinkingMode): number {
+  const index = LEVELS.findIndex((level) => level.value === value);
+  return index < 0 ? 0 : index;
+}
+
+function ratioFromIndex(index: number): number {
+  return index / (LEVELS.length - 1);
+}
+
+function indexFromRatio(ratio: number): number {
+  return Math.round(clamp(ratio, 0, 1) * (LEVELS.length - 1));
+}
+
+function ratioFromClientX(track: HTMLElement, clientX: number): number {
+  const rect = track.getBoundingClientRect();
+  const span = Math.max(1, rect.width - THUMB);
+  return clamp((clientX - rect.left - THUMB / 2) / span, 0, 1);
+}
+
+function parseColor(input: string): [number, number, number] {
+  const value = input.trim();
+  const hex = /^#([0-9a-f]{6})$/i.exec(value);
+  if (hex) {
+    const parsed = Number.parseInt(hex[1], 16);
+    return [(parsed >> 16) & 255, (parsed >> 8) & 255, parsed & 255];
+  }
+  const rgb = /rgba?\((\d+),\s*(\d+),\s*(\d+)/i.exec(value);
+  if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
+  return [30, 98, 143];
+}
+
+type Particle = {
+  x: number;
+  y: number;
+  vx: number;
+  size: number;
+  bright: number;
+};
+
+export const ModelThinkingSelect = memo(function ModelThinkingSelect({
+  locale,
+  thinkingMode,
+  modelLabel,
+  modelIcon,
+  onChange,
+  onModelClick,
+  className,
+  modelValue = '',
+  modelOptions,
+  onModelChange,
+}: {
+  locale: 'zh' | 'en';
+  thinkingMode: ComposerThinkingMode;
+  modelLabel: string;
+  modelIcon?: React.ReactNode;
+  onChange: (mode: ComposerThinkingMode) => void;
+  onModelClick?: () => void;
+  className?: string;
+  modelValue?: string;
+  modelOptions?: Array<DropdownOption<string>>;
+  onModelChange?: (value: string) => void;
+}) {
+  const ariaLabel = locale === 'zh' ? '思考程度' : 'Reasoning effort';
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const labelRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const ratioRef = useRef(ratioFromIndex(indexOfMode(thinkingMode)));
+  const draggingRef = useRef(false);
+  const [open, setOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [pending, setPending] = useState<ComposerThinkingMode | null>(null);
+  const [dragLabel, setDragLabel] = useState<string | null>(null);
+
+  const shown = pending ?? thinkingMode;
+  const shownIndex = indexOfMode(shown);
+  const shownRatio = ratioFromIndex(shownIndex);
+  const shownLabel = LEVELS[shownIndex]?.label ?? 'Low';
+  const labelText = dragging && dragLabel ? dragLabel : shownLabel;
+
+  useEffect(() => {
+    if (draggingRef.current) return;
+    ratioRef.current = shownRatio;
+    trackRef.current?.style.setProperty('--thinking-ratio', String(shownRatio));
+  }, [shownRatio]);
+
+  useEffect(() => {
+    if (pending && thinkingMode === pending) setPending(null);
+  }, [pending, thinkingMode]);
+
+  function paintRatio(next: number): void {
+    ratioRef.current = next;
+    trackRef.current?.style.setProperty('--thinking-ratio', String(next));
+    const text = LEVELS[indexFromRatio(next)]?.label ?? 'Low';
+    if (labelRef.current && labelRef.current.textContent !== text) {
+      labelRef.current.textContent = text;
+      setDragLabel(text);
+    }
+  }
+
+  function commit(next: ComposerThinkingMode): void {
+    const index = indexOfMode(next);
+    const ratio = ratioFromIndex(index);
+    ratioRef.current = ratio;
+    trackRef.current?.style.setProperty('--thinking-ratio', String(ratio));
+    setDragLabel(null);
+    setPending(next);
+    onChange(next);
+  }
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const button = buttonRef.current;
+      const panel = panelRef.current;
+      if (!button || !panel) return;
+      panel.style.visibility = 'hidden';
+      panel.style.top = '0px';
+      panel.style.left = '0px';
+      const width = panel.offsetWidth;
+      const height = panel.offsetHeight;
+      const rect = button.getBoundingClientRect();
+      const gap = 8;
+      const above = rect.top - gap - height;
+      const top = above >= 8 ? above : rect.bottom + gap;
+      const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
+      panel.style.top = `${Math.round(top)}px`;
+      panel.style.left = `${Math.round(left)}px`;
+      panel.style.visibility = 'visible';
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: PointerEvent): void {
+      if (draggingRef.current) return;
+      const target = event.target as Node | null;
+      if (target && (rootRef.current?.contains(target) || panelRef.current?.contains(target))) return;
+      setOpen(false);
+    }
+    function onKey(event: KeyboardEvent): void {
+      if (event.key === 'Escape') setOpen(false);
+    }
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const canvas = canvasRef.current;
+    const rail = canvas?.parentElement;
+    const panel = panelRef.current;
+    if (!canvas || !rail || !panel) return;
+    const particles: Particle[] = [];
+    let frame = 0;
+    let stopped = false;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+
+    const resize = () => {
+      const rect = rail.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const width = Math.max(1, rect.width);
+      const height = Math.max(1, rect.height);
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+
+    const readColor = () => parseColor(getComputedStyle(panel).getPropertyValue('--thinking-spark') || '#1e628f');
+    const thumbXFor = (width: number) => THUMB / 2 + ratioRef.current * Math.max(1, width - THUMB);
+
+    const seed = (width: number, height: number) => {
+      particles.length = 0;
+      const thumbX = thumbXFor(width);
+      const count = 18 + Math.round(ratioRef.current * 22);
+      for (let index = 0; index < count; index += 1) {
+        const x = Math.random() * Math.max(12, thumbX * 0.96);
+        const progress = x / Math.max(12, thumbX);
+        particles.push({
+          x,
+          y: height * (0.28 + Math.random() * 0.44),
+          vx: 0.4 + progress * progress * (1.1 + ratioRef.current * 2.2),
+          size: 0.85 + Math.random() * 1.15,
+          bright: Math.random(),
+        });
+      }
+    };
+
+    const draw = () => {
+      const width = rail.clientWidth;
+      const height = rail.clientHeight;
+      if (width < 2 || height < 2) {
+        resize();
+        return;
+      }
+      if (canvas.width < 2) resize();
+      const ratio = ratioRef.current;
+      const thumbX = thumbXFor(width);
+      const [red, green, blue] = readColor();
+      const luminance = (red * 0.2126 + green * 0.7152 + blue * 0.0722) / 255;
+      const lightTrack = luminance < 0.55;
+      const target = 16 + Math.round(ratio * 30);
+      if (particles.length < target && Math.random() < 0.62 + ratio * 0.3) {
+        particles.push({
+          x: 1 + Math.random() * 5,
+          y: height * (0.28 + Math.random() * 0.44),
+          vx: 0.32 + Math.random() * 0.28 + ratio * 0.18,
+          size: 0.8 + Math.random() * 1.2,
+          bright: Math.random(),
+        });
+      }
+      context.clearRect(0, 0, width, height);
+      for (let index = particles.length - 1; index >= 0; index -= 1) {
+        const particle = particles[index];
+        const progress = Math.min(1, particle.x / Math.max(12, thumbX));
+        const accel = (0.055 + ratio * 0.2) * (0.28 + progress * progress * 3.1);
+        particle.vx += accel;
+        const trail = Math.min(48, 7 + particle.vx * (3.6 + ratio * 8.5));
+        particle.x += particle.vx;
+        if (particle.x > thumbX + 2) {
+          particles.splice(index, 1);
+          continue;
+        }
+        const fade = particle.x > thumbX - 16 ? Math.max(0, (thumbX + 2 - particle.x) / 18) : 1;
+        const alpha = (lightTrack ? 0.58 + particle.bright * 0.38 : 0.32 + particle.bright * 0.4) * fade * (0.42 + progress * 0.58);
+        const headMix = lightTrack ? 0.72 : 0.42;
+        const headRed = Math.round(red + (255 - red) * headMix);
+        const headGreen = Math.round(green + (255 - green) * headMix);
+        const headBlue = Math.round(blue + (255 - blue) * headMix);
+        const start = Math.max(0, particle.x - trail);
+        const gradient = context.createLinearGradient(start, particle.y, particle.x, particle.y);
+        gradient.addColorStop(0, `rgba(${red},${green},${blue},0)`);
+        gradient.addColorStop(0.62, `rgba(${red},${green},${blue},${alpha * 0.45})`);
+        gradient.addColorStop(1, `rgba(${red},${green},${blue},${alpha})`);
+        context.strokeStyle = gradient;
+        context.lineWidth = particle.size * (0.7 + progress * 0.65);
+        context.lineCap = 'round';
+        context.beginPath();
+        context.moveTo(start, particle.y);
+        context.lineTo(particle.x, particle.y);
+        context.stroke();
+        context.fillStyle = `rgba(${headRed},${headGreen},${headBlue},${Math.min(1, alpha + 0.3)})`;
+        context.beginPath();
+        context.arc(particle.x, particle.y, particle.size * (0.55 + progress * 0.28), 0, Math.PI * 2);
+        context.fill();
+      }
+      if (particles.length > PARTICLE_CAP) particles.splice(0, particles.length - PARTICLE_CAP);
+    };
+
+    seed(Math.max(rail.clientWidth, 1), Math.max(rail.clientHeight, 1));
+    draw();
+    const loop = () => {
+      if (stopped) return;
+      draw();
+      frame = window.requestAnimationFrame(loop);
+    };
+    if (!reduced) frame = window.requestAnimationFrame(loop);
+    window.addEventListener('resize', resize);
+    return () => {
+      stopped = true;
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('resize', resize);
+    };
+  }, [open]);
+
+  function beginDrag(event: React.PointerEvent<HTMLDivElement>): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    draggingRef.current = true;
+    event.currentTarget.classList.add('isDragging');
+    setDragging(true);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    paintRatio(ratioFromClientX(event.currentTarget, event.clientX));
+  }
+
+  function moveDrag(event: React.PointerEvent<HTMLDivElement>): void {
+    if (!draggingRef.current) return;
+    paintRatio(ratioFromClientX(event.currentTarget, event.clientX));
+  }
+
+  function endDrag(event: React.PointerEvent<HTMLDivElement>): void {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    event.currentTarget.classList.remove('isDragging');
+    setDragging(false);
+    const ratio = event.type === 'pointercancel' ? ratioRef.current : ratioFromClientX(event.currentTarget, event.clientX);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* already released */ }
+    }
+    commit(LEVELS[indexFromRatio(ratio)].value);
+  }
+
+  function nudge(event: React.KeyboardEvent<HTMLDivElement>): void {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
+    event.preventDefault();
+    event.stopPropagation();
+    const current = indexOfMode(pending ?? thinkingMode);
+    const next = event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? LEVELS.length - 1
+        : clamp(current + (event.key === 'ArrowRight' ? 1 : -1), 0, LEVELS.length - 1);
+    commit(LEVELS[next].value);
+  }
+
+  const panel = (
+    <div
+      aria-label={ariaLabel}
+      className="thinkingEffortPanel"
+      onPointerDown={(event) => event.stopPropagation()}
+      ref={panelRef}
+      role="dialog"
+      style={{ visibility: 'hidden', top: 0, left: 0 }}
+    >
+      <div className="thinkingEffortLabel" ref={labelRef}>{labelText}</div>
+      <div
+        aria-label={ariaLabel}
+        aria-orientation="horizontal"
+        aria-valuemax={LEVELS.length - 1}
+        aria-valuemin={0}
+        aria-valuenow={shownIndex}
+        aria-valuetext={labelText}
+        className={dragging ? 'thinkingEffortTrack isDragging' : 'thinkingEffortTrack'}
+        onKeyDown={nudge}
+        onPointerCancel={endDrag}
+        onPointerDown={beginDrag}
+        onPointerMove={moveDrag}
+        onPointerUp={endDrag}
+        ref={trackRef}
+        role="slider"
+        style={{ ['--thinking-ratio' as string]: String(dragging ? ratioRef.current : shownRatio) }}
+        tabIndex={0}
+      >
+        <span className="thinkingEffortRail">
+          <span className="thinkingEffortFill" />
+          <canvas aria-hidden="true" className="thinkingEffortField" ref={canvasRef} />
+          <span className="thinkingEffortTicks" aria-hidden="true">
+            {LEVELS.map((_, i) => (
+              <span key={i} className={i <= shownIndex ? 'thinkingEffortTick active' : 'thinkingEffortTick'} style={{ left: `${(i / (LEVELS.length - 1)) * 100}%` }} />
+            ))}
+          </span>
+        </span>
+        <span aria-hidden="true" className="thinkingEffortThumb" />
+      </div>
+    </div>
+  );
+
+  return (
+    <div className={["modelThinkingSelect", open ? "isOpen" : ""].filter(Boolean).join(" ")} ref={rootRef}>
+      <div className="modelThinkingCapsule">
+        {modelOptions && onModelChange ? (
+          <DropdownSelect
+            ariaLabel={locale === "zh" ? "模型配置" : "Model preset"}
+            className="modelThinkingModelDropdown"
+            portal
+            title={locale === "zh" ? "模型配置" : "Model preset"}
+            value={modelValue}
+            onChange={onModelChange}
+            options={modelOptions}
+          />
+        ) : (
+          <button
+            aria-label={locale === "zh" ? "模型选择" : "Model selection"}
+            className="modelThinkingModel"
+            onClick={onModelClick}
+            title={modelLabel}
+            type="button"
+          >
+            {modelIcon}
+            <span className="modelThinkingModelName">{modelLabel}</span>
+          </button>
+        )}
+        <span className="modelThinkingDivider" />
+        <button
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          aria-label={ariaLabel}
+          className="modelThinkingEffort"
+          onClick={() => setOpen((current) => !current)}
+          ref={buttonRef}
+          title={ariaLabel}
+          type="button"
+        >
+          <span className="modelThinkingEffortLabel">{shownLabel}</span>
+          <Icon name="chevronDown" />
+        </button>
+      </div>
+      {open && typeof document !== "undefined"
+        ? createPortal(panel, document.querySelector(".appShell") ?? document.body)
+        : null}
+    </div>
+  );
+});

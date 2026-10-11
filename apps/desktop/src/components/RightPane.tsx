@@ -6,11 +6,12 @@ import type { RunControlCapabilities, RunTraceEnvelope, RunTraceSummary } from '
 import type { ExternalPreviewRequest } from './WorkspaceFilesPanel.js';
 import { WorkspaceWorkbench } from './workbench/WorkspaceWorkbench.js';
 import {
+  createNewTabWorkbenchTab,
   createTerminalUtilityWorkbenchTab,
+  isNewTabWorkbenchTab,
   isUtilityWorkbenchTab,
   type UtilityWorkbenchTab,
   type UtilityWorkbenchTabKind,
-  type PinnableWorkbenchTab,
   type WorkbenchTab,
 } from './workbench/WorkbenchTabs.js';
 import { readStoredWorkbenchState, writeStoredWorkbenchState } from './workbench/workbenchState.js';
@@ -113,16 +114,16 @@ export function RightPane({
   const threadScope = hasActiveThread ? activeThreadId.trim() : '';
   const initialWorkbenchState = threadScope
     ? readStoredWorkbenchState(threadScope)
-    : { activeTab: 'activity' as RightPaneTab, openUtilityTabs: [] as UtilityWorkbenchTab[], pinnedTabs: ['activity', 'agents'] as PinnableWorkbenchTab[] };
+    : { activeTab: 'activity' as RightPaneTab, openUtilityTabs: [] as UtilityWorkbenchTab[] };
   const [activeTab, setActiveTab] = useState<RightPaneTab>(() => (
     hasActiveThread ? (initialActiveTab ?? initialWorkbenchState.activeTab) : 'activity'
   ));
-  const [pinnedTabs, setPinnedTabs] = useState<PinnableWorkbenchTab[]>(() => initialWorkbenchState.pinnedTabs ?? ['activity', 'agents']);
   const [openUtilityTabs, setOpenUtilityTabs] = useState<UtilityWorkbenchTab[]>(() => {
     if (!hasActiveThread) return [];
     const stored = initialWorkbenchState;
     const initialUtility = initialActiveTab && isUtilityWorkbenchTab(initialActiveTab) ? [initialActiveTab] : [];
-    return [...new Set([...stored.openUtilityTabs, ...initialUtility])];
+    const merged = [...new Set([...stored.openUtilityTabs, ...initialUtility])];
+    return merged.length > 0 ? merged : ['activity', 'agents'];
   });
   const contextKey = `${activeThreadId}::${workspaceRoot}::${terminalWorkspaceRoot ?? ''}`;
   const previousContextKeyRef = useRef<string | null>(null);
@@ -141,10 +142,10 @@ export function RightPane({
     if (previous === contextKey) return;
     const stored = threadScope
       ? readStoredWorkbenchState(threadScope)
-      : { activeTab: 'activity' as RightPaneTab, openUtilityTabs: [] as UtilityWorkbenchTab[], pinnedTabs: ['activity', 'agents'] as PinnableWorkbenchTab[] };
+      : { activeTab: 'activity' as RightPaneTab, openUtilityTabs: [] as UtilityWorkbenchTab[] };
+    const storedTabs = stored.openUtilityTabs.length > 0 ? stored.openUtilityTabs : ['activity', 'agents'] as UtilityWorkbenchTab[];
     setActiveTab(stored.activeTab);
-    setOpenUtilityTabs(stored.openUtilityTabs);
-    setPinnedTabs(stored.pinnedTabs ?? ['activity', 'agents']);
+    setOpenUtilityTabs(storedTabs);
     onTabChange?.(stored.activeTab);
   }, [contextKey, onTabChange, threadScope]);
 
@@ -171,20 +172,11 @@ export function RightPane({
     const stored = readStoredWorkbenchState(threadScope);
     writeStoredWorkbenchState({
       activeTab: tab,
-      openUtilityTabs: isUtilityWorkbenchTab(tab) ? [...new Set([...stored.openUtilityTabs, tab])] : stored.openUtilityTabs,
-      pinnedTabs,
+      openUtilityTabs: isUtilityWorkbenchTab(tab) ? [...new Set([...stored.openUtilityTabs, tab])] : stored.openUtilityTabs
     }, threadScope);
     onTabChange?.(tab);
-  }, [hasActiveThread, onTabChange, pinnedTabs, threadScope]);
+  }, [hasActiveThread, onTabChange, threadScope]);
 
-  const handleTogglePinnedTab = useCallback((tab: PinnableWorkbenchTab) => {
-    const nextPinned = pinnedTabs.includes(tab)
-      ? pinnedTabs.filter((item) => item !== tab)
-      : [...pinnedTabs, tab];
-    setPinnedTabs(nextPinned);
-    const stored = readStoredWorkbenchState(threadScope);
-    writeStoredWorkbenchState({ ...stored, pinnedTabs: nextPinned }, threadScope);
-  }, [pinnedTabs, threadScope]);
 
   useEffect(() => {
     if (browserRequestVersion === 0 || browserRequestVersion === handledBrowserRequestVersion.current) return;
@@ -202,38 +194,45 @@ export function RightPane({
   }, [agentDetailRequest, handleTabChange, hasActiveThread]);
 
   const handleOpenUtilityTab = useCallback((kind: UtilityWorkbenchTabKind): UtilityWorkbenchTab => {
-    const tab = kind === 'terminal' ? createTerminalUtilityWorkbenchTab() : kind;
+    const tab = kind === 'terminal' ? createTerminalUtilityWorkbenchTab() : kind === 'new-tab' ? createNewTabWorkbenchTab() : kind;
     if (!hasActiveThread) return tab;
-    setOpenUtilityTabs((tabs) => tabs.includes(tab) ? tabs : [...tabs, tab]);
+    // A new-tab placeholder is transient: opening a real tool from it replaces it.
+    const replaceNewTab = kind !== 'new-tab';
+    setOpenUtilityTabs((tabs) => {
+      const base = replaceNewTab ? tabs.filter((t) => !isNewTabWorkbenchTab(t)) : tabs;
+      return base.includes(tab) ? base : [...base, tab];
+    });
     setActiveTab(tab);
     const stored = readStoredWorkbenchState(threadScope);
+    const storedBase = replaceNewTab ? stored.openUtilityTabs.filter((t) => !isNewTabWorkbenchTab(t)) : stored.openUtilityTabs;
     writeStoredWorkbenchState({
       activeTab: tab,
-      openUtilityTabs: [...new Set([...stored.openUtilityTabs, tab])],
-      pinnedTabs,
+      openUtilityTabs: [...new Set([...storedBase, tab])]
     }, threadScope);
     onTabChange?.(tab);
     return tab;
-  }, [hasActiveThread, onTabChange, pinnedTabs, threadScope]);
+  }, [hasActiveThread, onTabChange, threadScope]);
 
   const handleCloseUtilityTab = useCallback((tab: UtilityWorkbenchTab) => {
     if (!hasActiveThread || !threadScope) return;
     const tabIndex = openUtilityTabs.indexOf(tab);
     const remainingUtilityTabs = openUtilityTabs.filter((item) => item !== tab);
+    const nextRemaining = remainingUtilityTabs.length > 0
+      ? remainingUtilityTabs
+      : [createNewTabWorkbenchTab()];
     const nextActiveTab: RightPaneTab = activeTab === tab
-      ? remainingUtilityTabs[tabIndex] ?? remainingUtilityTabs[tabIndex - 1] ?? 'activity'
+      ? remainingUtilityTabs[tabIndex] ?? remainingUtilityTabs[tabIndex - 1] ?? nextRemaining[0]
       : activeTab;
 
-    setOpenUtilityTabs(remainingUtilityTabs);
+    setOpenUtilityTabs(nextRemaining);
     writeStoredWorkbenchState({
       activeTab: nextActiveTab,
-      openUtilityTabs: remainingUtilityTabs,
-      pinnedTabs,
+      openUtilityTabs: nextRemaining
     }, threadScope);
     if (activeTab !== tab) return;
     setActiveTab(nextActiveTab);
     onTabChange?.(nextActiveTab);
-  }, [activeTab, hasActiveThread, onTabChange, openUtilityTabs, pinnedTabs, threadScope]);
+  }, [activeTab, hasActiveThread, onTabChange, openUtilityTabs, threadScope]);
 
   return (
     <WorkspaceWorkbench
@@ -252,10 +251,6 @@ export function RightPane({
       externalPreviewRequest={externalPreviewRequest}
       activeTab={contextChanged ? 'activity' : activeTab}
       onTabChange={handleTabChange}
-      pinnedTabs={config?.workbenchPinnedTabs === true
-        ? ['activity', 'agents']
-        : config?.workbenchPinnedTabs === false ? [] : pinnedTabs}
-      onTogglePinnedTab={handleTogglePinnedTab}
       openUtilityTabs={hasActiveThread && !contextChanged ? openUtilityTabs : []}
       onOpenUtilityTab={handleOpenUtilityTab}
       onCloseUtilityTab={handleCloseUtilityTab}
