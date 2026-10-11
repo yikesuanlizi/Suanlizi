@@ -554,6 +554,7 @@ export const ComposerBar = memo(function ComposerBar({
           </div>
         ) : (
         <>
+          <div className="composerLeft">
           <div className="remoteAssistantPicker">
             <button
               className={`weixinBindingButton remoteBindingButton ${remoteBinding.tone}`}
@@ -593,6 +594,7 @@ export const ComposerBar = memo(function ComposerBar({
             <Icon name="plus" />
           </button>
           <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} hidden />
+          </div>
           <div className="composerActions">
           {modeIndicator ? (
             <span className={`modeIndicator ${modeIndicator.className}`} aria-label={modeIndicator.label} title={modeIndicator.label}>

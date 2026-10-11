@@ -234,6 +234,8 @@ function App() {
   const [composerFileReferences, setComposerFileReferences] = useState<string[]>([]);
   // 窄屏 sidebar 抽屉开关 — Chinese: narrow-screen sidebar drawer toggle
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [topbarMenuOpen, setTopbarMenuOpen] = useState(false);
+  const topbarMenuRef = useRef<HTMLDivElement | null>(null);
   const [activeSlashOption, setActiveSlashOption] = useState<SlashCommandOption | null>(null);
   const [executionMode, setExecutionMode] = useState<ComposerExecutionMode>('chat');
   const [thinkingMode, setThinkingMode] = useState<ComposerThinkingMode>(() => config.reasoningEffort);
@@ -625,6 +627,15 @@ function App() {
   const [taskCenterOpen, setTaskCenterOpen] = useState(false);
   const suspendNativeBrowser = settingsOpen || settingsHelpOpen || runMonitor.open || taskCenterOpen || dialog !== null || skillDraft !== null || weixinConnectState !== null;
   const monitorButtonActive = runMonitor.open;
+
+  useEffect(() => {
+    if (!topbarMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (topbarMenuRef.current && !topbarMenuRef.current.contains(event.target as Node)) setTopbarMenuOpen(false);
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => window.removeEventListener('pointerdown', onPointerDown);
+  }, [topbarMenuOpen]);
   const openUnifiedMonitor = useCallback(() => {
     runMonitor.openDrawer();
   }, [runMonitor]);
@@ -3548,10 +3559,17 @@ function App() {
             >
               <Icon name={themeShortcutIcon} />
             </button>
-            <button className="iconButton" onClick={() => void threadAction('compact')} disabled={!threadId || busy || actionBusy} title={t(config.locale, 'compact')} aria-label={t(config.locale, 'compact')}><Icon name="refresh" /></button>
-            {config.monitorPanelVisible !== false ? <button className={monitorButtonActive ? 'iconButton panelButton active' : 'iconButton panelButton'} onClick={openUnifiedMonitor} title={config.locale === 'zh' ? '任务监控' : 'Task monitor'} aria-label={config.locale === 'zh' ? '任务监控' : 'Task monitor'}><Icon name="activity" /></button> : null}
-            <button className={taskCenterOpen ? 'iconButton panelButton active' : 'iconButton panelButton'} onClick={() => setTaskCenterOpen(true)} title={config.locale === 'zh' ? '运行观察' : 'Run observer'} aria-label={config.locale === 'zh' ? '运行观察' : 'Run observer'}><Icon name="workflow" /></button>
-            <button className="iconButton helpButton" onClick={() => setSettingsHelpOpen(true)} title={config.locale === 'zh' ? '设置说明' : 'Settings guide'} aria-label={config.locale === 'zh' ? '设置说明' : 'Settings guide'}><Icon name="question" /></button>
+            <div className="topbarMenuWrap" ref={topbarMenuRef}>
+              <button type="button" className={topbarMenuOpen ? 'iconButton active' : 'iconButton'} onClick={() => setTopbarMenuOpen((open) => !open)} title={config.locale === 'zh' ? '更多操作' : 'More actions'} aria-label={config.locale === 'zh' ? '更多操作' : 'More actions'} aria-haspopup="menu" aria-expanded={topbarMenuOpen}><Icon name="moreHorizontal" /></button>
+              {topbarMenuOpen ? (
+                <div className="topbarMenu" role="menu" aria-label={config.locale === 'zh' ? '更多操作' : 'More actions'}>
+                  <button type="button" role="menuitem" onClick={() => { setTopbarMenuOpen(false); void threadAction('compact'); }} disabled={!threadId || busy || actionBusy}><Icon name="refresh" /><span>{t(config.locale, 'compact')}</span></button>
+                  {config.monitorPanelVisible !== false ? <button type="button" role="menuitem" onClick={() => { setTopbarMenuOpen(false); openUnifiedMonitor(); }}><Icon name="activity" /><span>{config.locale === 'zh' ? '任务监控' : 'Task monitor'}</span></button> : null}
+                  <button type="button" role="menuitem" onClick={() => { setTopbarMenuOpen(false); setTaskCenterOpen(true); }}><Icon name="workflow" /><span>{config.locale === 'zh' ? '运行观察' : 'Run observer'}</span></button>
+                  <button type="button" role="menuitem" onClick={() => { setTopbarMenuOpen(false); setSettingsHelpOpen(true); }}><Icon name="question" /><span>{config.locale === 'zh' ? '设置说明' : 'Settings guide'}</span></button>
+                </div>
+              ) : null}
+            </div>
             <button className={showRightPane ? 'iconButton panelButton rightPaneToggleButton active' : 'iconButton panelButton rightPaneToggleButton'} onClick={toggleRightPane} disabled={!hasActiveThread} title={config.locale === 'zh' ? '显示/隐藏右侧栏' : 'Show/hide right panel'} aria-label={config.locale === 'zh' ? '显示/隐藏右侧栏' : 'Show/hide right panel'}><Icon name="panel" /></button>
           </div>
           <WindowControls />

@@ -123,7 +123,7 @@ export function RightPane({
     const stored = initialWorkbenchState;
     const initialUtility = initialActiveTab && isUtilityWorkbenchTab(initialActiveTab) ? [initialActiveTab] : [];
     const merged = [...new Set([...stored.openUtilityTabs, ...initialUtility])];
-    return merged.length > 0 ? merged : ['activity', 'agents'];
+    return merged.length > 0 ? merged : ['activity'];
   });
   const contextKey = `${activeThreadId}::${workspaceRoot}::${terminalWorkspaceRoot ?? ''}`;
   const previousContextKeyRef = useRef<string | null>(null);
@@ -143,7 +143,7 @@ export function RightPane({
     const stored = threadScope
       ? readStoredWorkbenchState(threadScope)
       : { activeTab: 'activity' as RightPaneTab, openUtilityTabs: [] as UtilityWorkbenchTab[] };
-    const storedTabs = stored.openUtilityTabs.length > 0 ? stored.openUtilityTabs : ['activity', 'agents'] as UtilityWorkbenchTab[];
+    const storedTabs = stored.openUtilityTabs.length > 0 ? stored.openUtilityTabs : ['activity'] as UtilityWorkbenchTab[];
     setActiveTab(stored.activeTab);
     setOpenUtilityTabs(storedTabs);
     onTabChange?.(stored.activeTab);
