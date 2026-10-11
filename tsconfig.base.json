@@ -22,7 +22,8 @@
       "@suanlizi/bot": ["packages/bot/src/index.ts"],
       "@suanlizi/runtime": ["packages/runtime/src/index.ts"],
       "@suanlizi/browser-runtime": ["packages/browser-runtime/src/index.ts"],
-      "@suanlizi/wiki-core": ["packages/wiki-core/src/index.ts"]
+      "@suanlizi/wiki-core": ["packages/wiki-core/src/index.ts"],
+      "@suanlizi/ui": ["packages/ui/src/index.ts"]
     },
     "declaration": true,
     "declarationMap": true,

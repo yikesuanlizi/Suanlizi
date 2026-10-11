@@ -1,0 +1,10 @@
+{
+  "name": "@suanlizi/ui",
+  "version": "1.9.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./theme.css": "./src/theme.css"
+  }
+}

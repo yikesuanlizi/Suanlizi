@@ -1,0 +1,12 @@
+/**
+ * P3：主题变量 re-export。真实定义在 apps/desktop/src/styles/variables.css，
+ * 本文件作为 @suanlizi/ui 包的公共出口，供 desktop（及未来 web）通过
+ * `@import "@suanlizi/ui/theme.css"` 引入统一的间距/阴影变量。
+ */
+:root {
+  --nx-space-1: 4px;
+  --nx-space-2: 8px;
+  --nx-space-3: 12px;
+  --nx-space-4: 16px;
+  --nx-space-6: 24px;
+}

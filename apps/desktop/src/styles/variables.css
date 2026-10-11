@@ -1,0 +1,13 @@
+/* P3：主题/间距/阴影变量统一出口（从 styles.css @layer base 抽出）。 */
+@layer base {
+  :root {
+    --nx-space-1: 4px;
+    --nx-space-2: 8px;
+    --nx-space-3: 12px;
+    --nx-space-4: 16px;
+    --nx-space-6: 24px;
+    --nx-shadow-menu: 0 18px 42px rgba(15, 23, 42, .16);
+    --nx-shadow-popover: 0 22px 70px rgba(0, 0, 0, .55);
+    --nx-shadow-focus: 0 0 0 3px var(--nx-accent-soft, rgba(91, 141, 255, .16));
+  }
+}

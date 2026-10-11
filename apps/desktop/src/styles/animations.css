@@ -1,0 +1,113 @@
+/* P3：全局 keyframes 动画（从 styles.css 抽出）。 */
+@keyframes toolStatusSpin { to { transform: rotate(360deg); } }
+
+@keyframes updatePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.7; transform: scale(1.2); }
+}
+
+@keyframes workspaceFileSpotlight {
+  0%,
+  100% {
+    border-color: var(--nx-border);
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0);
+    transform: translateY(0);
+  }
+
+  50% {
+    border-color: var(--nx-blue);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18), 0 8px 18px rgba(15, 23, 42, 0.12);
+    transform: translateY(-1px);
+  }
+}
+
+@keyframes sendButtonBusyPulse {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+
+  45% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes sendButtonPlanningSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes workbenchPanelIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes messageBlockIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes turnPreparingDot {
+  0%, 60%, 100% { opacity: .35; transform: translateY(0); }
+  30% { opacity: .95; transform: translateY(-2px); }
+}
+
+@keyframes reasoningPulse { 0%, 100% { opacity: .28; transform: translateX(0); } 50% { opacity: 1; transform: translateX(1px); } }
+
+@keyframes reasoningPulse { 0%, 100% { opacity: .28; transform: translateX(0); } 50% { opacity: 1; transform: translateX(1px); } }
+
+@keyframes reasoningPulse { 0%, 100% { opacity: .28; transform: translateX(0); } 50% { opacity: 1; transform: translateX(1px); } }
+
+@keyframes traceRowJumpPulse {
+  0% {
+    border-color: rgba(37, 99, 235, 0.92);
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.32);
+  }
+  45% {
+    border-color: rgba(37, 99, 235, 0.72);
+    box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.14);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0);
+  }
+}
+
+@keyframes commandTerminalBlink {
+  50% { opacity: 0; }
+}
+
+@keyframes settingsPageIn {
+  from { opacity: .25; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes settingsPageIn {
+  from { opacity: .25; transform: translateY(3px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes suanliziErrorNoticeDismiss {
+  0%, 72% { opacity: 1; max-height: 180px; margin-block: 8px; overflow: hidden; }
+  100% { opacity: 0; max-height: 0; margin-block: 0; padding-block: 0; border-width: 0 !important; border-color: transparent !important; overflow: hidden; pointer-events: none; }
+}
