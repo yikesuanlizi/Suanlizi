@@ -3862,7 +3862,7 @@ function readStoredRightPaneSizingMode(): 'standard' | 'files' | 'browser' | 'te
 }
 
 function rightPaneSizingModeForTab(tab: string): 'standard' | 'files' | 'browser' | 'terminal' {
-  if (tab === 'files') return 'files';
+  if (tab === 'files' || tab.startsWith('new-tab:')) return 'files';
   if (tab === 'browser') return 'browser';
   if (tab.startsWith('terminal:')) return 'terminal';
   return 'standard';

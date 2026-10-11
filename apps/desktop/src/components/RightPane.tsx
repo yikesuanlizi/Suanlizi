@@ -123,7 +123,9 @@ export function RightPane({
     const stored = initialWorkbenchState;
     const initialUtility = initialActiveTab && isUtilityWorkbenchTab(initialActiveTab) ? [initialActiveTab] : [];
     const merged = [...new Set([...stored.openUtilityTabs, ...initialUtility])];
-    return merged.length > 0 ? merged : ['activity'];
+    // 没有已打开的工具标签时显示“新标签页”占位，而不是默认打开活动页。
+    // — English: show the new-tab placeholder instead of auto-opening activity.
+    return merged.length > 0 ? merged : [createNewTabWorkbenchTab()];
   });
   const contextKey = `${activeThreadId}::${workspaceRoot}::${terminalWorkspaceRoot ?? ''}`;
   const previousContextKeyRef = useRef<string | null>(null);
@@ -143,7 +145,7 @@ export function RightPane({
     const stored = threadScope
       ? readStoredWorkbenchState(threadScope)
       : { activeTab: 'activity' as RightPaneTab, openUtilityTabs: [] as UtilityWorkbenchTab[] };
-    const storedTabs = stored.openUtilityTabs.length > 0 ? stored.openUtilityTabs : ['activity'] as UtilityWorkbenchTab[];
+    const storedTabs = stored.openUtilityTabs.length > 0 ? stored.openUtilityTabs : [createNewTabWorkbenchTab()] as UtilityWorkbenchTab[];
     setActiveTab(stored.activeTab);
     setOpenUtilityTabs(storedTabs);
     onTabChange?.(stored.activeTab);

@@ -16196,6 +16196,17 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   position: absolute;
   inset: 0;
   padding: inherit;
+  overflow-x: hidden;
+  overflow-anchor: none;
+}
+
+/* Reclaim the user bubble width from the global max-width:100% !important reset.
+   Reserve 44px on the right (38px avatar + 10px gap already in the grid column,
+   plus scroller padding) so the avatar column never reaches the scroller edge. */
+.appShell .transcript .messageBlock.user {
+  width: min(760px, 92%) !important;
+  max-width: min(760px, 92%) !important;
+  margin-right: 44px !important;
 }
 
 .appShell .transcriptEndSentinel {
@@ -22971,15 +22982,14 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
 }
 
 .appShell .workbenchPrimaryTabs {
-  flex: 0 1 46%;
-  min-width: 72px;
-  max-width: min(46%, 310px);
+  flex: 0 0 auto;
+  min-width: 0;
   overflow: hidden;
 }
 
 .appShell .workbenchPrimaryTabs button {
   min-width: 0;
-  flex: 1 1 0;
+  flex: 0 0 auto;
   padding-inline: 7px;
   overflow: hidden;
 }
