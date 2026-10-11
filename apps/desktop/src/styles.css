@@ -112,6 +112,8 @@
     text-rendering: optimizeLegibility;
   }
 
+  /* P2 视觉统一：间距规范（4/8/12/16/24）与阴影分级变量 */   :root {     --nx-space-1: 4px;     --nx-space-2: 8px;     --nx-space-3: 12px;     --nx-space-4: 16px;     --nx-space-6: 24px;     --nx-shadow-menu: 0 18px 42px rgba(15, 23, 42, .16);     --nx-shadow-popover: 0 22px 70px rgba(0, 0, 0, .55);     --nx-shadow-focus: 0 0 0 3px var(--nx-accent-soft, rgba(91, 141, 255, .16));   }
+
   * {
     @apply box-border;
     scrollbar-width: thin;
@@ -373,7 +375,6 @@
   border: 1px solid var(--nx-control-border);
   border-radius: 7px;
   background: var(--nx-surface-panel);
-  box-shadow: 0 8px 22px color-mix(in srgb, var(--nx-text-primary) 12%, transparent);
   color: var(--nx-text-primary);
   opacity: 0;
   pointer-events: auto;
@@ -1375,7 +1376,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
 }
 .settingsLayer .settingsDrawer .settingsToggleRow:focus-within {
   outline: 0 !important;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-settings-accent, #4b5563) 28%, transparent) !important;
   border-radius: 5px !important;
 }
 .settingsLayer .settingsDrawer .settingsToggleTrack,
@@ -1487,7 +1487,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
 .settingsLayer .settingsDrawer .accessPolicyScopeTabs button.active {
   background: var(--nx-settings-panel, #ffffff) !important;
   color: var(--nx-settings-text, #172033) !important;
-  box-shadow: inset 0 0 0 1px var(--nx-settings-border-strong, #c6d0de) !important;
 }
 .settingsLayer .settingsDrawer .accessPolicyScopeTabs button:disabled {
   opacity: .42 !important;
@@ -1495,7 +1494,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
 .settingsLayer.theme-dark .settingsDrawer .accessPolicyScopeTabs button.active {
   background: #30343a !important;
   color: #f2f4f6 !important;
-  box-shadow: inset 0 0 0 1px #4b5159 !important;
 }
 .settingsLayer .settingsDrawer .accessModeBlock {
   padding-top: 12px !important;
@@ -2033,7 +2031,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   .appShell.theme-light .settingsDrawer .pluginCatalogItem:hover {
     border-color: #94a3b8;
     background: #f8fafc;
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
   }
 
   .appShell.theme-light .settingsDrawer .pluginCatalogMeta small {
@@ -2508,7 +2505,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   .tokenUsageBar {
     @apply hidden shrink-0 flex-col gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 sm:flex;
     width: 200px;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, .08), 0 1px 2px rgba(15, 23, 42, .04);
   }
 
   .tokenUsageBarRow {
@@ -2531,7 +2527,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   .tokenUsageBarTrack {
     @apply relative flex h-2 w-full overflow-hidden rounded-full;
     background: #cbd5e1;
-    box-shadow: inset 0 1px 2px rgba(15, 23, 42, .12);
   }
 
   .tokenUsageBarCacheSeg {
@@ -2630,7 +2625,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     color: var(--nx-text-muted);
     cursor: pointer;
     margin: 0 0 8px;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, .12);
     transition: transform .15s ease, opacity .15s ease;
   }
 
@@ -3754,7 +3748,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
 
   .codeBlock {
     @apply my-0.5 overflow-hidden rounded-lg border border-white/10 bg-[#141413] text-slate-100;
-    box-shadow: 0 1px 2px rgba(0,0,0,.3);
   }
 
   .codeBlock figcaption {
@@ -4158,7 +4151,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     border-radius: 10px;
     background: var(--nx-surface-raised, #fff);
     color: var(--nx-text, #0f172a);
-    box-shadow: 0 3px 12px rgba(15, 23, 42, .08);
   }
 
   .opsTaskAnchorCard-blocked {
@@ -5328,14 +5320,12 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   .rail {
     border-right: 1px solid rgba(255,255,255,.08);
     background: #08090a;
-    box-shadow: inset -1px 0 rgba(0,0,0,.5);
   }
 
   .brandMark {
     border-color: rgba(91, 141, 255, .45);
     background: #121720;
     color: #8fb4ff;
-    box-shadow: 0 0 0 1px rgba(91,141,255,.12), 0 10px 26px rgba(0,0,0,.3);
   }
 
   .iconButton {
@@ -5421,7 +5411,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   .searchDialog {
     border-color: rgba(255,255,255,.12);
     background: #24272b;
-    box-shadow: 0 22px 70px rgba(0,0,0,.55);
+    box-shadow: var(--nx-shadow-menu);
   }
 
   .searchDialogInput {
@@ -5478,7 +5468,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   .dropdownMenu {
     border-color: rgba(255,255,255,.12);
     background: #1d2025;
-    box-shadow: 0 20px 48px rgba(0,0,0,.46), inset 0 1px rgba(255,255,255,.06);
+    box-shadow: var(--nx-shadow-menu);
   }
 
   .dropdownGroup {
@@ -6034,7 +6024,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
       #121519;
     color: #d9dee7;
     padding: 10px;
-    box-shadow: inset 0 1px rgba(255,255,255,.08), 0 16px 38px rgba(0,0,0,.22);
   }
 
   .agentStageCard.main {
@@ -6237,7 +6226,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     color: #e8ebf0;
     font-size: 13px;
     line-height: 1.55;
-    box-shadow: 0 12px 30px rgba(0,0,0,.16);
   }
 
   .message.agent {
@@ -6290,7 +6278,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     border-color: rgba(255,255,255,.12);
     background: rgba(22,25,29,.96);
     color: #eef2f7;
-    box-shadow: 0 18px 48px rgba(0,0,0,.34);
+    box-shadow: var(--nx-shadow-menu);
   }
 
   .messageActionButton:hover:not(:disabled) {
@@ -6305,7 +6293,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     border: 1px solid rgba(255,255,255,.12);
     border-radius: 18px;
     background: rgba(18,20,23,.9);
-    box-shadow: 0 18px 46px rgba(0,0,0,.38), inset 0 1px rgba(255,255,255,.08);
     backdrop-filter: blur(18px);
     padding: 12px;
   }
@@ -6397,7 +6384,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   .slashPalette {
     border-color: rgba(255,255,255,.12);
     background: #15181c;
-    box-shadow: 0 22px 52px rgba(0,0,0,.45);
+    box-shadow: var(--nx-shadow-menu);
   }
 
   .slashOption strong {
@@ -6430,7 +6417,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     border-radius: 18px;
     background: #111418;
     color: #e7ebf1;
-    box-shadow: 0 30px 90px rgba(0,0,0,.55), inset 0 1px rgba(255,255,255,.08);
+    box-shadow: var(--nx-shadow-menu);
   }
 
   .settingsHeader {
@@ -7266,7 +7253,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   .appShell.theme-light .searchDialog {
     border-color: #d8dee8;
     background: #ffffff;
-    box-shadow: 0 22px 70px rgba(15,23,42,.18);
+    box-shadow: var(--nx-shadow-menu);
   }
 
   .appShell.theme-light input,
@@ -7294,7 +7281,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   .appShell.theme-light .dropdownMenu {
     border-color: #d8dee8;
     background: #ffffff;
-    box-shadow: 0 18px 42px rgba(15,23,42,.16);
+    box-shadow: var(--nx-shadow-menu);
   }
 
   .appShell.theme-light .dropdownGroup {
@@ -7369,7 +7356,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     .appShell.theme-system .dropdownMenu {
       border-color: #d8dee8;
       background: #ffffff;
-      box-shadow: 0 18px 42px rgba(15,23,42,.16);
+      box-shadow: var(--nx-shadow-menu);
     }
 
     .appShell.theme-system .dropdownGroup {
@@ -7586,7 +7573,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   .appShell.theme-light .codeBlock {
     border-color: #e8e6dc;
     background: #faf9f5;
-    box-shadow: 0 1px 2px rgba(0,0,0,.04);
   }
 
   .appShell.theme-light .codeBlock figcaption {
@@ -8512,7 +8498,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
 
   .workflowNode.running {
     @apply border-sky-300 bg-sky-50;
-    box-shadow: 0 0 0 2px rgba(14,165,233,.14);
   }
 
   .workflowNode.completed {
@@ -9185,7 +9170,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   .workspaceGroupSummary:hover {
     border-color: var(--nx-border);
     background: rgba(255, 255, 255, .78);
-    box-shadow: 0 1px 0 rgba(15, 23, 42, .04);
   }
 
   .appShell.theme-dark .threadListItem:hover,
@@ -9288,7 +9272,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   .rightPaneTabs button.active {
     background: var(--nx-panel);
     color: var(--nx-text);
-    box-shadow: 0 1px 3px rgba(15, 23, 42, .08);
   }
 
   .workspaceFiles,
@@ -9355,7 +9338,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     border: 1px solid var(--nx-strong-border);
     border-radius: 16px;
     background: linear-gradient(145deg, #111827, #334155);
-    box-shadow: inset 0 -10px 18px rgba(255, 255, 255, .10);
   }
 
   .agentStageHeroAvatar span,
@@ -9417,7 +9399,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     height: 7px;
     border-radius: 999px;
     background: var(--nx-green);
-    box-shadow: 0 0 0 4px var(--nx-green-soft);
   }
 
   .agentStageAvatarInfo p {
@@ -9477,13 +9458,11 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     border: 1px solid #d9e6f7;
     border-radius: 14px;
     background: #f2f7ff;
-    box-shadow: 0 1px 1px rgba(15, 23, 42, .02);
   }
 
   .appShell.theme-dark .agentStageAvatarCard {
     border-color: rgba(96, 165, 250, .24);
     background: rgba(17, 24, 39, .86);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
   }
 
   .agentStageHeroAvatar {
@@ -9624,14 +9603,12 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     line-height: 1;
     cursor: pointer;
     white-space: nowrap;
-    box-shadow: 0 4px 12px rgba(251, 191, 36, .4);
     animation: nudgeBounce 1.8s ease-in-out infinite;
     z-index: 10;
   }
 
   .agentNudgeBubble:hover {
     transform: scale(1.05);
-    box-shadow: 0 6px 16px rgba(251, 191, 36, .5);
   }
 
   .agentNudgeBubble:active {
@@ -9676,7 +9653,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
 
   .appShell.theme-dark .agentNudgeBubble {
     background: linear-gradient(135deg, #fbbf24, #d97706);
-    box-shadow: 0 4px 12px rgba(251, 191, 36, .3);
   }
 
   .appShell.theme-dark .nudgeArrow {
@@ -9769,7 +9745,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     padding: 12px;
     border-radius: 12px;
     background: var(--nx-card);
-    box-shadow: 0 2px 4px rgba(15, 23, 42, .02);
   }
 
   .agentCardTop {
@@ -10315,7 +10290,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     border-color: #d8dee8;
     background: #ffffff;
     color: #0f172a;
-    box-shadow: 0 18px 42px rgba(15, 23, 42, .14);
+    box-shadow: var(--nx-shadow-menu);
   }
 
   .appShell.theme-light .slashOption {
@@ -10359,7 +10334,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   .appShell.theme-light .composer {
     border-color: #94a3b8;
     background: #ffffff;
-    box-shadow: 0 14px 34px rgba(15, 23, 42, .10);
   }
 
   .appShell.theme-light .composerInner,
@@ -10533,7 +10507,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     border: 1px solid color-mix(in srgb, var(--nx-border) 88%, transparent);
     border-radius: 999px;
     background: var(--nx-panel);
-    box-shadow: 0 4px 12px rgba(15, 23, 42, .10);
   }
 
   .userAvatar.sm {
@@ -10690,7 +10663,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     border-radius: 20px;
     background: var(--settings-bg);
     color: var(--settings-text);
-    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
+    box-shadow: var(--nx-shadow-menu);
   }
 
   .appShell:not(.theme-light) .settingsLayer,
@@ -10709,7 +10682,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     --settings-danger: #f87171;
     --settings-warning: #fbbf24;
     --settings-success: #34d399;
-    box-shadow: 0 34px 90px rgba(2, 8, 23, 0.48);
+    box-shadow: var(--nx-shadow-menu);
   }
 
   .settingsHeader {
@@ -10988,7 +10961,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     border-radius: 16px;
     background: var(--settings-panel);
     color: var(--settings-text);
-    box-shadow: 0 28px 80px rgba(15, 23, 42, 0.24);
+    box-shadow: var(--nx-shadow-menu);
   }
 
   .settingsLayer .pluginModalDialog .dialogHeader {
@@ -11317,7 +11290,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     background: var(--settings-panel);
     border: 1px solid var(--settings-border-strong);
     border-radius: 10px;
-    box-shadow: 0 8px 24px rgba(15, 23, 42, .12);
     pointer-events: none;
     opacity: 0;
     transform: translateY(4px);
@@ -12172,7 +12144,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
       inset: 0;
       z-index: 10;
       background: var(--bg-elevated, #ffffff);
-      box-shadow: -4px 0 12px rgba(0, 0, 0, 0.08);
     }
 
     /* 仅当有选中 item 时显示 Inspector 浮层 — Chinese: show inspector overlay only when an item is selected */
@@ -12785,7 +12756,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
 
   .agentTreeNode[aria-selected="true"] .agentStatusDot,
   .agentTreeNode.selected .agentStatusDot {
-    box-shadow: 0 0 0 2px white, 0 0 0 3px currentColor;
   }
 
   @keyframes agentStatusPulse {
@@ -13065,7 +13035,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   .settingsNav button.active {
     background: #2563eb !important;
     color: #ffffff !important;
-    box-shadow: 0 10px 22px rgba(37, 99, 235, .22) !important;
   }
 
   .settingsContent {
@@ -13286,7 +13255,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     border: 1px solid #e2e8f0;
     border-radius: 16px;
     background: #ffffff;
-    box-shadow: 0 12px 28px rgba(15, 23, 42, .06);
   }
 
   .workbenchAgents .agentStageAvatarCard {
@@ -13345,7 +13313,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     font-size: 13px;
     font-weight: 800;
     line-height: 1;
-    box-shadow: 0 6px 18px rgba(15, 23, 42, .12);
   }
 
   .agentStageInfoButton:hover:not(:disabled) {
@@ -13449,7 +13416,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   border-radius: 22px !important;
   color: var(--settings-panel-text);
   font-size: 12px;
-  box-shadow: 0 30px 70px rgba(15, 23, 42, .20) !important;
+  box-shadow: var(--nx-shadow-menu) !important;
 }
 
 .settingsDrawer .settingsHeader {
@@ -13490,7 +13457,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   border-color: #cbd5e1 !important;
   background: #ffffff !important;
   color: #0f172a !important;
-  box-shadow: 0 1px 0 rgba(15, 23, 42, .04), 0 8px 20px rgba(15, 23, 42, .07) !important;
 }
 
 .settingsDrawer .settingsContent {
@@ -13778,7 +13744,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   background: #ffffff !important;
   color: #0f172a !important;
   outline: none !important;
-  box-shadow: inset 3px 0 0 #2563eb, 0 1px 0 rgba(15, 23, 42, .04), 0 8px 20px rgba(15, 23, 42, .07) !important;
 }
 
 .settingsLayer .settingsDrawer .settingsNav button:focus-visible,
@@ -13796,7 +13761,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   border-radius: 10px !important;
   background: #ffffff !important;
   color: #475569 !important;
-  box-shadow: 0 1px 0 rgba(15, 23, 42, .04) !important;
 }
 
 .settingsLayer .settingsDrawer .settingsHeader .iconButton:hover:not(:disabled) {
@@ -13818,7 +13782,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     background: #ffffff !important;
     color: #0f172a !important;
     outline: none !important;
-    box-shadow: inset 3px 0 0 #2563eb, 0 1px 0 rgba(15, 23, 42, .04), 0 8px 20px rgba(15, 23, 42, .07) !important;
   }
 
   .settingsLayer .settingsDrawer .settingsHeader .iconButton {
@@ -13830,7 +13793,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     border-radius: 10px !important;
     background: #ffffff !important;
     color: #475569 !important;
-    box-shadow: 0 1px 0 rgba(15, 23, 42, .04) !important;
   }
 
   .settingsLayer .settingsDrawer .settingsHeader .iconButton:focus-visible {
@@ -15933,7 +15895,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   border-color: #30353b !important;
   background: #17191c !important;
   color: #eceff2 !important;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.48) !important;
+  box-shadow: var(--nx-shadow-menu) !important;
 }
 
 .settingsLayer.theme-dark .settingsDrawer .settingsHeader {
@@ -16062,7 +16024,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   border-color: rgba(255, 255, 255, .18) !important;
   background: #202328 !important;
   color: #f2f4f6 !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset !important;
 }
 
 .settingsLayer.theme-dark .settingsDrawer input::placeholder,
@@ -16100,7 +16061,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
 .settingsLayer.theme-dark .settingsDrawer .accessPolicyScopeTabs button.active {
   background: #2a2e33 !important;
   color: #f2f4f6 !important;
-  box-shadow: 0 1px 5px rgba(0, 0, 0, .35) !important;
 }
 
 .settingsLayer.theme-dark .settingsDrawer .dropdownMenu,
@@ -16108,7 +16068,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   border-color: rgba(255, 255, 255, .14) !important;
   background: #1d2024 !important;
   color: #eceff2 !important;
-  box-shadow: 0 22px 48px rgba(0, 0, 0, .42) !important;
+  box-shadow: var(--nx-shadow-menu) !important;
 }
 
 .settingsLayer.theme-dark .settingsDrawer .dropdownOption:hover:not(:disabled),
@@ -17089,7 +17049,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   border-color: #30353b !important;
   background: #17191c !important;
   color: #eceff2 !important;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.48) !important;
+  box-shadow: var(--nx-shadow-menu) !important;
 }
 
 .appShell.theme-dark .settingsLayer .settingsDrawer .settingsHeader,
@@ -17211,7 +17171,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   border-color: rgba(255, 255, 255, .18) !important;
   background: #202328 !important;
   color: #f2f4f6 !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset !important;
 }
 
 .appShell.theme-dark .settingsLayer .settingsDrawer .modelKeyStatusLine,
@@ -17236,7 +17195,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
 .appShell.theme-dark .settingsLayer .settingsDrawer .accessPolicyScopeTabs button.active {
   background: #2a2e33 !important;
   color: #f2f4f6 !important;
-  box-shadow: 0 1px 5px rgba(0, 0, 0, .35) !important;
 }
 
 .appShell.theme-dark .settingsLayer .settingsDrawer .dropdownMenu,
@@ -17244,7 +17202,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   border-color: rgba(255, 255, 255, .14) !important;
   background: #1d2024 !important;
   color: #eceff2 !important;
-  box-shadow: 0 22px 48px rgba(0, 0, 0, .42) !important;
+  box-shadow: var(--nx-shadow-menu) !important;
 }
 
 .appShell.theme-dark .settingsLayer .settingsDrawer .whiteButton,
@@ -17313,7 +17271,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     border-color: #30353b !important;
     background: #17191c !important;
     color: #eceff2 !important;
-    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.48) !important;
+    box-shadow: var(--nx-shadow-menu) !important;
   }
 
   .settingsLayer.theme-dark .settingsDrawer .settingsHeader,
@@ -17518,7 +17476,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     border-color: rgba(255, 255, 255, .18) !important;
     background: #202328 !important;
     color: #f2f4f6 !important;
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset !important;
   }
 
   .settingsLayer.theme-dark .settingsDrawer .dropdownMenu,
@@ -17528,7 +17485,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     border-color: rgba(255, 255, 255, .14) !important;
     background: #1d2024 !important;
     color: #eceff2 !important;
-    box-shadow: 0 22px 48px rgba(0, 0, 0, .42) !important;
+    box-shadow: var(--nx-shadow-menu) !important;
   }
 
   .settingsLayer.theme-dark .settingsDrawer .modelKeyStatusLine,
@@ -18182,7 +18139,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     background: var(--nx-surface-panel);
     color: var(--nx-text-primary);
     border-radius: 12px;
-    box-shadow: 0 1px 0 color-mix(in srgb, var(--nx-text-primary) 4%, transparent);
   }
 
   .appShell .messageBlock.user .message.user {
@@ -18237,7 +18193,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     border-color: var(--nx-control-border);
     background: var(--nx-control-bg);
     border-radius: 12px;
-    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
   }
 
   .appShell .commandInputRow:focus-within {
@@ -18254,12 +18209,10 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     background: var(--nx-accent);
     color: var(--nx-surface-canvas);
     border-radius: 10px;
-    box-shadow: 0 6px 16px color-mix(in srgb, var(--nx-accent) 22%, transparent);
   }
 
   .appShell .sendButton:hover:not(:disabled) {
     transform: translate3d(0, -1px, 0);
-    box-shadow: 0 9px 20px color-mix(in srgb, var(--nx-accent) 28%, transparent);
   }
 
   .appShell .sendButton.busy {
@@ -18267,7 +18220,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     background: var(--nx-surface-overlay);
     color: var(--nx-text-primary);
     border-radius: 10px;
-    box-shadow: 0 5px 16px rgba(231, 141, 151, 0.10);
   }
 
   .appShell .sendButton.busy::after {
@@ -19002,7 +18954,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   background: var(--nx-surface-panel);
   color: var(--nx-text-primary);
   border-radius: 12px;
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--nx-text-primary) 4%, transparent);
 }
 
 .appShell .messageBlock.user .message.user {
@@ -19056,7 +19007,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   border-color: var(--nx-control-border);
   background: var(--nx-control-bg);
   border-radius: 12px;
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
 }
 
 .appShell .commandInputRow:focus-within {
@@ -19073,12 +19023,10 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   background: var(--nx-brand);
   color: var(--nx-surface-canvas);
   border-radius: 10px;
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--nx-brand) 22%, transparent);
 }
 
 .appShell .sendButton:hover:not(:disabled) {
   transform: translate3d(0, -1px, 0);
-  box-shadow: 0 9px 20px color-mix(in srgb, var(--nx-brand) 28%, transparent);
 }
 
 .appShell .sendButton.busy {
@@ -19086,7 +19034,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   background: var(--nx-surface-overlay);
   color: var(--nx-text-primary);
   border-radius: 10px;
-  box-shadow: 0 5px 16px rgba(231, 141, 151, 0.10);
 }
 
 .appShell .sendButton.busy::after {
@@ -19179,7 +19126,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   border-color: var(--nx-control-border);
   background: var(--nx-surface-panel);
   color: var(--nx-text-primary);
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--nx-text-primary) 4%, transparent);
 }
 
 .appShell .agentStageAvatarCard {
@@ -19710,7 +19656,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   min-height: 620px;
   border-radius: 18px;
   border: 1px solid var(--nx-settings-border-strong, #c6d0de);
-  box-shadow: 0 28px 76px rgba(27, 39, 61, .16), 0 2px 10px rgba(27, 39, 61, .05);
+  box-shadow: var(--nx-shadow-menu);
 }
 
 /* Topbar spans columns */
@@ -21471,7 +21417,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   min-height: 620px !important;
   border-radius: 18px !important;
   border: 1px solid var(--nx-settings-border-strong, #c6d0de) !important;
-  box-shadow: 0 28px 76px rgba(27, 39, 61, .16), 0 2px 10px rgba(27, 39, 61, .05) !important;
+  box-shadow: var(--nx-shadow-menu) !important;
   position: relative !important;
   inset: auto !important;
   transform: none !important;
@@ -22129,7 +22075,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   border-radius: 18px !important;
   background: var(--nx-settings-shell, #ffffff) !important;
   background-image: none !important;
-  box-shadow: 0 28px 76px rgba(27, 39, 61, .16), 0 2px 10px rgba(27, 39, 61, .05) !important;
+  box-shadow: var(--nx-shadow-menu) !important;
 }
 
 /* Dark mode appShell overrides */
@@ -22693,7 +22639,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   border-color: var(--nx-control-border);
   border-radius: 12px;
   background: var(--nx-surface-raised);
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--nx-text-primary) 3%, transparent);
 }
 
 .appShell .messageBlock.user .message.user {
@@ -22711,7 +22656,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   border-color: var(--nx-control-border);
   border-radius: 12px 12px 0 0;
   background: var(--nx-surface-raised);
-  box-shadow: 0 -8px 25px color-mix(in srgb, var(--nx-text-primary) 5%, transparent);
   backdrop-filter: none;
 }
 
@@ -22749,7 +22693,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   border-color: var(--nx-brand);
   border-radius: 9px;
   background: var(--nx-brand);
-  box-shadow: 0 4px 10px color-mix(in srgb, var(--nx-brand) 24%, transparent);
 }
 
 .appShell .composerBottom {
@@ -24042,7 +23985,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   background: #17191c !important;
   background-image: none !important;
   border-color: #30353b !important;
-  box-shadow: 0 28px 76px rgba(0, 4, 10, .62) !important;
+  box-shadow: var(--nx-shadow-menu) !important;
 }
 
 .settingsLayer.theme-dark .settingsDrawer .settingsRail,
@@ -24516,7 +24459,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   border-color: #30353b;
   background: #1c1f23;
   color: #eceff2;
-  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.42);
+  box-shadow: var(--nx-shadow-menu);
 }
 
 .appShell:is(.theme-dark, .theme-system) .workspaceFileContextMenu button:hover,
@@ -25014,7 +24957,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   border-radius: 14px;
   background: var(--nx-chat-paper) !important;
   color: var(--nx-chat-ink) !important;
-  box-shadow: 0 14px 34px rgba(0, 0, 0, .22) !important;
+  box-shadow: var(--nx-shadow-menu) !important;
   font-size: 12px;
   font-weight: 550;
 }
@@ -27582,7 +27525,7 @@ main.appShell.theme-light .miniIconButton svg {
   border: 1px solid color-mix(in srgb, var(--nx-chat-ink) 14%, transparent);
   border-radius: 16px;
   background: var(--nx-surface-raised);
-  box-shadow: 0 10px 28px color-mix(in srgb, #000 32%, transparent);
+  box-shadow: var(--nx-shadow-menu);
   color: var(--nx-chat-ink);
 }
 
@@ -27668,7 +27611,7 @@ main.appShell.theme-light .miniIconButton svg {
 .appShell.theme-light .thinkingEffortPanel {
   --thinking-spark: #3d6c8c;
   background: #fff;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, .12);
+  box-shadow: var(--nx-shadow-menu);
 }
 
 .appShell.theme-light .thinkingEffortFill {
@@ -27945,7 +27888,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .t
 .appShell:is(.theme-dark, .theme-system) .thinkingEffortPanel {
   background: var(--nx-surface-raised);
   border-color: color-mix(in srgb, var(--nx-chat-ink) 18%, transparent);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--nx-shadow-menu);
 }
 
 .appShell:is(.theme-dark, .theme-system) .thinkingEffortLabel {
