@@ -5,6 +5,7 @@ import { Icon } from './components/Icon.js';
 import { AppDialog, SettingsHelpDialog, SkillDraftDialog, type AppDialogState } from './components/Dialogs.js';
 import { ComposerBar, type PaletteOption } from './components/ComposerBar.js';
 import { AssistantTurnView, ItemView, TurnPreparingIndicator } from './components/ItemView.js';
+import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 import { TranscriptTurnRail, type TranscriptTurnRailEntry } from './components/TranscriptTurnRail.js';
 import { ApprovalPanel } from './components/ApprovalPanel.js';
 import { AgentDecisionCard } from './components/AgentDecisionCard.js';
@@ -63,6 +64,7 @@ import { createLatestRequestGuard } from './features/chat/latestRequestGuard.js'
 import {
   nextTranscriptFollowState,
   TRANSCRIPT_FOLLOW_GAP_PX,
+  TRANSCRIPT_FOLLOW_TOUCH_PX,
   type TranscriptFollowState,
 } from './features/chat/transcriptFollow.js';
 import { actionDetail, actionTitle, completeLocalSkillDraftItem, createLocalSkillDraftItems, mergeIncomingItems, removeLocalThreadItems } from './features/chat/threadItems.js';
@@ -295,6 +297,8 @@ function App() {
   const eventCounter = useRef(0);
   const eventSourceRef = useRef<EventSource | null>(null);
   const transcriptRef = useRef<HTMLElement | null>(null);
+  const virtuosoRef = useRef<VirtuosoHandle | null>(null);
+  const transcriptScrollParentRef = useRef<HTMLElement | null>(null);
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
   const transcriptTurnRefs = useRef(new Map<string, HTMLElement>());
   const transcriptAutoScrollFrameRef = useRef<number | null>(null);
@@ -310,6 +314,7 @@ function App() {
   const turnWatchEpochRef = useRef(0);
   const threadEventSourceGenerationRef = useRef(0);
   const eventSourceRecoveryTimerRef = useRef<number | null>(null);
+  const eventStreamRafRef = useRef<number | null>(null);
   const opsStartGenerationRef = useRef(0);
   const opsActionOwnerRef = useRef<number | null>(null);
   const opsStartLoadTargetRef = useRef<string | null>(null);
@@ -435,6 +440,8 @@ function App() {
     });
   }
   const transcriptGroups = useMemo(() => groupTranscriptItems(items, turns), [items, turns]);
+  const transcriptGroupsRef = useRef(transcriptGroups);
+  transcriptGroupsRef.current = transcriptGroups;
   const transcriptTurnSummaries = useMemo<TranscriptTurnRailEntry[]>(() => {
     const repliesByTurn = new Map<string, string>();
     for (const group of transcriptGroups) {
@@ -457,7 +464,10 @@ function App() {
       });
   }, [transcriptGroups]);
   const scrollToTranscriptTurn = useCallback((turnId: string) => {
-    transcriptTurnRefs.current.get(turnId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const index = transcriptGroupsRef.current.findIndex((group) =>
+      (group.kind === 'user' ? (group.item.turnId ?? group.item.id) : group.turnId) === turnId);
+    if (index < 0) return;
+    virtuosoRef.current?.scrollToIndex({ index, align: 'start', behavior: 'smooth' });
   }, []);
   const latestRollbackTurnId = useMemo(() => {
     for (let index = items.length - 1; index >= 0; index -= 1) {
@@ -1016,6 +1026,10 @@ function App() {
       }
       eventSourceRef.current?.close();
       eventSourceRef.current = null;
+      if (eventStreamRafRef.current !== null) {
+        cancelAnimationFrame(eventStreamRafRef.current);
+        eventStreamRafRef.current = null;
+      }
       setThreadId(id);
       threadIdRef.current = id;
       setWorkflowPlanDraft(null);
@@ -1039,6 +1053,10 @@ function App() {
       let offlineTimer: number | null = null;
       const closeForOfflineRetry = () => {
         if (offlineTimer !== null) return;
+        if (eventStreamRafRef.current !== null) {
+          cancelAnimationFrame(eventStreamRafRef.current);
+          eventStreamRafRef.current = null;
+        }
         source.close();
         eventSourceRef.current = null;
         offlineTimer = window.setTimeout(() => {
@@ -1112,15 +1130,11 @@ function App() {
           // 主动查询失败时不阻断，后续 SSE 事件仍可更新
         }
       })();
-      source.onmessage = (message) => {
-        if (!threadLoadGuardRef.current.isCurrent(sourceGeneration)) return;
+      // 流式 delta 事件按动画帧批量提交，避免每个 token 触发整棵树重渲染。
+      // Chinese: batch streaming events per animation frame.
+      const pendingEvents: Record<string, unknown>[] = [];
+      const processThreadEvent = (event: Record<string, unknown>) => {
         try {
-          const event = JSON.parse(message.data) as Record<string, unknown>;
-          if (event.type === 'connected') return;
-          if (typeof event.sequence === 'number' && Number.isSafeInteger(event.sequence)) {
-            if (event.sequence <= lastEventSequence) return;
-            lastEventSequence = event.sequence;
-          }
           if ((event.type === 'ops.task.updated' || event.type === 'ops.task.state.updated') && event.threadId === id && typeof event.taskId === 'string') {
             const nextState = event.state === 'waiting_confirmation' || event.state === 'blocked' ? event.state : null;
             setOpsTaskAnchor(nextState ? {
@@ -1287,6 +1301,39 @@ function App() {
           void reloadThreadSnapshot(id, { isCurrent, preserveCurrentItems: true }).catch(() => undefined);
         }
       };
+      const flushPendingEvents = () => {
+        eventStreamRafRef.current = null;
+        const events = pendingEvents.splice(0);
+        for (const event of events) processThreadEvent(event);
+      };
+      const enqueueThreadEvent = (event: Record<string, unknown>) => {
+        pendingEvents.push(event);
+        if (eventStreamRafRef.current === null) {
+          eventStreamRafRef.current = requestAnimationFrame(flushPendingEvents);
+        }
+      };
+      source.onmessage = (message) => {
+        if (!threadLoadGuardRef.current.isCurrent(sourceGeneration)) return;
+        try {
+          const event = JSON.parse(message.data) as Record<string, unknown>;
+          if (event.type === 'connected') return;
+          // 去重保留在同步路径，保证 lastEventSequence 立即更新、重复事件不入队。
+          // Chinese: dedupe stays synchronous so repeats never enter the queue.
+          if (typeof event.sequence === 'number' && Number.isSafeInteger(event.sequence)) {
+            if (event.sequence <= lastEventSequence) return;
+            lastEventSequence = event.sequence;
+          }
+          enqueueThreadEvent(event);
+        } catch {
+          addEvent({
+            kind: 'event',
+            title: config.locale === 'zh' ? '事件解析失败' : 'Event parse failed',
+            detail: config.locale === 'zh' ? '服务器事件格式无效，已重新同步当前对话。' : 'The server event was malformed; the current conversation will be resynced.',
+            tone: 'warning',
+          });
+          void reloadThreadSnapshot(id, { isCurrent, preserveCurrentItems: true }).catch(() => undefined);
+        }
+      };
       let recovering = connectionFailedBeforeSubscription;
       let reconnectAttempts = 0;
       source.onopen = () => {
@@ -1304,6 +1351,10 @@ function App() {
       source.onerror = () => {
         if (!threadLoadGuardRef.current.isCurrent(sourceGeneration) || eventSourceRef.current !== source) return;
         reconnectAttempts += 1;
+        if (eventStreamRafRef.current !== null) {
+          cancelAnimationFrame(eventStreamRafRef.current);
+          eventStreamRafRef.current = null;
+        }
         if (navigator.onLine === false && reconnectAttempts <= offlineReconnectLimit) {
           closeForOfflineRetry();
           return;
@@ -1573,16 +1624,14 @@ function App() {
     if (transcriptAutoScrollFrameRef.current !== null) return;
     transcriptAutoScrollFrameRef.current = requestAnimationFrame(() => {
       transcriptAutoScrollFrameRef.current = null;
-      const transcript = transcriptRef.current;
-      if (!transcript || !transcriptFollowRef.current.following) return;
-      // Anchor the bottom gap instead of chasing a moving scrollHeight. Layout
-      // can grow again between this frame and the scroll event; anchoring keeps
-      // the same visible whitespace and prevents a content-driven scroll event
-      // from being mistaken for the user scrolling upward.
-      const anchor = transcript.scrollHeight - transcript.scrollTop;
-      const nextScrollTop = Math.max(0, transcript.scrollHeight - transcript.clientHeight - TRANSCRIPT_FOLLOW_GAP_PX);
-      if (Math.abs(transcript.scrollTop - nextScrollTop) > 1) transcript.scrollTop = nextScrollTop;
-      transcriptContentAnchorRef.current = anchor;
+      if (!transcriptFollowRef.current.following) return;
+      // Virtuoso renders only the visible window; use its API to pin the last row
+      // to the bottom instead of measuring scrollHeight directly.
+      virtuosoRef.current?.scrollToIndex({
+        index: transcriptGroupsRef.current.length - 1,
+        align: 'end',
+        behavior: 'auto',
+      });
     });
   }
   useEffect(() => {
@@ -1603,9 +1652,7 @@ function App() {
       }
     };
   }, []);
-  function handleTranscriptScroll() {
-    const transcript = transcriptRef.current;
-    if (!transcript) return;
+  function handleTranscriptScrollElement(transcript: HTMLElement) {
     const expectedAnchor = transcriptContentAnchorRef.current;
     if (transcriptFollowRef.current.following && expectedAnchor !== null) {
       // A resize or streamed item can increase scrollHeight before rAF runs.
@@ -3510,7 +3557,7 @@ function App() {
           <WindowControls />
         </header>
         <div className="contentGrid">
-          <section className="transcript" ref={transcriptRef} onScroll={handleTranscriptScroll}>
+          <section className="transcript" ref={transcriptRef}>
             {!hasActiveThread ? (
               <ConversationIdleAnimation theme={shortcutThemeMode === 'light' ? 'light' : 'dark'} />
             ) : items.length === 0 && preparingTurn?.threadId !== threadId ? (
@@ -3523,50 +3570,67 @@ function App() {
             ) : (
               <>
                 <TranscriptTurnRail entries={transcriptTurnSummaries} transcriptRef={transcriptRef} onSelect={scrollToTranscriptTurn} />
-                {transcriptGroups.map((group) => (
-                  group.kind === 'user' ? (
-                    <div
-                      className="transcriptTurnAnchor"
-                      key={group.item.id}
-                      ref={(element) => {
-                        const turnId = group.item.turnId ?? group.item.id;
-                        if (element) transcriptTurnRefs.current.set(turnId, element);
-                        else transcriptTurnRefs.current.delete(turnId);
-                      }}
-                    >
-                      <ItemView item={group.item as ThreadItem} locale={config.locale} canRollback={Boolean(group.item.turnId && group.item.turnId === latestRollbackTurnId && !busy && !actionBusy)} onBranch={branchFromTurn} onCopy={copyMessage} onRollback={rollbackToTurn} onPreviewFile={previewFileFromItem} onOpenFile={openFileFromItem} userAvatarId={config.userAvatarId} customUserAvatarDataUrl={config.customUserAvatarDataUrl} />
-                    </div>
-                  ) : (
-                    <AssistantTurnView
-                      group={{ ...group, items: group.items as ThreadItem[], status: group.turnId && runningTurnIds.has(group.turnId) ? 'running' : group.status }}
-                      key={group.id}
-                      locale={config.locale}
-                      canRegenerate={Boolean(group.turnId && group.turnId === latestRollbackTurnId && !busy && !actionBusy)}
-                      childActivityByThread={childActivityByThread}
-                      directory={subagentDirectory}
-                      onOpenAgent={openAgentDetail}
-                      onPreviewCommand={previewCommandInWorkbench}
-                      onBranch={branchFromTurn}
-                      onCopy={copyMessage}
-                      onRegenerate={regenerateFromTurn}
-                      onPreviewFile={previewFileFromItem}
-                      onOpenFile={openFileFromItem}
-                      workspaceRoot={activeWorkspaceRoot}
-                    />
-                  )
-                ))}
-                {currentOpsTaskAnchor && hasActiveThread ? (
-                  <OpsTaskAnchorCard
-                    locale={config.locale}
-                    task={currentOpsTaskAnchor}
-                    busy={opsTaskAnchorBusy}
-                    onAction={handleOpsTaskAction}
-                  />
-                ) : null}
-                {preparingTurn?.threadId === threadId ? <TurnPreparingIndicator locale={config.locale} /> : null}
+                <Virtuoso
+                  ref={virtuosoRef}
+                  scrollerRef={(element) => { transcriptScrollParentRef.current = element as HTMLElement | null; }}
+                  data={transcriptGroups}
+                  initialTopMostItemIndex={Math.max(0, transcriptGroups.length - 1)}
+                  followOutput={(isAtBottom: boolean) => (isAtBottom || transcriptFollowRef.current.following ? 'auto' : false)}
+                  atBottomStateChange={(atBottom: boolean) => {
+                    if (atBottom && !transcriptFollowRef.current.following) {
+                      const nextFollow = nextTranscriptFollowState({ following: false, distanceFromBottom: 0, source: 'user' });
+                      transcriptFollowRef.current = nextFollow;
+                      setTranscriptFollow(nextFollow);
+                    } else if (!atBottom && transcriptFollowRef.current.following) {
+                      const nextFollow = nextTranscriptFollowState({ following: true, distanceFromBottom: TRANSCRIPT_FOLLOW_TOUCH_PX + 1, source: 'user' });
+                      transcriptFollowRef.current = nextFollow;
+                      setTranscriptFollow(nextFollow);
+                    }
+                  }}
+                  onScroll={(event) => { handleTranscriptScrollElement(event.currentTarget as HTMLElement); }}
+                  itemContent={(index, group) => (
+                    group.kind === 'user' ? (
+                      <div className="transcriptTurnAnchor">
+                        <ItemView item={group.item as ThreadItem} locale={config.locale} canRollback={Boolean(group.item.turnId && group.item.turnId === latestRollbackTurnId && !busy && !actionBusy)} onBranch={branchFromTurn} onCopy={copyMessage} onRollback={rollbackToTurn} onPreviewFile={previewFileFromItem} onOpenFile={openFileFromItem} userAvatarId={config.userAvatarId} customUserAvatarDataUrl={config.customUserAvatarDataUrl} />
+                      </div>
+                    ) : (
+                      <AssistantTurnView
+                        group={{ ...group, items: group.items as ThreadItem[], status: group.turnId && runningTurnIds.has(group.turnId) ? 'running' : group.status }}
+                        locale={config.locale}
+                        canRegenerate={Boolean(group.turnId && group.turnId === latestRollbackTurnId && !busy && !actionBusy)}
+                        childActivityByThread={childActivityByThread}
+                        directory={subagentDirectory}
+                        onOpenAgent={openAgentDetail}
+                        onPreviewCommand={previewCommandInWorkbench}
+                        onBranch={branchFromTurn}
+                        onCopy={copyMessage}
+                        onRegenerate={regenerateFromTurn}
+                        onPreviewFile={previewFileFromItem}
+                        onOpenFile={openFileFromItem}
+                        workspaceRoot={activeWorkspaceRoot}
+                      />
+                    )
+                  )}
+                  computeItemKey={(index, group) => (group.kind === 'user' ? group.item.id : group.id)}
+                  components={{
+                    Footer: () => (
+                      <>
+                        {currentOpsTaskAnchor && hasActiveThread ? (
+                          <OpsTaskAnchorCard
+                            locale={config.locale}
+                            task={currentOpsTaskAnchor}
+                            busy={opsTaskAnchorBusy}
+                            onAction={handleOpsTaskAction}
+                          />
+                        ) : null}
+                        {preparingTurn?.threadId === threadId ? <TurnPreparingIndicator locale={config.locale} /> : null}
+                        <div ref={transcriptEndRef} className="transcriptEndSentinel" aria-hidden="true" />
+                      </>
+                    ),
+                  }}
+                />
               </>
             )}
-            <div ref={transcriptEndRef} className="transcriptEndSentinel" aria-hidden="true" />
           </section>
           {showRightPane ? (
             <>

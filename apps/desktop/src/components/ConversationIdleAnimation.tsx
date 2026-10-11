@@ -5,8 +5,8 @@ type IdleTheme = 'light' | 'dark';
 type Vector = { x: number; y: number; z: number };
 type Particle = Vector & { target: Vector; phase: number };
 
-const COUNT = 100;
-const LINE_DIST_SQ = 10000;
+const COUNT = 50;
+const LINE_DIST_SQ = 14000;
 const MORPH_MIN_MS = 10000;
 const MORPH_RANGE_MS = 15000;
 
@@ -154,8 +154,31 @@ export function ConversationIdleAnimation({ theme }: { theme: IdleTheme }) {
       context.globalCompositeOperation = 'source-over';
       frame = requestAnimationFrame(render);
     };
-    frame = requestAnimationFrame(render);
-
+    let running = false;
+    const startLoop = () => {
+      if (running || reducedMotion) return;
+      running = true;
+      previousTime = performance.now();
+      frame = requestAnimationFrame(render);
+    };
+    const stopLoop = () => {
+      running = false;
+      cancelAnimationFrame(frame);
+    };
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const visibilityObserver = new IntersectionObserver((entries) => {
+      const entry = entries[0];
+      if (entry && entry.isIntersecting) startLoop();
+      else stopLoop();
+    }, { threshold: 0.05 });
+    visibilityObserver.observe(host);
+    if (reducedMotion) {
+      // Static frame: render once so the idle state is not blank.
+      render(performance.now());
+      stopLoop();
+    } else {
+      startLoop();
+    }
     const onPointerDown = (event: PointerEvent) => {
       draggingRef.current = true;
       pointerMoved = false;
@@ -188,6 +211,7 @@ export function ConversationIdleAnimation({ theme }: { theme: IdleTheme }) {
     canvas.addEventListener('pointercancel', onPointerUp);
 
     return () => {
+      visibilityObserver.disconnect();
       cancelAnimationFrame(frame);
       if (morphTimer !== undefined) window.clearTimeout(morphTimer);
       if (shrinkRestoreTimer !== undefined) window.clearTimeout(shrinkRestoreTimer);
@@ -207,7 +231,7 @@ export function ConversationIdleAnimation({ theme }: { theme: IdleTheme }) {
           <strong>Suanlizi</strong>
           <img className="conversationIdlePlum" src={plumPixelSwingUrl} alt="" />
         </div>
-        <span>等待新的对话</span>
+        <span>输入消息开始对话</span>
       </div>
     </div>
   );

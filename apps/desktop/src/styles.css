@@ -16396,6 +16396,12 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   scroll-padding-bottom: 0 !important;
 }
 
+.appShell .transcript [data-virtuoso-scroller] {
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+}
+
 .appShell .transcriptEndSentinel {
   flex: 0 0 72px;
   width: 1px;
