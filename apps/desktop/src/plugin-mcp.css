@@ -39,7 +39,6 @@
   color: var(--text-main);
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell {
   --bg: #182235;
   --card-bg: #1e293b;
@@ -62,17 +61,11 @@
   --shadow-md: 0 16px 40px -18px rgba(2, 8, 23, 0.78);
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .search,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .search {
   background-color: #182235 !important;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23cbd5e1' stroke-width='2' stroke-linecap='round'><circle cx='11' cy='11' r='8'/><line x1='21' y1='21' x2='16.65' y2='16.65'/></svg>");
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .section-count,
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .pluginNotice,
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .card,
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .pluginControlCard,
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .providerCard code,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .section-count,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .pluginNotice,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .card,
@@ -81,100 +74,81 @@
   background: #1e293b !important;
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .icon,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .icon {
   color: #f8fafc;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.02);
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .nav-item:hover,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .nav-item:hover {
   background: #172033;
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .nav-item.active,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .nav-item.active {
   border-color: #5b7cfa;
   background: #5b7cfa;
   box-shadow: inset 0 0 0 1px rgba(191, 219, 254, 0.14);
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .nav-item .count,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .nav-item .count {
   background: #172033;
   color: #cbd5e1;
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .nav-item.active .count,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .nav-item.active .count {
   background: rgba(24, 34, 53, 0.28);
   color: #ffffff;
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .tag,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .tag {
   background: #172033;
   border-color: #475569;
   color: #e2e8f0;
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .btn,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .btn {
   background: #1e293b;
   border-color: #475569;
   color: #f8fafc;
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .btn:hover,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .btn:hover {
   background: #172033;
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .btn-primary,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .btn-primary {
   background: #5b7cfa;
   border-color: #5b7cfa;
   color: #ffffff;
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .btn-primary:hover,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .btn-primary:hover {
   background: #4f6ee8;
   border-color: #4f6ee8;
   color: #ffffff;
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .btn-danger,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .btn-danger {
   background: #ef4444;
   border-color: #ef4444;
   color: #ffffff;
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .btn-danger:hover,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .btn-danger:hover {
   background: #dc2626;
   border-color: #dc2626;
   color: #ffffff;
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .btn-muted,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .btn-muted {
   background: #172033;
   color: #cbd5e1;
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .btn-muted:hover,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .btn-muted:hover {
   background: #1e293b;
   color: #f8fafc;
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .pluginField input,
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .pluginControlCard input,
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .pluginControlCard textarea,
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .pluginControlCard select,
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .pluginControlCard .dropdownButton,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .pluginField input,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .pluginControlCard input,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .pluginControlCard textarea,
@@ -185,14 +159,12 @@
   color: #f8fafc !important;
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .emptyHint,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .emptyHint {
   border-color: #334155;
   background: rgba(24, 34, 53, 0.45);
   color: #cbd5e1;
 }
 
-[data-theme="dark"] .settingsDrawer .pluginCatalogShell .btn:disabled,
 .appShell.theme-dark .settingsDrawer .pluginCatalogShell .btn:disabled {
   opacity: 0.78;
 }
