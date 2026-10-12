@@ -22,6 +22,24 @@ export interface SlashCommandOption {
 
 export const slashCommandOptions: SlashCommandOption[] = [
   {
+    id: 'usage',
+    command: '/usage',
+    title: '缓存与上下文',
+    detail: '查看缓存命中率、上下文占用与压缩压力',
+  },
+  {
+    id: 'usage-cache',
+    command: '/usage cache',
+    title: '缓存命中率',
+    detail: '仅查看 prompt cache 命中情况',
+  },
+  {
+    id: 'usage-context',
+    command: '/usage context',
+    title: '上下文占用',
+    detail: '仅查看上下文用量与压缩阈值',
+  },
+  {
     id: 'skills',
     command: '/skills',
     title: 'Skills',

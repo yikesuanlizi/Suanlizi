@@ -276,10 +276,29 @@ export function BrowserWorkbench({
           // is still open. Remove it again without destroying the tab/session.
           if (event.visible && !activeRef.current) void api.hideAllTabs({ threadId: threadScope });
           break;
-        case 'tab-closed':
+        case 'tab-closed': {
+          /* 关闭当前活动标签时，激活相邻标签。
+             旧实现直接把 activeTabId 置 null，随后「activeTabId 为空即新建标签」
+             的逻辑会补出一个新标签页，于是表现为：关掉 A 后回退到新建标签页，
+             而不是切到 B。
+             — English: nulling activeTabId triggered the auto-create path, so
+             closing a tab landed on a fresh "new tab" instead of the neighbour. */
+          const closingIndex = tabs.findIndex((t) => t.tabId === event.tabId);
           setTabs((prev) => prev.filter((t) => t.tabId !== event.tabId));
-          setActiveTabId((current) => (current === event.tabId ? null : current));
+          setActiveTabId((current) => {
+            if (current !== event.tabId) return current;
+            if (tabs.length <= 1) return null;
+            const fallback = tabs[closingIndex + 1] ?? tabs[closingIndex - 1] ?? tabs[0];
+            if (fallback && fallback.tabId !== event.tabId) {
+              const next = tabs.find((t) => t.tabId === fallback.tabId);
+              setAddress(next?.url ?? '');
+              setLoading(next?.loading ?? false);
+              void apiRef.current?.activateTab({ tabId: fallback.tabId, threadId: threadScope || undefined });
+            }
+            return fallback?.tabId ?? null;
+          });
           break;
+        }
         case 'did-navigate':
           setTabs((prev) => prev.map((t) => (t.tabId === event.tabId ? { ...t, url: event.url } : t)));
           setActiveTabId((current) => {
@@ -309,7 +328,9 @@ export function BrowserWorkbench({
       // 绑定由主进程保留，避免再次打开时退回 about:blank。
       if (threadScope) void api.hideAllTabs({ threadId: threadScope });
     };
-  }, [threadScope]);
+    /* tabs 在依赖里：关闭标签时需要它来找相邻标签的地址与可见性，
+       缺了会拿到过期数组，导致切到错误的目标。 */
+  }, [threadScope, tabs]);
 
   useEffect(() => {
     const request = navigationRequest;

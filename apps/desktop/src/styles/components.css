@@ -3610,23 +3610,52 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .conversationIdleCopy {
     position: absolute;
     inset: 0;
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: 10px;
+    /* flex + margin:auto 而不是 place-content:grid —— grid 的内容区只覆盖
+       Claude Opus 5.5自身，视觉重心会偏上。这里让整块在自由空间里真正居中。
+       — English: margin:auto centres the block in the free space; grid
+       place-content only centres within the content box and reads as off-centre. */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
     pointer-events: none;
     text-align: center;
+    padding: 0 24px;
+    /* 视觉重心校准：字标 + 三行文案整体在容器里居中后，实测仍偏上约 50px
+       （因为描述行字重更实、底部操作提示更淡）。整体下移，落在真正的视觉中心。
+       — English: optical centring — the measured block still sat high, so nudge it down. */
+    transform: translateY(13px);
+  }
+
+  /* 窄窗口内容更高，下移量按比例收敛，避免贴到输入框上 */
+  @media (max-height: 760px) {
+    .conversationIdleCopy {
+      transform: translateY(28px);
+    }
+  }
+
+  @media (max-height: 620px) {
+    .conversationIdleCopy {
+      transform: none;
+    }
   }
 
   .conversationIdleBrand {
     display: inline-flex;
     align-items: center;
     gap: 10px;
+    /* 视觉重心下移：字标 + 描述 + 操作提示整体作为一个块居中 */
+    margin-bottom: 14px;
   }
 
   .conversationIdlePlum {
-    width: 40px;
-    height: 35px;
+    /* 源文件 viewBox 为 176x246（竖构图）。按 28x39 渲染保持比例，
+       object-fit contain 兜底，底部对齐让李子"挂"在字标旁。
+       — English: 176x246 source viewBox; keep the ratio, bottom-aligned. */
+    width: 28px;
+    height: 39px;
+    flex: 0 0 auto;
     object-fit: contain;
     object-position: left bottom;
     image-rendering: pixelated;
@@ -3637,21 +3666,66 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     font-size: clamp(20px, 2.3vw, 30px);
     font-weight: 650;
     letter-spacing: .08em;
+    line-height: 1;
   }
 
-  .conversationIdleCopy span {
+  .conversationIdleTagline {
+    color: var(--nx-text, #1f2328);
+    font-size: 13px;
+    font-weight: 550;
+    letter-spacing: .06em;
+    line-height: 1.5;
+    opacity: .72;
+  }
+
+  .conversationIdleHint {
+    margin-top: 5px;
     color: var(--nx-muted, #656d76);
     font-size: 12px;
     letter-spacing: .04em;
-    opacity: .88;
+    line-height: 1.5;
+    opacity: .82;
   }
 
-  .appShell.theme-dark .conversationIdleCopy strong {
+  .conversationIdleActions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 18px;
+    padding: 6px 14px;
+    border: 1px solid color-mix(in srgb, var(--nx-text, #1f2328) 12%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--nx-text, #1f2328) 4%, transparent);
+  }
+
+  .conversationIdleAction {
+    color: var(--nx-muted, #656d76);
+    font-size: 11.5px;
+    letter-spacing: .04em;
+    white-space: nowrap;
+  }
+
+  .conversationIdleDivider {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: .4;
+  }
+
+  .appShell.theme-dark .conversationIdleCopy strong,
+  .appShell.theme-dark .conversationIdleTagline {
     color: #e6edf3;
   }
 
-  .appShell.theme-dark .conversationIdleCopy span {
+  .appShell.theme-dark .conversationIdleHint,
+  .appShell.theme-dark .conversationIdleAction {
     color: #8b949e;
+  }
+
+  .appShell.theme-dark .conversationIdleActions {
+    border-color: rgba(255, 255, 255, .14);
+    background: rgba(255, 255, 255, .05);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -4539,35 +4613,73 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .slashPalette {
-    @apply absolute bottom-[calc(100%+8px)] left-0 z-30 grid max-h-[240px] w-[560px] max-w-[calc(100vw-32px)] gap-0.5 overflow-y-auto rounded-lg border border-slate-300 bg-white p-1 shadow-md shadow-slate-900/10;
+    @apply absolute bottom-[calc(100%+8px)] left-0 z-30 grid max-h-[320px] w-[560px] max-w-[calc(100vw-32px)] gap-0.5 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg shadow-slate-900/10;
   }
 
+  /* 顶部提示条：说明可用键盘 */
+  .slashPaletteHint {
+    @apply sticky top-0 z-[1] flex items-center gap-1.5 px-2 pb-1 pt-0.5 text-[10px] font-medium uppercase tracking-[.08em] text-slate-400;
+    background: linear-gradient(180deg, #fff 72%, rgba(255,255,255,0));
+  }
+
+  .slashPaletteHint kbd {
+    @apply ml-auto rounded border border-slate-200 bg-slate-50 px-1 py-px font-mono text-[9.5px] font-normal normal-case tracking-normal text-slate-500;
+  }
+
+  .slashPaletteHint kbd + kbd {
+    @apply ml-0;
+  }
+
+  /* 两行式：标题+命令一行，说明一行。旧版三列硬对齐，命令与描述互相挤压。 */
   .slashOption {
-    @apply grid grid-cols-[150px_150px_minmax(0,1fr)] items-center gap-x-3 gap-y-0 rounded-md border-transparent bg-transparent px-2 py-1 text-left shadow-none;
+    @apply grid grid-cols-[22px_minmax(0,1fr)] items-start gap-x-2.5 gap-y-0 rounded-lg border border-transparent bg-transparent px-2 py-1.5 text-left shadow-none;
   }
 
   .slashOption.compact {
-    @apply grid-cols-[170px_minmax(0,1fr)];
+    @apply py-1;
   }
 
   .slashOption:hover:not(:disabled) {
-    @apply border-slate-200 bg-slate-50/90 shadow-none;
+    @apply border-slate-200 bg-slate-50;
+  }
+
+  /* 类别字形列 */
+  .slashOptionGlyph {
+    @apply grid h-[22px] w-[22px] place-items-center rounded-md bg-slate-100 text-[12px] leading-none text-slate-500;
+  }
+
+  .slashOption:hover:not(:disabled) .slashOptionGlyph {
+    @apply bg-slate-200 text-slate-700;
+  }
+
+  .slashOptionText {
+    @apply grid min-w-0 grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-baseline gap-x-2;
+  }
+
+  .slashOption.compact .slashOptionText {
+    @apply grid-cols-[minmax(0,1fr)];
   }
 
   .slashOption strong {
-    @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[12px] font-bold leading-5 text-slate-800;
+    @apply min-w-0 truncate text-[12.5px] font-semibold leading-5 text-slate-800;
   }
 
-  .slashOption span {
-    @apply justify-self-start rounded-md bg-slate-100 px-1.5 py-0 text-[11px] font-semibold leading-5 text-slate-600;
+  /* 命令改成 code 样式，和标题区分开 */
+  .slashOptionCommand {
+    @apply justify-self-start truncate rounded bg-slate-100 px-1.5 font-mono text-[10.5px] leading-[18px] text-slate-600;
   }
 
+  .slashOption:hover:not(:disabled) .slashOptionCommand {
+    @apply bg-slate-200 text-slate-700;
+  }
+
+  /* 描述独占第二行，右对齐消失，改为常规左对齐 */
   .slashOption small {
-    @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] leading-5 text-slate-500;
+    @apply col-start-2 mt-px min-w-0 truncate text-[11px] leading-4 text-slate-500;
   }
 
-  .slashOption:not(.compact) small {
-    @apply text-right;
+  .slashOption.compact small {
+    @apply col-start-1;
   }
 
   .commandInputRow {
@@ -5933,6 +6045,46 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     border-color: rgba(255,255,255,.12);
     background: #15181c;
     box-shadow: var(--nx-shadow-menu);
+  }
+
+  .slashPaletteHint {
+    background: linear-gradient(180deg, #15181c 72%, rgba(21,24,28,0));
+    color: rgba(255,255,255,.42);
+  }
+
+  .slashPaletteHint kbd {
+    border-color: rgba(255,255,255,.14);
+    background: rgba(255,255,255,.06);
+    color: rgba(255,255,255,.6);
+  }
+
+  .slashOptionGlyph {
+    background: rgba(255,255,255,.08);
+    color: rgba(255,255,255,.65);
+  }
+
+  .slashOption:hover:not(:disabled) {
+    border-color: rgba(255,255,255,.12);
+    background: rgba(255,255,255,.06);
+  }
+
+  .slashOption:hover:not(:disabled) .slashOptionGlyph {
+    background: rgba(255,255,255,.14);
+    color: rgba(255,255,255,.85);
+  }
+
+  .slashOptionCommand {
+    background: rgba(255,255,255,.09);
+    color: rgba(255,255,255,.7);
+  }
+
+  .slashOption:hover:not(:disabled) .slashOptionCommand {
+    background: rgba(255,255,255,.16);
+    color: rgba(255,255,255,.88);
+  }
+
+  .slashOption small {
+    color: rgba(255,255,255,.5);
   }
 
   .slashOption strong {
@@ -13734,6 +13886,43 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   --nx-motion-slow: 360ms;
   --nx-motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --nx-motion-spring: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* 主题过渡时长与属性集全站唯一。原先 topbar/composer 用 200ms 三属性，
+     transcript/threadList 用 180ms 十余属性，切主题时两者插值曲线不同，
+     中间帧出现色块。— English: single source of truth for theme transitions;
+     mixed durations/property sets produced visible mid-frame blotches. */
+  --nx-theme-transition: 200ms;
+  --nx-theme-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --nx-theme-props: background-color, border-color, color, fill, stroke, box-shadow;
+}
+
+/* 切换进行中：appShell 及其后代一律不走过渡，让新的主题色一次性落地。
+   放在 .appShell 上是为了盖住子元素各自声明的 transition。
+   — English: during a switch, suppress transitions across the whole subtree so
+   the new palette lands in one frame instead of racing per-element curves. */
+.appShell[data-theme-switching='true'],
+.appShell[data-theme-switching='true'] * {
+  transition: none !important;
+}
+
+/* 稳定态：所有会随主题变色的表面统一用同一组属性与时长。
+   只列具体属性，不用 all —— 789KB 的样式表加 all 会让每次主题切换
+   重算全部匹配规则，那才是真正的卡顿。
+   — English: stable state; explicit properties only, never `all`. */
+.appShell :is(.topbar, .transcript, .composer, .threadListPanel, .conversationPane,
+  .workspace, .sidebar, .eventPane, .workbenchContent, .settingsDrawer, .settingsBody,
+  .settingsContent, .settingsCard, .settingsNav, .settingsHeader, .settingsLayer,
+  .agentInspector, .workspaceFiles, .workspacePreview, .turnFileSummary) {
+  transition-property: var(--nx-theme-props);
+  transition-duration: var(--nx-theme-transition);
+  transition-timing-function: var(--nx-theme-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appShell[data-theme-switching='true'],
+  .appShell[data-theme-switching='true'] * {
+    transition: none !important;
+  }
 }
 
 .appShell {
@@ -15943,6 +16132,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .topbar {
   min-height: 66px;
+  /* 顶栏必须自成层叠上下文并高于内容区。
+     否则空闲态的 canvas 会盖住下拉菜单——菜单虽然渲染出来了，
+     但点击被 canvas 截获，表现为「能打开列表却点不动任何一项」。
+     — English: without a stacking context + z-index the idle canvas paints
+     above the menu, so clicks are intercepted. */
+  position: relative;
+  z-index: 40;
   -webkit-app-region: drag; /* frameless 窗口：顶栏空白区可拖拽移动 */
   padding-right: 0;
 }
@@ -17214,7 +17410,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     position: absolute;
     top: calc(100% + 6px);
     right: 0;
-    z-index: 60;
+    /* 需高于顶栏内的兄弟元素（按钮 active 态等） */
+    z-index: 80;
     display: flex;
     flex-direction: column;
     min-width: 168px;
@@ -26152,6 +26349,115 @@ main.appShell.theme-light .miniIconButton svg {
 .appShell .composer textarea {
   font-size: 14px;
   line-height: 1.6;
+}
+
+/* --- 缓存/上下文面板（/usage 唤起）---
+   旧实现常驻输入框下方，现在改为按需展开的浮层，并补上关闭按钮。 */
+.appShell .composer .usage-strip {
+  position: relative;
+  margin-top: 6px;
+  padding: 7px 30px 7px 10px;
+  border: 1px solid var(--nx-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--nx-surface-raised) 88%, transparent);
+}
+
+.appShell .composer .usageClose {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--nx-chat-ink);
+  font-size: 15px;
+  line-height: 1;
+  opacity: .5;
+  cursor: pointer;
+}
+
+.appShell .composer .usageClose:hover {
+  background: color-mix(in srgb, var(--nx-chat-ink) 8%, transparent);
+  opacity: .9;
+}
+
+/* --- 设置-外观：空闲背景动画开关 --- */
+.appShell .idleAnimationPanel {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--nx-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--nx-surface-raised) 70%, transparent);
+}
+
+.appShell .idleAnimationPanel.panelDirty {
+  border-color: color-mix(in srgb, var(--nx-accent, #2f6fb0) 45%, transparent);
+}
+
+.appShell .idleAnimationRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.appShell .idleAnimationText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.appShell .idleAnimationText strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.appShell .idleAnimationText small {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--nx-chat-ink);
+  opacity: .62;
+}
+
+.appShell .toggleSwitch {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--nx-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nx-chat-ink) 12%, transparent);
+  cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease;
+}
+
+.appShell .toggleSwitch span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--nx-surface-raised);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .28);
+  transition: transform .18s ease;
+}
+
+.appShell .toggleSwitch.active {
+  border-color: transparent;
+  background: #2f9e5f;
+}
+
+.appShell .toggleSwitch.active span {
+  transform: translateX(16px);
 }
 
 /* --- 顶栏优化 --- */

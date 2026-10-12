@@ -68,6 +68,8 @@ export interface RunConfig {
   /** 中文：是否启用系统监控（CPU/内存/磁盘）限流 */
     /** 仅控制桌面监控抽屉是否可见，不会传给 runtime 作为采样开关。 */
   monitorPanelVisible: boolean;
+  /** 中文：空闲状态的飘落花瓣动画；关闭后仅显示品牌文案，不做任何绘制。 */
+  idleAnimationEnabled: boolean;
   systemMonitorSamplingEnabled: boolean;
   systemMonitorLogRecordingEnabled: boolean;
   systemMonitorGuardEnabled: boolean;
@@ -131,6 +133,7 @@ const USER_FIELDS: Array<keyof RunConfig> = [
   'episodeFtsCandidateLimit',
   'episodeRerankEnabled',
   'monitorPanelVisible',
+  'idleAnimationEnabled',
   'systemMonitorSamplingEnabled',
   'systemMonitorLogRecordingEnabled',
   'systemMonitorGuardEnabled',
@@ -163,6 +166,7 @@ export function mergeRunConfigDefaults(
     episodeFtsCandidateLimit: 40,
     episodeRerankEnabled: false,
     monitorPanelVisible: true,
+    idleAnimationEnabled: true,
     systemMonitorSamplingEnabled: false,
     systemMonitorLogRecordingEnabled: false,
     systemMonitorGuardEnabled: false,

@@ -8,6 +8,21 @@ import { t } from '../shared/i18n.js';
 import type { ComposerDraftTextFile } from '../api/composerDraftClient.js';
 import { DropdownSelect } from './DropdownSelect.js';
 import { ModelThinkingSelect } from './ModelThinkingSelect.js';
+
+/* 命令列表的类别字形：靠首字母 + 类别色，避免每行都画图标 */
+const SLASH_GLYPH: Record<string, string> = {
+  usage: '◴', 'usage-cache': '◴', 'usage-context': '◵',
+  skills: '✦', 'skills-add': '✦',
+  mcp: '⬡', 'mcp-add': '⬡',
+  'web-search': '◎',
+  plan: '◇', review: '◇', debug: '◇', frontend: '◇',
+  goal: '◎', workflow: '⬢', ops: '⬢',
+};
+function slashOptionGlyph(id: string): string {
+  if (id.startsWith('skill:')) return '✦';
+  if (id.startsWith('mcp:')) return '⬡';
+  return SLASH_GLYPH[id] ?? '›';
+}
 import { Icon } from './Icon.js';
 import { ModelBrandIcon } from './ModelBrandIcon.js';
 import type { BotConfig, BotStatus, ModelPreset, ProviderEntry } from '../shared/types.js';
@@ -387,13 +402,30 @@ export const ComposerBar = memo(function ComposerBar({
           ) : null}
           {!workflowMode && slashVisible && filteredSlashOptions.length > 0 ? (
             <div className="slashPalette" role="listbox" aria-label="Slash commands">
-              {filteredSlashOptions.map((option) => (
-                <button className={'hideCommand' in option && option.hideCommand ? 'slashOption compact' : 'slashOption'} key={option.id} onClick={() => selectSlashOption(option)}>
-                  <strong>{option.title}</strong>
-                  {'hideCommand' in option && option.hideCommand ? null : <span>{option.command}</span>}
-                  <small>{option.detail}</small>
-                </button>
-              ))}
+              <div className="slashPaletteHint">
+                <span>{config.locale === 'zh' ? '命令' : 'Commands'}</span>
+                <kbd>↑↓</kbd>
+                <kbd>Enter</kbd>
+              </div>
+              {filteredSlashOptions.map((option) => {
+                const hidden = 'hideCommand' in option && option.hideCommand;
+                return (
+                  <button
+                    className={hidden ? 'slashOption compact' : 'slashOption'}
+                    key={option.id}
+                    role="option"
+                    aria-selected={false}
+                    onClick={() => selectSlashOption(option)}
+                  >
+                    <span className="slashOptionGlyph" aria-hidden="true">{slashOptionGlyph(option.id)}</span>
+                    <span className="slashOptionText">
+                      <strong>{option.title}</strong>
+                      {hidden ? null : <code className="slashOptionCommand">{option.command}</code>}
+                      <small>{option.detail}</small>
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           ) : null}
           <div className={commandInputClassName}>

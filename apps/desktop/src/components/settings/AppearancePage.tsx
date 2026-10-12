@@ -52,6 +52,7 @@ export function AppearancePage({ locale, config, setConfig, markDirty, dirtyFiel
 
   const themeDirty = dirtyFields.themeMode ? 'dirty' : '';
   const localeDirty = dirtyFields.locale ? 'dirty' : '';
+  const idleDirty = dirtyFields.idleAnimationEnabled ? 'dirty' : '';
   const avatarDirty = dirtyFields.userAvatarId || dirtyFields.customUserAvatarDataUrl ? 'dirty' : '';
 
   return (
@@ -83,6 +84,30 @@ export function AppearancePage({ locale, config, setConfig, markDirty, dirtyFiel
             options={[{ value: 'zh', label: '中文' }, { value: 'en', label: 'English' }]}
           />
         </label>
+      </div>
+      <div className={`idleAnimationPanel ${idleDirty ? 'panelDirty' : ''}`}>
+        <div className="idleAnimationRow">
+          <div className="idleAnimationText">
+            <strong>{locale === 'zh' ? '空闲背景动画' : 'Idle background animation'}</strong>
+            <small>{locale === 'zh'
+              ? '没有打开对话时，背景飘落花瓣。关闭后仅保留品牌文案，不占用 CPU。'
+              : 'Falling petals when no conversation is open. Turn off to keep the wordmark only.'}</small>
+          </div>
+          <button
+            className={config.idleAnimationEnabled !== false ? 'toggleSwitch active' : 'toggleSwitch'}
+            type="button"
+            role="switch"
+            aria-checked={config.idleAnimationEnabled !== false}
+            aria-label={locale === 'zh' ? '空闲背景动画' : 'Idle background animation'}
+            onClick={() => {
+              const next = !(config.idleAnimationEnabled !== false);
+              setConfig((current) => ({ ...current, idleAnimationEnabled: next }));
+              markDirty('idleAnimationEnabled', true);
+            }}
+          >
+            <span />
+          </button>
+        </div>
       </div>
       <div className={`avatarSettingsPanel ${avatarDirty ? 'panelDirty' : ''}`}>
         <div className="avatarSettingsHeader">

@@ -2,16 +2,35 @@ import { useEffect, useRef } from 'react';
 import plumPixelSwingUrl from '../assets/plum-pixel-swing.svg';
 
 type IdleTheme = 'light' | 'dark';
-type Vector = { x: number; y: number; z: number };
-type Particle = Vector & { target: Vector; phase: number };
+type Petal = {
+  x: number;
+  y: number;
+  sway: number;
+  swaySpeed: number;
+  fallSpeed: number;
+  /** 朝向：初始化一次，整个生命周期固定（不累加，否则看起来在自转） */
+  rotation: number;
+  phase: number;
+  tint: number;
+  scale: number;
+};
 
-const COUNT = 50;
-const LINE_DIST_SQ = 14000;
-const MORPH_MIN_MS = 10000;
-const MORPH_RANGE_MS = 15000;
+const COUNT = 11;
+/** 单瓣：李子花是圆弧顶的扇形，下缘收成细爪。
+ *  7 宽 × 7 高，上半弧顶、下半收窄；不是上下对称的菱形。 */
+const PETAL_SPRITE = [
+  '..XXX..',
+  '.XXXXX.',
+  'XXXXXXX',
+  'XXXXXXX',
+  '.XXXXX.',
+  '..XXX..',
+  '...X...',
+] as const;
 
-/** A faithful, dependency-free rendering of docs/previews/code.html. */
-export function ConversationIdleAnimation({ theme }: { theme: IdleTheme }) {
+/** Falling blossom petals behind the idle brand. Drawn on the same pixel grid as
+ *  plum-pixel-swing.svg so the mark and the background share one visual language. */
+export function ConversationIdleAnimation({ theme, enabled = true }: { theme: IdleTheme; enabled?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const draggingRef = useRef(false);
   const dragPointRef = useRef({ x: 0, y: 0 });
@@ -27,37 +46,29 @@ export function ConversationIdleAnimation({ theme }: { theme: IdleTheme }) {
     let height = 1;
     let pixelRatio = 1;
     let frame = 0;
-    let morphTimer: number | undefined;
     let elapsed = 0;
     let previousTime = performance.now();
-    let rotationY = 0;
-    let rotationX = 0;
-    let shrinking = false;
-    let shrinkScale = 1;
-    let shrinkOpacity = 1;
-    let shrinkRestoreTimer: number | undefined;
-    let pointerMoved = false;
-    const particles: Particle[] = Array.from({ length: COUNT }, (_, index) => {
-      const position = getSpherePosition();
-      return { ...position, target: position, phase: index * 0.6180339887 + Math.random() * 0.4 };
-    });
+    let coreRadius = 120;
+    let unit = 3;
 
+    const spawnPetal = (seed: number): Petal => ({
+      x: Math.random(),
+      y: seed * 0.9 - 0.1,
+      sway: 0.6 + Math.random() * 1.3,
+      swaySpeed: 0.00035 + Math.random() * 0.0005,
+      fallSpeed: 0.00005 + Math.random() * 0.00008,
+      rotation: Math.random() * Math.PI * 2,
+      phase: Math.random() * Math.PI * 2,
+      tint: Math.floor(Math.random() * 3),
+      scale: 0.7 + Math.random() * 0.6,
+    });
+    /* 纵向必须打散，否则开局所有花瓣堆在 y≈0 排成一行。 */
+    const petals: Petal[] = Array.from({ length: COUNT }, () => spawnPetal(Math.random()));
+
+    /* 粉白瓣落在白底上要靠色相差区分，不能是纯白。 */
     const palette = theme === 'dark'
-      ? { bg: '#0d1117', particle: '#58a6ff', line: '#58a6ff', opacity: 0.6, composite: 'lighter' as GlobalCompositeOperation }
-      : { bg: '#f6f8fa', particle: '#0969da', line: '#0969da', opacity: 0.4, composite: 'source-over' as GlobalCompositeOperation };
-    const glow = document.createElement('canvas');
-    glow.width = 64;
-    glow.height = 64;
-    const glowContext = glow.getContext('2d');
-    if (!glowContext) return undefined;
-    const glowColor = hexRgb(palette.particle);
-    const gradient = glowContext.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gradient.addColorStop(0, `rgba(${glowColor.join(',')},1)`);
-    gradient.addColorStop(0.2, `rgba(${glowColor.join(',')},0.8)`);
-    gradient.addColorStop(0.5, `rgba(${glowColor.join(',')},0.2)`);
-    gradient.addColorStop(1, `rgba(${glowColor.join(',')},0)`);
-    glowContext.fillStyle = gradient;
-    glowContext.fillRect(0, 0, 64, 64);
+      ? { tints: ['#f6e3ea', '#eec9d7', '#fdf3f5'], edge: '#dfaebe', alpha: 0.9 }
+      : { tints: ['#fdeef2', '#f8dde6', '#fffafc'], edge: '#eec3d1', alpha: 0.95 };
 
     const resize = () => {
       const bounds = host.getBoundingClientRect();
@@ -69,91 +80,80 @@ export function ConversationIdleAnimation({ theme }: { theme: IdleTheme }) {
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      coreRadius = Math.min(width, height) * 0.34;
+      unit = Math.max(2, Math.min(width, height) / 110);
     };
     const observer = new ResizeObserver(resize);
     observer.observe(host);
     resize();
 
-    const scheduleMorph = () => {
-      morphTimer = window.setTimeout(() => {
-        for (const particle of particles) particle.target = getRandomShapePosition();
-        scheduleMorph();
-      }, MORPH_MIN_MS + Math.random() * MORPH_RANGE_MS);
+    const drawPetal = (petal: Petal, alpha: number, flip: number) => {
+      const span = unit * 6 * petal.scale;
+      const cell = span / 7;
+      context.save();
+      /* 只有 ±0.12rad 的轻微摇摆；任何随时间累加到 rotation 的写法
+         都会让花瓣看起来在自转。 */
+      context.rotate(petal.rotation + Math.sin(elapsed * 0.0006 + petal.phase) * 0.12);
+      context.scale(0.35 + flip * 0.65, 1);
+      context.globalAlpha = alpha;
+      const tint = palette.tints[petal.tint] ?? palette.tints[1];
+      for (let row = 0; row < PETAL_SPRITE.length; row += 1) {
+        const line = PETAL_SPRITE[row];
+        for (let column = 0; column < line.length; column += 1) {
+          if (line[column] !== 'X') continue;
+          /* 下半部压深，做出向花心收拢的体积 */
+          context.fillStyle = row > PETAL_SPRITE.length * 0.55 ? palette.edge : tint;
+          context.fillRect((column - 3) * cell, (row - 3) * cell, cell + 0.5, cell + 0.5);
+        }
+      }
+      context.restore();
     };
-    scheduleMorph();
 
     const render = (now: number) => {
       const delta = Math.min(48, now - previousTime);
       previousTime = now;
-      elapsed += delta * 0.01;
-      if (shrinking) {
-        shrinkScale += (0.035 - shrinkScale) * 0.14;
-        shrinkOpacity *= 0.91;
-        rotationY += 0.006 * delta;
-      } else {
-        shrinkScale += (1 - shrinkScale) * 0.12;
-        shrinkOpacity += (1 - shrinkOpacity) * 0.12;
-        if (!draggingRef.current) rotationY += 0.001 * delta;
-      }
+      elapsed += delta;
 
-      context.globalCompositeOperation = 'source-over';
-      context.fillStyle = palette.bg;
-      context.fillRect(0, 0, width, height);
-      context.globalCompositeOperation = palette.composite;
+      // Transparent clear instead of an opaque fill: an opaque tone that only
+      // approximates the page surface shows up as a visible rectangle.
+      context.clearRect(0, 0, width, height);
 
-      const projected = particles.map((particle) => {
-        particle.x += (particle.target.x - particle.x) * 0.02;
-        particle.y += (particle.target.y - particle.y) * 0.02;
-        particle.z += (particle.target.z - particle.z) * 0.02;
-        const yRotatedX = particle.x * Math.cos(rotationY) - particle.z * Math.sin(rotationY);
-        const yRotatedZ = particle.x * Math.sin(rotationY) + particle.z * Math.cos(rotationY);
-        const xRotatedY = particle.y * Math.cos(rotationX) - yRotatedZ * Math.sin(rotationX);
-        const depth = particle.y * Math.sin(rotationX) + yRotatedZ * Math.cos(rotationX);
-        const cameraDistance = 500 + depth;
-        const perspective = Math.max(0.2, Math.min(2, 500 / cameraDistance));
-        const focalLength = 0.866 * Math.min(width, height);
-        return {
-          x: width / 2 + yRotatedX * focalLength / cameraDistance * shrinkScale,
-          y: height / 2 + xRotatedY * focalLength / cameraDistance * shrinkScale,
-          z: depth,
-          scale: perspective,
-        };
-      });
+      const centerX = width / 2;
+      const centerY = height / 2;
 
-      context.lineWidth = 1;
       for (let index = 0; index < COUNT; index += 1) {
-        for (let other = index + 1; other < COUNT; other += 1) {
-          const first3d = particles[index];
-          const second3d = particles[other];
-          const dx = first3d.x - second3d.x;
-          const dy = first3d.y - second3d.y;
-          const dz = first3d.z - second3d.z;
-          if (dx * dx + dy * dy + dz * dz >= LINE_DIST_SQ) continue;
-          const first = projected[index];
-          const second = projected[other];
-          const distance = Math.hypot(first.x - second.x, first.y - second.y);
-          const alpha = Math.max(0.02, 0.2 * (1 - Math.min(distance / Math.max(width, height), 1)) * shrinkOpacity);
-          context.strokeStyle = withAlpha(palette.line, alpha);
-          context.beginPath();
-          context.moveTo(first.x, first.y);
-          context.lineTo(second.x, second.y);
-          context.stroke();
+        const petal = petals[index];
+        petal.y += petal.fallSpeed * delta;
+        if (petal.y > 1.06) {
+          Object.assign(petal, spawnPetal(0), { y: -0.04 });
+          continue;
         }
+
+        const x = (petal.x + Math.sin(elapsed * petal.swaySpeed + petal.phase) * petal.sway * 0.045) * width;
+        const y = petal.y * height;
+
+        // Keep the copy area clear so the wordmark never sits on a petal.
+        const distance = Math.hypot(x - centerX, y - centerY);
+        if (distance < coreRadius) continue;
+        const edge = Math.min(1, (distance - coreRadius) / 34);
+        const fade = Math.min(1, Math.min(y, height - y) / 30);
+        const alpha = edge * fade * palette.alpha;
+        if (alpha < 0.02) continue;
+
+        /* tumble 独立于朝向，只用来算侧翻（横向压缩）。
+           花瓣在白底上靠描边显形，压扁幅度大一点更立体。 */
+        const tumble = elapsed * 0.0009 + petal.phase;
+        const flip = Math.abs(Math.cos(tumble));
+        context.save();
+        context.translate(x, y);
+        drawPetal(petal, alpha, flip);
+        context.restore();
       }
 
-      for (let index = 0; index < COUNT; index += 1) {
-        const point = projected[index];
-        const particle = particles[index];
-        const pulse = 0.92 + Math.sin(elapsed * 1.5 + particle.phase) * 0.08;
-        const size = 20 * point.scale * pulse * shrinkScale;
-        const alpha = palette.opacity * Math.max(0.22, Math.min(1, point.scale)) * shrinkOpacity;
-        context.globalAlpha = alpha;
-        context.drawImage(glow, point.x - size / 2, point.y - size / 2, size, size);
-      }
       context.globalAlpha = 1;
-      context.globalCompositeOperation = 'source-over';
       frame = requestAnimationFrame(render);
     };
+
     let running = false;
     const startLoop = () => {
       if (running || reducedMotion) return;
@@ -172,7 +172,11 @@ export function ConversationIdleAnimation({ theme }: { theme: IdleTheme }) {
       else stopLoop();
     }, { threshold: 0.05 });
     visibilityObserver.observe(host);
-    if (reducedMotion) {
+
+    if (!enabled) {
+      /* 关闭动画：清空画布但保留品牌文案，静态展示。 */
+      context.clearRect(0, 0, width, height);
+    } else if (reducedMotion) {
       // Static frame: render once so the idle state is not blank.
       render(performance.now());
       stopLoop();
@@ -181,7 +185,6 @@ export function ConversationIdleAnimation({ theme }: { theme: IdleTheme }) {
     }
     const onPointerDown = (event: PointerEvent) => {
       draggingRef.current = true;
-      pointerMoved = false;
       dragPointRef.current = { x: event.clientX, y: event.clientY };
       canvas.setPointerCapture?.(event.pointerId);
     };
@@ -189,99 +192,56 @@ export function ConversationIdleAnimation({ theme }: { theme: IdleTheme }) {
       if (!draggingRef.current) return;
       const deltaX = event.clientX - dragPointRef.current.x;
       const deltaY = event.clientY - dragPointRef.current.y;
-      if (Math.abs(deltaX) + Math.abs(deltaY) > 3) pointerMoved = true;
-      rotationY += deltaX * 0.003;
-      rotationX += deltaY * 0.003;
+      petals.forEach((petal) => { petal.x = (petal.x + deltaX * 0.0009 + 1) % 1; });
+      petals.forEach((petal) => { petal.phase += deltaY * 0.0004; });
       dragPointRef.current = { x: event.clientX, y: event.clientY };
     };
     const onPointerUp = () => {
       draggingRef.current = false;
-      if (!pointerMoved && !shrinking) {
-        shrinking = true;
-        if (shrinkRestoreTimer !== undefined) window.clearTimeout(shrinkRestoreTimer);
-        shrinkRestoreTimer = window.setTimeout(() => {
-          shrinking = false;
-          shrinkRestoreTimer = undefined;
-        }, 900);
-      }
     };
-    canvas.addEventListener('pointerdown', onPointerDown);
-    canvas.addEventListener('pointermove', onPointerMove);
-    canvas.addEventListener('pointerup', onPointerUp);
-    canvas.addEventListener('pointercancel', onPointerUp);
+    if (enabled) {
+      canvas.addEventListener('pointerdown', onPointerDown);
+      canvas.addEventListener('pointermove', onPointerMove);
+      canvas.addEventListener('pointerup', onPointerUp);
+      canvas.addEventListener('pointercancel', onPointerUp);
+    }
 
     return () => {
       visibilityObserver.disconnect();
       cancelAnimationFrame(frame);
-      if (morphTimer !== undefined) window.clearTimeout(morphTimer);
-      if (shrinkRestoreTimer !== undefined) window.clearTimeout(shrinkRestoreTimer);
       observer.disconnect();
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('pointercancel', onPointerUp);
     };
-  }, [theme]);
+  }, [theme, enabled]);
 
   return (
     <div className="conversationIdleAnimation" aria-label={theme === 'light' ? 'Suanlizi 空闲状态' : 'Suanlizi idle state'}>
-      <canvas ref={canvasRef} className="conversationIdleAnimationCanvas" />
+      <canvas
+        ref={canvasRef}
+        className="conversationIdleAnimationCanvas"
+        style={enabled ? undefined : { display: 'none' }}
+        aria-hidden="true"
+      />
       <div className="conversationIdleCopy" aria-hidden="true">
         <div className="conversationIdleBrand">
-          <strong>Suanlizi</strong>
           <img className="conversationIdlePlum" src={plumPixelSwingUrl} alt="" />
+          <strong>Suanlizi</strong>
         </div>
-        <span>输入消息开始对话</span>
+        <p className="conversationIdleTagline">
+          一棵李子树，一池酸粒子
+        </p>
+        <p className="conversationIdleHint">
+          花瓣还在落，消息还没来
+        </p>
+        <div className="conversationIdleActions">
+          <span className="conversationIdleAction">选中项目开始</span>
+          <span className="conversationIdleDivider" />
+          <span className="conversationIdleAction">或直接说话</span>
+        </div>
       </div>
     </div>
   );
-}
-
-function getSpherePosition(): Vector {
-  const radius = 200 + Math.random() * 100;
-  const theta = Math.random() * Math.PI * 2;
-  const phi = Math.acos(2 * Math.random() - 1);
-  return {
-    x: radius * Math.sin(phi) * Math.cos(theta),
-    y: radius * Math.sin(phi) * Math.sin(theta),
-    z: radius * Math.cos(phi),
-  };
-}
-
-function getTorusPosition(): Vector {
-  const torusRadius = 200;
-  const tubeRadius = 60;
-  const theta = Math.random() * Math.PI * 2;
-  const phi = Math.random() * Math.PI * 2;
-  const x = (torusRadius + tubeRadius * Math.cos(phi)) * Math.cos(theta);
-  const y = (torusRadius + tubeRadius * Math.cos(phi)) * Math.sin(theta);
-  const z = tubeRadius * Math.sin(phi);
-  return { x, y: z, z: y };
-}
-
-function getGalaxyPosition(): Vector {
-  const radius = 80 + Math.random() * 200;
-  const spinAngle = radius * 0.5;
-  const armOffset = (Math.floor(Math.random() * 2) / 2) * Math.PI * 2;
-  return {
-    x: Math.cos(spinAngle + armOffset) * radius + (Math.random() - 0.5) * 30,
-    y: (Math.random() - 0.5) * 30,
-    z: Math.sin(spinAngle + armOffset) * radius + (Math.random() - 0.5) * 30,
-  };
-}
-
-function getRandomShapePosition(): Vector {
-  const value = Math.random();
-  if (value < 0.4) return getSpherePosition();
-  if (value < 0.7) return getTorusPosition();
-  return getGalaxyPosition();
-}
-
-function withAlpha(hex: string, alpha: number): string {
-  return `rgba(${hexRgb(hex).join(', ')}, ${alpha})`;
-}
-
-function hexRgb(hex: string): [number, number, number] {
-  const value = Number.parseInt(hex.slice(1), 16);
-  return [value >> 16, (value >> 8) & 255, value & 255];
 }
