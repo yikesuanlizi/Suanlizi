@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RUN_CONFIG_STORAGE_KEY, mergeRunConfigDefaults, type RunConfig, type WebSearchMode } from './config/config.js';
 import { Icon } from './components/Icon.js';
@@ -73,6 +73,10 @@ import { compactWorkspaceRoots, forgetWorkspaceRoot, pickWorkspaceRoot, readReme
 import { controlThreadWorkflow, createWorkflowDraftErrorItem, createWorkflowDraftReplyItem, createWorkflowDraftUserItem, createWorkflowThread, isUntitledWorkflowProjectTitle, isWorkflowProjectThread, loadThreadWorkflow, parseThreadWorkflow, parseWorkflowCheckpointItems, planWorkflowDraft, saveThreadWorkflow, workflowThreadTitleFromGoal, type WorkflowBlueprintCompileResult, type WorkflowComponentDefinition, type WorkflowPlanDraft, type WorkflowSnapshot, type WorkflowRuntimeAction } from './features/workflow/workflow.js';
 import { applyAgentMessageDelta, applyCommandOutputDelta, describeEvent, groupTranscriptItems, removeThreadItem, withSyntheticUserMessages, type EventDraft } from './features/chat/threadView.js';
 import { useTranscriptStore } from './features/chat/transcriptStore.js';
+import { useComposerStore } from './features/composer/composerStore.js';
+import { useWorkflowStore } from './features/workflow/workflowStore.js';
+import { useConfigStore } from './features/config/configStore.js';
+import { useShellStore } from './features/shell/shellStore.js';
 import type { ApiKeyState, ApprovalRequest, EventLine, McpConfig, McpServerStatus, ModelPreset, ProviderEntry, SkillDraft, SkillEntry, ThreadChildInfo, ThreadItem, ThreadMeta, ThreadUsage, TurnMeta } from './shared/types.js';
 import { formatSuanliziErrorMessage, type AgentDecisionRequest, type AgentDecisionResponse, type ModelPresetConfig, type OpsTaskSession, type PersistentAccessScope, type TemporaryAccessScope } from '@suanlizi/protocol';
 import { resolveThemeShortcutMode, nextThemeMode, useSystemTheme, parseProviderEnvVarSaveFailure, parseApiErrorMessage, eventItemId, runtimeConfigPayload, mergeComposerFileReferences } from '@suanlizi/app-core';
@@ -128,19 +132,17 @@ function App() {
       document.body.classList.add('electron-shell');
     }
   }, [isElectronShell]);
-  const [hasStoredRunConfig] = useState(() => Boolean(localStorage.getItem(RUN_CONFIG_STORAGE_KEY)));  const [config, setConfig] = useState<RunConfig>(() => ({
-    ...defaultConfig,
-    ...readStored<Partial<RunConfig>>(RUN_CONFIG_STORAGE_KEY, {}),
-  }));
+  const hasStoredRunConfig = useConfigStore((s) => s.hasStoredRunConfig);
+  const config = useConfigStore((s) => s.config); const setConfig = useConfigStore((s) => s.setConfig);
   // Thread-scoped model overrides are merged into `config` for the active
   // conversation, but they must not become the next global startup defaults.
   const globalConfigRef = useRef<RunConfig>(config);
   const persistedThreadIdRef = useRef('');
-  const [configHydrated, setConfigHydrated] = useState(false);
-  const [apiUnavailable, setApiUnavailable] = useState(false);
+  const configHydrated = useConfigStore((s) => s.configHydrated); const setConfigHydrated = useConfigStore((s) => s.setConfigHydrated);
+  const apiUnavailable = useConfigStore((s) => s.apiUnavailable); const setApiUnavailable = useConfigStore((s) => s.setApiUnavailable);
   const systemTheme = useSystemTheme();
   const threads = useTranscriptStore((s) => s.threads); const setThreads = useTranscriptStore((s) => s.setThreads);
-  const [rememberedWorkspaceRoots, setRememberedWorkspaceRoots] = useState<string[]>(() => readRememberedWorkspaceRoots());
+  const rememberedWorkspaceRoots = useShellStore((s) => s.rememberedWorkspaceRoots); const setRememberedWorkspaceRoots = useShellStore((s) => s.setRememberedWorkspaceRoots);
   const threadId = useTranscriptStore((s) => s.threadId); const setThreadId = useTranscriptStore((s) => s.setThreadId);
   const turns = useTranscriptStore((s) => s.turns); const setTurns = useTranscriptStore((s) => s.setTurns);
   const items = useTranscriptStore((s) => s.items); const setItems = useTranscriptStore((s) => s.setItems);
@@ -149,22 +151,24 @@ function App() {
   const threadUsage = useTranscriptStore((s) => s.threadUsage); const setThreadUsage = useTranscriptStore((s) => s.setThreadUsage);
   const compactionPressure = useTranscriptStore((s) => s.compactionPressure); const setCompactionPressure = useTranscriptStore((s) => s.setCompactionPressure);
   const threadChildren = useTranscriptStore((s) => s.threadChildren); const setThreadChildren = useTranscriptStore((s) => s.setThreadChildren);
-  const [, setEvents] = useState<EventLine[]>([]);
+  const setEvents = useShellStore((s) => s.setEvents);
   const runningTurnIds = useTranscriptStore((s) => s.runningTurnIds); const setRunningTurnIds = useTranscriptStore((s) => s.setRunningTurnIds);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false), [input, setInput] = useState('');
+  const sidebarCollapsed = useShellStore((s) => s.sidebarCollapsed); const setSidebarCollapsed = useShellStore((s) => s.setSidebarCollapsed);
+  const input = useComposerStore((s) => s.input); const setInput = useComposerStore((s) => s.setInput);
   const threadFilter = useTranscriptStore((s) => s.threadFilter); const setThreadFilter = useTranscriptStore((s) => s.setThreadFilter);
   const activeThread = threads.find((thread) => thread.threadId === threadId);
   const hasActiveThread = Boolean(threadId && activeThread);
-  const [composerFileReferences, setComposerFileReferences] = useState<string[]>([]);
+  const composerFileReferences = useComposerStore((s) => s.composerFileReferences); const setComposerFileReferences = useComposerStore((s) => s.setComposerFileReferences);
   // 窄屏 sidebar 抽屉开关 — Chinese: narrow-screen sidebar drawer toggle
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [topbarMenuOpen, setTopbarMenuOpen] = useState(false);
+  const sidebarOpen = useShellStore((s) => s.sidebarOpen); const setSidebarOpen = useShellStore((s) => s.setSidebarOpen);
+  const topbarMenuOpen = useShellStore((s) => s.topbarMenuOpen); const setTopbarMenuOpen = useShellStore((s) => s.setTopbarMenuOpen);
   const topbarMenuRef = useRef<HTMLDivElement | null>(null);
-  const [activeSlashOption, setActiveSlashOption] = useState<SlashCommandOption | null>(null);
-  const [executionMode, setExecutionMode] = useState<ComposerExecutionMode>('chat');
-  const [thinkingMode, setThinkingMode] = useState<ComposerThinkingMode>(() => config.reasoningEffort);
-  const [images, setImages] = useState<ComposerImage[]>([]);
-  const [composerTextFiles, setComposerTextFiles] = useState<ComposerTextFile[]>([]);
+  const activeSlashOption = useComposerStore((s) => s.activeSlashOption); const setActiveSlashOption = useComposerStore((s) => s.setActiveSlashOption);
+  const executionMode = useComposerStore((s) => s.executionMode); const setExecutionMode = useComposerStore((s) => s.setExecutionMode);
+  // 跨 slice 惰性初始化（thinkingMode 初值取自 config.reasoningEffort）已在 composerStore 内等价实现。
+  const thinkingMode = useComposerStore((s) => s.thinkingMode); const setThinkingMode = useComposerStore((s) => s.setThinkingMode);
+  const images = useComposerStore((s) => s.images); const setImages = useComposerStore((s) => s.setImages);
+  const composerTextFiles = useComposerStore((s) => s.composerTextFiles); const setComposerTextFiles = useComposerStore((s) => s.setComposerTextFiles);
   const composerDraftTextTimerRef = useRef<number | null>(null);
   const composerDraftImagesRef = useRef<ComposerImage[]>([]);
   const composerDraftFileReferencesRef = useRef<string[]>([]);
@@ -172,28 +176,34 @@ function App() {
   composerDraftImagesRef.current = images;
   composerDraftFileReferencesRef.current = composerFileReferences;
   composerTextFilesRef.current = composerTextFiles;
-  const [composerTextPreview, setComposerTextPreview] = useState<{ fileId: string; name: string; content: string } | null>(null);
-  const [draggingImage, setDraggingImage] = useState(false), [busy, setBusy] = useState(false), [preparingTurn, setPreparingTurn] = useState<PreparingTurn | null>(null), [actionBusy, setActionBusy] = useState(false);
-  const [workflowPlanning, setWorkflowPlanning] = useState(false), [workflowSaving, setWorkflowSaving] = useState(false), [workflowRuntimeBusy, setWorkflowRuntimeBusy] = useState(false), [workflowComponents, setWorkflowComponents] = useState<WorkflowComponentDefinition[]>([]), [workflowBlueprint, setWorkflowBlueprint] = useState<WorkflowBlueprintCompileResult | null>(null), [workflowPlanDraft, setWorkflowPlanDraft] = useState<WorkflowPlanDraft | null>(null), [workflowSelectedNodeIds, setWorkflowSelectedNodeIds] = useState<string[]>([]);
-  const [workspaceView, setWorkspaceView] = useState<'chat' | 'workflow'>('chat');
+  const composerTextPreview = useComposerStore((s) => s.composerTextPreview); const setComposerTextPreview = useComposerStore((s) => s.setComposerTextPreview);
+  const draggingImage = useComposerStore((s) => s.draggingImage); const setDraggingImage = useComposerStore((s) => s.setDraggingImage); const busy = useComposerStore((s) => s.busy); const setBusy = useComposerStore((s) => s.setBusy); const preparingTurn = useComposerStore((s) => s.preparingTurn); const setPreparingTurn = useComposerStore((s) => s.setPreparingTurn); const actionBusy = useComposerStore((s) => s.actionBusy); const setActionBusy = useComposerStore((s) => s.setActionBusy);
+  const workflowPlanning = useWorkflowStore((s) => s.workflowPlanning); const setWorkflowPlanning = useWorkflowStore((s) => s.setWorkflowPlanning);
+  const workflowSaving = useWorkflowStore((s) => s.workflowSaving); const setWorkflowSaving = useWorkflowStore((s) => s.setWorkflowSaving);
+  const workflowRuntimeBusy = useWorkflowStore((s) => s.workflowRuntimeBusy); const setWorkflowRuntimeBusy = useWorkflowStore((s) => s.setWorkflowRuntimeBusy);
+  const workflowComponents = useWorkflowStore((s) => s.workflowComponents); const setWorkflowComponents = useWorkflowStore((s) => s.setWorkflowComponents);
+  const workflowBlueprint = useWorkflowStore((s) => s.workflowBlueprint); const setWorkflowBlueprint = useWorkflowStore((s) => s.setWorkflowBlueprint);
+  const workflowPlanDraft = useWorkflowStore((s) => s.workflowPlanDraft); const setWorkflowPlanDraft = useWorkflowStore((s) => s.setWorkflowPlanDraft);
+  const workflowSelectedNodeIds = useWorkflowStore((s) => s.workflowSelectedNodeIds); const setWorkflowSelectedNodeIds = useWorkflowStore((s) => s.setWorkflowSelectedNodeIds);
+  const workspaceView = useWorkflowStore((s) => s.workspaceView); const setWorkspaceView = useWorkflowStore((s) => s.setWorkspaceView);
   const status = useTranscriptStore((s) => s.status); const setStatus = useTranscriptStore((s) => s.setStatus);
   const transcriptFollow = useTranscriptStore((s) => s.transcriptFollow); const setTranscriptFollow = useTranscriptStore((s) => s.setTranscriptFollow);
-  const [settingsOpen, setSettingsOpen] = useState(false), [settingsHelpOpen, setSettingsHelpOpen] = useState(false);
-  const [rightPaneVisible, setRightPaneVisible] = useState(false);
+  const settingsOpen = useShellStore((s) => s.settingsOpen); const setSettingsOpen = useShellStore((s) => s.setSettingsOpen); const settingsHelpOpen = useShellStore((s) => s.settingsHelpOpen); const setSettingsHelpOpen = useShellStore((s) => s.setSettingsHelpOpen);
+  const rightPaneVisible = useShellStore((s) => s.rightPaneVisible); const setRightPaneVisible = useShellStore((s) => s.setRightPaneVisible);
   // 中文注释：外部预览请求 — 从对话条目点击"预览"时驱动右侧文件面板加载该文件
   // — Chinese: external preview request — drives right file panel to load a file when "preview" is clicked from chat
-  const [previewRequest, setPreviewRequest] = useState<ExternalPreviewRequest | null>(null);
-  const [rightPaneSizingMode, setRightPaneSizingMode] = useState<'standard' | 'files' | 'browser' | 'terminal'>(() => readStoredRightPaneSizingMode());
-  const [browserRequest, setBrowserRequest] = useState<{ threadId: string; version: number } | null>(null);
-  const [pendingApprovals, setPendingApprovals] = useState<ApprovalRequest[]>([]);
-  const [pendingDecision, setPendingDecision] = useState<AgentDecisionRequest | null>(null);
-  const [opsTaskAnchor, setOpsTaskAnchor] = useState<OpsTaskAnchor | null>(null);
-  const [opsTaskAnchorBusy, setOpsTaskAnchorBusy] = useState(false);
-  const [opsTaskDetail, setOpsTaskDetail] = useState<{ threadId: string; task: OpsTaskSession; events: OpsTaskTimelineEvent[] } | null>(null);
-  const [opsKnowledgeScope, setOpsKnowledgeScope] = useState<KnowledgeScopeSelection | null>(null);
+  const previewRequest = useShellStore((s) => s.previewRequest); const setPreviewRequest = useShellStore((s) => s.setPreviewRequest);
+  const rightPaneSizingMode = useShellStore((s) => s.rightPaneSizingMode); const setRightPaneSizingMode = useShellStore((s) => s.setRightPaneSizingMode);
+  const browserRequest = useShellStore((s) => s.browserRequest); const setBrowserRequest = useShellStore((s) => s.setBrowserRequest);
+  const pendingApprovals = useShellStore((s) => s.pendingApprovals); const setPendingApprovals = useShellStore((s) => s.setPendingApprovals);
+  const pendingDecision = useShellStore((s) => s.pendingDecision); const setPendingDecision = useShellStore((s) => s.setPendingDecision);
+  const opsTaskAnchor = useWorkflowStore((s) => s.opsTaskAnchor); const setOpsTaskAnchor = useWorkflowStore((s) => s.setOpsTaskAnchor);
+  const opsTaskAnchorBusy = useWorkflowStore((s) => s.opsTaskAnchorBusy); const setOpsTaskAnchorBusy = useWorkflowStore((s) => s.setOpsTaskAnchorBusy);
+  const opsTaskDetail = useWorkflowStore((s) => s.opsTaskDetail); const setOpsTaskDetail = useWorkflowStore((s) => s.setOpsTaskDetail);
+  const opsKnowledgeScope = useWorkflowStore((s) => s.opsKnowledgeScope); const setOpsKnowledgeScope = useWorkflowStore((s) => s.setOpsKnowledgeScope);
   // 中文注释：气泡/卡片点击打开右侧 agent 详情的请求；nonce 触发 RightPane 联动
   // — Chinese: request to open an agent's detail view in the right pane; nonce drives RightPane linkage
-  const [agentDetailRequest, setAgentDetailRequest] = useState<{ threadId: string; nonce: number } | null>(null);
+  const agentDetailRequest = useShellStore((s) => s.agentDetailRequest); const setAgentDetailRequest = useShellStore((s) => s.setAgentDetailRequest);
   // 中文注释：命令终端面板的打开回调（由 RightPane 注入），主流程经 ref 转发
   // — Chinese: open-callback for the command-terminal pane (injected by RightPane), relayed via ref
   const openCommandTerminalRef = useRef<((itemId: string) => void) | null>(null);
@@ -212,14 +222,14 @@ function App() {
     setPreparingTurn((current) => current && current.threadId === threadId ? current : null);
   }, [threadId]);
   const taskRuntimeMonitor = useTaskRuntimeMonitor();
-  const [providers, setProviders] = useState<ProviderEntry[]>([]);
-  const [keyStates, setKeyStates] = useState<ApiKeyState[]>([]), [modelPresets, setModelPresets] = useState<ModelPreset[]>([]), [skillsList, setSkillsList] = useState<SkillEntry[]>([]);
+  const providers = useConfigStore((s) => s.providers); const setProviders = useConfigStore((s) => s.setProviders);
+  const keyStates = useConfigStore((s) => s.keyStates); const setKeyStates = useConfigStore((s) => s.setKeyStates); const modelPresets = useConfigStore((s) => s.modelPresets); const setModelPresets = useConfigStore((s) => s.setModelPresets); const skillsList = useConfigStore((s) => s.skillsList); const setSkillsList = useConfigStore((s) => s.setSkillsList);
   const modelSelectionRef = useRef(0);
   const currentModelConfigRef = useRef(config);
   currentModelConfigRef.current = config;
-  const [mcps, setMcps] = useState<McpConfig[]>(() => normalizeStoredMcps(readStored('suanlizi.mcps', defaultMcps)));
-  const [mcpStatuses, setMcpStatuses] = useState<McpServerStatus[]>([]), [mcpHydrated, setMcpHydrated] = useState(false), [pendingMcpDraft, setPendingMcpDraft] = useState<McpConfig | null>(null);
-  const [skillDraft, setSkillDraft] = useState<SkillDraft | null>(null), [dialog, setDialog] = useState<AppDialogState | null>(null), [weixinConnectState, setWeixinConnectState] = useState<WeixinLoginState | null>(null);
+  const mcps = useConfigStore((s) => s.mcps); const setMcps = useConfigStore((s) => s.setMcps);
+  const mcpStatuses = useConfigStore((s) => s.mcpStatuses); const setMcpStatuses = useConfigStore((s) => s.setMcpStatuses); const mcpHydrated = useConfigStore((s) => s.mcpHydrated); const setMcpHydrated = useConfigStore((s) => s.setMcpHydrated); const pendingMcpDraft = useConfigStore((s) => s.pendingMcpDraft); const setPendingMcpDraft = useConfigStore((s) => s.setPendingMcpDraft);
+  const skillDraft = useShellStore((s) => s.skillDraft); const setSkillDraft = useShellStore((s) => s.setSkillDraft); const dialog = useShellStore((s) => s.dialog); const setDialog = useShellStore((s) => s.setDialog); const weixinConnectState = useShellStore((s) => s.weixinConnectState); const setWeixinConnectState = useShellStore((s) => s.setWeixinConnectState);
   const eventCounter = useRef(0);
   const eventSourceRef = useRef<EventSource | null>(null);
   const transcriptRef = useRef<HTMLElement | null>(null);
@@ -548,7 +558,7 @@ function App() {
   }, [config.locale]);
   const runMonitor = useRunMonitor({ threadId, threadIds: threadChildren.map((child) => child.thread.threadId), locale: config.locale, addEvent });
   // 任务中心（P1 只读）：跨线程任务抽屉；打开时同监控一样暂停原生浏览器视图，避免被遮挡。
-  const [taskCenterOpen, setTaskCenterOpen] = useState(false);
+  const taskCenterOpen = useShellStore((s) => s.taskCenterOpen); const setTaskCenterOpen = useShellStore((s) => s.setTaskCenterOpen);
   const suspendNativeBrowser = settingsOpen || settingsHelpOpen || runMonitor.open || taskCenterOpen || dialog !== null || skillDraft !== null || weixinConnectState !== null;
   const monitorButtonActive = runMonitor.open;
 
@@ -682,7 +692,7 @@ function App() {
     }
   }, [runMonitor, workbenchSelectedRun]);
 
-  const [responsiveMode, setResponsiveMode] = useState<'side' | 'overlay' | 'sheet'>('side');
+  const responsiveMode = useShellStore((s) => s.responsiveMode); const setResponsiveMode = useShellStore((s) => s.setResponsiveMode);
   useEffect(() => {
     function update() {
       const w = window.innerWidth;
@@ -3773,13 +3783,6 @@ function App() {
   );
 }
 
-
-function readStoredRightPaneSizingMode(): 'standard' | 'files' | 'browser' | 'terminal' {
-  // The active thread is not known during the first render. Restoring a
-  // global utility tab here would briefly show another thread's width; the
-  // scoped RightPane state applies the correct mode once a thread is loaded.
-  return 'standard';
-}
 
 function rightPaneSizingModeForTab(tab: string): 'standard' | 'files' | 'browser' | 'terminal' {
   if (tab === 'files' || tab.startsWith('new-tab:')) return 'files';

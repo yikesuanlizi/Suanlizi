@@ -22,7 +22,7 @@ import { WorkspaceThreadList } from './components/WorkspaceThreadList.js';
 import { useBotControls, type WeixinLoginState } from './api/botClient.js';
 import { resizeTextareaToContent } from './shared/composer.js';
 import { useRightPaneSizing, useToastNotice } from './shared/uiState.js';
-import { defaultConfig, defaultMcps } from './config/defaults.js';
+import { defaultConfig } from './config/defaults.js';
 import { saveGlobalDefaults } from './features/settings/settingsClient.js';
 import { contextTokensForSelectedModel } from './api/modelContextReferencesClient.js';
 import { t } from './shared/i18n.js';
@@ -30,7 +30,6 @@ import { composerAttachmentKind, extractGitHubSkillInstallUrls } from './feature
 import { normalizeStoredMcps, resolveMcpDraftFromInput } from './features/settings/mcpConfig.js';
 import { getSlashCommandOptions, isSlashInput, parseSlashCommand, type SlashCommand, type SlashCommandOption } from './features/slash/slashCommands.js';
 import { localizedSkillDescription } from './features/settings/skillDescriptions.js';
-import { readStored } from './shared/storage.js';
 import { buildChildActivityByThread } from './features/agents/subagentActivity.js';
 import { buildSubagentStatusRows } from './features/agents/subagents.js';
 import { modeInstructionFor } from './config/taskModes.js';
@@ -45,12 +44,17 @@ import {
 } from './features/chat/usageDisplay.js';
 import { resolveSnapshotBusy } from './features/thread/snapshotBusy.js';
 import { rollbackCountForTurn } from './features/chat/rollback.js';
+import { useTranscriptStore } from './features/chat/transcriptStore.js';
+import { useComposerStore } from './features/composer/composerStore.js';
+import { useWorkflowStore } from './features/workflow/workflowStore.js';
+import { useConfigStore } from './features/settings/configStore.js';
+import { useShellStore } from './features/shell/shellStore.js';
 import { useWebProviderSettings, type SettingsResponseWithWebProvider } from './api/webProviderClient.js';
 import { useRunMonitor } from './features/monitor/runMonitor.js';
 import { useTaskRuntimeMonitor, isTaskRuntimeEvent } from './features/monitor/taskRuntimeMonitor.js';
 import { actionDetail, actionTitle, completeLocalSkillDraftItem, createLocalSkillDraftItems, mergeIncomingItems, removeLocalThreadItems } from './features/chat/threadItems.js';
 import { optimisticDeleteThread } from './features/chat/threads.js';
-import { compactWorkspaceRoots, forgetWorkspaceRoot, pickWorkspaceRoot, readRememberedWorkspaceRoots, rememberWorkspaceRoots, saveRememberedWorkspaceRoots, threadsInWorkspace, workspaceKey, workspacePickerNotice, workspacePickerStatus } from './features/workspaces/workspaces.js';
+import { compactWorkspaceRoots, forgetWorkspaceRoot, pickWorkspaceRoot, rememberWorkspaceRoots, saveRememberedWorkspaceRoots, threadsInWorkspace, workspaceKey, workspacePickerNotice, workspacePickerStatus } from './features/workspaces/workspaces.js';
 import { controlThreadWorkflow, createWorkflowDraftErrorItem, createWorkflowDraftReplyItem, createWorkflowDraftUserItem, isUntitledWorkflowProjectTitle, loadThreadWorkflow, parseThreadWorkflow, parseWorkflowCheckpointItems, planWorkflowDraft, saveThreadWorkflow, workflowThreadTitleFromGoal, type WorkflowBlueprintCompileResult, type WorkflowComponentDefinition, type WorkflowPlanDraft, type WorkflowRuntimeAction, type WorkflowSnapshot } from './features/workflow/workflow.js';
 import { applyAgentMessageDelta, describeEvent, groupTranscriptItems, removeThreadItem, withSyntheticUserMessages, type EventDraft } from './features/chat/threadView.js';
 import { fetchThreadConfigOverrides, patchThreadConfigOverrides, type ThreadConfigOverrides } from './api/threadConfigClient.js';
@@ -72,48 +76,59 @@ type RuntimeStateSnapshot = { executionStatus?: string };
 
 function App() {
   const [hasStoredRunConfig] = useState(() => Boolean(localStorage.getItem(RUN_CONFIG_STORAGE_KEY)));
-  const [config, setConfig] = useState<RunConfig>(() => ({
-    ...defaultConfig,
-    ...readStored<Partial<RunConfig>>(RUN_CONFIG_STORAGE_KEY, {}),
-  }));
+  const config = useConfigStore((s) => s.config);
+  const setConfig = useConfigStore((s) => s.setConfig);
   // Thread-scoped model overrides are merged into `config` for the active
   // conversation, but they must not become the next global startup defaults.
   const globalConfigRef = useRef<RunConfig>(config);
   const persistedThreadIdRef = useRef('');
-  const [configHydrated, setConfigHydrated] = useState(false);
-  const [threads, setThreads] = useState<ThreadMeta[]>([]);
-  const [rememberedWorkspaceRoots, setRememberedWorkspaceRoots] = useState<string[]>(() => readRememberedWorkspaceRoots());
-  const [threadId, setThreadId] = useState('');
+  const configHydrated = useConfigStore((s) => s.configHydrated);
+  const setConfigHydrated = useConfigStore((s) => s.setConfigHydrated);
+  const threads = useTranscriptStore((s) => s.threads);
+  const setThreads = useTranscriptStore((s) => s.setThreads);
+  const rememberedWorkspaceRoots = useShellStore((s) => s.rememberedWorkspaceRoots);
+  const setRememberedWorkspaceRoots = useShellStore((s) => s.setRememberedWorkspaceRoots);
+  const threadId = useTranscriptStore((s) => s.threadId);
+  const setThreadId = useTranscriptStore((s) => s.setThreadId);
   const threadIdRef = useRef('');
   threadIdRef.current = threadId;
-  const [turns, setTurns] = useState<TurnMeta[]>([]);
-  const [items, setItems] = useState<ThreadItem[]>([]);
-  const [threadUsage, setThreadUsage] = useState<ThreadUsage | null>(null);
-  const [compactionPressure, setCompactionPressure] = useState<{
-    status?: string;
-    estimatedTokens?: number;
-    hardThreshold?: number;
-    maxTokens?: number;
-    windowKnown?: boolean;
-    softThreshold?: number;
-    ratio?: number;
-  } | null>(null);
-  const [threadChildren, setThreadChildren] = useState<ThreadChildInfo[]>([]);
-  const [, setEvents] = useState<EventLine[]>([]);
-  const [runningTurnIds, setRunningTurnIds] = useState<Set<string>>(() => new Set());
-  const [unreadThreadIds, setUnreadThreadIds] = useState<Set<string>>(() => new Set());
+  const turns = useTranscriptStore((s) => s.turns);
+  const setTurns = useTranscriptStore((s) => s.setTurns);
+  const items = useTranscriptStore((s) => s.items);
+  const setItems = useTranscriptStore((s) => s.setItems);
+  const threadUsage = useTranscriptStore((s) => s.threadUsage);
+  const setThreadUsage = useTranscriptStore((s) => s.setThreadUsage);
+  const compactionPressure = useTranscriptStore((s) => s.compactionPressure);
+  const setCompactionPressure = useTranscriptStore((s) => s.setCompactionPressure);
+  const threadChildren = useTranscriptStore((s) => s.threadChildren);
+  const setThreadChildren = useTranscriptStore((s) => s.setThreadChildren);
+  const setEvents = useShellStore((s) => s.setEvents);
+  const runningTurnIds = useTranscriptStore((s) => s.runningTurnIds);
+  const setRunningTurnIds = useTranscriptStore((s) => s.setRunningTurnIds);
+  const unreadThreadIds = useTranscriptStore((s) => s.unreadThreadIds);
+  const setUnreadThreadIds = useTranscriptStore((s) => s.setUnreadThreadIds);
   const prevThreadStatusesRef = useRef<Record<string, string>>({});
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const sidebarCollapsed = useShellStore((s) => s.sidebarCollapsed);
+  const setSidebarCollapsed = useShellStore((s) => s.setSidebarCollapsed);
   // 窄屏 sidebar 抽屉开关 — Chinese: narrow-screen sidebar drawer toggle
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [threadFilter, setThreadFilter] = useState('');
-  const [input, setInput] = useState('');
-  const [executionMode, setExecutionMode] = useState<ComposerExecutionMode>('chat');
-  const [thinkingMode, setThinkingMode] = useState<ComposerThinkingMode>(() => config.reasoningEffort);
-  const [composerFileReferences, setComposerFileReferences] = useState<string[]>([]);
-  const [activeSlashOption, setActiveSlashOption] = useState<SlashCommandOption | null>(null);
-  const [images, setImages] = useState<ComposerImage[]>([]);
-  const [composerTextFiles, setComposerTextFiles] = useState<ComposerTextFile[]>([]);
+  const sidebarOpen = useShellStore((s) => s.sidebarOpen);
+  const setSidebarOpen = useShellStore((s) => s.setSidebarOpen);
+  const threadFilter = useTranscriptStore((s) => s.threadFilter);
+  const setThreadFilter = useTranscriptStore((s) => s.setThreadFilter);
+  const input = useComposerStore((s) => s.input);
+  const setInput = useComposerStore((s) => s.setInput);
+  const executionMode = useComposerStore((s) => s.executionMode);
+  const setExecutionMode = useComposerStore((s) => s.setExecutionMode);
+  const thinkingMode = useComposerStore((s) => s.thinkingMode);
+  const setThinkingMode = useComposerStore((s) => s.setThinkingMode);
+  const composerFileReferences = useComposerStore((s) => s.composerFileReferences);
+  const setComposerFileReferences = useComposerStore((s) => s.setComposerFileReferences);
+  const activeSlashOption = useComposerStore((s) => s.activeSlashOption);
+  const setActiveSlashOption = useComposerStore((s) => s.setActiveSlashOption);
+  const images = useComposerStore((s) => s.images);
+  const setImages = useComposerStore((s) => s.setImages);
+  const composerTextFiles = useComposerStore((s) => s.composerTextFiles);
+  const setComposerTextFiles = useComposerStore((s) => s.setComposerTextFiles);
   const composerDraftTextTimerRef = useRef<number | null>(null);
   const composerDraftImagesRef = useRef<ComposerImage[]>([]);
   const composerDraftFileReferencesRef = useRef<string[]>([]);
@@ -121,49 +136,89 @@ function App() {
   composerDraftImagesRef.current = images;
   composerDraftFileReferencesRef.current = composerFileReferences;
   composerTextFilesRef.current = composerTextFiles;
-  const [composerTextPreview, setComposerTextPreview] = useState<{ fileId: string; name: string; content: string } | null>(null);
-  const [draggingImage, setDraggingImage] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [preparingTurn, setPreparingTurn] = useState<PreparingTurn | null>(null);
-  const [actionBusy, setActionBusy] = useState(false);
-  const [workflowPlanning, setWorkflowPlanning] = useState(false);
-  const [workflowSaving, setWorkflowSaving] = useState(false);
-  const [workflowRuntimeBusy, setWorkflowRuntimeBusy] = useState(false);
-  const [workflowPlanDraft, setWorkflowPlanDraft] = useState<WorkflowPlanDraft | null>(null);
-  const [workflowComponents, setWorkflowComponents] = useState<WorkflowComponentDefinition[]>([]);
-  const [workflowBlueprint, setWorkflowBlueprint] = useState<WorkflowBlueprintCompileResult | null>(null);
-  const [workflowSelectedNodeIds, setWorkflowSelectedNodeIds] = useState<string[]>([]);
-  const [status, setStatus] = useState('Idle');
-  const [transcriptFollow, setTranscriptFollow] = useState<TranscriptFollowState>({ following: true, showReturnToBottom: false });
-  const [settingsOpen, setSettingsOpen] = useState(false), [settingsHelpOpen, setSettingsHelpOpen] = useState(false);
-  const [rightPaneVisible, setRightPaneVisible] = useState(false);
+  const composerTextPreview = useComposerStore((s) => s.composerTextPreview);
+  const setComposerTextPreview = useComposerStore((s) => s.setComposerTextPreview);
+  const draggingImage = useComposerStore((s) => s.draggingImage);
+  const setDraggingImage = useComposerStore((s) => s.setDraggingImage);
+  const busy = useComposerStore((s) => s.busy);
+  const setBusy = useComposerStore((s) => s.setBusy);
+  const preparingTurn = useComposerStore((s) => s.preparingTurn);
+  const setPreparingTurn = useComposerStore((s) => s.setPreparingTurn);
+  const actionBusy = useComposerStore((s) => s.actionBusy);
+  const setActionBusy = useComposerStore((s) => s.setActionBusy);
+  const workflowPlanning = useWorkflowStore((s) => s.workflowPlanning);
+  const setWorkflowPlanning = useWorkflowStore((s) => s.setWorkflowPlanning);
+  const workflowSaving = useWorkflowStore((s) => s.workflowSaving);
+  const setWorkflowSaving = useWorkflowStore((s) => s.setWorkflowSaving);
+  const workflowRuntimeBusy = useWorkflowStore((s) => s.workflowRuntimeBusy);
+  const setWorkflowRuntimeBusy = useWorkflowStore((s) => s.setWorkflowRuntimeBusy);
+  const workflowPlanDraft = useWorkflowStore((s) => s.workflowPlanDraft);
+  const setWorkflowPlanDraft = useWorkflowStore((s) => s.setWorkflowPlanDraft);
+  const workflowComponents = useWorkflowStore((s) => s.workflowComponents);
+  const setWorkflowComponents = useWorkflowStore((s) => s.setWorkflowComponents);
+  const workflowBlueprint = useWorkflowStore((s) => s.workflowBlueprint);
+  const setWorkflowBlueprint = useWorkflowStore((s) => s.setWorkflowBlueprint);
+  const workflowSelectedNodeIds = useWorkflowStore((s) => s.workflowSelectedNodeIds);
+  const setWorkflowSelectedNodeIds = useWorkflowStore((s) => s.setWorkflowSelectedNodeIds);
+  const status = useTranscriptStore((s) => s.status);
+  const setStatus = useTranscriptStore((s) => s.setStatus);
+  const transcriptFollow = useTranscriptStore((s) => s.transcriptFollow);
+  const setTranscriptFollow = useTranscriptStore((s) => s.setTranscriptFollow);
+  const settingsOpen = useShellStore((s) => s.settingsOpen);
+  const setSettingsOpen = useShellStore((s) => s.setSettingsOpen);
+  const settingsHelpOpen = useShellStore((s) => s.settingsHelpOpen);
+  const setSettingsHelpOpen = useShellStore((s) => s.setSettingsHelpOpen);
+  const rightPaneVisible = useShellStore((s) => s.rightPaneVisible);
+  const setRightPaneVisible = useShellStore((s) => s.setRightPaneVisible);
   // 中文注释：外部预览请求 — 从对话条目点击"预览"时驱动右侧文件面板加载该文件
   // — Chinese: external preview request — drives right file panel to load a file when "preview" is clicked from chat
-  const [previewRequest, setPreviewRequest] = useState<ExternalPreviewRequest | null>(null);
-  const [rightPaneSizingMode, setRightPaneSizingMode] = useState<'standard' | 'files' | 'terminal'>(() => readStoredRightPaneSizingMode());
-  const [pendingApprovals, setPendingApprovals] = useState<ApprovalRequest[]>([]);
+  const previewRequest = useShellStore((s) => s.previewRequest);
+  const setPreviewRequest = useShellStore((s) => s.setPreviewRequest);
+  const rightPaneSizingMode = useShellStore((s) => s.rightPaneSizingMode);
+  const setRightPaneSizingMode = useShellStore((s) => s.setRightPaneSizingMode);
+  const pendingApprovals = useShellStore((s) => s.pendingApprovals);
+  const setPendingApprovals = useShellStore((s) => s.setPendingApprovals);
   const taskRuntimeMonitor = useTaskRuntimeMonitor();
-  const [opsTask, setOpsTask] = useState<OpsTaskSession | null>(null);
-  const [opsTaskBusy, setOpsTaskBusy] = useState(false);
-  const [providers, setProviders] = useState<ProviderEntry[]>([]);
-  const [keyStates, setKeyStates] = useState<ApiKeyState[]>([]);
-  const [modelPresets, setModelPresets] = useState<ModelPreset[]>([]);
+  const opsTask = useWorkflowStore((s) => s.opsTask);
+  const setOpsTask = useWorkflowStore((s) => s.setOpsTask);
+  const opsTaskBusy = useWorkflowStore((s) => s.opsTaskBusy);
+  const setOpsTaskBusy = useWorkflowStore((s) => s.setOpsTaskBusy);
+  const providers = useConfigStore((s) => s.providers);
+  const setProviders = useConfigStore((s) => s.setProviders);
+  const keyStates = useConfigStore((s) => s.keyStates);
+  const setKeyStates = useConfigStore((s) => s.setKeyStates);
+  const modelPresets = useConfigStore((s) => s.modelPresets);
+  const setModelPresets = useConfigStore((s) => s.setModelPresets);
   const modelSelectionRef = useRef(0);
   const currentModelConfigRef = useRef(config);
   currentModelConfigRef.current = config;
-  const [skillsList, setSkillsList] = useState<SkillEntry[]>([]);
-  const [mcps, setMcps] = useState<McpConfig[]>(() => normalizeStoredMcps(readStored('suanlizi.mcps', defaultMcps)));
-  const [mcpStatuses, setMcpStatuses] = useState<McpServerStatus[]>([]);
-  const [mcpHydrated, setMcpHydrated] = useState(false);
-  const [pendingMcpDraft, setPendingMcpDraft] = useState<McpConfig | null>(null);
-  const [skillDraft, setSkillDraft] = useState<SkillDraft | null>(null);
-  const [dialog, setDialog] = useState<AppDialogState | null>(null);
-  const [weixinConnectState, setWeixinConnectState] = useState<WeixinLoginState | null>(null);
+  const skillsList = useConfigStore((s) => s.skillsList);
+  const setSkillsList = useConfigStore((s) => s.setSkillsList);
+  const mcps = useConfigStore((s) => s.mcps);
+  const setMcps = useConfigStore((s) => s.setMcps);
+  const mcpStatuses = useConfigStore((s) => s.mcpStatuses);
+  const setMcpStatuses = useConfigStore((s) => s.setMcpStatuses);
+  const mcpHydrated = useConfigStore((s) => s.mcpHydrated);
+  const setMcpHydrated = useConfigStore((s) => s.setMcpHydrated);
+  const pendingMcpDraft = useConfigStore((s) => s.pendingMcpDraft);
+  const setPendingMcpDraft = useConfigStore((s) => s.setPendingMcpDraft);
+  const skillDraft = useShellStore((s) => s.skillDraft);
+  const setSkillDraft = useShellStore((s) => s.setSkillDraft);
+  const dialog = useShellStore((s) => s.dialog);
+  const setDialog = useShellStore((s) => s.setDialog);
+  const weixinConnectState = useShellStore((s) => s.weixinConnectState);
+  const setWeixinConnectState = useShellStore((s) => s.setWeixinConnectState);
   useEffect(() => {
     // A file preview belongs to the thread that requested it. Never let a
     // newly selected conversation inherit the previous thread's preview.
     setPreviewRequest(null);
   }, [threadId]);
+  useEffect(() => {
+    // 跨 slice 依赖：thinkingMode 的惰性初值原是 config.reasoningEffort，
+    // store 初值先用 defaultConfig 的 'medium'，config hydration 完成后同步真实值。
+    if (configHydrated) setThinkingMode(config.reasoningEffort);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configHydrated]);
   useEffect(() => {
     setPreparingTurn((current) => current && current.threadId === threadId ? current : null);
   }, [threadId]);
@@ -420,7 +475,8 @@ function App() {
     runMonitor.openDrawer();
   }, [runMonitor]);
   // 任务中心（P1 只读）：跨线程任务列表抽屉，只读取真实 Task/Run 数据。
-  const [taskCenterOpen, setTaskCenterOpen] = useState(false);
+  const taskCenterOpen = useShellStore((s) => s.taskCenterOpen);
+  const setTaskCenterOpen = useShellStore((s) => s.setTaskCenterOpen);
 
   const workbenchCurrentRunId = useMemo(() => {
     if (runMonitor.selectedRunId) return runMonitor.selectedRunId;
@@ -540,7 +596,8 @@ function App() {
     }
   }, [runMonitor, workbenchSelectedRun]);
 
-  const [responsiveMode, setResponsiveMode] = useState<'side' | 'overlay' | 'sheet'>('side');
+  const responsiveMode = useShellStore((s) => s.responsiveMode);
+  const setResponsiveMode = useShellStore((s) => s.setResponsiveMode);
   useEffect(() => {
     function update() {
       const w = window.innerWidth;
