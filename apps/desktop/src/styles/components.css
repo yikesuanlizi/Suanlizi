@@ -152,38 +152,31 @@
 .appShell .workspaceFileIcon.language-sql { color: #e38c00; }
 .appShell .workspaceFileIcon.language-docker { color: #2496ed; }
 
-.appShell.theme-dark .workspaceFileIcon.folder,
-.appShell.theme-system .workspaceFileIcon.folder { color: #e0aa4e; }
-.appShell.theme-dark .workspaceFileIcon.code,
-.appShell.theme-system .workspaceFileIcon.code { color: #79a9df; }
-.appShell.theme-dark .workspaceFileIcon.config,
-.appShell.theme-system .workspaceFileIcon.config { color: #d6aa58; }
-.appShell.theme-dark .workspaceFileIcon.text,
-.appShell.theme-system .workspaceFileIcon.text { color: #8fb0c8; }
-.appShell.theme-dark .workspaceFileIcon.image,
-.appShell.theme-system .workspaceFileIcon.image { color: #bd8bd4; }
-.appShell.theme-dark .workspaceFileIcon.pdf,
-.appShell.theme-system .workspaceFileIcon.pdf { color: #df7b80; }
-.appShell.theme-dark .workspaceFileIcon.spreadsheet,
-.appShell.theme-system .workspaceFileIcon.spreadsheet { color: #70ba92; }
-.appShell:is(.theme-dark, .theme-system) .workspaceFileIcon.language-python { color: #66a9dc; }
-.appShell:is(.theme-dark, .theme-system) .workspaceFileIcon.language-markdown { color: #c3cad3; }
-.appShell:is(.theme-dark, .theme-system) .workspaceFileIcon.language-git { color: #ff8066; }
-.appShell:is(.theme-dark, .theme-system) .workspaceFileIcon.language-npm { color: #f06b6a; }
-.appShell:is(.theme-dark, .theme-system) .workspaceFileIcon.language-php { color: #aeb3ea; }
-.appShell:is(.theme-dark, .theme-system) .workspaceFileIcon.language-go { color: #46c7e9; }
-.appShell:is(.theme-dark, .theme-system) .workspaceFileIcon.language-java { color: #e2a64d; }
-.appShell:is(.theme-dark, .theme-system) .workspaceFileIcon.language-javascript { color: #f0d56a; }
-.appShell:is(.theme-dark, .theme-system) .workspaceFileIcon.language-react { color: #61dafb; }
-.appShell:is(.theme-dark, .theme-system) .workspaceFileIcon.language-typescript { color: #72a9e7; }
-.appShell:is(.theme-dark, .theme-system) .workspaceFileIcon.language-vue { color: #6bd3a0; }
-.appShell:is(.theme-dark, .theme-system) .workspaceFileIcon.language-html { color: #f18b6b; }
-.appShell:is(.theme-dark, .theme-system) .workspaceFileIcon.language-css { color: #7f9cff; }
-.appShell:is(.theme-dark, .theme-system) .workspaceFileIcon.language-rust { color: #df8c66; }
-.appShell:is(.theme-dark, .theme-system) .workspaceFileIcon.language-c { color: #a6b2f2; }
-.appShell:is(.theme-dark, .theme-system) .workspaceFileIcon.language-shell { color: #96d06e; }
-.appShell:is(.theme-dark, .theme-system) .workspaceFileIcon.language-sql { color: #f0b34a; }
-.appShell:is(.theme-dark, .theme-system) .workspaceFileIcon.language-docker { color: #65b8ef; }
+.appShell.theme-dark .workspaceFileIcon.folder { color: #e0aa4e; }
+.appShell.theme-dark .workspaceFileIcon.code { color: #79a9df; }
+.appShell.theme-dark .workspaceFileIcon.config { color: #d6aa58; }
+.appShell.theme-dark .workspaceFileIcon.text { color: #8fb0c8; }
+.appShell.theme-dark .workspaceFileIcon.image { color: #bd8bd4; }
+.appShell.theme-dark .workspaceFileIcon.pdf { color: #df7b80; }
+.appShell.theme-dark .workspaceFileIcon.spreadsheet { color: #70ba92; }
+.appShell.theme-dark .workspaceFileIcon.language-python { color: #66a9dc; }
+.appShell.theme-dark .workspaceFileIcon.language-markdown { color: #c3cad3; }
+.appShell.theme-dark .workspaceFileIcon.language-git { color: #ff8066; }
+.appShell.theme-dark .workspaceFileIcon.language-npm { color: #f06b6a; }
+.appShell.theme-dark .workspaceFileIcon.language-php { color: #aeb3ea; }
+.appShell.theme-dark .workspaceFileIcon.language-go { color: #46c7e9; }
+.appShell.theme-dark .workspaceFileIcon.language-java { color: #e2a64d; }
+.appShell.theme-dark .workspaceFileIcon.language-javascript { color: #f0d56a; }
+.appShell.theme-dark .workspaceFileIcon.language-react { color: #61dafb; }
+.appShell.theme-dark .workspaceFileIcon.language-typescript { color: #72a9e7; }
+.appShell.theme-dark .workspaceFileIcon.language-vue { color: #6bd3a0; }
+.appShell.theme-dark .workspaceFileIcon.language-html { color: #f18b6b; }
+.appShell.theme-dark .workspaceFileIcon.language-css { color: #7f9cff; }
+.appShell.theme-dark .workspaceFileIcon.language-rust { color: #df8c66; }
+.appShell.theme-dark .workspaceFileIcon.language-c { color: #a6b2f2; }
+.appShell.theme-dark .workspaceFileIcon.language-shell { color: #96d06e; }
+.appShell.theme-dark .workspaceFileIcon.language-sql { color: #f0b34a; }
+.appShell.theme-dark .workspaceFileIcon.language-docker { color: #65b8ef; }
 
 /* 对话轮次提示器：贴在转录区左侧，不参与消息布局。 */
 .appShell .turnRailAnchor {
@@ -582,23 +575,6 @@
 
 /* 具体任务时间线使用单侧状态线；不再把每条事件包成整圈卡片。 */
 @layer components {
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .runMonitorPanel .traceRow {
-    border: 0 !important;
-    border-left: 1px solid var(--final-ui-border, #d8dee6) !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    background-image: none !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .runMonitorPanel .traceRow:is(:hover, .traceRow--selected, .traceRow--jumped) {
-    border: 0 !important;
-    border-left: 2px solid var(--final-ui-border-strong) !important;
-    border-radius: 0 !important;
-    background: var(--final-ui-hover) !important;
-    background-image: none !important;
-    box-shadow: none !important;
-  }
 
   .runThreadGroup__header {
     display: flex !important;
@@ -639,13 +615,6 @@
 /* 结构简化：工作台内容只保留必要的层级和分隔线，避免旧主题规则重新
    引入蓝色背景、粗外框和卡片套卡片。 */
 @layer components {
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) {
-    --structure-surface: var(--final-ui-surface);
-    --structure-raised: var(--final-ui-raised);
-    --structure-hover: var(--final-ui-hover);
-    --structure-border: var(--final-ui-border);
-    --structure-border-strong: var(--final-ui-border-strong);
-  }
 
   main.appShell.theme-light .workbenchFooter {
     border: 0 !important;
@@ -656,7 +625,7 @@
     box-shadow: none !important;
   }
 
-  main.appShell:is(.theme-dark, .theme-system) .workbenchFooter {
+  main.appShell.theme-dark .workbenchFooter {
     border: 0 !important;
     border-top: 1px solid #30353b !important;
     border-radius: 0 !important;
@@ -669,144 +638,15 @@
     accent-color: #64748b !important;
   }
 
-  main.appShell:is(.theme-dark, .theme-system) .workbenchFooter input[type="checkbox"] {
+  main.appShell.theme-dark .workbenchFooter input[type="checkbox"] {
     accent-color: #aeb5bd !important;
   }
 
   /* 工具调用是时间线内容，不再使用左线、顶部横线或圆角框。 */
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .toolBatchDetails, .message.tool, .message.inlineTool,
-    .internalItemDetails, .childActivityReasoning
-  ) {
-    margin-block: 3px !important;
-    border: 0 !important;
-    border-left: 0 !important;
-    border-top: 0 !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    background-image: none !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .toolBatchDetails > summary, .message.tool > summary,
-    .message.inlineTool > summary, .internalItemDetails > summary,
-    .childActivityReasoning > summary
-  ) {
-    margin: 0 !important;
-    border: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .message.tool > pre, .message.inlineTool > pre,
-    .internalItemDetails pre, .childActivityReasoningText
-  ) {
-    margin-inline-start: 0 !important;
-    padding-inline-start: 0 !important;
-    border: 0 !important;
-    border-top: 0 !important;
-    background: transparent !important;
-  }
 
   /* 涉及文件：外层只负责排版，行内使用同色底和轻分隔线。 */
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .turnFileSummary {
-    margin-top: 8px !important;
-    padding: 8px 0 0 !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    background-image: none !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .turnFileSummaryRows {
-    gap: 0 !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .turnFileSummaryRow {
-    min-width: 0 !important;
-    border: 0 !important;
-    border-bottom: 1px solid var(--structure-border) !important;
-    border-radius: 0 !important;
-    background: var(--structure-surface) !important;
-    background-image: none !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .turnFileSummaryRow:hover {
-    background: var(--structure-hover) !important;
-  }
 
   /* 文件树和预览各保留一层边界，预览内部不再套第二个大框。 */
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .workspaceFiles,
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .workspaceFileBody {
-    border: 0 !important;
-    background: var(--structure-surface) !important;
-    background-image: none !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .workspaceFileTreePane, .workspacePreviewPane
-  ) {
-    border: 1px solid var(--structure-border) !important;
-    border-radius: 8px !important;
-    background: var(--structure-raised) !important;
-    background-image: none !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .workspacePreview {
-    border: 0 !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    background-image: none !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .workspaceFileRow {
-    border: 0 !important;
-    border-bottom: 1px solid transparent !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    background-image: none !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .workspaceFileRow:hover, .workspaceFileRow.active, .workspaceFileRow.spotlight
-  ) {
-    border: 0 !important;
-    border-bottom: 1px solid var(--structure-border-strong) !important;
-    border-radius: 0 !important;
-    background: var(--structure-hover) !important;
-    background-image: none !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .workspaceFileSearch {
-    border: 1px solid var(--structure-border) !important;
-    border-radius: 6px !important;
-    background: var(--structure-surface) !important;
-    background-image: none !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .workspacePreviewTabs button {
-    border: 0 !important;
-    border-bottom: 1px solid transparent !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    background-image: none !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .workspacePreviewTabs button:is(:hover, .active) {
-    border-bottom-color: var(--structure-border-strong) !important;
-    background: var(--structure-hover) !important;
-  }
 
   /* 只有固定活动/智能体时，右栏保留合理最小宽度；内容本身始终可收缩。 */
   @media (min-width: 900px) {
@@ -887,156 +727,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 /* 监控左侧运行列表使用单侧状态线，避免每一项都成为独立卡片。 */
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.runThreadGroup__header, .runEntry) {
-  border: 0 !important;
-  border-left: 2px solid transparent !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  background-image: none !important;
-  box-shadow: none !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.runThreadGroup__header:hover, .runEntry:hover, .runEntry--selected) {
-  border: 0 !important;
-  border-left: 2px solid var(--final-ui-border-strong) !important;
-  border-radius: 0 !important;
-  background: var(--final-ui-hover) !important;
-  background-image: none !important;
-  box-shadow: none !important;
-}
 
 /* Remove the remaining legacy blue states from nested workbench content and
    monitor details. Keep semantic success/error colors intact. */
 @layer components {
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer :is(
-    .settingsNav button.active, .settingsNav a.active,
-    .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)
-  ) {
-    border-color: transparent !important;
-    background: var(--final-ui-hover) !important;
-    background-image: none !important;
-    box-shadow: none !important;
-    outline: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer :is(
-    .settingsHeader .iconButton:hover:not(:disabled),
-    .settingsThemeToggle:hover:not(:disabled), .settingsCloseButton:hover:not(:disabled)
-  ) {
-    border-color: var(--final-ui-border) !important;
-    background: var(--final-ui-hover) !important;
-    background-image: none !important;
-    color: var(--final-ui-text) !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer .scopeApplyActions {
-    border: 0 !important;
-    border-top: 0 !important;
-    background: transparent !important;
-    background-image: none !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer .scopeApplyActions .solidButton {
-    border: 1px solid var(--final-ui-border-strong) !important;
-    background: var(--final-ui-raised) !important;
-    background-image: none !important;
-    color: var(--final-ui-text) !important;
-    box-shadow: none !important;
-    outline: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .workspacePreview pre, .workspacePreview pre code,
-    .workspacePreview .workspaceSourcePreview,
-    .workspacePreview .workspaceMarkdownPreview,
-    .workspacePreview .workspaceRenderedPreview,
-    .workspacePreview .workspaceOfficePreview,
-    .workspacePreview .workspaceHtmlPreview,
-    .workspacePreview .workspaceSourcePreview :where(*),
-    .workspacePreview .workspaceMarkdownPreview :where(*),
-    .workspacePreview .workspaceRenderedPreview :where(*),
-    .workspacePreview .workspaceOfficePreview :where(*),
-    .workspacePreview .workspaceHtmlPreview :where(*)
-  ) {
-    border-color: var(--final-ui-border) !important;
-    background: var(--final-ui-control) !important;
-    background-image: none !important;
-    color: var(--final-ui-text) !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .workspacePreview pre code, .workspacePreview :where(code):not(pre code)
-  ) {
-    border-color: transparent !important;
-    background: var(--final-ui-hover) !important;
-    color: var(--final-ui-text) !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .workspaceFileContextMenu button:hover,
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .workspaceFileContextMenu button:focus-visible,
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .workspaceFilesHeaderActions .miniIconButton.active {
-    border-color: var(--final-ui-border-strong) !important;
-    background: var(--final-ui-hover) !important;
-    background-image: none !important;
-    color: var(--final-ui-text) !important;
-    box-shadow: none !important;
-    outline: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .runMonitorPanel pre, .runMonitorPanel pre code,
-    .runMonitorPanel .inspectorPre, .runMonitorPanel .traceInspector__jsonPre,
-    .runMonitorPanel .taskRuntimePanel
-  ) {
-    border-color: var(--final-ui-border) !important;
-    background: var(--final-ui-control) !important;
-    background-image: none !important;
-    color: var(--final-ui-text) !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .runEntry--selected, .traceRow--selected, .traceChip--active,
-    .runMonitorTab--active, .runMonitorStat--running
-  ) {
-    border-color: var(--final-ui-border-strong) !important;
-    background: var(--final-ui-hover) !important;
-    background-image: none !important;
-    color: var(--final-ui-text) !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .agentStageVerified, .agentStageAvatarInfo > span, .agentStageStatusLine,
-    .childActivityReasoning > summary svg
-  ) {
-    color: var(--final-ui-muted) !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .agentStageAvatarInfo span em, .taskRuntimeStep.running .taskRuntimeStepMarker
-  ) {
-    background: var(--final-ui-border-strong) !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .taskRuntimeStatus.running,
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .taskRuntimeChunk span {
-    border-color: var(--final-ui-border) !important;
-    background: var(--final-ui-hover) !important;
-    color: var(--final-ui-text) !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .settingsHelpSectionNum, .settingsHelpListItem::before
-  ) {
-    background-color: var(--final-ui-hover) !important;
-    border-color: var(--final-ui-border) !important;
-    color: var(--final-ui-text) !important;
-  }
 }
 
 /* Absolute EOF guard for settings key rows; overrides historical unlayered one-column rules. */
@@ -1113,37 +807,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
 }
 
 @layer components {
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer .settingsSectionBlock {
-    border: 0 !important;
-    border-bottom: 0 !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    background-image: none !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer .settingsToggleList {
-    border: 0 !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    background-image: none !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer .settingsToggleRow {
-    border-top: 0 !important;
-    border-bottom: 0 !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer .settingsToggleRow:focus-within {
-    outline: none !important;
-    box-shadow: none !important;
-    border-radius: 0 !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer .settingsThresholdActions {
-    border-top: 0 !important;
-  }
 }
 
 /* System sampling summary in the monitor header. Hidden entirely when sampling is off. */
@@ -1245,10 +908,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
 
 /* 权限页最终布局覆盖：避免通用 settingsCard 网格压缩只读模式和值域列表。 */
 .settingsLayer .settingsDrawer .accessModeBlock {
-  display: block !important;
-  grid-template-columns: 1fr !important;
-}
-.settingsLayer:is(.theme-light, .theme-dark, .theme-system) .settingsDrawer .accessModeBlock {
   display: block !important;
   grid-template-columns: 1fr !important;
 }
@@ -6794,26 +6453,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   }
 
   @media (prefers-color-scheme: dark) {
-    .appShell.theme-system .weixinConnectDialog {
-      border-color: rgba(255,255,255,.12);
-      background: #171a1f;
-      color: #f2f4f7;
-    }
-
-    .appShell.theme-system .weixinConnectDialog .dialogHeader h2,
-    .appShell.theme-system .weixinLoginResult strong {
-      color: #f4f7fb;
-    }
-
-    .appShell.theme-system .weixinQrBox.large,
-    .appShell.theme-system .weixinLoginResult {
-      border-color: rgba(255,255,255,.1);
-      background: rgba(255,255,255,.04);
-    }
-
-    .appShell.theme-system .weixinLoginResult span {
-      color: #aab4c3;
-    }
   }
 
   .compactBots {
@@ -7195,160 +6834,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   }
 
   @media (prefers-color-scheme: light) {
-    .appShell.theme-system {
-      background: #ffffff;
-      color: #111827;
-    }
-
-    .appShell.theme-system::before {
-      opacity: 0;
-    }
-
-    .appShell.theme-system .conversationPane,
-    .appShell.theme-system .eventPane,
-    .appShell.theme-system .workflowSidePane,
-    .appShell.theme-system .topbar,
-    .appShell.theme-system .composer,
-    .appShell.theme-system .settingsDrawer,
-    .appShell.theme-system .appDialog {
-      border-color: #d8dee8;
-      background: #ffffff;
-      color: #111827;
-    }
-
-    .appShell.theme-system .workspace {
-      background: #ffffff;
-    }
-
-    .appShell.theme-system input,
-    .appShell.theme-system textarea,
-    .appShell.theme-system select,
-    .appShell.theme-system select option {
-      border-color: #cbd5e1;
-      background: #ffffff;
-      color: #111827;
-    }
-
-    .appShell.theme-system .dropdownButton {
-      border-color: #cbd5e1;
-      background: #ffffff;
-      color: #111827;
-    }
-
-    .appShell.theme-system .dropdownButton:hover:not(:disabled),
-    .appShell.theme-system .dropdownSelect:focus-within .dropdownButton {
-      border-color: #94a3b8;
-      background: #f8fafc;
-      color: #0f172a;
-    }
-
-    .appShell.theme-system .dropdownMenu {
-      border-color: #d8dee8;
-      background: #ffffff;
-      box-shadow: var(--nx-shadow-menu);
-    }
-
-    .appShell.theme-system .dropdownGroup {
-      color: #64748b;
-    }
-
-    .appShell.theme-system .dropdownOption {
-      color: #334155;
-    }
-
-    .appShell.theme-system .dropdownOption small {
-      color: #64748b;
-    }
-
-    .appShell.theme-system .dropdownOption:hover:not(:disabled) {
-      background: #f1f5f9;
-      color: #0f172a;
-    }
-
-    .appShell.theme-system .dropdownOption.active {
-      color: #0f172a;
-    }
-
-    .appShell.theme-system .settingsHelpGrid article {
-      border-color: #e2e8f0;
-      background: #f8fafc;
-    }
-
-    .appShell.theme-system .settingsHelpDialog {
-      border-color: #dbe3ee;
-      background: #ffffff;
-    }
-
-    .appShell.theme-system .settingsHelpLayer {
-      background: rgba(15, 23, 42, .18);
-    }
-
-    .appShell.theme-system .settingsHelpDialog .dialogHeader h2 {
-      color: #111827;
-    }
-
-    .appShell.theme-system .settingsHelpGrid strong {
-      color: #111827;
-    }
-
-    .appShell.theme-system .settingsHelpGrid p {
-      color: #334155;
-    }
-
-    .appShell.theme-system .rightPaneTabs {
-      border-color: #e2e8f0;
-      background: #f1f5f9;
-    }
-
-    .appShell.theme-system .rightPaneTabs button {
-      color: #475569;
-    }
-
-    .appShell.theme-system .rightPaneTabs button.active {
-      background: #ffffff;
-      color: #111827;
-    }
-
-    .appShell.theme-system .workspaceFileSearch,
-    .appShell.theme-system .workspaceFileTreePane,
-    .appShell.theme-system .workspacePreviewPane,
-    .appShell.theme-system .workspacePreview {
-      border-color: #d8dee8;
-      background: #ffffff;
-      color: #334155;
-    }
-
-    .appShell.theme-system .workspaceFileRow {
-      color: #334155;
-    }
-
-    .appShell.theme-system .workspaceFileRow:hover,
-    .appShell.theme-system .workspaceFileRow.active {
-      border-color: #d8dee8;
-      background: #f8fafc;
-      color: #111827;
-    }
-
-    .appShell.theme-system .workspacePreviewHeader {
-      border-color: #e2e8f0;
-    }
-
-    .appShell.theme-system .workspacePreview pre {
-      color: #1f2937;
-    }
-
-    .appShell.theme-system .workspacePreviewTabs button {
-      border-color: #d8dee8;
-      background: #f8fafc;
-      color: #334155;
-    }
-
-    .appShell.theme-system .workspacePreviewTabs button.active,
-    .appShell.theme-system .workspacePreviewTabs button:hover:not(:disabled) {
-      border-color: #cbd5e1;
-      background: #ffffff;
-      color: #111827;
-    }
   }
 
   @keyframes agent-light-sweep {
@@ -8653,102 +8138,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   }
 
   @media (prefers-color-scheme: dark) {
-    .appShell.theme-system .workflowPanelHeader h2,
-    .appShell.theme-system .workflowCanvasToolbar strong,
-    .appShell.theme-system .workflowNodeTopline strong,
-    .appShell.theme-system .workflowEditorTitle strong {
-      color: #f5f7fb;
-    }
-
-    .appShell.theme-system .workflowPanelHeader p,
-    .appShell.theme-system .workflowCanvasToolbar p,
-    .appShell.theme-system .workflowNodeBody small,
-    .appShell.theme-system .workflowNodeBody span,
-    .appShell.theme-system .workflowEditor label,
-    .appShell.theme-system .workflowEditorTitle span {
-      color: #9099a8;
-    }
-
-    .appShell.theme-system .workflowCanvasShell,
-    .appShell.theme-system .workflowPlanDraft,
-    .appShell.theme-system .workflowNodeInspector {
-      border-color: rgba(255,255,255,.08);
-      background: #111318;
-    }
-
-    .appShell.theme-system .workflowCanvasToolbar {
-      border-color: rgba(255,255,255,.08);
-    }
-
-    .appShell.theme-system .workflowGraph {
-      background-color: #0f1116;
-      background-image:
-        linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
-    }
-
-    .appShell.theme-system .workflowNode,
-    .appShell.theme-system .workflowEditor {
-      border-color: rgba(255,255,255,.08);
-      background: #171a1f;
-    }
-
-    .appShell.theme-system .workflowNode:hover,
-    .appShell.theme-system .workflowNode.active {
-      border-color: rgba(91,141,255,.45);
-      background: #1c2230;
-    }
-
-    .appShell.theme-system .workflowNode.running {
-      border-color: rgba(56,189,248,.55);
-      background: #142232;
-    }
-
-    .appShell.theme-system .workflowNode.completed {
-      border-color: rgba(52,211,153,.32);
-      background: #10241c;
-    }
-
-    .appShell.theme-system .workflowNodeStatus,
-    .appShell.theme-system .workflowEditorTitle span,
-    .appShell.theme-system .workflowComponentSummary code,
-    .appShell.theme-system .workflowViewportControls,
-    .appShell.theme-system .workflowModeTabs,
-    .appShell.theme-system .workflowNodeBody,
-    .appShell.theme-system .workflowEditor input,
-    .appShell.theme-system .workflowEditor select,
-    .appShell.theme-system .workflowEditor textarea {
-      border-color: rgba(255,255,255,.08);
-      background: #111318;
-      color: #d8dee8;
-    }
-
-    .appShell.theme-system .workflowViewportControls button,
-    .appShell.theme-system .workflowModeTabs button {
-      color: #9099a8;
-    }
-
-    .appShell.theme-system .workflowModeTabs button.active {
-      border-color: rgba(91,141,255,.45);
-      background: #1c2230;
-      color: #f5f7fb;
-    }
-
-    .appShell.theme-system .workflowComponentSummary,
-    .appShell.theme-system .workflowParamSection {
-      border-color: rgba(255,255,255,.08);
-      background: #111318;
-    }
-
-    .appShell.theme-system .workflowComponentSummary strong {
-      color: #f5f7fb;
-    }
-
-    .appShell.theme-system .workflowComponentSummary span,
-    .appShell.theme-system .workflowEditor small,
-    .appShell.theme-system .workflowParamEmpty {
-      color: #9099a8;
-    }
   }
 }
 
@@ -9002,30 +8391,6 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   }
 
   @media (prefers-color-scheme: dark) {
-    .appShell.theme-system {
-      --nx-bg: #18191b;
-      --nx-sidebar: #1c1d20;
-      --nx-panel: #1e1f22;
-      --nx-canvas: #18191b;
-      --nx-card: #25262a;
-      --nx-soft: #2a2b30;
-      --nx-border: #383a40;
-      --nx-strong-border: #484a52;
-      --nx-text: #f1f0ee;
-      --nx-muted: #aaa9a6;
-      --nx-faint: #7f8085;
-      --nx-accent: #9ba8d6;
-      --nx-blue: #a8b5e3;
-      --nx-blue-soft: rgba(155, 168, 214, .18);
-      --nx-green: #34d399;
-      --nx-green-soft: rgba(16, 185, 129, .16);
-      --nx-warn: #fbbf24;
-      --nx-danger: #fb7185;
-      --nx-shadow: 0 18px 45px rgba(0, 0, 0, .42);
-      --nx-card-shadow: 0 10px 28px rgba(0, 0, 0, .28);
-      --bg-elevated: #25262a;
-      --border-subtle: #383a40;
-    }
   }
 
   .conversationPane {
@@ -23659,8 +23024,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 
 /* Deep grayscale skin: opaque surfaces, one neutral palette across the workspace,
    and no decorative glass/grid treatment in dark mode. */
-.appShell.theme-dark,
-.appShell.theme-system {
+.appShell.theme-dark {
   --nx-bg: #101214;
   --nx-sidebar: #141619;
   --nx-panel: #17191c;
@@ -23693,45 +23057,32 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   color: #eceff2;
 }
 
-.appShell.theme-dark::before,
-.appShell.theme-system::before {
+.appShell.theme-dark::before {
   display: none !important;
   background: none !important;
   opacity: 0 !important;
 }
 
 .appShell.theme-dark .workspace,
-.appShell.theme-system .workspace,
 .appShell.theme-dark .transcript,
-.appShell.theme-system .transcript,
 .appShell.theme-dark .conversationPane,
-.appShell.theme-system .conversationPane,
 .appShell.theme-dark .threadListPanel,
-.appShell.theme-system .threadListPanel,
 .appShell.theme-dark .eventPane,
-.appShell.theme-system .eventPane,
 .appShell.theme-dark .workbenchPane,
-.appShell.theme-system .workbenchPane,
 .appShell.theme-dark .workbenchContent,
-.appShell.theme-system .workbenchContent,
-.appShell.theme-dark .workbenchPanel,
-.appShell.theme-system .workbenchPanel {
+.appShell.theme-dark .workbenchPanel {
   background: #17191c !important;
   background-image: none !important;
   backdrop-filter: none !important;
 }
 
 .appShell.theme-dark .workspace,
-.appShell.theme-system .workspace,
-.appShell.theme-dark .transcript,
-.appShell.theme-system .transcript {
+.appShell.theme-dark .transcript {
   background-color: #101214 !important;
 }
 
 .appShell.theme-dark .topbar,
-.appShell.theme-system .topbar,
-.appShell.theme-dark .rail,
-.appShell.theme-system .rail {
+.appShell.theme-dark .rail {
   background: #17191c !important;
   background-image: none !important;
   backdrop-filter: none !important;
@@ -23739,15 +23090,10 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 }
 
 .appShell.theme-dark .composer,
-.appShell.theme-system .composer,
 .appShell.theme-dark .commandInputRow,
-.appShell.theme-system .commandInputRow,
 .appShell.theme-dark .workbenchActivityCard,
-.appShell.theme-system .workbenchActivityCard,
 .appShell.theme-dark .agentStagePanel,
-.appShell.theme-system .agentStagePanel,
-.appShell.theme-dark .agentInspector,
-.appShell.theme-system .agentInspector {
+.appShell.theme-dark .agentInspector {
   background: #1d2024 !important;
   background-image: none !important;
   backdrop-filter: none !important;
@@ -23755,16 +23101,13 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 }
 
 .appShell.theme-dark .workflowGraph,
-.appShell.theme-system .workflowGraph,
-.appShell.theme-dark .workflowCanvasShell,
-.appShell.theme-system .workflowCanvasShell {
+.appShell.theme-dark .workflowCanvasShell {
   background: #101214 !important;
   background-image: none !important;
 }
 
 .settingsLayer.theme-dark,
-.appShell.theme-dark .settingsLayer,
-.appShell.theme-system .settingsLayer {
+.appShell.theme-dark .settingsLayer {
   background: #101214 !important;
   background-image: none !important;
   backdrop-filter: none !important;
@@ -23772,8 +23115,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 
 .settingsLayer.theme-dark .settingsDrawer,
 .settingsDrawer.theme-dark,
-.appShell.theme-dark .settingsLayer .settingsDrawer,
-.appShell.theme-system .settingsLayer .settingsDrawer {
+.appShell.theme-dark .settingsLayer .settingsDrawer {
   --settings-bg: #17191c;
   --settings-shell: #17191c;
   --settings-rail: #141619;
@@ -23797,10 +23139,8 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 
 .settingsLayer.theme-dark .settingsDrawer .settingsRail,
 .appShell.theme-dark .settingsLayer .settingsDrawer .settingsRail,
-.appShell.theme-system .settingsLayer .settingsDrawer .settingsRail,
 .settingsLayer.theme-dark .settingsDrawer .settingsContent,
-.appShell.theme-dark .settingsLayer .settingsDrawer .settingsContent,
-.appShell.theme-system .settingsLayer .settingsDrawer .settingsContent {
+.appShell.theme-dark .settingsLayer .settingsDrawer .settingsContent {
   background: #141619 !important;
   background-image: none !important;
 }
@@ -23808,21 +23148,18 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 /* The settings implementation has older, more specific dark guards. Keep
    this final rule stronger so the neutral palette wins everywhere. */
 .appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer,
-.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer,
 .settingsLayer.theme-dark .settingsDrawer.theme-dark {
   background: #17191c !important;
   background-color: #17191c !important;
 }
 
 .appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsContent,
-.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsContent,
 .settingsLayer.theme-dark .settingsDrawer.theme-dark .settingsContent {
   background: #17191c !important;
   background-color: #17191c !important;
 }
 
 .appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsRail,
-.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsRail,
 .settingsLayer.theme-dark .settingsDrawer.theme-dark .settingsRail {
   background: #141619 !important;
   background-color: #141619 !important;
@@ -23838,15 +23175,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   .appShell.theme-dark .eventPane,
   .appShell.theme-dark .workbenchPane,
   .appShell.theme-dark .workbenchContent,
-  .appShell.theme-dark .workbenchPanel,
-  .appShell.theme-system .workspace,
-  .appShell.theme-system .transcript,
-  .appShell.theme-system .conversationPane,
-  .appShell.theme-system .threadListPanel,
-  .appShell.theme-system .eventPane,
-  .appShell.theme-system .workbenchPane,
-  .appShell.theme-system .workbenchContent,
-  .appShell.theme-system .workbenchPanel {
+  .appShell.theme-dark .workbenchPanel {
     background: #17191c !important;
     background-image: none !important;
     backdrop-filter: none !important;
@@ -23854,19 +23183,14 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 
   .appShell.theme-dark .workspace,
   .appShell.theme-dark .transcript,
-  .appShell.theme-system .workspace,
-  .appShell.theme-system .transcript,
   .appShell.theme-dark .workflowGraph,
-  .appShell.theme-dark .workflowCanvasShell,
-  .appShell.theme-system .workflowGraph,
-  .appShell.theme-system .workflowCanvasShell {
+  .appShell.theme-dark .workflowCanvasShell {
     background-color: #101214 !important;
   }
 
   .settingsLayer.theme-dark .settingsDrawer,
   .settingsDrawer.theme-dark,
   .appShell.theme-dark .settingsLayer .settingsDrawer,
-  .appShell.theme-system .settingsLayer .settingsDrawer,
   .settingsLayer.theme-dark .settingsDrawer .settingsHeader,
   .settingsLayer.theme-dark .settingsDrawer .settingsBody,
   .settingsLayer.theme-dark .settingsDrawer .settingsContent,
@@ -24215,12 +23539,6 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 }
 
 @media (prefers-color-scheme: dark) {
-  .appShell.theme-system .terminalPanel {
-    --terminal-canvas: #0c0c0c;
-    --terminal-text: #f3f3f3;
-    --terminal-muted: #9ea4ad;
-    --terminal-error: #ff8d8d;
-  }
 }
 .workspaceFileContextMenu {
   position: fixed;
@@ -24262,15 +23580,15 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   opacity: 0.82;
 }
 
-.appShell:is(.theme-dark, .theme-system) .workspaceFileContextMenu {
+.appShell.theme-dark .workspaceFileContextMenu {
   border-color: #30353b;
   background: #1c1f23;
   color: #eceff2;
   box-shadow: var(--nx-shadow-menu);
 }
 
-.appShell:is(.theme-dark, .theme-system) .workspaceFileContextMenu button:hover,
-.appShell:is(.theme-dark, .theme-system) .workspaceFileContextMenu button:focus-visible {
+.appShell.theme-dark .workspaceFileContextMenu button:hover,
+.appShell.theme-dark .workspaceFileContextMenu button:focus-visible {
   background: #2a2e33;
 }
 
@@ -24504,8 +23822,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   --nx-chat-line: rgba(24, 25, 27, .10);
 }
 
-.appShell.theme-dark,
-.appShell.theme-system {
+.appShell.theme-dark {
   --nx-chat-canvas: #10151b;
   --nx-chat-paper: #171d24;
   --nx-chat-field: rgba(255, 255, 255, .065);
@@ -24648,29 +23965,28 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   box-shadow: none !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) :is(.workspace, .transcript) {
+.appShell.theme-dark :is(.workspace, .transcript) {
   background: var(--nx-chat-canvas) !important;
   background-color: var(--nx-chat-canvas) !important;
   background-image: none !important;
 }
 
-.appShell.appShell:is(.theme-dark, .theme-system) :is(.workspace, .transcript) {
+.appShell.appShell.theme-dark :is(.workspace, .transcript) {
   background: var(--nx-chat-canvas) !important;
   background-color: var(--nx-chat-canvas) !important;
   background-image: none !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .composer {
+.appShell.theme-dark .composer {
   background: var(--nx-chat-paper) !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .commandInputRow {
+.appShell.theme-dark .commandInputRow {
   background: var(--nx-chat-field) !important;
 }
 
 /* Deep grayscale theme: reserve color for status icons only. */
-.appShell.theme-dark,
-.appShell.theme-system {
+.appShell.theme-dark {
   --nx-surface-canvas: #101214;
   --nx-surface-raised: #17191c;
   --nx-surface-panel: #1c1f23;
@@ -24692,31 +24008,31 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   --nx-chat-line: rgba(219, 231, 242, .12);
 }
 
-.appShell:is(.theme-dark, .theme-system) :is(.conversationPane, .threadListPanel, .topbar, .eventPane, .workbenchPane, .workbenchContent, .workbenchPanel, .browserWorkbench, .terminalPanel, .workspaceFiles, .workspaceFileTreePane, .workspacePreviewPane, .workspacePreview) {
+.appShell.theme-dark :is(.conversationPane, .threadListPanel, .topbar, .eventPane, .workbenchPane, .workbenchContent, .workbenchPanel, .browserWorkbench, .terminalPanel, .workspaceFiles, .workspaceFileTreePane, .workspacePreviewPane, .workspacePreview) {
   border-color: var(--nx-control-border) !important;
   background: var(--nx-surface-raised) !important;
   color: var(--nx-text-primary);
 }
 
 
-.appShell:is(.theme-dark, .theme-system) .composer,
-.appShell:is(.theme-dark, .theme-system) .commandInputRow {
+.appShell.theme-dark .composer,
+.appShell.theme-dark .commandInputRow {
   background: var(--nx-chat-paper) !important;
   border-color: var(--nx-control-border) !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .commandInputRow {
+.appShell.theme-dark .commandInputRow {
   background: var(--nx-chat-field) !important;
   border-color: transparent !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) :is(.topbar .iconButton, .topbar .themeQuickButton, .panelButton, .dropdownButton, .fileButton) {
+.appShell.theme-dark :is(.topbar .iconButton, .topbar .themeQuickButton, .panelButton, .dropdownButton, .fileButton) {
   border-color: transparent !important;
   background: transparent !important;
   color: var(--nx-text-muted) !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) :is(.topbar .iconButton, .topbar .themeQuickButton, .panelButton, .dropdownButton, .fileButton):hover:not(:disabled) {
+.appShell.theme-dark :is(.topbar .iconButton, .topbar .themeQuickButton, .panelButton, .dropdownButton, .fileButton):hover:not(:disabled) {
   border-color: transparent !important;
   background: var(--nx-chat-field) !important;
   color: var(--nx-text-primary) !important;
@@ -24780,30 +24096,26 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 
 
 @layer components {
-  .appShell.theme-dark :is(.workspace, .transcript, .workflowGraph, .workflowCanvasShell),
-  .appShell.theme-system :is(.workspace, .transcript, .workflowGraph, .workflowCanvasShell) {
+  .appShell.theme-dark :is(.workspace, .transcript, .workflowGraph, .workflowCanvasShell) {
     background: #101214 !important;
     background-color: #101214 !important;
     background-image: none !important;
   }
 
-  .appShell.theme-dark :is(.conversationPane, .threadListPanel, .topbar, .rail, .eventPane, .workbenchPane, .workbenchContent, .workbenchPanel, .browserWorkbench, .terminalPanel, .workspaceFiles, .workspaceFileTreePane, .workspacePreviewPane, .workspacePreview),
-  .appShell.theme-system :is(.conversationPane, .threadListPanel, .topbar, .rail, .eventPane, .workbenchPane, .workbenchContent, .workbenchPanel, .browserWorkbench, .terminalPanel, .workspaceFiles, .workspaceFileTreePane, .workspacePreviewPane, .workspacePreview) {
+  .appShell.theme-dark :is(.conversationPane, .threadListPanel, .topbar, .rail, .eventPane, .workbenchPane, .workbenchContent, .workbenchPanel, .browserWorkbench, .terminalPanel, .workspaceFiles, .workspaceFileTreePane, .workspacePreviewPane, .workspacePreview) {
     background: #17191c !important;
     background-color: #17191c !important;
     background-image: none !important;
     border-color: #30353b !important;
   }
 
-  .appShell.theme-dark :is(.composer, .workbenchActivityCard, .agentStagePanel, .agentInspector),
-  .appShell.theme-system :is(.composer, .workbenchActivityCard, .agentStagePanel, .agentInspector) {
+  .appShell.theme-dark :is(.composer, .workbenchActivityCard, .agentStagePanel, .agentInspector) {
     background: #17191c !important;
     background-color: #17191c !important;
     border-color: #30353b !important;
   }
 
-  .appShell.theme-dark .commandInputRow,
-  .appShell.theme-system .commandInputRow {
+  .appShell.theme-dark .commandInputRow {
     padding: 0 !important;
     border: 0 !important;
     border-radius: 0 !important;
@@ -24813,25 +24125,20 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   }
 
   .appShell.theme-dark .settingsLayer .settingsDrawer,
-  .appShell.theme-system .settingsLayer .settingsDrawer,
-  .appShell.theme-dark .settingsLayer .settingsDrawer .settingsContent,
-  .appShell.theme-system .settingsLayer .settingsDrawer .settingsContent {
+  .appShell.theme-dark .settingsLayer .settingsDrawer .settingsContent {
     background: #17191c !important;
     background-color: #17191c !important;
     border-color: #30353b !important;
   }
 
   .appShell.theme-dark .settingsLayer .settingsDrawer .settingsRail,
-  .appShell.theme-system .settingsLayer .settingsDrawer .settingsRail,
-  .appShell.theme-dark .settingsLayer .settingsDrawer .settingsNav,
-  .appShell.theme-system .settingsLayer .settingsDrawer .settingsNav {
+  .appShell.theme-dark .settingsLayer .settingsDrawer .settingsNav {
     background: #141619 !important;
     background-color: #141619 !important;
     border-color: #30353b !important;
   }
 
-  .appShell.theme-dark :is(.settingsCard, .settingsCardCompact, .providerCard, .presetPanel),
-  .appShell.theme-system :is(.settingsCard, .settingsCardCompact, .providerCard, .presetPanel) {
+  .appShell.theme-dark :is(.settingsCard, .settingsCardCompact, .providerCard, .presetPanel) {
     background: #1d2024 !important;
     background-color: #1d2024 !important;
     border-color: #30353b !important;
@@ -24839,21 +24146,19 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 }
 
 /* 最终深灰主题覆盖：聊天工作区不再暴露旧的蓝黑底色。 */
-.appShell.theme-dark,
-.appShell.theme-system {
+.appShell.theme-dark {
   background: #101214 !important;
   background-color: #101214 !important;
   background-image: none !important;
 }
 
-.appShell.theme-dark :is(.composerInner, .composerInner textarea),
-.appShell.theme-system :is(.composerInner, .composerInner textarea) {
+.appShell.theme-dark :is(.composerInner, .composerInner textarea) {
   background: #17191c !important;
   background-color: #17191c !important;
   background-image: none !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .composer {
+.appShell.theme-dark .composer {
   padding: 8px !important;
   border: 1px solid #30353b !important;
   border-radius: 10px !important;
@@ -24861,7 +24166,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   box-shadow: none !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .commandInputRow {
+.appShell.theme-dark .commandInputRow {
   padding: 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
@@ -24874,15 +24179,14 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   background: transparent !important;
 }
 
-.appShell.theme-dark .sidebarScrim,
-.appShell.theme-system .sidebarScrim {
+.appShell.theme-dark .sidebarScrim {
   background: rgba(16, 18, 20, .72) !important;
 }
 
 
 
 /* 全局深色主题收口：设置层、工作台控件和旧兼容样式统一使用深灰，不再泄露蓝黑色。 */
-.appShell:is(.theme-dark, .theme-system) {
+.appShell.theme-dark {
   --nx-surface-canvas: #101214;
   --nx-surface-raised: #17191c;
   --nx-surface-panel: #1c1f23;
@@ -24898,14 +24202,14 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   --nx-brand-soft: #2a2e33;
 }
 
-.appShell:is(.theme-dark, .theme-system) .settingsLayer,
-.appShell:is(.theme-dark, .theme-system) .settingsLayer.theme-dark,
-.appShell:is(.theme-dark, .theme-system) .settingsLayer .settingsDrawer,
-.appShell:is(.theme-dark, .theme-system) .settingsLayer .settingsHeader,
-.appShell:is(.theme-dark, .theme-system) .settingsLayer .settingsTopbar,
-.appShell:is(.theme-dark, .theme-system) .settingsLayer .settingsBody,
-.appShell:is(.theme-dark, .theme-system) .settingsLayer .settingsContent,
-.appShell:is(.theme-dark, .theme-system) .settingsLayer .settingsFieldset {
+.appShell.theme-dark .settingsLayer,
+.appShell.theme-dark .settingsLayer.theme-dark,
+.appShell.theme-dark .settingsLayer .settingsDrawer,
+.appShell.theme-dark .settingsLayer .settingsHeader,
+.appShell.theme-dark .settingsLayer .settingsTopbar,
+.appShell.theme-dark .settingsLayer .settingsBody,
+.appShell.theme-dark .settingsLayer .settingsContent,
+.appShell.theme-dark .settingsLayer .settingsFieldset {
   background: #17191c !important;
   background-color: #17191c !important;
   background-image: none !important;
@@ -24913,15 +24217,15 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   color: #eceff2 !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .settingsLayer .settingsRail,
-.appShell:is(.theme-dark, .theme-system) .settingsLayer .settingsNav {
+.appShell.theme-dark .settingsLayer .settingsRail,
+.appShell.theme-dark .settingsLayer .settingsNav {
   background: #141619 !important;
   background-color: #141619 !important;
   background-image: none !important;
   border-color: #30353b !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .settingsLayer :is(.settingsCard, .settingsCardCompact, .providerCard, .presetPanel, .settingsSectionBlock, .settingsRowCard, .settingsMiniCard, .pluginCard, .pluginRowCard, .cluster, .rowCard, .memoryRecordCard, .memoryAdvancedPanel, .settingsToggleList, .settingsSegmented, .settingsModelCurrent, .settingsInfoBlock, .settingsConfirmPanel, .modelConfigurationBlock, .modelPresetManagementCard) {
+.appShell.theme-dark .settingsLayer :is(.settingsCard, .settingsCardCompact, .providerCard, .presetPanel, .settingsSectionBlock, .settingsRowCard, .settingsMiniCard, .pluginCard, .pluginRowCard, .cluster, .rowCard, .memoryRecordCard, .memoryAdvancedPanel, .settingsToggleList, .settingsSegmented, .settingsModelCurrent, .settingsInfoBlock, .settingsConfirmPanel, .modelConfigurationBlock, .modelPresetManagementCard) {
   background: #1d2024 !important;
   background-color: #1d2024 !important;
   background-image: none !important;
@@ -24930,7 +24234,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   box-shadow: none !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .settingsLayer :is(input, select, textarea, .dropdownButton, .pluginSearchField, .pluginRowCardInput, .settingsInput, .settingsField input, .settingsField select, .settingsField textarea) {
+.appShell.theme-dark .settingsLayer :is(input, select, textarea, .dropdownButton, .pluginSearchField, .pluginRowCardInput, .settingsInput, .settingsField input, .settingsField select, .settingsField textarea) {
   background: #202328 !important;
   background-color: #202328 !important;
   background-image: none !important;
@@ -24939,12 +24243,12 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   box-shadow: none !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .settingsLayer :is(input, select, textarea, .dropdownButton):focus {
+.appShell.theme-dark .settingsLayer :is(input, select, textarea, .dropdownButton):focus {
   border-color: #707983 !important;
   box-shadow: 0 0 0 2px rgba(174, 181, 189, .16) !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .settingsLayer :is(.solidButton, .settingsPageActions button.primary, .settingsPageHeaderAction.primary) {
+.appShell.theme-dark .settingsLayer :is(.solidButton, .settingsPageActions button.primary, .settingsPageHeaderAction.primary) {
   background: #2a2e33 !important;
   background-image: none !important;
   border-color: #454b53 !important;
@@ -24952,39 +24256,39 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   box-shadow: none !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .settingsLayer :is(.settingsNav button, .settingsNav a) {
+.appShell.theme-dark .settingsLayer :is(.settingsNav button, .settingsNav a) {
   background: transparent !important;
   border-color: transparent !important;
   color: #a6adb5 !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .settingsLayer :is(.settingsNav button, .settingsNav a).active,
-.appShell:is(.theme-dark, .theme-system) .settingsLayer :is(.settingsNav button, .settingsNav a):hover {
+.appShell.theme-dark .settingsLayer :is(.settingsNav button, .settingsNav a).active,
+.appShell.theme-dark .settingsLayer :is(.settingsNav button, .settingsNav a):hover {
   background: #2a2e33 !important;
   border-color: #454b53 !important;
   color: #eceff2 !important;
   box-shadow: none !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .settingsLayer :is(.settingsBrandMark, .settingsNavIcon, .settingsPageHeaderEyebrow, .settingsNav button.active .settingsNavIcon) {
+.appShell.theme-dark .settingsLayer :is(.settingsBrandMark, .settingsNavIcon, .settingsPageHeaderEyebrow, .settingsNav button.active .settingsNavIcon) {
   color: #b7bec6 !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .settingsLayer .settingsBrandMark {
+.appShell.theme-dark .settingsLayer .settingsBrandMark {
   background: #30353b !important;
   border-color: #454b53 !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .settingsLayer .settingsNotice,
-.appShell:is(.theme-dark, .theme-system) .settingsLayer .scopeApplyActions,
-.appShell:is(.theme-dark, .theme-system) .settingsLayer .modelKeyStatusLine {
+.appShell.theme-dark .settingsLayer .settingsNotice,
+.appShell.theme-dark .settingsLayer .scopeApplyActions,
+.appShell.theme-dark .settingsLayer .modelKeyStatusLine {
   background: #22262b !important;
   background-image: none !important;
   border-color: #30353b !important;
   color: #a6adb5 !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) :is(.browserAddress, .browserToolbar, .browserTabStrip, .miniIconButton) {
+.appShell.theme-dark :is(.browserAddress, .browserToolbar, .browserTabStrip, .miniIconButton) {
   background: #1c1f23 !important;
   background-color: #1c1f23 !important;
   background-image: none !important;
@@ -24992,32 +24296,25 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   color: #eceff2 !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) :is(.xterm, .xterm-viewport, .xterm-screen, .xterm-helper-textarea) {
+.appShell.theme-dark :is(.xterm, .xterm-viewport, .xterm-screen, .xterm-helper-textarea) {
   background: #0c0c0c !important;
   background-color: #0c0c0c !important;
   background-image: none !important;
 }
 
 /* 覆盖旧蓝色主题规则（提高选择器优先级，避免被兼容层反压）。 */
-main.appShell.theme-dark .settingsLayer.theme-dark,
-main.appShell.theme-system .settingsLayer.theme-dark {
+main.appShell.theme-dark .settingsLayer.theme-dark {
   background: #101214 !important;
   background-color: #101214 !important;
   background-image: none !important;
 }
 
 main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer,
-main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer,
 main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsHeader,
-main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsHeader,
 main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsTopbar,
-main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsTopbar,
 main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsBody,
-main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsBody,
 main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsContent,
-main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsContent,
-main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsFieldset,
-main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsFieldset {
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsFieldset {
   background: #17191c !important;
   background-color: #17191c !important;
   background-image: none !important;
@@ -25026,17 +24323,14 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsFi
 }
 
 main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsRail,
-main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsRail,
-main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav,
-main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsNav {
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav {
   background: #141619 !important;
   background-color: #141619 !important;
   background-image: none !important;
   border-color: #30353b !important;
 }
 
-main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsCard, .settingsCardCompact, .providerCard, .presetPanel, .settingsSectionBlock, .settingsRowCard, .settingsMiniCard, .pluginCard, .pluginRowCard, .cluster, .rowCard, .memoryRecordCard, .memoryAdvancedPanel, .settingsToggleList, .settingsSegmented, .settingsModelCurrent, .settingsInfoBlock, .settingsConfirmPanel, .modelConfigurationBlock, .modelPresetManagementCard),
-main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.settingsCard, .settingsCardCompact, .providerCard, .presetPanel, .settingsSectionBlock, .settingsRowCard, .settingsMiniCard, .pluginCard, .pluginRowCard, .cluster, .rowCard, .memoryRecordCard, .memoryAdvancedPanel, .settingsToggleList, .settingsSegmented, .settingsModelCurrent, .settingsInfoBlock, .settingsConfirmPanel, .modelConfigurationBlock, .modelPresetManagementCard) {
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsCard, .settingsCardCompact, .providerCard, .presetPanel, .settingsSectionBlock, .settingsRowCard, .settingsMiniCard, .pluginCard, .pluginRowCard, .cluster, .rowCard, .memoryRecordCard, .memoryAdvancedPanel, .settingsToggleList, .settingsSegmented, .settingsModelCurrent, .settingsInfoBlock, .settingsConfirmPanel, .modelConfigurationBlock, .modelPresetManagementCard) {
   background: #1d2024 !important;
   background-color: #1d2024 !important;
   background-image: none !important;
@@ -25045,8 +24339,7 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.settin
   box-shadow: none !important;
 }
 
-main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(input, select, textarea, .dropdownButton, .pluginSearchField, .pluginRowCardInput),
-main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(input, select, textarea, .dropdownButton, .pluginSearchField, .pluginRowCardInput) {
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(input, select, textarea, .dropdownButton, .pluginSearchField, .pluginRowCardInput) {
   background: #202328 !important;
   background-color: #202328 !important;
   background-image: none !important;
@@ -25055,8 +24348,7 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(input, 
   box-shadow: none !important;
 }
 
-main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.solidButton, .settingsPageActions button.primary, .settingsPageHeaderAction.primary),
-main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.solidButton, .settingsPageActions button.primary, .settingsPageHeaderAction.primary) {
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.solidButton, .settingsPageActions button.primary, .settingsPageHeaderAction.primary) {
   background: #2a2e33 !important;
   background-image: none !important;
   border-color: #454b53 !important;
@@ -25068,15 +24360,10 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.solidB
    important rules, so keep this final neutral palette in that same layer. */
 @layer components {
   main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer,
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer,
   main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsHeader,
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsHeader,
   main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsBody,
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsBody,
   main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsContent,
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsContent,
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsFieldset,
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsFieldset {
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsFieldset {
     background: #17191c !important;
     background-color: #17191c !important;
     background-image: none !important;
@@ -25085,17 +24372,14 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.solidB
   }
 
   main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsRail,
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsRail,
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav,
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsNav {
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav {
     background: #141619 !important;
     background-color: #141619 !important;
     background-image: none !important;
     border-color: #30353b !important;
   }
 
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsCard, .settingsCardCompact, .providerCard, .presetPanel, .settingsSectionBlock, .settingsRowCard, .settingsMiniCard, .pluginCard, .pluginRowCard, .cluster, .rowCard, .memoryRecordCard, .memoryAdvancedPanel, .settingsToggleList, .settingsSegmented, .settingsModelCurrent, .settingsInfoBlock, .settingsConfirmPanel, .modelConfigurationBlock, .modelPresetManagementCard),
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.settingsCard, .settingsCardCompact, .providerCard, .presetPanel, .settingsSectionBlock, .settingsRowCard, .settingsMiniCard, .pluginCard, .pluginRowCard, .cluster, .rowCard, .memoryRecordCard, .memoryAdvancedPanel, .settingsToggleList, .settingsSegmented, .settingsModelCurrent, .settingsInfoBlock, .settingsConfirmPanel, .modelConfigurationBlock, .modelPresetManagementCard) {
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsCard, .settingsCardCompact, .providerCard, .presetPanel, .settingsSectionBlock, .settingsRowCard, .settingsMiniCard, .pluginCard, .pluginRowCard, .cluster, .rowCard, .memoryRecordCard, .memoryAdvancedPanel, .settingsToggleList, .settingsSegmented, .settingsModelCurrent, .settingsInfoBlock, .settingsConfirmPanel, .modelConfigurationBlock, .modelPresetManagementCard) {
     background: #1d2024 !important;
     background-color: #1d2024 !important;
     background-image: none !important;
@@ -25104,8 +24388,7 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.solidB
     box-shadow: none !important;
   }
 
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(input, select, textarea, .dropdownButton, .pluginSearchField, .pluginRowCardInput),
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(input, select, textarea, .dropdownButton, .pluginSearchField, .pluginRowCardInput) {
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(input, select, textarea, .dropdownButton, .pluginSearchField, .pluginRowCardInput) {
     background: #202328 !important;
     background-color: #202328 !important;
     background-image: none !important;
@@ -25114,8 +24397,7 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.solidB
     box-shadow: none !important;
   }
 
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.solidButton, .settingsPageActions button.primary, .settingsPageHeaderAction.primary),
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.solidButton, .settingsPageActions button.primary, .settingsPageHeaderAction.primary) {
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.solidButton, .settingsPageActions button.primary, .settingsPageHeaderAction.primary) {
     background: #2a2e33 !important;
     background-image: none !important;
     border-color: #454b53 !important;
@@ -25123,70 +24405,56 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.solidB
     box-shadow: none !important;
   }
 
-  main.appShell.theme-dark #root,
-  main.appShell.theme-system #root {
+  main.appShell.theme-dark #root {
     color: #eceff2 !important;
     border-color: #30353b !important;
   }
 
   main.appShell.theme-dark .composer textarea,
-  main.appShell.theme-system .composer textarea,
-  main.appShell.theme-dark .commandInputRow textarea,
-  main.appShell.theme-system .commandInputRow textarea {
+  main.appShell.theme-dark .commandInputRow textarea {
     border-color: #30353b !important;
   }
 
   main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNavLabel,
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsNavLabel,
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .modelKeyLayout,
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .modelKeyLayout {
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .modelKeyLayout {
     color: #a6adb5 !important;
   }
 
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .modelKeyLayout,
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .modelKeyLayout {
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .modelKeyLayout {
     background: #1d2024 !important;
     border-color: #30353b !important;
   }
 
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav :is(button, a).active,
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsNav :is(button, a).active {
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav :is(button, a).active {
     background: #2a2e33 !important;
     border-color: #454b53 !important;
     color: #eceff2 !important;
     box-shadow: none !important;
   }
 
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsToggleTrack, .settingsInlineToggleTrack, .mcpToggle),
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.settingsToggleTrack, .settingsInlineToggleTrack, .mcpToggle) {
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsToggleTrack, .settingsInlineToggleTrack, .mcpToggle) {
     background: #30353b !important;
     border-color: #454b53 !important;
   }
 
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsToggleTrack.on, .settingsInlineToggle.on .settingsInlineToggleTrack, .mcpToggle.on),
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.settingsToggleTrack.on, .settingsInlineToggle.on .settingsInlineToggleTrack, .mcpToggle.on) {
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsToggleTrack.on, .settingsInlineToggle.on .settingsInlineToggleTrack, .mcpToggle.on) {
     background: #59616a !important;
     border-color: #68717b !important;
   }
 
   main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNavIcon,
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsNavIcon,
   main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNavIcon svg,
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsNavIcon svg,
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNavIcon :is(path, use),
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsNavIcon :is(path, use) {
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNavIcon :is(path, use) {
     color: #b7bec6 !important;
     border-color: #b7bec6 !important;
     stroke: currentColor !important;
   }
 
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsBrandSub,
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsBrandSub {
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsBrandSub {
     color: #747c85 !important;
   }
 
-  main.appShell.theme-dark :is(.workspaceThreadMain, .workspaceGroupMain, .scrim),
-  main.appShell.theme-system :is(.workspaceThreadMain, .workspaceGroupMain, .scrim) {
+  main.appShell.theme-dark :is(.workspaceThreadMain, .workspaceGroupMain, .scrim) {
     border-color: #30353b !important;
   }
 
@@ -25209,8 +24477,7 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.solidB
     --final-ui-muted: #64748b;
   }
 
-  main.appShell.theme-dark,
-  main.appShell.theme-system {
+  main.appShell.theme-dark {
     --final-ui-surface: #17191c;
     --final-ui-raised: #1d2024;
     --final-ui-control: #202328;
@@ -25221,170 +24488,15 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.solidB
     --final-ui-muted: #a6adb5;
   }
 
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer :is(
-    .settingsNav button, .settingsNav a
-  ) {
-    border: 1px solid transparent !important;
-    box-shadow: none !important;
-    color: var(--final-ui-muted) !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer :is(
-    .settingsNav button.active, .settingsNav a.active,
-    .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)
-  ) {
-    border: 1px solid var(--final-ui-border) !important;
-    background: var(--final-ui-hover) !important;
-    background-image: none !important;
-    box-shadow: none !important;
-    color: var(--final-ui-text) !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer :is(
-    input, select, textarea, .dropdownButton, .miniIconButton,
-    .settingsPageHeaderAction, .settingsPageActions button, .solidButton
-  ) {
-    border-width: 1px !important;
-    border-style: solid !important;
-    border-color: var(--final-ui-border) !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer :is(
-    .settingsPageHeaderAction.primary, .settingsPageActions button.primary, .solidButton
-  ) {
-    background: var(--final-ui-raised) !important;
-    background-image: none !important;
-    border-color: var(--final-ui-border-strong) !important;
-    color: var(--final-ui-text) !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer :is(
-    .settingsPageHeaderAction.primary:hover:not(:disabled),
-    .settingsPageActions button.primary:hover:not(:disabled),
-    .solidButton:hover:not(:disabled)
-  ) {
-    background: var(--final-ui-hover) !important;
-    border-color: var(--final-ui-border-strong) !important;
-    color: var(--final-ui-text) !important;
-    transform: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer .scopeApplyActions {
-    margin-top: 10px !important;
-    padding-top: 10px !important;
-    border-top: 0 !important;
-    background: transparent !important;
-    background-image: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .workspaceFiles, .workspaceFileBody, .workspaceFileTreePane, .workspacePreviewPane,
-    .workspacePreview, .workspaceFileSearch, .workspacePreviewHeader,
-    .workspacePreviewTabs, .workspaceFilesHeader
-  ) {
-    border-color: var(--final-ui-border) !important;
-    background: var(--final-ui-surface) !important;
-    background-image: none !important;
-    color: var(--final-ui-text) !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .workspaceFileSearch, .workspaceFileTreePane, .workspacePreviewPane
-  ) {
-    background: var(--final-ui-raised) !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .workspaceFileRow, .workspacePreviewTabs button,
-    .workspacePreviewModeSwitch, .workspacePreviewModeSwitch button,
-    .workspacePreviewPathButton
-  ) {
-    border-color: var(--final-ui-border) !important;
-    background: transparent !important;
-    background-image: none !important;
-    color: var(--final-ui-muted) !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .workspaceFileRow:hover, .workspaceFileRow.active,
-    .workspacePreviewTabs button:hover:not(:disabled),
-    .workspacePreviewTabs button.active,
-    .workspacePreviewModeSwitch button:hover:not(:disabled),
-    .workspacePreviewModeSwitch button.active
-  ) {
-    border-color: var(--final-ui-border-strong) !important;
-    background: var(--final-ui-hover) !important;
-    color: var(--final-ui-text) !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .workspacePreview .workspaceRenderedPreview, .workspacePreview .workspaceMarkdownPreview,
-    .workspacePreview .workspaceSourcePreview, .workspacePreview .workspaceOfficePreview,
-    .workspacePreview .workspaceHtmlPreview
-  ) {
-    background: var(--final-ui-surface) !important;
-    color: var(--final-ui-text) !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .runMonitorPanel, .runMonitorHeader, .runMonitorBody, .runExplorer,
-    .runExplorer__header, .runExplorer__empty, .runThreadGroup,
-    .runThreadGroup__header, .runEntry, .traceTimeline, .traceInspector,
-    .traceTimeline__header, .traceTimeline__body, .traceTimeline__footer,
-    .traceFilters, .traceChip, .traceRow, .traceInspector__section,
-    .traceInspector__json, .traceControlBtn, .traceLoadMore,
-    .runMonitorStat, .runMonitorInterval, .runMonitorAdminToken
-  ) {
-    border-color: var(--final-ui-border) !important;
-    background: var(--final-ui-surface) !important;
-    background-image: none !important;
-    color: var(--final-ui-text) !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .runMonitorHeader, .runExplorer__header, .traceTimeline__header,
-    .traceTimeline__footer, .traceFilters, .runMonitorStat,
-    .runMonitorInterval, .runMonitorAdminToken, .traceChip
-  ) {
-    background: var(--final-ui-raised) !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .runEntry:hover, .runEntry--selected, .traceRow:hover,
-    .traceRow--selected, .traceChip:hover, .traceChip--active,
-    .runThreadGroup__header:hover
-  ) {
-    border-color: var(--final-ui-border-strong) !important;
-    background: var(--final-ui-hover) !important;
-    color: var(--final-ui-text) !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .runMonitorTab--active, .traceRow__lifecycle, .runMonitorStat--running
-  ) {
-    border-color: var(--final-ui-border-strong) !important;
-    color: var(--final-ui-text) !important;
-  }
-
   /* Legacy theme selectors include both app and drawer theme classes; match that
      specificity so the neutral palette also wins in the light/dark drawer. */
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button, .settingsNav a),
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button, .settingsNav a),
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button, .settingsNav a) {
+  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button, .settingsNav a), main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button, .settingsNav a) {
     border: 1px solid transparent !important;
     box-shadow: none !important;
     color: var(--final-ui-muted) !important;
   }
 
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)),
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)),
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)) {
+  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)), main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)) {
     border: 1px solid var(--final-ui-border) !important;
     background: var(--final-ui-hover) !important;
     background-image: none !important;
@@ -25392,18 +24504,14 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.solidB
     color: var(--final-ui-text) !important;
   }
 
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(input, select, textarea, .dropdownButton, .miniIconButton, .settingsPageHeaderAction, .settingsPageActions button, .solidButton),
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(input, select, textarea, .dropdownButton, .miniIconButton, .settingsPageHeaderAction, .settingsPageActions button, .solidButton),
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(input, select, textarea, .dropdownButton, .miniIconButton, .settingsPageHeaderAction, .settingsPageActions button, .solidButton) {
+  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(input, select, textarea, .dropdownButton, .miniIconButton, .settingsPageHeaderAction, .settingsPageActions button, .solidButton), main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(input, select, textarea, .dropdownButton, .miniIconButton, .settingsPageHeaderAction, .settingsPageActions button, .solidButton) {
     border-width: 1px !important;
     border-style: solid !important;
     border-color: var(--final-ui-border) !important;
     box-shadow: none !important;
   }
 
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsHeader .iconButton, .settingsThemeToggle, .settingsCloseButton),
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsHeader .iconButton, .settingsThemeToggle, .settingsCloseButton),
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.settingsHeader .iconButton, .settingsThemeToggle, .settingsCloseButton) {
+  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsHeader .iconButton, .settingsThemeToggle, .settingsCloseButton), main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsHeader .iconButton, .settingsThemeToggle, .settingsCloseButton) {
     border: 1px solid var(--final-ui-border) !important;
     background: var(--final-ui-surface) !important;
     background-image: none !important;
@@ -25411,9 +24519,7 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.solidB
     box-shadow: none !important;
   }
 
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsPageHeaderAction.primary, .settingsPageActions button.primary, .solidButton),
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsPageHeaderAction.primary, .settingsPageActions button.primary, .solidButton),
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.settingsPageHeaderAction.primary, .settingsPageActions button.primary, .solidButton) {
+  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsPageHeaderAction.primary, .settingsPageActions button.primary, .solidButton), main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsPageHeaderAction.primary, .settingsPageActions button.primary, .solidButton) {
     background: var(--final-ui-raised) !important;
     background-image: none !important;
     border-color: var(--final-ui-border-strong) !important;
@@ -25421,8 +24527,7 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.solidB
   }
 
   main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .scopeApplyActions,
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .scopeApplyActions,
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .scopeApplyActions {
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .scopeApplyActions {
     margin-top: 10px !important;
     padding-top: 10px !important;
     border-top: 0 !important;
@@ -25430,42 +24535,13 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.solidB
     background-image: none !important;
   }
 
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active .settingsNavIcon, .settingsNav a.active .settingsNavIcon),
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active .settingsNavIcon, .settingsNav a.active .settingsNavIcon),
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active .settingsNavIcon, .settingsNav a.active .settingsNavIcon) {
+  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active .settingsNavIcon, .settingsNav a.active .settingsNavIcon), main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active .settingsNavIcon, .settingsNav a.active .settingsNavIcon) {
     color: var(--final-ui-text) !important;
   }
 
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(button, a):focus-visible,
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(button, a):focus-visible,
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(button, a):focus-visible {
+  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(button, a):focus-visible, main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(button, a):focus-visible {
     outline: 1px solid var(--final-ui-border-strong) !important;
     outline-offset: 1px !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .runMonitorCloseBtn, .runExplorer__refresh, .traceInspector__back,
-    .traceInspector__copyBtn, .traceLoadMore, .controlButton,
-    .traceErrorsOnly, .traceTimeline__empty, .runExplorer__empty,
-    .traceInspector__empty
-  ) {
-    border: 1px solid var(--final-ui-border) !important;
-    background: var(--final-ui-raised) !important;
-    background-image: none !important;
-    color: var(--final-ui-muted) !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-    .runMonitorCloseBtn:hover:not(:disabled), .runExplorer__refresh:hover:not(:disabled),
-    .traceInspector__back:hover:not(:disabled), .traceInspector__copyBtn:hover:not(:disabled),
-    .traceLoadMore:hover:not(:disabled), .controlButton:hover:not(:disabled),
-    .traceErrorsOnly:hover:not(:disabled)
-  ) {
-    border-color: var(--final-ui-border-strong) !important;
-    background: var(--final-ui-hover) !important;
-    color: var(--final-ui-text) !important;
     box-shadow: none !important;
   }
 
@@ -25473,16 +24549,8 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.solidB
     background: rgba(31, 41, 55, .18) !important;
   }
 
-  main.appShell.theme-dark .runMonitorBackdrop,
-  main.appShell.theme-system .runMonitorBackdrop {
+  main.appShell.theme-dark .runMonitorBackdrop {
     background: rgba(0, 0, 0, .52) !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .runMonitorPanel :is(
-    .traceChip__icon, .traceRow__icon, .runEntry__icon,
-    .runMonitorItemCardIcon, .runMonitorItemCardBadge
-  ) {
-    filter: grayscale(1) !important;
   }
 }
 
@@ -25503,8 +24571,7 @@ main.appShell.theme-light {
   --nx-action-bg: #475569 !important;
 }
 
-main.appShell.theme-dark,
-main.appShell.theme-system {
+main.appShell.theme-dark {
   --nx-accent: #aeb5bd !important;
   --nx-accent-soft: #2a2e33 !important;
   --nx-brand: #aeb5bd !important;
@@ -25519,97 +24586,7 @@ main.appShell.theme-system {
   --nx-action-bg: #59616a !important;
 }
 
-main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-  .settingsLayer .settingsDrawer :is(button, a),
-  .workspaceThreadRow, .workspaceGroupHeader,
-  .workbenchTabs button, .panelButton, .rightPaneToggleButton,
-  .runMonitorPanel button, .traceChip, .traceErrorsOnly,
-  .settingsButton, .searchLauncher, .themeQuickButton
-):is(:hover, :focus, :focus-visible, :active) {
-  outline: none !important;
-  box-shadow: none !important;
-  transform: none !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-  .workspaceThreadRow.active, .workspaceThreadRow:hover,
-  .workspaceGroupHeader:hover, .rightPaneToggleButton.active,
-  .panelButton.active, .workbenchTabs button.active
-) {
-  border: 1px solid var(--nx-control-border) !important;
-  border-color: var(--nx-control-border) !important;
-  background: var(--nx-accent-soft) !important;
-  background-image: none !important;
-  color: var(--nx-text-primary) !important;
-  box-shadow: none !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-  .workspaceThreadRow, .workspaceGroupHeader,
-  .workbenchTabs button, .panelButton, .rightPaneToggleButton
-) {
-  border-width: 1px !important;
-  border-style: solid !important;
-  border-color: transparent !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .sendButton {
-  border: 1px solid var(--nx-control-border) !important;
-  background: var(--nx-action-bg) !important;
-  background-image: none !important;
-  color: #ffffff !important;
-  box-shadow: none !important;
-  transform: none !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .sendButton:hover:not(:disabled),
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .sendButton:active:not(:disabled),
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .sendButton.planningButton {
-  border-color: var(--nx-control-border) !important;
-  background: var(--nx-accent-soft) !important;
-  color: var(--nx-text-primary) !important;
-  box-shadow: none !important;
-  transform: none !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .usage-item.context i span {
-  background: var(--nx-accent) !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-  .settingsDrawer :is(input, select, textarea, .dropdownButton):focus,
-  .settingsDrawer :is(.dropdownSelect, .settingsField):focus-within,
-  .commandInputRow:focus-within
-) {
-  outline: none !important;
-  border-color: var(--nx-control-border) !important;
-  box-shadow: none !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer .scopeApplyActions {
-  box-sizing: border-box !important;
-  margin-top: 14px !important;
-  margin-bottom: 8px !important;
-  padding-top: 12px !important;
-  border: 0 !important;
-  border-top: 0 !important;
-  background: transparent !important;
-  background-image: none !important;
-  box-shadow: none !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer .scopeApplyActions .solidButton {
-  margin: 0 !important;
-  border: 1px solid var(--nx-control-border) !important;
-  background: var(--nx-accent-soft) !important;
-  background-image: none !important;
-  color: var(--nx-text-primary) !important;
-  box-shadow: none !important;
-}
-
-main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)),
-main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)),
-main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)) {
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)), main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)) {
   border-color: transparent !important;
   box-shadow: none !important;
   outline: none !important;
@@ -25618,16 +24595,13 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.settin
 main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav button.active,
 main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav button:hover:not(:disabled),
 main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav button.active,
-main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav button:hover:not(:disabled),
-main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsNav button.active,
-main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsNav button:hover:not(:disabled) {
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav button:hover:not(:disabled) {
   border: 1px solid transparent !important;
   border-color: transparent !important;
 }
 
 main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav,
-main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav,
-main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsNav {
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav {
   --final-ui-border: transparent !important;
   --final-ui-border-strong: transparent !important;
   --nx-settings-border: transparent !important;
@@ -25635,8 +24609,7 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsNa
 }
 
 main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .scopeApplyActions,
-main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .scopeApplyActions,
-main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .scopeApplyActions {
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .scopeApplyActions {
   margin-top: 14px !important;
   margin-bottom: 8px !important;
   padding-top: 12px !important;
@@ -25645,58 +24618,11 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .scopeApply
   box-shadow: none !important;
 }
 
-main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-  .workspaceFiles, .workspaceFileBody, .workspaceFileTreePane,
-  .workspacePreviewPane, .workspacePreview, .workspaceFileSearch,
-  .workspacePreviewHeader, .workspacePreviewTabs, .workspaceFilesHeader,
-  .workspaceFileRow, .workspacePreviewTabs button,
-  .workspacePreviewModeSwitch, .workspacePreviewModeSwitch button,
-  .workspacePreviewPathButton
-) {
-  outline: none !important;
-  box-shadow: none !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-  .workspaceFileRow.spotlight, .workspaceFileRow.active,
-  .workspaceFileRow:hover, .workspacePreviewTabs button.active,
-  .workspacePreviewTabs button:hover:not(:disabled),
-  .workspacePreviewModeSwitch button.active,
-  .workspacePreviewModeSwitch button:hover:not(:disabled)
-) {
-  border: 1px solid var(--nx-control-border) !important;
-  border-color: var(--nx-control-border) !important;
-  background: var(--nx-accent-soft) !important;
-  background-image: none !important;
-  color: var(--nx-text-primary) !important;
-  box-shadow: none !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-  .runMonitorPanel, .runMonitorPanel *,
-  .runMonitorPanel *::before, .runMonitorPanel *::after
-) {
-  box-shadow: none !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
-  .runMonitorPanel button:hover:not(:disabled),
-  .runMonitorPanel button:focus-visible,
-  .traceChip--active, .traceRow--selected, .runEntry--selected
-) {
-  border-color: var(--nx-control-border) !important;
-  background: var(--nx-accent-soft) !important;
-  background-image: none !important;
-  color: var(--nx-text-primary) !important;
-  outline: none !important;
-}
-
 /* Important declarations in the component layer outrank the legacy component
    rules; keep these final interaction fixes in the same layer. */
 @layer components {
   main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .scopeApplyActions,
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .scopeApplyActions,
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .scopeApplyActions {
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .scopeApplyActions {
     margin-top: 14px !important;
     margin-bottom: 8px !important;
     padding-top: 12px !important;
@@ -25708,9 +24634,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
   main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav button.active,
   main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav button:hover:not(:disabled),
   main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav button.active,
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav button:hover:not(:disabled),
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsNav button.active,
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsNav button:hover:not(:disabled) {
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav button:hover:not(:disabled) {
     border: 1px solid transparent !important;
     border-color: transparent !important;
     box-shadow: none !important;
@@ -25986,25 +24910,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 /* 最终覆盖：状态按钮与输入栏顺序不受旧主题样式影响。 */
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerBottom:not(.workflowMode) {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: flex-start !important;
-  gap: 4px !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerBottom:not(.workflowMode) > .composerLeft {
-  display: flex !important;
-  align-items: center !important;
-  gap: 4px !important;
-  flex: 0 0 auto !important;
-  order: 1 !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerBottom:not(.workflowMode) > .composerLeft > .remoteAssistantPicker,
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerBottom:not(.workflowMode) > .composerLeft > .fileButton {
-  flex: 0 0 auto !important;
-}
 
 main.appShell .composerBottom .remoteBindingRobot svg {
   width: 16px !important;
@@ -26012,118 +24917,9 @@ main.appShell .composerBottom .remoteBindingRobot svg {
   stroke-width: 1.55;
 }
 
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerBottom:not(.workflowMode) > .composerMeta {
-  order: 3 !important;
-  flex: 0 1 auto !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerBottom:not(.workflowMode) > .composerActions {
-  order: 4 !important;
-  display: flex !important;
-  align-items: center !important;
-  gap: 4px !important;
-  margin-left: auto !important;
-  flex: 0 0 auto !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .sendButton.busy,
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .sendButton.planningButton {
-  border: 0 !important;
-  border-radius: 999px !important;
-  background: var(--nx-brand) !important;
-  color: var(--nx-surface-canvas) !important;
-  box-shadow: none !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .sendButton.busy::after {
-  display: none !important;
-}
-
 /* Narrow main columns keep the composer usable when the right workbench is wide. */
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composer {
-  min-width: 0 !important;
-  max-width: calc(100% - 24px) !important;
-  overflow: visible !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerBottom:not(.workflowMode) {
-  min-width: 0 !important;
-  width: 100% !important;
-  flex-direction: row !important;
-  flex-wrap: wrap !important;
-  align-items: center !important;
-  overflow: visible !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerBottom:not(.workflowMode) > .composerMeta {
-  min-width: 0 !important;
-  flex: 0 1 180px !important;
-  width: min(180px, 100%) !important;
-  max-width: 180px !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerBottom:not(.workflowMode) > .composerActions {
-  min-width: 0 !important;
-  width: auto !important;
-  max-width: 100% !important;
-  flex: 0 1 auto !important;
-  flex-wrap: nowrap !important;
-  justify-content: flex-end !important;
-  margin-left: auto !important;
-  overflow: visible !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .modeSelect {
-  min-width: 0 !important;
-  width: auto !important;
-  flex: 0 1 auto !important;
-  max-width: 100% !important;
-  overflow: visible !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .modeSelect .dropdownButton {
-  box-sizing: border-box !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: 100% !important;
-  padding-inline: 5px !important;
-  overflow: hidden !important;
-}
 
 /* Narrow composer columns may clip the selected label, never the menu. */
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerBottom,
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerMeta,
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions,
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .dropdownSelect {
-  overflow: visible !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerBottom .dropdownMenu {
-  z-index: 240 !important;
-  pointer-events: auto !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .modeSelect .dropdownSelectedValue > span {
-  min-width: 0 !important;
-  max-width: 7ch !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerMeta .modelPresetSelect,
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerMeta .modelPresetSelect .dropdownButton {
-  min-width: 0 !important;
-  width: 100% !important;
-  max-width: 100% !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .workModeUnavailableHint {
-  flex: 1 1 80px;
-  min-width: 0;
-  max-width: 18ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* Ops Task Inspector */
 .opsTaskInspector{margin:12px 0 0;padding:12px;border:1px solid var(--border-subtle,rgba(127,145,166,.28));border-radius:8px;background:var(--surface-elevated,rgba(255,255,255,.035));color:var(--text-primary,inherit)}
@@ -26136,68 +24932,15 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .workModeUnavailableH
 .opsPatchProposalTrigger{display:inline-flex;align-items:center;gap:6px;margin-top:9px;padding:6px 8px;border:1px dashed var(--border-subtle,rgba(127,145,166,.3));border-radius:5px;background:transparent;color:var(--text-muted,#8d99a8);font-size:10px;cursor:pointer}.opsPatchProposalTrigger svg{width:12px;height:12px}.opsPatchProposalTrigger:disabled{opacity:.5;cursor:not-allowed}
 
 /* Composer controls stay content-sized instead of inheriting the old full-width rules. */
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerBottom:not(.workflowMode) > .composerMeta {
-  flex: 0 1 180px !important;
-  width: min(180px, 100%) !important;
-  max-width: 180px !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerMeta .modelPresetSelect {
-  flex: 0 1 180px !important;
-  width: min(180px, 34vw) !important;
-  max-width: 100% !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerMeta .modelPresetSelect .dropdownButton {
-  width: 100% !important;
-  max-width: 100% !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .modeSelect {
-  flex: 0 1 auto !important;
-  width: auto !important;
-  min-width: 0 !important;
-  max-width: 100% !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerBottom:not(.workflowMode) > .composerActions {
-  flex: 0 1 auto !important;
-  width: auto !important;
-  max-width: 100% !important;
-  flex-wrap: nowrap !important;
-  margin-left: auto !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .workModeSelect .dropdownButton {
-  width: 76px !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .permissionSelect .dropdownButton {
-  width: 88px !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .reasoningSelect .dropdownButton,
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .runProfileSelect .dropdownButton {
-  width: 72px !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .commandInputMeta {
-  justify-items: start !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .commandChip {
-  width: fit-content !important;
-  max-width: min(260px, 100%) !important;
-}
 
 /* A selected slash command uses the same surface as the input in both themes. */
-main.appShell:is(.theme-dark, .theme-system) .commandInputRow.active {
+main.appShell.theme-dark .commandInputRow.active {
   border-color: transparent !important;
   background: var(--nx-chat-field) !important;
   box-shadow: none !important;
 }
 
-main.appShell:is(.theme-dark, .theme-system) .commandChip {
+main.appShell.theme-dark .commandChip {
   border-color: rgba(255, 255, 255, .14) !important;
   background: #1a1e24 !important;
   color: #e7ebf1 !important;
@@ -26217,12 +24960,12 @@ main.appShell.theme-light .commandChip {
 .opsClaim{display:grid;grid-template-columns:14px minmax(0,1fr);gap:6px;margin-top:6px;font-size:10px}.opsClaim>span{color:#69c39d}.opsClaim-contradicted>span{color:#d27f7f}.opsClaim-unverified>span{color:#d7ae63}.opsClaim p{margin:0;line-height:1.4}.opsClaim small{color:var(--text-muted,#8d99a8)}.opsInspectorFooter{display:flex;align-items:center;gap:5px;margin-top:10px}.opsInspectorFooter button{color:var(--text-muted,#8d99a8)}.opsInspectorFooter button:last-of-type{margin-left:auto}.opsInspectorFooter button:disabled{opacity:.5;cursor:not-allowed}.opsInspectorEventCount{margin-left:auto;color:var(--text-muted,#8d99a8);font-size:9px}
 
 /* Ops knowledge scope is a compact composer control with an anchored popover. */
-.knowledgeManagerLayer{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;background:rgba(10,14,20,.28)}.knowledgeManagerDialog{width:min(560px,calc(100vw - 28px));max-height:min(760px,calc(100vh - 40px));overflow:auto;background:var(--nx-surface-overlay,#fff);color:var(--nx-text-primary,#111827);border:1px solid var(--nx-border-subtle,rgba(127,145,166,.32));box-shadow:0 20px 60px rgba(0,0,0,.22)}.knowledgeManagerDialog>header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid var(--nx-border-subtle,rgba(127,145,166,.2));font-size:13px}.knowledgeManagerDialog>header .iconButton{display:grid;place-items:center;width:26px;height:26px;padding:0}.theme-dark .knowledgeManagerDialog,.theme-system .knowledgeManagerDialog{background:#17191e;color:#e8ebf0}
+.knowledgeManagerLayer{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;background:rgba(10,14,20,.28)}.knowledgeManagerDialog{width:min(560px,calc(100vw - 28px));max-height:min(760px,calc(100vh - 40px));overflow:auto;background:var(--nx-surface-overlay,#fff);color:var(--nx-text-primary,#111827);border:1px solid var(--nx-border-subtle,rgba(127,145,166,.32));box-shadow:0 20px 60px rgba(0,0,0,.22)}.knowledgeManagerDialog>header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid var(--nx-border-subtle,rgba(127,145,166,.2));font-size:13px}.knowledgeManagerDialog>header .iconButton{display:grid;place-items:center;width:26px;height:26px;padding:0}.theme-dark .knowledgeManagerDialog{background:#17191e;color:#e8ebf0}
 .opsReceiptAudit{display:grid;gap:5px;margin:8px 12px;padding:7px 0;border-top:1px solid var(--nx-border-subtle,rgba(127,145,166,.2))}.opsReceiptAudit .opsSectionHeading{display:flex;align-items:center;gap:5px}.opsReceiptAudit .opsSectionHeading small,.opsReceiptAudit>small{color:var(--nx-text-muted,#7d8794);font-size:8px}.opsReceiptAudit>div:last-child{display:grid;gap:4px}.opsReceiptAudit article{display:grid;gap:1px;padding:4px 0;border-left:2px solid color-mix(in srgb,var(--nx-brand,#6aa7ff) 45%,transparent);padding-left:6px}.opsReceiptAudit article strong{font-size:9px}.opsReceiptAudit article small{color:var(--nx-text-muted,#7d8794);font-size:8px}.opsReceiptAudit article p{margin:0;color:var(--nx-text-secondary,inherit);font-size:9px;line-height:1.35}
 .opsKnowledgeStatus{position:relative}
 .opsKnowledgeSourcePicker{display:grid;grid-template-columns:minmax(0,1fr) 26px;gap:4px}.opsKnowledgeSourcePicker .iconButton{display:grid;place-items:center;width:26px;height:27px;padding:0}.opsKnowledgeStatusRow{grid-template-columns:minmax(0,1fr) auto}.opsKnowledgeStatusSelect input{width:100%;min-width:0;height:20px;padding:0 4px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));background:transparent;color:inherit;font:inherit}.opsKnowledgeRowActions{display:flex;align-items:center;gap:1px}.opsKnowledgeRowActions .iconButton{display:grid;place-items:center;width:23px;height:23px;padding:0}.opsKnowledgeRowActions .iconButton svg{width:12px;height:12px}.opsKnowledgeVerify{display:grid;gap:5px;margin-top:8px}.opsKnowledgeVerify>div{display:grid;grid-template-columns:minmax(0,1fr) 26px;gap:4px}.opsKnowledgeVerify input{height:26px;min-width:0;padding:0 7px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));background:transparent;color:inherit;font:inherit;font-size:10px}.opsKnowledgeVerify>div .iconButton{display:grid;place-items:center;width:26px;height:26px;padding:0}.opsKnowledgeVerify>button{display:grid;gap:2px;min-width:0;padding:5px;border:0;border-left:2px solid color-mix(in srgb,var(--nx-brand,#6aa7ff) 48%,transparent);background:transparent;color:inherit;text-align:left}.opsKnowledgeVerify button strong,.opsKnowledgeVerify button small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.opsKnowledgeVerify button strong{font-size:9px}.opsKnowledgeVerify button small{color:var(--nx-text-muted,#7d8794);font-size:9px}.opsKnowledgePages{display:grid;gap:2px;margin:4px 0 0 21px;padding:3px 0 3px 7px;border-left:1px solid var(--nx-border-subtle,rgba(127,145,166,.25))}.opsKnowledgePages button{display:flex;align-items:flex-start;gap:5px;min-width:0;padding:3px;border:0;background:transparent;color:inherit;text-align:left}.opsKnowledgePages button svg{width:11px;height:11px;flex:0 0 auto;color:var(--nx-brand,#6aa7ff)}.opsKnowledgePages span{display:grid;gap:1px;min-width:0;font-size:9px}.opsKnowledgePages small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--nx-text-muted,#7d8794);font-size:8px}.opsKnowledgePagePreview{position:absolute;z-index:4;inset:12px;background:var(--nx-surface-overlay,#fff);border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));padding:8px;overflow:auto}.opsKnowledgePagePreview>div{display:flex;align-items:center;justify-content:space-between;gap:5px}.opsKnowledgePagePreview pre{margin:8px 0 0;white-space:pre-wrap;font:inherit;font-size:10px;line-height:1.45}
 .opsKnowledgeSourcePicker{display:grid;grid-template-columns:minmax(0,1fr) 26px;gap:4px}.opsKnowledgeSourcePicker .iconButton{display:grid;place-items:center;width:26px;height:27px;padding:0}.opsKnowledgeStatusRow{grid-template-columns:minmax(0,1fr) auto}.opsKnowledgeStatusSelect input{width:100%;min-width:0;height:20px;padding:0 4px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));background:transparent;color:inherit;font:inherit}.opsKnowledgeRowActions{display:flex;align-items:center;gap:1px}.opsKnowledgeRowActions .iconButton{display:grid;place-items:center;width:23px;height:23px;padding:0}.opsKnowledgeRowActions .iconButton svg{width:12px;height:12px}
-.knowledgeScopePicker{position:relative;flex:0 0 auto;min-width:0}.knowledgeScopeButton{display:inline-flex;align-items:center;gap:5px;height:26px;max-width:190px;padding:0 7px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));border-radius:5px;background:var(--nx-chat-field,transparent);color:var(--nx-text-secondary,inherit);font:inherit;font-size:10px;cursor:pointer}.knowledgeScopeButton:disabled{opacity:.5;cursor:not-allowed}.knowledgeScopeButton.selected{color:var(--nx-text-primary,inherit);border-color:color-mix(in srgb,var(--nx-brand,#6aa7ff) 52%,transparent)}.knowledgeScopeButton>svg:first-child{width:12px;height:12px;flex:0 0 auto;color:var(--nx-brand,#6aa7ff)}.knowledgeScopeButton>svg:last-child{width:10px;height:10px;flex:0 0 auto}.knowledgeScopeButton>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knowledgeScopePopover{position:absolute;right:0;bottom:calc(100% + 7px);z-index:310;width:min(340px,calc(100vw - 24px));padding:10px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.34));border-radius:7px;background:var(--nx-surface-overlay,#fff);color:var(--nx-text-primary,#111827);box-shadow:0 12px 30px rgba(0,0,0,.18)}.theme-dark .knowledgeScopePopover,.theme-system .knowledgeScopePopover{background:#171a20;color:#e7ebf1;border-color:rgba(255,255,255,.14)}.knowledgeScopeHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--nx-border-subtle,rgba(127,145,166,.2))}.knowledgeScopeHeader strong,.knowledgeScopeHeader small{display:block}.knowledgeScopeHeader strong{font-size:11px}.knowledgeScopeHeader small{margin-top:3px;max-width:270px;color:var(--nx-text-muted,#7d8794);font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knowledgeScopeHeader>button,.knowledgeScopeSync{display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:4px;background:transparent;color:inherit;cursor:pointer}.knowledgeScopeHeader>button:hover,.knowledgeScopeSync:hover{background:color-mix(in srgb,currentColor 9%,transparent)}.knowledgeScopeHint,.knowledgeScopeError{margin:8px 0 0;font-size:10px}.knowledgeScopeError{color:#b45e63}.knowledgeScopeEmpty{display:grid;justify-items:center;gap:7px;padding:14px 8px;text-align:center;color:var(--nx-text-muted,#7d8794);font-size:10px}.knowledgeScopeEmpty>svg{width:20px;height:20px;color:var(--nx-brand,#6aa7ff)}.knowledgeScopeEmpty button,.knowledgeScopeClear{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 8px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));border-radius:4px;background:transparent;color:inherit;font:inherit;font-size:10px;cursor:pointer}.knowledgeScopeList{display:grid;gap:4px;margin-top:8px}.knowledgeScopeOption{display:grid;grid-template-columns:minmax(0,1fr) 24px;align-items:center;gap:4px}.knowledgeScopeOption>button:first-child{display:flex;align-items:center;gap:7px;min-width:0;padding:6px;border:0;border-radius:5px;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}.knowledgeScopeOption>button:first-child:hover,.knowledgeScopeOption.selected>button:first-child{background:color-mix(in srgb,var(--nx-brand,#6aa7ff) 10%,transparent)}.knowledgeScopeOption>button:first-child:disabled{opacity:.55;cursor:not-allowed}.knowledgeScopeOption>button:first-child>svg:first-child{width:14px;height:14px;flex:0 0 auto;color:var(--nx-brand,#6aa7ff)}.knowledgeScopeOption>button:first-child>svg:last-child{width:11px;height:11px;margin-left:auto;color:#4eaa83}.knowledgeScopeOption span{display:grid;gap:2px;min-width:0}.knowledgeScopeOption strong,.knowledgeScopeOption small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knowledgeScopeOption strong{font-size:10px}.knowledgeScopeOption small{color:var(--nx-text-muted,#7d8794);font-size:9px}.knowledgeScopeClear{margin-top:8px;width:100%;justify-content:center;color:var(--nx-text-muted,#7d8794)}
+.knowledgeScopePicker{position:relative;flex:0 0 auto;min-width:0}.knowledgeScopeButton{display:inline-flex;align-items:center;gap:5px;height:26px;max-width:190px;padding:0 7px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));border-radius:5px;background:var(--nx-chat-field,transparent);color:var(--nx-text-secondary,inherit);font:inherit;font-size:10px;cursor:pointer}.knowledgeScopeButton:disabled{opacity:.5;cursor:not-allowed}.knowledgeScopeButton.selected{color:var(--nx-text-primary,inherit);border-color:color-mix(in srgb,var(--nx-brand,#6aa7ff) 52%,transparent)}.knowledgeScopeButton>svg:first-child{width:12px;height:12px;flex:0 0 auto;color:var(--nx-brand,#6aa7ff)}.knowledgeScopeButton>svg:last-child{width:10px;height:10px;flex:0 0 auto}.knowledgeScopeButton>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knowledgeScopePopover{position:absolute;right:0;bottom:calc(100% + 7px);z-index:310;width:min(340px,calc(100vw - 24px));padding:10px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.34));border-radius:7px;background:var(--nx-surface-overlay,#fff);color:var(--nx-text-primary,#111827);box-shadow:0 12px 30px rgba(0,0,0,.18)}.theme-dark .knowledgeScopePopover{background:#171a20;color:#e7ebf1;border-color:rgba(255,255,255,.14)}.knowledgeScopeHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--nx-border-subtle,rgba(127,145,166,.2))}.knowledgeScopeHeader strong,.knowledgeScopeHeader small{display:block}.knowledgeScopeHeader strong{font-size:11px}.knowledgeScopeHeader small{margin-top:3px;max-width:270px;color:var(--nx-text-muted,#7d8794);font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knowledgeScopeHeader>button,.knowledgeScopeSync{display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:4px;background:transparent;color:inherit;cursor:pointer}.knowledgeScopeHeader>button:hover,.knowledgeScopeSync:hover{background:color-mix(in srgb,currentColor 9%,transparent)}.knowledgeScopeHint,.knowledgeScopeError{margin:8px 0 0;font-size:10px}.knowledgeScopeError{color:#b45e63}.knowledgeScopeEmpty{display:grid;justify-items:center;gap:7px;padding:14px 8px;text-align:center;color:var(--nx-text-muted,#7d8794);font-size:10px}.knowledgeScopeEmpty>svg{width:20px;height:20px;color:var(--nx-brand,#6aa7ff)}.knowledgeScopeEmpty button,.knowledgeScopeClear{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 8px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));border-radius:4px;background:transparent;color:inherit;font:inherit;font-size:10px;cursor:pointer}.knowledgeScopeList{display:grid;gap:4px;margin-top:8px}.knowledgeScopeOption{display:grid;grid-template-columns:minmax(0,1fr) 24px;align-items:center;gap:4px}.knowledgeScopeOption>button:first-child{display:flex;align-items:center;gap:7px;min-width:0;padding:6px;border:0;border-radius:5px;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}.knowledgeScopeOption>button:first-child:hover,.knowledgeScopeOption.selected>button:first-child{background:color-mix(in srgb,var(--nx-brand,#6aa7ff) 10%,transparent)}.knowledgeScopeOption>button:first-child:disabled{opacity:.55;cursor:not-allowed}.knowledgeScopeOption>button:first-child>svg:first-child{width:14px;height:14px;flex:0 0 auto;color:var(--nx-brand,#6aa7ff)}.knowledgeScopeOption>button:first-child>svg:last-child{width:11px;height:11px;margin-left:auto;color:#4eaa83}.knowledgeScopeOption span{display:grid;gap:2px;min-width:0}.knowledgeScopeOption strong,.knowledgeScopeOption small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knowledgeScopeOption strong{font-size:10px}.knowledgeScopeOption small{color:var(--nx-text-muted,#7d8794);font-size:9px}.knowledgeScopeClear{margin-top:8px;width:100%;justify-content:center;color:var(--nx-text-muted,#7d8794)}
 
 .knowledgeBaseToolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:10px 0;border-bottom:1px solid var(--nx-border-subtle,rgba(127,145,166,.24))}.knowledgeBasePath{display:flex;align-items:center;gap:7px;min-width:0;color:var(--nx-text-muted,#7d8794);font-size:11px}.knowledgeBasePath svg{width:14px;height:14px;flex:0 0 auto;color:var(--nx-brand,#6aa7ff)}.knowledgeBasePath span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knowledgeBaseToolbar .solidButton{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto}.knowledgeBaseToolbar .solidButton svg{width:12px;height:12px}.knowledgeBaseEmpty{display:grid;justify-items:center;gap:8px;padding:34px 16px;color:var(--nx-text-muted,#7d8794);text-align:center}.knowledgeBaseEmpty svg{width:26px;height:26px;color:var(--nx-brand,#6aa7ff)}.knowledgeBaseEmpty strong{color:var(--nx-text-primary,inherit);font-size:13px}.knowledgeBaseEmpty span{font-size:11px}.knowledgeBaseList{display:grid;gap:5px}.knowledgeBaseRow{display:grid;grid-template-columns:18px minmax(0,1fr) 28px;align-items:center;gap:9px;padding:10px 8px;border-left:2px solid color-mix(in srgb,var(--nx-brand,#6aa7ff) 60%,transparent);background:color-mix(in srgb,var(--nx-brand,#6aa7ff) 5%,transparent)}.knowledgeBaseRow>svg{width:15px;height:15px;color:var(--nx-brand,#6aa7ff)}.knowledgeBaseRowCopy{display:grid;gap:3px;min-width:0}.knowledgeBaseRowCopy strong,.knowledgeBaseRowCopy span,.knowledgeBaseRowCopy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knowledgeBaseRowCopy strong{font-size:11px}.knowledgeBaseRowCopy span,.knowledgeBaseRowCopy small{font-size:9px;color:var(--nx-text-muted,#7d8794)}.knowledgeBaseRowCopy small{color:#4eaa83}.knowledgeBaseRow .iconButton{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;background:transparent;color:inherit}.knowledgeBaseRow .iconButton svg{width:13px;height:13px}
 .opsKnowledgeStatus{margin:10px 12px 14px;padding:10px 0;border-bottom:1px solid var(--nx-border-subtle,rgba(127,145,166,.22))}.opsKnowledgeStatusHeader{display:flex;align-items:center;justify-content:space-between;gap:8px}.opsKnowledgeStatusTitle{display:flex;align-items:center;gap:7px;color:var(--nx-text-primary,#111827);font-size:12px}.opsKnowledgeStatusTitle svg{width:15px;height:15px;color:var(--nx-brand,#6aa7ff)}.opsKnowledgeStatusHeader .iconButton{display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;background:transparent;color:var(--nx-text-muted,#7d8794)}.opsKnowledgeStatusHeader .iconButton svg{width:13px;height:13px}.opsKnowledgeStatusAction{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:26px;padding:0 8px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.32));border-radius:4px;background:transparent;color:var(--nx-text-secondary,inherit);font:inherit;font-size:10px;cursor:pointer}.opsKnowledgeStatusAction:hover{border-color:color-mix(in srgb,var(--nx-brand,#6aa7ff) 60%,transparent);color:var(--nx-text-primary,inherit)}.opsKnowledgeStatusAction svg{width:12px;height:12px}.opsKnowledgeCreateForm{display:grid;gap:6px;margin-top:8px}.opsKnowledgeCreateForm label{display:grid;gap:3px;color:var(--nx-text-muted,#7d8794);font-size:9px}.opsKnowledgeCreateForm input{height:27px;min-width:0;padding:0 7px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));border-radius:4px;background:var(--nx-chat-field,transparent);color:var(--nx-text-primary,inherit);font:inherit;font-size:10px}.opsKnowledgeStatusList{display:grid;gap:5px;max-height:220px;margin-top:8px;overflow:auto}.opsKnowledgeStatusRow{display:grid;grid-template-columns:minmax(0,1fr) 26px;align-items:center;gap:4px;padding:6px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.2));border-radius:5px}.opsKnowledgeStatusRow.selected{border-color:color-mix(in srgb,var(--nx-brand,#6aa7ff) 60%,transparent);background:color-mix(in srgb,var(--nx-brand,#6aa7ff) 8%,transparent)}.opsKnowledgeStatusSelect{display:flex;align-items:flex-start;gap:7px;min-width:0;padding:0;border:0;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}.opsKnowledgeStatusSelect:disabled{opacity:.55;cursor:not-allowed}.opsKnowledgeStatusSelect>svg:first-child{width:14px;height:14px;flex:0 0 auto;color:var(--nx-brand,#6aa7ff)}.opsKnowledgeStatusSelect>svg:last-child{width:12px;height:12px;flex:0 0 auto;margin-left:auto;color:#4eaa83}.opsKnowledgeStatusSelect span{display:grid;gap:2px;min-width:0}.opsKnowledgeStatusSelect strong,.opsKnowledgeStatusSelect small,.opsKnowledgeStatusSelect em{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.opsKnowledgeStatusSelect strong{font-size:10px}.opsKnowledgeStatusSelect small,.opsKnowledgeStatusSelect em{color:var(--nx-text-muted,#7d8794);font-size:9px;font-style:normal}.opsKnowledgeStatusRow>.iconButton{display:grid;place-items:center;width:24px;height:24px;padding:0}.opsKnowledgeStatusRow>.iconButton svg{width:12px;height:12px}.opsKnowledgeStatusNotice,.opsKnowledgeStatusSelected{margin:7px 0 0;color:var(--nx-text-muted,#7d8794);font-size:9px}.opsKnowledgeStatusEmpty{display:grid;gap:8px;margin-top:8px;color:var(--nx-text-muted,#7d8794);font-size:10px}.opsKnowledgeStatusError{margin:7px 0 0;color:#b45e63;font-size:10px}
@@ -26384,37 +25127,6 @@ main.appShell.theme-light .commandChip {
 
 /* 监控设置最终收口：移除残留卡片边框，整行点击仍保持可用。 */
 @layer components {
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer .settingsSectionBlock {
-    border: 0 !important;
-    border-bottom: 0 !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    background-image: none !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer .settingsToggleList {
-    border: 0 !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    background-image: none !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer .settingsToggleRow {
-    border-top: 0 !important;
-    border-bottom: 0 !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer .settingsToggleRow:focus-within {
-    outline: none !important;
-    box-shadow: none !important;
-    border-radius: 0 !important;
-  }
-
-  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer .settingsThresholdActions {
-    border-top: 0 !important;
-  }
 }
 
 /* 采样摘要只保留信息本身，不再显示灰色卡片描边。 */
@@ -26438,10 +25150,6 @@ main.appShell.theme-light .commandChip {
   border: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
-}
-
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer {
-  border: 1px solid transparent !important;
 }
 
 /* Final preset layout: a stable label/select/actions grid and uniform portal rows. */
@@ -27426,13 +26134,6 @@ main.appShell.theme-light .miniIconButton svg {
   box-shadow: 0 1px 3px rgba(15, 23, 42, .2), inset 0 0 0 1px rgba(15, 23, 42, .06);
 }
 
-main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .thinkingEffortSelect .dropdownButton {
-  width: auto !important;
-  min-width: 78px;
-  max-width: 112px;
-  padding-inline: 8px !important;
-}
-
 
 /* ===== UI Polish: Composer, Topbar, Panels, Messages ===== */
 
@@ -27654,60 +26355,60 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .t
 
 
 /* --- ModelThinkingSelect 深色模式修复 --- */
-.appShell:is(.theme-dark, .theme-system) .modelThinkingCapsule {
+.appShell.theme-dark .modelThinkingCapsule {
   border-color: color-mix(in srgb, var(--nx-chat-ink) 20%, transparent);
   background: color-mix(in srgb, var(--nx-surface-raised) 92%, transparent);
 }
 
-.appShell:is(.theme-dark, .theme-system) .modelThinkingCapsule:hover {
+.appShell.theme-dark .modelThinkingCapsule:hover {
   border-color: color-mix(in srgb, var(--nx-chat-ink) 30%, transparent);
 }
 
-.appShell:is(.theme-dark, .theme-system) .modelThinkingModel {
+.appShell.theme-dark .modelThinkingModel {
   color: var(--nx-text-primary);
 }
 
-.appShell:is(.theme-dark, .theme-system) .modelThinkingModel svg {
+.appShell.theme-dark .modelThinkingModel svg {
   color: var(--nx-text-muted);
 }
 
-.appShell:is(.theme-dark, .theme-system) .modelThinkingEffort {
+.appShell.theme-dark .modelThinkingEffort {
   color: var(--nx-text-primary);
 }
 
-.appShell:is(.theme-dark, .theme-system) .modelThinkingEffort:hover {
+.appShell.theme-dark .modelThinkingEffort:hover {
   background: color-mix(in srgb, var(--nx-chat-ink) 10%, transparent);
 }
 
-.appShell:is(.theme-dark, .theme-system) .modelThinkingEffort svg {
+.appShell.theme-dark .modelThinkingEffort svg {
   color: var(--nx-text-muted);
 }
 
-.appShell:is(.theme-dark, .theme-system) .modelThinkingDivider {
+.appShell.theme-dark .modelThinkingDivider {
   background: color-mix(in srgb, var(--nx-chat-ink) 18%, transparent);
 }
 
 /* --- 思考程度面板深色模式 --- */
-.appShell:is(.theme-dark, .theme-system) .thinkingEffortPanel {
+.appShell.theme-dark .thinkingEffortPanel {
   background: var(--nx-surface-raised);
   border-color: color-mix(in srgb, var(--nx-chat-ink) 18%, transparent);
   box-shadow: var(--nx-shadow-menu);
 }
 
-.appShell:is(.theme-dark, .theme-system) .thinkingEffortLabel {
+.appShell.theme-dark .thinkingEffortLabel {
   color: #8eacbf;
 }
 
-.appShell:is(.theme-dark, .theme-system) .thinkingEffortRail {
+.appShell.theme-dark .thinkingEffortRail {
   background: color-mix(in srgb, var(--nx-chat-ink) 14%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-chat-ink) 14%, transparent);
 }
 
-.appShell:is(.theme-dark, .theme-system) .thinkingEffortFill {
+.appShell.theme-dark .thinkingEffortFill {
   background: linear-gradient(90deg, #24313c 0%, #5f849c 100%);
 }
 
-.appShell:is(.theme-dark, .theme-system) .thinkingEffortThumb {
+.appShell.theme-dark .thinkingEffortThumb {
   background: #e8edf2;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4), 0 0 12px rgba(142, 172, 191, 0.25);
 }
@@ -27818,17 +26519,17 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .t
 }
 
 /* 深色模式 */
-.appShell:is(.theme-dark, .theme-system) .messageBlock.user .message {
+.appShell.theme-dark .messageBlock.user .message {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-.appShell:is(.theme-dark, .theme-system) .message pre {
+.appShell.theme-dark .message pre {
   background: rgba(255, 255, 255, 0.04);
   border-color: rgba(255, 255, 255, 0.08);
 }
 
-.appShell:is(.theme-dark, .theme-system) .message :not(pre) > code {
+.appShell.theme-dark .message :not(pre) > code {
   background: rgba(255, 255, 255, 0.06);
 }
 
@@ -27921,11 +26622,11 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .t
   transform: translateX(-50%) scale(1.3);
 }
 
-.appShell:is(.theme-dark, .theme-system) .thinkingEffortTick {
+.appShell.theme-dark .thinkingEffortTick {
   background: color-mix(in srgb, var(--nx-chat-ink) 28%, transparent);
 }
 
-.appShell:is(.theme-dark, .theme-system) .thinkingEffortTick.active {
+.appShell.theme-dark .thinkingEffortTick.active {
   background: #8eacbf;
   box-shadow: 0 0 6px rgba(142, 172, 191, 0.4);
 }
@@ -28032,7 +26733,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .composerActions > .t
 }
 /* 隐藏刻度小圆点：Codex 风格为无刻度平滑轨道 */
 .appShell .thinkingEffortTicks { display: none; }
-.appShell:is(.theme-dark, .theme-system) .thinkingEffortThumb {
+.appShell.theme-dark .thinkingEffortThumb {
   background: #f2f5f7;
 }
 

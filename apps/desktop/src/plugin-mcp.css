@@ -784,7 +784,7 @@
 }
 
 /* 深色主题统一覆盖：插件中心不能回退到独立的蓝色调色板。 */
-.appShell:is(.theme-dark, .theme-system) .settingsDrawer .pluginCatalogShell {
+.appShell.theme-dark .settingsDrawer .pluginCatalogShell {
   --bg: #17191c;
   --card-bg: #1d2024;
   --text-main: #eceff2;
@@ -806,7 +806,7 @@
   color: #eceff2 !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .settingsDrawer .pluginCatalogShell :is(.card, .pluginControlCard, .pluginNotice, .providerCard, .section-count, .nav-item .count, .tag, .btn, .btn-muted) {
+.appShell.theme-dark .settingsDrawer .pluginCatalogShell :is(.card, .pluginControlCard, .pluginNotice, .providerCard, .section-count, .nav-item .count, .tag, .btn, .btn-muted) {
   background: #1d2024 !important;
   background-color: #1d2024 !important;
   background-image: none !important;
@@ -815,21 +815,21 @@
   box-shadow: none !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .settingsDrawer .pluginCatalogShell :is(.nav-item:hover, .nav-item.active, .btn:hover, .btn-muted:hover) {
+.appShell.theme-dark .settingsDrawer .pluginCatalogShell :is(.nav-item:hover, .nav-item.active, .btn:hover, .btn-muted:hover) {
   background: #2a2e33 !important;
   background-color: #2a2e33 !important;
   border-color: #454b53 !important;
   color: #eceff2 !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .settingsDrawer .pluginCatalogShell :is(.btn-primary, .btn-primary:hover) {
+.appShell.theme-dark .settingsDrawer .pluginCatalogShell :is(.btn-primary, .btn-primary:hover) {
   background: #2a2e33 !important;
   background-color: #2a2e33 !important;
   border-color: #454b53 !important;
   color: #f2f4f6 !important;
 }
 
-.appShell:is(.theme-dark, .theme-system) .settingsDrawer .pluginCatalogShell :is(input, select, textarea, .dropdownButton) {
+.appShell.theme-dark .settingsDrawer .pluginCatalogShell :is(input, select, textarea, .dropdownButton) {
   background: #202328 !important;
   background-color: #202328 !important;
   background-image: none !important;
