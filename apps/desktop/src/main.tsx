@@ -73,6 +73,7 @@ import { compactWorkspaceRoots, forgetWorkspaceRoot, pickWorkspaceRoot, readReme
 import { controlThreadWorkflow, createWorkflowDraftErrorItem, createWorkflowDraftReplyItem, createWorkflowDraftUserItem, createWorkflowThread, isUntitledWorkflowProjectTitle, isWorkflowProjectThread, loadThreadWorkflow, parseThreadWorkflow, parseWorkflowCheckpointItems, planWorkflowDraft, saveThreadWorkflow, workflowThreadTitleFromGoal, type WorkflowBlueprintCompileResult, type WorkflowComponentDefinition, type WorkflowPlanDraft, type WorkflowSnapshot, type WorkflowRuntimeAction } from './features/workflow/workflow.js';
 import { applyAgentMessageDelta, applyCommandOutputDelta, describeEvent, groupTranscriptItems, removeThreadItem, withSyntheticUserMessages, type EventDraft } from './features/chat/threadView.js';
 import { useTranscriptStore } from './features/chat/transcriptStore.js';
+import { addEvent } from './features/chat/session.js';
 import { useComposerStore } from './features/composer/composerStore.js';
 import { useWorkflowStore } from './features/workflow/workflowStore.js';
 import { useConfigStore } from './features/config/configStore.js';
@@ -532,30 +533,7 @@ function App() {
       || option.detail.toLowerCase().includes(query)
     ));
   }, [config.locale, input, mcps, skillsList, slashCommandOptions, slashVisible]);
-  const addEvent = useCallback((event: EventDraft) => {
-    eventCounter.current += 1;
-    setEvents((current) => {
-      const displayKey = [event.kind, event.title, event.detail, event.tone].join('\n');
-      const next = {
-        id: eventCounter.current,
-        key: event.key ?? displayKey,
-        kind: event.kind,
-        title: event.title,
-        detail: event.detail,
-        tone: event.tone,
-        timestamp: new Date().toISOString(),
-      };
-      const existingIndex = current.findIndex((item) => {
-        if (item.key === next.key) return true;
-        return [item.kind, item.title, item.detail, item.tone].join('\n') === displayKey;
-      });
-      if (existingIndex >= 0) {
-        const updated = current.map((item, index) => (index === existingIndex ? { ...item, ...next } : item));
-        return [updated[existingIndex], ...updated.filter((_, index) => index !== existingIndex)].slice(0, 80);
-      }
-      return [next, ...current].slice(0, 80);
-    });
-  }, [config.locale]);
+
   const runMonitor = useRunMonitor({ threadId, threadIds: threadChildren.map((child) => child.thread.threadId), locale: config.locale, addEvent });
   // 任务中心（P1 只读）：跨线程任务抽屉；打开时同监控一样暂停原生浏览器视图，避免被遮挡。
   const taskCenterOpen = useShellStore((s) => s.taskCenterOpen); const setTaskCenterOpen = useShellStore((s) => s.setTaskCenterOpen);
