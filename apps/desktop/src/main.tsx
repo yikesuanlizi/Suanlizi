@@ -60,7 +60,6 @@ import { clearComposerDraftRemote, fetchComposerDraft, fetchComposerDraftText, p
 import { createTask, startTask } from './api/taskClient.js';
 import { proposeWorkflowRun } from './api/workflowScriptClient.js';
 import { HIGH_AUTONOMY_OVERRIDES, createInitialWorkflowScript, type ComposerExecutionMode, type ComposerThinkingMode } from './features/composer/executionMode.js';
-import { createLatestRequestGuard } from './features/chat/latestRequestGuard.js';
 import {
   nextTranscriptFollowState,
   TRANSCRIPT_FOLLOW_GAP_PX,
@@ -73,7 +72,8 @@ import { compactWorkspaceRoots, forgetWorkspaceRoot, pickWorkspaceRoot, readReme
 import { controlThreadWorkflow, createWorkflowDraftErrorItem, createWorkflowDraftReplyItem, createWorkflowDraftUserItem, createWorkflowThread, isUntitledWorkflowProjectTitle, isWorkflowProjectThread, loadThreadWorkflow, parseThreadWorkflow, parseWorkflowCheckpointItems, planWorkflowDraft, saveThreadWorkflow, workflowThreadTitleFromGoal, type WorkflowBlueprintCompileResult, type WorkflowComponentDefinition, type WorkflowPlanDraft, type WorkflowSnapshot, type WorkflowRuntimeAction } from './features/workflow/workflow.js';
 import { applyAgentMessageDelta, applyCommandOutputDelta, describeEvent, groupTranscriptItems, removeThreadItem, withSyntheticUserMessages, type EventDraft } from './features/chat/threadView.js';
 import { useTranscriptStore } from './features/chat/transcriptStore.js';
-import { addEvent } from './features/chat/session.js';
+import { addEvent, clearPreparingTurn, loadThread, mergeApproval, refreshApprovals, refreshThreadChildren, refreshThreads, reloadThreadSnapshot, sendMessage, stopTurn, threadAction, updatePreparingTurnId, type LoadThreadHooks, type SendMessageHooks } from './features/chat/session.js';
+import { sendMessageGuardRef, threadLoadGuardRef, opsStartLoadTargetRef, activeTurnThreadIdRef, activeTurnIdRef, eventSourceRecoveryTimerRef, eventSourceRef, opsStartGenerationRef, opsActionOwnerRef, threadIdRef, globalConfigRef } from './features/chat/sessionRefs.js';
 import { useComposerStore } from './features/composer/composerStore.js';
 import { useWorkflowStore } from './features/workflow/workflowStore.js';
 import { useConfigStore } from './features/config/configStore.js';
@@ -137,7 +137,6 @@ function App() {
   const config = useConfigStore((s) => s.config); const setConfig = useConfigStore((s) => s.setConfig);
   // Thread-scoped model overrides are merged into `config` for the active
   // conversation, but they must not become the next global startup defaults.
-  const globalConfigRef = useRef<RunConfig>(config);
   const persistedThreadIdRef = useRef('');
   const configHydrated = useConfigStore((s) => s.configHydrated); const setConfigHydrated = useConfigStore((s) => s.setConfigHydrated);
   const apiUnavailable = useConfigStore((s) => s.apiUnavailable); const setApiUnavailable = useConfigStore((s) => s.setApiUnavailable);
@@ -147,7 +146,6 @@ function App() {
   const threadId = useTranscriptStore((s) => s.threadId); const setThreadId = useTranscriptStore((s) => s.setThreadId);
   const turns = useTranscriptStore((s) => s.turns); const setTurns = useTranscriptStore((s) => s.setTurns);
   const items = useTranscriptStore((s) => s.items); const setItems = useTranscriptStore((s) => s.setItems);
-  const threadIdRef = useRef('');
   threadIdRef.current = threadId;
   const threadUsage = useTranscriptStore((s) => s.threadUsage); const setThreadUsage = useTranscriptStore((s) => s.setThreadUsage);
   const compactionPressure = useTranscriptStore((s) => s.compactionPressure); const setCompactionPressure = useTranscriptStore((s) => s.setCompactionPressure);
@@ -232,7 +230,6 @@ function App() {
   const mcpStatuses = useConfigStore((s) => s.mcpStatuses); const setMcpStatuses = useConfigStore((s) => s.setMcpStatuses); const mcpHydrated = useConfigStore((s) => s.mcpHydrated); const setMcpHydrated = useConfigStore((s) => s.setMcpHydrated); const pendingMcpDraft = useConfigStore((s) => s.pendingMcpDraft); const setPendingMcpDraft = useConfigStore((s) => s.setPendingMcpDraft);
   const skillDraft = useShellStore((s) => s.skillDraft); const setSkillDraft = useShellStore((s) => s.setSkillDraft); const dialog = useShellStore((s) => s.dialog); const setDialog = useShellStore((s) => s.setDialog); const weixinConnectState = useShellStore((s) => s.weixinConnectState); const setWeixinConnectState = useShellStore((s) => s.setWeixinConnectState);
   const eventCounter = useRef(0);
-  const eventSourceRef = useRef<EventSource | null>(null);
   const transcriptRef = useRef<HTMLElement | null>(null);
   const virtuosoRef = useRef<VirtuosoHandle | null>(null);
   const transcriptScrollParentRef = useRef<HTMLElement | null>(null);
@@ -243,18 +240,6 @@ function App() {
   transcriptFollowRef.current = transcriptFollow;
   const transcriptContentAnchorRef = useRef<number | null>(null);
   const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
-  const activeTurnThreadIdRef = useRef<string>('');
-  const activeTurnIdRef = useRef<string>('');
-  const threadLoadGuardRef = useRef(createLatestRequestGuard());
-  const sendMessageGuardRef = useRef(createLatestRequestGuard());
-  const turnWatchRef = useRef<{ epoch: number; timer: number | null; threadId: string; knownTurnIds: Set<string> } | null>(null);
-  const turnWatchEpochRef = useRef(0);
-  const threadEventSourceGenerationRef = useRef(0);
-  const eventSourceRecoveryTimerRef = useRef<number | null>(null);
-  const eventStreamRafRef = useRef<number | null>(null);
-  const opsStartGenerationRef = useRef(0);
-  const opsActionOwnerRef = useRef<number | null>(null);
-  const opsStartLoadTargetRef = useRef<string | null>(null);
   const isWorkflowView = workspaceView === 'workflow';
   const showRightPane = rightPaneVisible && hasActiveThread;
   const { rightPaneGridTemplateColumns, startRightPaneResize } = useRightPaneSizing(showRightPane, isWorkflowView ? 'workflow' : rightPaneSizingMode);
@@ -364,18 +349,6 @@ function App() {
     void customUserAvatarDataUrl;
     return threadConfig;
   }, [apiConfig]);
-  function updatePreparingTurnId(eventThreadId: string, turnId: string): void {
-    setPreparingTurn((current) => current && current.threadId === eventThreadId
-      ? { ...current, turnId }
-      : current);
-  }
-  function clearPreparingTurn(eventThreadId: string, eventTurnId?: unknown): void {
-    setPreparingTurn((current) => {
-      if (!current || current.threadId !== eventThreadId) return current;
-      if (current.turnId && typeof eventTurnId === 'string' && current.turnId !== eventTurnId) return current;
-      return null;
-    });
-  }
   const transcriptGroups = useMemo(() => groupTranscriptItems(items, turns), [items, turns]);
   const transcriptGroupsRef = useRef(transcriptGroups);
   transcriptGroupsRef.current = transcriptGroups;
@@ -652,7 +625,7 @@ function App() {
     if (workbenchSelectedRun) {
       void runMonitor.controlRun('interrupt', workbenchSelectedRun);
     } else {
-      void stopTurn();
+      void stopTurn(sendMessageHooks);
     }
   }, [runMonitor, workbenchSelectedRun]);
 
@@ -666,7 +639,7 @@ function App() {
     if (workbenchSelectedRun) {
       void runMonitor.controlRun('rollback', workbenchSelectedRun, { checkpointId });
     } else {
-      void threadAction('rollback', 1);
+      void threadAction(sendMessageHooks, 'rollback', 1);
     }
   }, [runMonitor, workbenchSelectedRun]);
 
@@ -692,25 +665,9 @@ function App() {
     }
   }, [busy, hasActiveThread, threadId]);
 
-  const mergeApproval = useCallback((approval: ApprovalRequest) => {
-    setPendingApprovals((current) =>
-      current.some((item) => item.requestId === approval.requestId) ? current : [...current, approval],
-    );
-  }, []);
-  const refreshThreads = useCallback(async () => {
-   const response = await fetch('/api/threads');
-    if (!response.ok) return;
-    const data = (await response.json().catch(() => null)) as { threads?: ThreadMeta[] } | null;
-    // 子 agent 线程只在右侧智能体面板展示，不进左侧对话栏
-    // — Chinese: sub-agent threads surface in the right agents pane, never in the left conversation list
-    setThreads((data?.threads ?? []).filter((thread) => !thread.parentThreadId));
- }, []);
-  const refreshApprovals = useCallback(async () => {
-    const response = await fetch('/api/approvals');
-    if (!response.ok) return;
-    const data = (await response.json()) as { approvals?: ApprovalRequest[] };
-    setPendingApprovals(data.approvals ?? []);
-  }, []);
+
+
+
   const refreshProviders = useCallback(async () => {
     const [providerResponse, keyResponse] = await Promise.all([
       fetch('/api/providers'),
@@ -759,118 +716,7 @@ function App() {
       });
     }
   }, [addEvent, config.locale]);
-  const refreshThreadChildren = useCallback(async (id: string) => {
-    if (!id) return setThreadChildren([]);
-    const response = await fetch(`/api/threads/${id}/children?recursive=1`);
-    if (!response.ok) return setThreadChildren([]);
-    const data = (await response.json()) as { children?: ThreadChildInfo[] };
-    setThreadChildren(data.children ?? []);
-  }, []);
-  const reloadThreadSnapshot = useCallback(async (id: string, guard?: { signal?: AbortSignal; isCurrent: () => boolean; preserveCurrentItems?: boolean; terminalTurnId?: string; reconcileBusy?: boolean; requestEpoch?: number }) => {
-    let response: Response;
-    try {
-      response = await fetch(`/api/threads/${id}?includeChildren=1`, guard?.signal ? { signal: guard.signal } : undefined);
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
-      throw error;
-    }
-    if (!response.ok) return;
-    if (guard && !guard.isCurrent()) return;
-    const data = (await response.json()) as {
-      thread?: ThreadMeta;
-      turns?: TurnMeta[];
-      items: ThreadItem[];
-      config?: RunConfig;
-      usage?: ThreadUsage;
-    };
-    let runtimeState: RuntimeStateSnapshot | null = null;
-    try {
-      const stateResponse = await fetch(`/api/threads/${id}/state`, guard?.signal ? { signal: guard.signal } : undefined);
-      if (stateResponse.ok) {
-        const stateData = (await stateResponse.json()) as { state?: RuntimeStateSnapshot | null };
-        runtimeState = stateData.state ?? null;
-      }
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
-    }
-    if (guard && !guard.isCurrent()) return;
-    // Reconciliation can finish after the user switches away; it must never
-    // write the old thread into the newly selected transcript.
-    if (threadIdRef.current !== id) return;
-    if (data.thread) {
-      setThreads((current) => current.map((thread) => thread.threadId === id ? data.thread! : thread));
-    }
-    setTurns(data.turns ?? []);
-    setThreadUsage(data.usage ?? null);
-    const runningTurns = (data.turns ?? []).filter((turn) => turn.status === 'running');
-    setRunningTurnIds(new Set(runningTurns.map((turn) => turn.turnId)));
-    // Rehydrate the lightweight pre-first-event marker after a thread switch
-    // or SSE reconnect. Preserve a locally-started turn until its first
-    // persisted turn metadata arrives, but clear a known turn once the
-    // snapshot reports it as terminal.
-    setPreparingTurn((current) => {
-      const runningTurn = runningTurns[0];
-      if (runningTurn) return { threadId: id, turnId: runningTurn.turnId };
-      if (!current || current.threadId !== id || !current.turnId) return current?.threadId === id ? current : null;
-      return (data.turns ?? []).some((turn) => turn.turnId === current.turnId) ? null : current;
-    });
-    const snapshotItems = withSyntheticUserMessages(data.turns ?? [], data.items ?? []) as ThreadItem[];
-    // A failed turn can finish persisting just after the snapshot request was
-    // read. Keep terminal error items already visible for turns that still
-    // exist in this thread, so a refresh cannot make the failure disappear.
-    const snapshotTurnIds = new Set((data.turns ?? []).map((turn) => turn.turnId));
-    setItems((current) => {
-      if (threadIdRef.current !== id) return snapshotItems;
-      // A terminal event or SSE reconnect can race the storage write that
-      // produced the snapshot. Keep the live stream first so a stale read
-      // cannot make the beginning or middle of the answer disappear.
-      if (guard?.preserveCurrentItems) return mergeIncomingItems(current, snapshotItems);
-      const visibleErrors = current.filter((item) =>
-        item.type === 'error' && typeof item.turnId === 'string' && snapshotTurnIds.has(item.turnId),
-      );
-      return mergeIncomingItems(snapshotItems, visibleErrors);
-    });
-    setPendingDecision(runtimeState?.decisionRequest ?? null);
-    const busyDecision = resolveSnapshotBusy({
-      turns: data.turns ?? [],
-      runtimeStatus: runtimeState?.executionStatus,
-      reconcileBusy: guard?.reconcileBusy,
-      knownTurnIds: turnWatchRef.current?.threadId === id ? turnWatchRef.current.knownTurnIds : undefined,
-      terminalTurnId: guard?.terminalTurnId,
-      requestEpoch: guard?.requestEpoch,
-      watchEpoch: turnWatchEpochRef.current,
-    });
-    if (busyDecision.applyLifecycle) {
-      setRunningTurnIds(new Set(runningTurns.map((turn) => turn.turnId)));
-      setBusy(busyDecision.busy);
-      if (busyDecision.clearPreparingTurn) setPreparingTurn(null);
-    }
-    if (data.config) {
-      const { themeMode, userAvatarId, customUserAvatarDataUrl, ...threadConfig } = data.config;
-      void themeMode;
-      void userAvatarId;
-      void customUserAvatarDataUrl;
-      setConfig(() => ({
-        ...globalConfigRef.current,
-        ...threadConfig,
-        hasWorkspace: threadConfig.hasWorkspace !== false,
-        workspaceRoot: threadConfig.hasWorkspace === false ? '' : threadConfig.workspaceRoot,
-      }));
-    }
-    if (guard && !guard.isCurrent()) return;
-    try {
-      const workflowData = await loadThreadWorkflow(id);
-      if (guard && !guard.isCurrent()) return;
-      setWorkflowComponents(workflowData.components ?? []);
-      setWorkflowBlueprint(workflowData.blueprint ?? null);
-    } catch {
-      if (guard && !guard.isCurrent()) return;
-      setWorkflowComponents([]);
-      setWorkflowBlueprint(null);
-    }
-    if (guard && !guard.isCurrent()) return;
-    await refreshThreadChildren(id);
-  }, [refreshThreadChildren]);
+
   const requestWorkflowPlan = useCallback(async (goal: string) => {
       const trimmedGoal = goal.trim();
       if (!trimmedGoal) return;
@@ -936,395 +782,24 @@ function App() {
     try { const data = await controlThreadWorkflow(threadId, action, { nodeId, runId: activeWorkflow.run.id, input: { goal: activeWorkflow.definition.goal } }); if (data.thread) setThreads((current) => current.map((thread) => thread.threadId === threadId ? data.thread! : thread)); setWorkflowComponents(data.components ?? workflowComponents); setWorkflowBlueprint(data.blueprint ?? workflowBlueprint); addEvent({ kind: 'workflow', title: config.locale === 'zh' ? '工作流状态已更新' : 'Workflow updated', detail: data.workflow?.run.status ?? action, tone: data.workflow?.run.status === 'failed' ? 'danger' : data.workflow?.run.status === 'blocked' ? 'warning' : 'success' }); if (runMonitor.open) void runMonitor.refresh(runMonitor.selectedRunId || undefined); }
     catch (error) { addEvent({ kind: 'workflow', title: config.locale === 'zh' ? '工作流运行失败' : 'Workflow runtime failed', detail: error instanceof Error ? error.message : String(error), tone: 'danger' }); } finally { setWorkflowRuntimeBusy(false); }
   }, [activeWorkflow, addEvent, config.locale, runMonitor, threadId, workflowBlueprint, workflowComponents]);
-  const loadThread = useCallback(
-    async (id: string) => {
-      if (!id) return;
-      if (threadIdRef.current !== id) {
-        if (opsStartLoadTargetRef.current !== id) opsStartGenerationRef.current += 1;
-      }
-      const request = threadLoadGuardRef.current.begin();
-      if (eventSourceRecoveryTimerRef.current !== null) {
-        window.clearTimeout(eventSourceRecoveryTimerRef.current);
-        eventSourceRecoveryTimerRef.current = null;
-      }
-      eventSourceRef.current?.close();
-      eventSourceRef.current = null;
-      if (eventStreamRafRef.current !== null) {
-        cancelAnimationFrame(eventStreamRafRef.current);
-        eventStreamRafRef.current = null;
-      }
-      setThreadId(id);
-      threadIdRef.current = id;
-      setWorkflowPlanDraft(null);
-      setEvents([]);
-      setCompactionPressure(null);
-      setTranscriptFollow({ following: true, showReturnToBottom: false });
-      taskRuntimeMonitor.clear();
-      const isCurrent = () => threadLoadGuardRef.current.isCurrent(request.generation);
-      const sourceGeneration = request.generation;
-      threadEventSourceGenerationRef.current = sourceGeneration;
-      const source = new EventSource(`/api/events/${id}`);
-      // Subscribe before the snapshot request. Events can arrive while the
-      // thread payload is loading; replay them after the initial state is set.
-      const preSnapshotMessages: MessageEvent[] = [];
-      let lastEventSequence = 0;
-      let connectionFailedBeforeSubscription = false;
-      const reconnectLimit = Math.max(0, Math.floor(config.eventStreamReconnectLimit ?? 5));
-      const offlineReconnectLimit = Math.max(0, Math.floor(config.offlineReconnectLimit ?? 5));
-      const offlineBackoffMs = Math.max(500, config.streamIdleTimeoutSeconds ? 1_000 : 1_000);
-      let preSubscriptionReconnects = 0;
-      let offlineTimer: number | null = null;
-      const closeForOfflineRetry = () => {
-        if (offlineTimer !== null) return;
-        if (eventStreamRafRef.current !== null) {
-          cancelAnimationFrame(eventStreamRafRef.current);
-          eventStreamRafRef.current = null;
-        }
-        source.close();
-        eventSourceRef.current = null;
-        offlineTimer = window.setTimeout(() => {
-          offlineTimer = null;
-          void loadThread(id);
-        }, offlineBackoffMs);
-      };
-      source.onmessage = (message) => {
-        if (isCurrent()) preSnapshotMessages.push(message);
-      };
-      source.onerror = () => {
-        if (navigator.onLine === false) {
-          if (preSubscriptionReconnects < offlineReconnectLimit) {
-            preSubscriptionReconnects += 1;
-            closeForOfflineRetry();
-            return;
-          }
-          connectionFailedBeforeSubscription = true;
-          return;
-        }
-        if (preSubscriptionReconnects < reconnectLimit) {
-          preSubscriptionReconnects += 1;
-          return;
-        }
-        connectionFailedBeforeSubscription = true;
-      };
-      source.addEventListener('thread.replay.gap', () => {
-        if (!isCurrent()) return;
-        void reloadThreadSnapshot(id, { isCurrent, preserveCurrentItems: true }).catch(() => undefined);
-      });
-      eventSourceRef.current = source;
-      await reloadThreadSnapshot(id, { signal: request.signal, isCurrent });
-      if (!isCurrent()) return;
-      try {
-        const overrides = await fetchThreadConfigOverrides(id);
-        if (!isCurrent()) return;
-        // Thread overrides are scoped to the selected conversation. Always
-        // rebuild from the global snapshot so an older conversation cannot
-        // leak its context window into the next one.
-        setConfig(() => ({ ...globalConfigRef.current, ...overrides }));
-      } catch {
-        if (!isCurrent()) return;
-      }
-      void (async () => {
-        try {
-          const draft = await fetchComposerDraft(id);
-          if (!isCurrent() || threadIdRef.current !== id) return;
-          setInput(draft.text);
-          setComposerFileReferences(draft.fileReferences);
-          setComposerTextFiles(draft.textFiles);
-          composerTextFilesRef.current = draft.textFiles;
-          const draftImages = draft.images.map((image) => ({ name: image.name, dataUrl: image.url, draftId: image.id }));
-          composerDraftImagesRef.current = draftImages;
-          composerDraftFileReferencesRef.current = draft.fileReferences;
-          setImages(draftImages);
-          window.requestAnimationFrame(() => resizeTextareaToContent(composerInputRef.current));
-        } catch {
-          // Draft loading is non-blocking.
-        }
-      })();
-      void (async () => {
-        try {
-          const response = await fetch(`/api/threads/${id}/context-pressure`, request.signal ? { signal: request.signal } : undefined);
-          if (!response.ok) return;
-          const data = await response.json() as { pressure?: { estimatedTokens?: number; maxTokens?: number; softThreshold?: number; hardThreshold?: number; ratio?: number; status?: string } };
-          if (!isCurrent()) return;
-          if (data.pressure) {
-            setCompactionPressure(data.pressure as never);
-          }
-        } catch {
-          // 主动查询失败时不阻断，后续 SSE 事件仍可更新
-        }
-      })();
-      // 流式 delta 事件按动画帧批量提交，避免每个 token 触发整棵树重渲染。
-      // Chinese: batch streaming events per animation frame.
-      const pendingEvents: Record<string, unknown>[] = [];
-      const processThreadEvent = (event: Record<string, unknown>) => {
-        try {
-          if ((event.type === 'ops.task.updated' || event.type === 'ops.task.state.updated') && event.threadId === id && typeof event.taskId === 'string') {
-            const nextState = event.state === 'waiting_confirmation' || event.state === 'blocked' ? event.state : null;
-            setOpsTaskAnchor(nextState ? {
-              threadId: id,
-              taskId: event.taskId,
-              state: nextState,
-              phase: typeof event.currentPhase === 'string' ? event.currentPhase : undefined,
-              target: typeof event.targetLabel === 'string' ? event.targetLabel : undefined,
-              reason: typeof event.reason === 'string' ? event.reason : undefined,
-              summary: typeof event.summary === 'string' ? event.summary : undefined,
-            } : null);
-          }
-          const described = describeEvent(event, config.locale);
-          if (described) addEvent(described);
-          if (event.type === 'turn.started' && typeof event.turnId === 'string') {
-            activeTurnIdRef.current = event.turnId;
-            updatePreparingTurnId(id, event.turnId);
-            setRunningTurnIds((current) => new Set([...current, event.turnId as string]));
-          }
-          if (
-            (event.type === 'turn.completed' || event.type === 'turn.failed')
-            && typeof event.turnId === 'string'
-          ) {
-            setRunningTurnIds((current) => {
-              const next = new Set(current);
-              next.delete(event.turnId as string);
-              return next;
-            });
-            if (!activeTurnIdRef.current || activeTurnIdRef.current === event.turnId) {
-              setBusy(false);
-              activeTurnIdRef.current = '';
-              activeTurnThreadIdRef.current = '';
-            }
-            clearPreparingTurn(id, event.turnId);
-            setPendingDecision(null);
-            setStatus(event.type === 'turn.failed' ? (config.locale === 'zh' ? '回复失败' : 'Turn failed') : t(config.locale, 'idle'));
-             void reloadThreadSnapshot(id, { isCurrent, preserveCurrentItems: true, terminalTurnId: event.turnId });
-            void refreshThreadChildren(id);
-            if (runMonitor.open) void runMonitor.refresh(runMonitor.selectedRunId || undefined);
-          }
-          if (event.type === 'agent.decision.requested' && event.request && typeof event.request === 'object') {
-            setPendingDecision(event.request as AgentDecisionRequest);
-            setBusy(true);
-            setStatus(config.locale === 'zh' ? '等待你的选择' : 'Waiting for your decision');
-          }
-          if (event.type === 'agent.decision.resolved' && typeof event.requestId === 'string') {
-            setPendingDecision((current: AgentDecisionRequest | null) => current?.requestId === event.requestId ? null : current);
-          }
-          if (event.type === 'thread.runtime.updated' && typeof event.status === 'string') {
-            if (event.status === 'waiting_user_input' && event.decisionRequest && typeof event.decisionRequest === 'object') {
-              setPendingDecision(event.decisionRequest as AgentDecisionRequest);
-              setBusy(true);
-              setStatus(config.locale === 'zh' ? '等待你的选择' : 'Waiting for your decision');
-            } else if (event.status === 'stopping') {
-              setBusy(true);
-              setStatus(config.locale === 'zh' ? '停止中' : 'Stopping');
-            } else if (event.status === 'terminal') {
-              setPendingDecision(null);
-              const terminalTurnId = typeof event.turnId === 'string' ? event.turnId : undefined;
-              const belongsToActiveTurn = activeTurnThreadIdRef.current === id
-                && (!activeTurnIdRef.current || !terminalTurnId || activeTurnIdRef.current === terminalTurnId);
-              if (belongsToActiveTurn) {
-                setBusy(false);
-                activeTurnIdRef.current = '';
-                activeTurnThreadIdRef.current = '';
-                setStatus(event.terminalStatus === 'failed' ? (config.locale === 'zh' ? '回复失败' : 'Turn failed') : t(config.locale, 'idle'));
-                if (terminalTurnId) clearPreparingTurn(id, terminalTurnId);
-              }
-            }
-          }
-          if (event.type === 'approval.required' && typeof event.requestId === 'string') {
-            mergeApproval(event as unknown as ApprovalRequest);
-          }
-          if (event.type === 'approval.resolved' && typeof event.requestId === 'string') {
-            setPendingApprovals((current) => current.filter((item) => item.requestId !== event.requestId));
-          }
-          if (event.type === 'thread.token_usage.updated' && event.usage) {
-            setThreadUsage(event.usage as ThreadUsage);
-          }
-          if (event.type === 'thread.metadata.updated' && typeof event.threadId === 'string') {
-            setThreads((current) =>
-              current.map((t) => {
-                if (t.threadId !== event.threadId) return t;
-                const updated: ThreadMeta = { ...t };
-                if (typeof event.title === 'string') updated.title = event.title;
-                if (typeof event.status === 'string') updated.status = event.status as ThreadMeta['status'];
-                return updated;
-              }),
-            );
-          }
-          if (event.type === 'context.compaction_pressure' && event.pressure) {
-            setCompactionPressure(event.pressure as never);
-          }
-          if (event.type === 'thread.compacted.v2' && event.trigger === 'auto' && typeof event.turnId === 'string') {
-            const compactionItemId = eventItemId(event) ?? `${event.turnId}:auto`;
-            const progressItemId = `compaction-progress:${compactionItemId}`;
-            const failed = event.phase === 'failed';
-            const completed = event.phase === 'completed';
-            const errorMessage = event.error && typeof event.error === 'object' && typeof (event.error as { message?: unknown }).message === 'string'
-              ? (event.error as { message: string }).message
-              : '';
-            setItems((current) => mergeIncomingItems(current, [{
-              id: progressItemId,
-              type: 'reasoning',
-              turnId: event.turnId as string,
-              status: failed ? 'failed' : completed ? 'completed' : 'in_progress',
-              text: failed
-                ? `上下文压缩失败：${errorMessage || '未能生成摘要。'}`
-                : completed ? '上下文压缩完成。' : '上下文正在压缩…',
-              timestamp: new Date().toISOString(),
-              ...(completed || failed ? { completedAt: new Date().toISOString() } : {}),
-            } as ThreadItem]));
-            clearPreparingTurn(id, event.turnId);
-          }
-          if (event.type === 'child_agent.event') {
-            void refreshThreadChildren(id);
-          }
-          if (event.type === 'harness.state.updated' && typeof event.harnessRunId === 'string') {
-            if ((event.status as string) !== 'active') void refreshThreadChildren(id);
-          }
-          // 回合结束清空 agent 详情自动弹出的抑制标记
-          // — Chinese: clear auto-reveal suppression when the turn ends
-          if ((event.type === 'turn.completed' || event.type === 'turn.failed') && typeof event.turnId === 'string') {
-            agentDetailSuppressedTurnIdsRef.current.delete(event.turnId);
-          }
-          if (isTaskRuntimeEvent(event)) taskRuntimeMonitor.applyEvent(event);
-          if (event.type === 'agent_message.delta') {
-            clearPreparingTurn(id, event.turnId);
-            setItems((current) => applyAgentMessageDelta(current, event as never) as ThreadItem[]);
-          }
-          if (event.type === 'command_output.delta' && typeof event.itemId === 'string' && typeof event.delta === 'string') {
-            clearPreparingTurn(id, event.turnId);
-            // 命令输出的流式增量：实时追加到对应 command_execution/tool_call 条目的
-            // 实时输出缓冲，前端命令块随即呈现"终端式"滚动输出。
-            // — Chinese: append streaming command output to the item's live buffer.
-            setItems((current) => applyCommandOutputDelta(current, {
-              itemId: event.itemId as string,
-              delta: event.delta as string,
-            }));
-          }
-          if (event.type === 'item.discarded' && typeof event.itemId === 'string') {
-            const itemId = event.itemId;
-            setItems((current) => removeThreadItem(current, itemId) as ThreadItem[]);
-          }
-          if (
-            (event.type === 'item.started' || event.type === 'item.updated' || event.type === 'item.completed')
-            && event.item
-          ) {
-            setItems((current) => mergeIncomingItems(current, [event.item as ThreadItem]));
-            const item = event.item as ThreadItem;
-            if (item.type !== 'user_message') clearPreparingTurn(id, event.turnId ?? item.turnId);
-            if (item.type === 'collab_tool_call') {
-              void refreshThreadChildren(id);
-              autoRevealAgentDetail(item);
-            }
-          }
-        } catch {
-          addEvent({
-            kind: 'event',
-            title: config.locale === 'zh' ? '事件解析失败' : 'Event parse failed',
-            detail: config.locale === 'zh' ? '服务器事件格式无效，已重新同步当前对话。' : 'The server event was malformed; the current conversation will be resynced.',
-            tone: 'warning',
-          });
-          void reloadThreadSnapshot(id, { isCurrent, preserveCurrentItems: true }).catch(() => undefined);
-        }
-      };
-      const flushPendingEvents = () => {
-        eventStreamRafRef.current = null;
-        const events = pendingEvents.splice(0);
-        for (const event of events) processThreadEvent(event);
-      };
-      const enqueueThreadEvent = (event: Record<string, unknown>) => {
-        pendingEvents.push(event);
-        if (eventStreamRafRef.current === null) {
-          eventStreamRafRef.current = requestAnimationFrame(flushPendingEvents);
-        }
-      };
-      source.onmessage = (message) => {
-        if (!threadLoadGuardRef.current.isCurrent(sourceGeneration)) return;
-        try {
-          const event = JSON.parse(message.data) as Record<string, unknown>;
-          if (event.type === 'connected') return;
-          // 去重保留在同步路径，保证 lastEventSequence 立即更新、重复事件不入队。
-          // Chinese: dedupe stays synchronous so repeats never enter the queue.
-          if (typeof event.sequence === 'number' && Number.isSafeInteger(event.sequence)) {
-            if (event.sequence <= lastEventSequence) return;
-            lastEventSequence = event.sequence;
-          }
-          enqueueThreadEvent(event);
-        } catch {
-          addEvent({
-            kind: 'event',
-            title: config.locale === 'zh' ? '事件解析失败' : 'Event parse failed',
-            detail: config.locale === 'zh' ? '服务器事件格式无效，已重新同步当前对话。' : 'The server event was malformed; the current conversation will be resynced.',
-            tone: 'warning',
-          });
-          void reloadThreadSnapshot(id, { isCurrent, preserveCurrentItems: true }).catch(() => undefined);
-        }
-      };
-      let recovering = connectionFailedBeforeSubscription;
-      let reconnectAttempts = 0;
-      source.onopen = () => {
-        if (!threadLoadGuardRef.current.isCurrent(sourceGeneration) || eventSourceRef.current !== source) return;
-        const wasRecovering = recovering;
-        recovering = false;
-        reconnectAttempts = 0;
-        if (wasRecovering) {
-          void reloadThreadSnapshot(id, {
-            isCurrent: () => threadLoadGuardRef.current.isCurrent(sourceGeneration),
-            preserveCurrentItems: true,
-          }).catch(() => undefined);
-        }
-      };
-      source.onerror = () => {
-        if (!threadLoadGuardRef.current.isCurrent(sourceGeneration) || eventSourceRef.current !== source) return;
-        reconnectAttempts += 1;
-        if (eventStreamRafRef.current !== null) {
-          cancelAnimationFrame(eventStreamRafRef.current);
-          eventStreamRafRef.current = null;
-        }
-        if (navigator.onLine === false && reconnectAttempts <= offlineReconnectLimit) {
-          closeForOfflineRetry();
-          return;
-        }
-        if (reconnectAttempts > reconnectLimit) {
-          source.close();
-          eventSourceRef.current = null;
-          addEvent({
-            kind: 'events',
-            title: config.locale === 'zh' ? '连接已停止重试' : 'Reconnect stopped',
-            detail: config.locale === 'zh' ? `事件连接重试 ${reconnectLimit} 次后停止；刷新或重新选择对话可恢复。` : `Stopped after ${reconnectLimit} reconnect attempts. Reload or reopen the thread.`,
-            tone: 'danger',
-          });
-          return;
-        }
-        if (!recovering) {
-          recovering = true;
-          addEvent({
-            kind: 'events',
-            title: config.locale === 'zh' ? '连接恢复中' : 'Reconnecting',
-            detail: config.locale === 'zh' ? '事件连接断开，正在重新拉取当前对话。' : 'The event stream disconnected; reloading the current thread.',
-            tone: 'warning',
-          });
-        }
-        if (eventSourceRecoveryTimerRef.current !== null) return;
-        eventSourceRecoveryTimerRef.current = window.setTimeout(() => {
-          eventSourceRecoveryTimerRef.current = null;
-          if (!threadLoadGuardRef.current.isCurrent(sourceGeneration) || eventSourceRef.current !== source) return;
-          void reloadThreadSnapshot(id, {
-            isCurrent: () => threadLoadGuardRef.current.isCurrent(sourceGeneration),
-            preserveCurrentItems: true,
-          }).catch(() => undefined);
-        }, 700);
-      };
-      // Apply messages received between subscription and snapshot completion.
-      // Keep this after the full handler is installed so no lifecycle event is lost.
-      const pendingMessages = preSnapshotMessages.splice(0);
-      for (const message of pendingMessages) source.onmessage?.(message);
-    },
-    [addEvent, config.locale, mergeApproval, refreshThreadChildren, reloadThreadSnapshot, runMonitor, taskRuntimeMonitor],
-  );
+  // 会话簇 hook 桥：loadThread 迁到 features/chat/session.ts，DOM/monitor 相关能力经此对象注入。
+  const loadThreadHooks: LoadThreadHooks = {
+    taskRuntimeClear: taskRuntimeMonitor.clear,
+    taskRuntimeApplyEvent: taskRuntimeMonitor.applyEvent,
+    runMonitorOpen: runMonitor.open,
+    runMonitorRefresh: runMonitor.refresh,
+    runMonitorSelectedRunId: runMonitor.selectedRunId,
+    autoRevealAgentDetail,
+    agentDetailSuppressedTurnIds: agentDetailSuppressedTurnIdsRef.current,
+    resizeComposerInput: () => resizeTextareaToContent(composerInputRef.current),
+  };
+  const sendMessageHooks: SendMessageHooks = { ...loadThreadHooks, showToast, threadApiConfig };
   const selectThreadFromSidebar = useCallback((id: string) => {
     opsStartGenerationRef.current += 1;
     resetWorkflowState();
     setWorkspaceView(isWorkflowProjectThread(threads.find((thread) => thread.threadId === id)) ? 'workflow' : 'chat');
-    void loadThread(id);
-  }, [loadThread, threads]); const createWorkflowProjectDraft = useCallback(async () => {
+    void loadThread(id, loadThreadHooks);
+  }, [loadThreadHooks, threads]); const createWorkflowProjectDraft = useCallback(async () => {
     if (eventSourceRecoveryTimerRef.current !== null) {
       window.clearTimeout(eventSourceRecoveryTimerRef.current);
       eventSourceRecoveryTimerRef.current = null;
@@ -1734,7 +1209,7 @@ function App() {
       });
       const data = (await response.json()) as { thread: ThreadMeta };
       await refreshThreads();
-      await loadThread(data.thread.threadId);
+      await loadThread(data.thread.threadId, loadThreadHooks);
       setStatus(t(config.locale, 'ready'));
     } finally { setBusy(false); }
   }
@@ -1844,7 +1319,7 @@ function App() {
         setItems([]);
         setThreadUsage(null);
         setEvents([]);
-        void loadThread(nextThreadId);
+        void loadThread(nextThreadId, loadThreadHooks);
       } else {
         opsStartGenerationRef.current += 1;
         setThreadId('');
@@ -1871,7 +1346,7 @@ function App() {
           return { ...current, hasWorkspace: true, workspaceRoot: previousWorkspaceRoot };
         });
       }
-      if (previousThreadId) await loadThread(previousThreadId);
+      if (previousThreadId) await loadThread(previousThreadId, loadThreadHooks);
       addEvent({
         kind: 'error',
         title: zh ? '移除工作区失败' : 'Remove workspace failed',
@@ -2072,7 +1547,7 @@ function App() {
         if (!isCurrentStart()) return false;
         opsStartLoadTargetRef.current = activeId;
         try {
-          await loadThread(activeId);
+          await loadThread(activeId, loadThreadHooks);
         } finally {
           if (opsStartLoadTargetRef.current === activeId) opsStartLoadTargetRef.current = null;
         }
@@ -2202,7 +1677,7 @@ function App() {
     const sentTextFileId = sentTextFile?.[1];
 
     if (mode === 'chat') {
-      await sendMessage(objective);
+      await sendMessage(sendMessageHooks, objective);
       if (sentTextFileId) {
         const threadIdForCleanup = threadIdRef.current;
         if (threadIdForCleanup) await removeComposerDraftTextFile(threadIdForCleanup, sentTextFileId).catch(() => undefined);
@@ -2213,7 +1688,7 @@ function App() {
       return true;
     }
     if (mode === 'plan') {
-      await sendMessage(modeInstructionFor('plan', config.locale), objective);
+      await sendMessage(sendMessageHooks, modeInstructionFor('plan', config.locale), objective);
       if (sentTextFileId) {
         const threadIdForCleanup = threadIdRef.current;
         if (threadIdForCleanup) await removeComposerDraftTextFile(threadIdForCleanup, sentTextFileId).catch(() => undefined);
@@ -2369,7 +1844,7 @@ function App() {
         return;
       case 'compact':
         setInput('');
-        if (threadId && !busy && !actionBusy) await threadAction('compact');
+        if (threadId && !busy && !actionBusy) await threadAction(sendMessageHooks, 'compact');
         return;
       case 'ops':
         selectExecutionMode('ops');
@@ -2410,7 +1885,7 @@ function App() {
           window.requestAnimationFrame(() => composerInputRef.current?.focus());
           return;
         }
-        await sendMessage(modeInstructionFor(command.mode, config.locale), command.args);
+        await sendMessage(sendMessageHooks, modeInstructionFor(command.mode, config.locale), command.args);
         return;
       case 'none':
         return;
@@ -2583,7 +2058,7 @@ function App() {
         const threadData = (await threadResponse.json()) as { thread: ThreadMeta };
         activeThreadId = threadData.thread.threadId;
         await refreshThreads();
-        await loadThread(activeThreadId);
+        await loadThread(activeThreadId, loadThreadHooks);
       }
       setItems((current) => mergeIncomingItems(current, localDraft.items));
       const response = await fetch(`/api/threads/${activeThreadId}/skills/install`, {
@@ -2617,7 +2092,7 @@ function App() {
     } catch (error) {
       setStatus(formatSuanliziErrorMessage(undefined, error instanceof Error ? error.message : String(error), config.locale));
       if (activeThreadId) {
-        await loadThread(activeThreadId);
+        await loadThread(activeThreadId, loadThreadHooks);
       }
       addEvent({
         kind: 'error',
@@ -2732,199 +2207,6 @@ function App() {
     void patchComposerDraft(currentThreadId, { fileReferences: next }).catch(() => undefined);
   }
 
-  function stopTurnWatch(epoch: number): void {
-    const watch = turnWatchRef.current;
-    if (!watch || watch.epoch !== epoch) return;
-    if (watch.timer !== null) window.clearInterval(watch.timer);
-    turnWatchRef.current = null;
-  }
-
-  async function sendMessage(
-    modeInstruction?: string,
-    forcedText?: string,
-    options: { imagesOverride?: ComposerImage[]; clearComposerImages?: boolean; configOverride?: Partial<RunConfig> } = {},
-  ) {
-    const text = (forcedText ?? input).trim();
-    const outgoingImages = options.imagesOverride ?? images;
-    const hasImages = outgoingImages.length > 0;
-    if (!text && !hasImages) return;
-    const sendReq = sendMessageGuardRef.current.begin();
-    const isSendCurrent = () => sendMessageGuardRef.current.isCurrent(sendReq.generation);
-    let activeThreadId = threadId;
-    const requestConfig = options.configOverride
-      ?? (activeThreadId ? threadApiConfig : runtimeConfigPayload(globalConfigRef.current));
-    if (!activeThreadId) {
-      const response = await fetch('/api/threads', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: (text || 'Image').slice(0, 60),
-          config: { ...requestConfig, workspaceRoot: '' },
-          conversationKind: 'chat',
-        }),
-      });
-      if (!response.ok) {
-        const error = (await response.json()) as { error?: string };
-        throw new Error(error.error ?? 'Create thread failed');
-      }
-      const data = (await response.json()) as { thread: ThreadMeta };
-      if (!data.thread?.threadId) throw new Error('Create thread failed');
-      activeThreadId = data.thread.threadId;
-      if (!isSendCurrent()) return;
-      activeTurnThreadIdRef.current = activeThreadId;
-      await loadThread(activeThreadId);
-      if (!isSendCurrent()) return;
-      await refreshThreads();
-      if (!isSendCurrent()) return;
-    }
-    setBusy(true);
-    activeTurnThreadIdRef.current = activeThreadId;
-    activeTurnIdRef.current = '';
-    setPreparingTurn({ threadId: activeThreadId });
-    const turnWatchEpoch = turnWatchEpochRef.current + 1;
-    turnWatchEpochRef.current = turnWatchEpoch;
-    const turnWatch = {
-      epoch: turnWatchEpoch,
-      timer: null as number | null,
-      threadId: activeThreadId,
-      knownTurnIds: new Set(turns.map((turn) => turn.turnId)),
-    };
-    const isTurnWatchCurrent = () => threadIdRef.current === activeThreadId
-      && turnWatchEpochRef.current === turnWatchEpoch;
-    turnWatch.timer = window.setInterval(() => {
-      void reloadThreadSnapshot(activeThreadId, {
-        isCurrent: isTurnWatchCurrent,
-        reconcileBusy: true,
-        requestEpoch: turnWatchEpoch,
-      }).catch(() => {});
-    }, 2500);
-    turnWatchRef.current = turnWatch;
-    setInput('');
-    const sentImages = [...outgoingImages];
-    if (options.clearComposerImages ?? !options.imagesOverride) {
-      setImages([]);
-      void clearComposerDraftRemote(activeThreadId);
-    }
-    setStatus(t(config.locale, 'running'));
-    const pendingUserItem: ThreadItem = {
-      id: `pending_user_${Date.now()}`,
-      type: 'user_message',
-      text: text || (config.locale === 'zh' ? '见附件图片。' : 'See attached image(s).'),
-      status: 'in_progress',
-      timestamp: new Date().toISOString(),
-    };
-    if (!isSendCurrent()) {
-      setBusy(false);
-      activeTurnThreadIdRef.current = '';
-      return;
-    }
-    setItems((current) => mergeIncomingItems(current, [pendingUserItem]));
-    let failureItems: ThreadItem[] = [];
-    const requestedModelConfig = {
-      provider: requestConfig.provider ?? config.provider,
-      model: requestConfig.model ?? config.model,
-      baseUrl: requestConfig.baseUrl ?? config.baseUrl,
-      modelContextTokens: requestConfig.modelContextTokens,
-      modelMaxOutputTokens: requestConfig.modelMaxOutputTokens,
-    };
-    try {
-      const body: Record<string, unknown> = { input: text || 'See attached image(s).', config: requestConfig };
-      if (modeInstruction) body.modeInstruction = modeInstruction;
-      if (sentImages.length > 0) {
-        if (sentImages.every((image) => image.draftId)) {
-          body.draftImageIds = sentImages.map((image) => image.draftId!);
-        } else {
-          body.images = sentImages.map((img) => ({ name: img.name, dataUrl: img.dataUrl }));
-        }
-      }
-      const response = await fetch(`/api/threads/${activeThreadId}/turn`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: sendReq.signal,
-      });
-      if (!isSendCurrent()) return;
-      if (!response.ok) {
-        const payload = await response.json().catch(() => null) as { error?: unknown; items?: unknown } | null;
-        if (Array.isArray(payload?.items)) failureItems = payload.items as ThreadItem[];
-        throw new Error(parseApiErrorMessage(payload, 'Turn failed', config.locale));
-      }
-      const data = (await response.json()) as { items: ThreadItem[] };
-      if (!isSendCurrent()) return;
-      setItems((current) => mergeIncomingItems(current, data.items ?? []));
-      if ((data.items ?? []).some((item) => item.type !== 'user_message')) clearPreparingTurn(activeThreadId);
-      setRunningTurnIds(new Set());
-      await refreshThreads();
-      if (!isSendCurrent()) return;
-      setStatus(t(config.locale, 'idle'));
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
-      if (!isSendCurrent()) return;
-      clearPreparingTurn(activeThreadId);
-      // Keep the long gateway diagnostic in the persisted error item; the
-      // top bar is a compact lifecycle status and must never become the title.
-      setStatus(config.locale === 'zh' ? '回复失败' : 'Turn failed');
-      if (activeThreadId) {
-        if (failureItems.length > 0) {
-          setItems((current) => mergeIncomingItems(current, failureItems));
-        } else {
-          // `loadThread` rehydrates the terminal error item written by the
-          // runtime. Do not append an unscoped synthetic item here: it would
-          // render as a second assistant group beside the persisted error.
-          await loadThread(activeThreadId);
-          // A failed-turn snapshot can lag behind the just-applied model
-          // selection. Preserve the request model instead of reverting it.
-          if (isSendCurrent()) {
-            setConfig((current) => ({ ...current, ...requestedModelConfig }));
-            globalConfigRef.current = { ...globalConfigRef.current, ...requestedModelConfig };
-          }
-        }
-      }
-      addEvent({
-        kind: 'error',
-        title: config.locale === 'zh' ? '发送失败' : 'Send failed',
-        detail: error instanceof Error ? error.message : String(error),
-        tone: 'danger',
-      });
-    } finally {
-      if (isSendCurrent()) {
-        stopTurnWatch(turnWatchEpoch);
-        setBusy(false);
-        activeTurnIdRef.current = '';
-        activeTurnThreadIdRef.current = '';
-      }
-    }
-  }
-  async function stopTurn() {
-    const targetThreadId = activeTurnThreadIdRef.current || threadId; if (!targetThreadId) return;
-    const activeWatch = turnWatchRef.current;
-    if (activeWatch) stopTurnWatch(activeWatch.epoch);
-    turnWatchEpochRef.current += 1;
-    setBusy(false);
-    clearPreparingTurn(targetThreadId);
-    setStatus(config.locale === 'zh' ? '停止中' : 'Stopping');
-    showToast(config.locale === 'zh' ? '已请求停止当前回复' : 'Stop requested');
-    try {
-      const response = await fetch(`/api/threads/${targetThreadId}/interrupt`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ config: threadApiConfig }),
-      });
-      const data = (await response.json()) as { interrupted?: boolean; accepted?: boolean; status?: string };
-      if (!response.ok || (!data.interrupted && !data.accepted)) {
-        await reloadThreadSnapshot(targetThreadId);
-      }
-    } catch {
-      await reloadThreadSnapshot(targetThreadId);
-    } finally {
-      addEvent({
-        kind: 'interrupt',
-        title: config.locale === 'zh' ? '正在停止' : 'Stopping',
-        detail: config.locale === 'zh' ? '等待服务端确认当前回合已收口。' : 'Waiting for the server to confirm the turn has stopped.',
-        tone: 'warning',
-      });
-    }
-  }
   async function submitAgentDecision(response: AgentDecisionResponse) {
     if (!threadId || !pendingDecision) return;
     try {
@@ -2986,32 +2268,6 @@ function App() {
       });
     }
   }
-  async function threadAction(action: 'compact' | 'fork' | 'rollback', count = 1) {
-    if (!threadId || busy || actionBusy) return;
-    setActionBusy(true);
-    try {
-      const response = await fetch(`/api/threads/${threadId}/${action}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ config: threadApiConfig, count }),
-      });
-      const data = await response.json();
-      addEvent({
-        kind: action,
-        title: actionTitle(action, config.locale),
-        detail: actionDetail(action, data, config.locale),
-        tone: response.ok ? 'success' : 'danger',
-      });
-      if (action === 'fork' && data.thread?.threadId) {
-        await refreshThreads();
-        await loadThread(data.thread.threadId);
-      } else {
-        await loadThread(threadId);
-      }
-    } finally {
-      setActionBusy(false);
-    }
-  }
   function rollbackToTurn(turnId: string) {
     if (turnId !== latestRollbackTurnId) return;
     const count = rollbackCountForTurn(turnId, turns, items);
@@ -3023,7 +2279,7 @@ function App() {
         resizeTextareaToContent(composerInputRef.current);
       });
     }
-    void threadAction('rollback', count);
+    void threadAction(sendMessageHooks, 'rollback', count);
   }
   async function regenerateFromTurn(turnId: string) {
     if (!threadId || busy || actionBusy || turnId !== latestRollbackTurnId) return;
@@ -3046,9 +2302,9 @@ function App() {
         detail: config.locale === 'zh' ? '已回退最近一轮，正在重新发送。' : 'Rolled back the latest turn and is sending it again.',
         tone: 'success',
       });
-      await loadThread(threadId);
+      await loadThread(threadId, loadThreadHooks);
       setActionBusy(false);
-      await sendMessage(undefined, userText, { imagesOverride: [], clearComposerImages: false, configOverride: regenerateConfig });
+      await sendMessage(sendMessageHooks, undefined, userText, { imagesOverride: [], clearComposerImages: false, configOverride: regenerateConfig });
     } catch (error) {
       addEvent({
         kind: 'error',
@@ -3082,7 +2338,7 @@ function App() {
         });
       }
       await refreshThreads();
-      await loadThread(nextThreadId);
+      await loadThread(nextThreadId, loadThreadHooks);
       addEvent({
         kind: 'fork',
         title: actionTitle('fork', config.locale),
@@ -3184,7 +2440,7 @@ function App() {
         setItems([]);
         setThreadUsage(null);
         setEvents([]);
-        void loadThread(nextState.nextThreadId);
+        void loadThread(nextState.nextThreadId, loadThreadHooks);
       } else {
         opsStartGenerationRef.current += 1;
         setThreadId('');
@@ -3202,7 +2458,7 @@ function App() {
     } catch (error) {
       setThreads(previousThreads);
       if (previousThreadId) {
-        await loadThread(previousThreadId);
+        await loadThread(previousThreadId, loadThreadHooks);
       }
       addEvent({
         kind: 'error',
@@ -3475,7 +2731,7 @@ function App() {
               <button type="button" className={topbarMenuOpen ? 'iconButton active' : 'iconButton'} onClick={() => setTopbarMenuOpen((open) => !open)} title={config.locale === 'zh' ? '更多操作' : 'More actions'} aria-label={config.locale === 'zh' ? '更多操作' : 'More actions'} aria-haspopup="menu" aria-expanded={topbarMenuOpen}><Icon name="moreHorizontal" /></button>
               {topbarMenuOpen ? (
                 <div className="topbarMenu" role="menu" aria-label={config.locale === 'zh' ? '更多操作' : 'More actions'}>
-                  <button type="button" role="menuitem" onClick={() => { setTopbarMenuOpen(false); void threadAction('compact'); }} disabled={!threadId || busy || actionBusy}><Icon name="refresh" /><span>{t(config.locale, 'compact')}</span></button>
+                  <button type="button" role="menuitem" onClick={() => { setTopbarMenuOpen(false); void threadAction(sendMessageHooks, 'compact'); }} disabled={!threadId || busy || actionBusy}><Icon name="refresh" /><span>{t(config.locale, 'compact')}</span></button>
                   {config.monitorPanelVisible !== false ? <button type="button" role="menuitem" onClick={() => { setTopbarMenuOpen(false); openUnifiedMonitor(); }}><Icon name="activity" /><span>{config.locale === 'zh' ? '任务监控' : 'Task monitor'}</span></button> : null}
                   <button type="button" role="menuitem" onClick={() => { setTopbarMenuOpen(false); setTaskCenterOpen(true); }}><Icon name="workflow" /><span>{config.locale === 'zh' ? '运行观察' : 'Run observer'}</span></button>
                   <button type="button" role="menuitem" onClick={() => { setTopbarMenuOpen(false); setSettingsHelpOpen(true); }}><Icon name="question" /><span>{config.locale === 'zh' ? '设置说明' : 'Settings guide'}</span></button>
@@ -3655,7 +2911,7 @@ function App() {
         {pendingDecision && pendingDecision.threadId === threadId ? (
           <AgentDecisionCard request={pendingDecision} locale={config.locale} busy={actionBusy} onSubmit={submitAgentDecision} />
         ) : null}
-        <ComposerBar activeSlashOption={activeSlashOption} activeThreadId={threadId} actionBusy={actionBusy} addFileReference={addWorkspaceFileToComposer} applyModelPreset={applyModelPreset} botConfig={botConfig} botStatus={botStatus} busy={busy} composerInputRef={composerInputRef} config={config} executionMode={executionMode} thinkingMode={thinkingMode} onThinkingModeChange={(mode) => { void selectThinkingMode(mode).catch(reportThinkingModeError); }} onClearExecutionMode={clearExecutionMode} draggingImage={draggingImage} filteredSlashOptions={filteredSlashOptions} handleDrop={handleDrop} handleFileSelect={handleFileSelect} pickComposerFiles={pickLocalComposerFiles} handlePaste={handlePaste} images={images} input={input} fileReferences={composerFileReferences} composerTextFiles={composerTextFiles} composerTextPreview={composerTextPreview} onOpenTextFile={(file) => { void openComposerTextFile(file); }} onRemoveTextFile={removeComposerTextFile} modelPresets={modelPresets} providers={providers} openRemoteAssistants={openRemoteAssistants} persistThreadConfigOverrides={saveThreadModelOverrides} saveDraftText={saveComposerDraftText} saveDraftImages={saveComposerDraftImages} saveDraftFileReferences={saveComposerDraftFileReferences} removeImage={removeImage} removeFileReference={(path) => { const next = composerDraftFileReferencesRef.current.filter((item) => item !== path); setComposerFileReferences(next); saveComposerDraftFileReferences(next); }} rightPaneVisible={showRightPane} selectSlashOption={selectSlashOption} setActiveSlashOption={setActiveSlashOption} setConfig={setConfig} setDraggingImage={setDraggingImage} setInput={setInput} slashVisible={slashVisible} stopTurn={stopTurn} submitComposer={submitComposer} workflowMode={workspaceView === 'workflow'} workflowPlanning={workflowPlanning} workspaceRoot={activeWorkspaceRoot} usageStrip={hasActiveThread ? (
+        <ComposerBar activeSlashOption={activeSlashOption} activeThreadId={threadId} actionBusy={actionBusy} addFileReference={addWorkspaceFileToComposer} applyModelPreset={applyModelPreset} botConfig={botConfig} botStatus={botStatus} busy={busy} composerInputRef={composerInputRef} config={config} executionMode={executionMode} thinkingMode={thinkingMode} onThinkingModeChange={(mode) => { void selectThinkingMode(mode).catch(reportThinkingModeError); }} onClearExecutionMode={clearExecutionMode} draggingImage={draggingImage} filteredSlashOptions={filteredSlashOptions} handleDrop={handleDrop} handleFileSelect={handleFileSelect} pickComposerFiles={pickLocalComposerFiles} handlePaste={handlePaste} images={images} input={input} fileReferences={composerFileReferences} composerTextFiles={composerTextFiles} composerTextPreview={composerTextPreview} onOpenTextFile={(file) => { void openComposerTextFile(file); }} onRemoveTextFile={removeComposerTextFile} modelPresets={modelPresets} providers={providers} openRemoteAssistants={openRemoteAssistants} persistThreadConfigOverrides={saveThreadModelOverrides} saveDraftText={saveComposerDraftText} saveDraftImages={saveComposerDraftImages} saveDraftFileReferences={saveComposerDraftFileReferences} removeImage={removeImage} removeFileReference={(path) => { const next = composerDraftFileReferencesRef.current.filter((item) => item !== path); setComposerFileReferences(next); saveComposerDraftFileReferences(next); }} rightPaneVisible={showRightPane} selectSlashOption={selectSlashOption} setActiveSlashOption={setActiveSlashOption} setConfig={setConfig} setDraggingImage={setDraggingImage} setInput={setInput} slashVisible={slashVisible} stopTurn={() => stopTurn(sendMessageHooks)} submitComposer={submitComposer} workflowMode={workspaceView === 'workflow'} workflowPlanning={workflowPlanning} workspaceRoot={activeWorkspaceRoot} usageStrip={hasActiveThread ? (
             <div className="usage-strip" title={buildTokenTooltip(tokenUsage, displayCompactionPressure, config.locale)}>
               <span className={["usage-item", "cache", tokenUsage?.cacheReported !== true ? "unknown" : ""].filter(Boolean).join(' ')}>
                 <b>{tokenUsage?.cacheReported === true
@@ -3743,7 +2999,7 @@ function App() {
         onClose={() => setTaskCenterOpen(false)}
         onOpenThread={(jumpThreadId) => {
           setTaskCenterOpen(false);
-          if (jumpThreadId !== threadId) void loadThread(jumpThreadId);
+          if (jumpThreadId !== threadId) void loadThread(jumpThreadId, loadThreadHooks);
         }}
       />
       {dialog ? <AppDialog dialog={dialog} onClose={() => setDialog(null)} /> : null}
