@@ -28,11 +28,12 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-markdown": "^10.1.0",
+    "react-virtuoso": "^4.12.0",
     "remark-gfm": "^4.0.1",
     "tailwindcss": "^4.3.0",
     "typescript": "^5.8.0",
     "vite": "^7.0.0",
-    "react-virtuoso": "^4.12.0"
+    "zustand": "^5.0.15"
   },
   "devDependencies": {
     "electron": "43.3.0",
