@@ -63,66 +63,12 @@ import {
 } from './features/chat/transcriptFollow.js';
 import type { ApiKeyState, ApprovalRequest, EventLine, McpConfig, McpServerStatus, ModelPreset, ModelPresetConfig, ProviderEntry, SkillDraft, SkillEntry, ThreadItem, ThreadChildInfo, ThreadMeta, ThreadUsage, TurnMeta } from './shared/types.js';
 import { formatSuanliziErrorMessage, type OpsTaskSession, type PersistentAccessScope, type TemporaryAccessScope } from '@suanlizi/protocol';
+import { resolveThemeShortcutMode, nextThemeMode, parseProviderEnvVarSaveFailure, parseApiErrorMessage, eventItemId, runtimeConfigPayload, mergeComposerFileReferences } from '@suanlizi/app-core';
 import './styles.css';
 type ComposerImage = { name: string; dataUrl: string; draftId?: string };
 type ComposerTextFile = ComposerDraftTextFile;
 type PreparingTurn = { threadId: string; turnId?: string };
 type RuntimeStateSnapshot = { executionStatus?: string };
-function resolveThemeShortcutMode(current: RunConfig['themeMode']): 'light' | 'dark' {
-  if (current === 'dark') return 'dark';
-  if (current === 'light') return 'light';
-  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) return 'dark';
-  return 'light';
-}
-
-function nextThemeMode(current: RunConfig['themeMode']): RunConfig['themeMode'] {
-  return resolveThemeShortcutMode(current) === 'dark' ? 'light' : 'dark';
-}
-
-function parseProviderEnvVarSaveFailure(detail: string): string {
-  const trimmed = detail.trim();
-  if (!trimmed) return '';
-  try {
-    const parsed = JSON.parse(trimmed) as { error?: unknown };
-    if (typeof parsed.error === 'string' && parsed.error.trim()) return parsed.error.trim();
-  } catch {
-    // API may return plain text from a proxy or dev server; fall through to raw detail.
-  }
-  return trimmed;
-}
-
-function parseApiErrorMessage(payload: unknown, fallback: string, locale: 'zh' | 'en' = 'zh'): string {
-  if (typeof payload === 'string' && payload.trim()) return formatSuanliziErrorMessage(undefined, payload.trim(), locale);
-  if (!payload || typeof payload !== 'object') return fallback;
-  const record = payload as { error?: unknown; message?: unknown };
-  let info: Parameters<typeof formatSuanliziErrorMessage>[0];
-  let code = '';
-  let message = '';
-  if (typeof record.error === 'string' && record.error.trim()) message = record.error.trim();
-  if (record.error && typeof record.error === 'object') {
-    const error = record.error as { code?: unknown; message?: unknown; info?: Parameters<typeof formatSuanliziErrorMessage>[0] };
-    if (typeof error.code === 'string' && error.code.trim()) code = error.code.trim();
-    if (error.info && typeof error.info === 'object') info = error.info;
-    if (!message && typeof error.message === 'string') message = error.message.trim();
-  }
-  if (!message && typeof record.message === 'string') message = record.message.trim();
-  return message ? formatSuanliziErrorMessage(info, code ? `${code}: ${message}` : message, locale) : fallback;
-}
-
-function eventItemId(event: Record<string, unknown>): string | undefined {
-  const item = event.item;
-  if (!item || typeof item !== 'object') return undefined;
-  const id = (item as { id?: unknown }).id;
-  return typeof id === 'string' && id.trim() ? id : undefined;
-}
-
-function runtimeConfigPayload(source: RunConfig): Partial<RunConfig> {
-  const { themeMode, userAvatarId, customUserAvatarDataUrl, ...payload } = source;
-  void themeMode;
-  void userAvatarId;
-  void customUserAvatarDataUrl;
-  return payload;
-}
 
 function App() {
   const [hasStoredRunConfig] = useState(() => Boolean(localStorage.getItem(RUN_CONFIG_STORAGE_KEY)));
@@ -3220,10 +3166,6 @@ function App() {
   );
 }
 
-function mergeComposerFileReferences(text: string, references: string[]): string {
-  const tokens = references.map((path) => /\s/.test(path) ? `@"${path}"` : `@${path}`);
-  return [text.trim(), ...tokens].filter(Boolean).join(' ');
-}
 
 function rightPaneVisibilityStorageKey(threadId: string): string {
   return `suanlizi.workbench.visibility.v1:${encodeURIComponent(threadId)}`;

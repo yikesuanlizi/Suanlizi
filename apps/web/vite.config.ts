@@ -12,6 +12,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@suanlizi/protocol': resolve(appDir, '../../packages/protocol/src/index.ts'),
+      '@suanlizi/app-core': resolve(appDir, '../../packages/app-core/src/index.ts'),
     },
   },
   server: {

@@ -74,6 +74,7 @@ import { controlThreadWorkflow, createWorkflowDraftErrorItem, createWorkflowDraf
 import { applyAgentMessageDelta, applyCommandOutputDelta, describeEvent, groupTranscriptItems, removeThreadItem, withSyntheticUserMessages, type EventDraft } from './features/chat/threadView.js';
 import type { ApiKeyState, ApprovalRequest, EventLine, McpConfig, McpServerStatus, ModelPreset, ProviderEntry, SkillDraft, SkillEntry, ThreadChildInfo, ThreadItem, ThreadMeta, ThreadUsage, TurnMeta } from './shared/types.js';
 import { formatSuanliziErrorMessage, type AgentDecisionRequest, type AgentDecisionResponse, type ModelPresetConfig, type OpsTaskSession, type PersistentAccessScope, type TemporaryAccessScope } from '@suanlizi/protocol';
+import { resolveThemeShortcutMode, nextThemeMode, useSystemTheme, parseProviderEnvVarSaveFailure, parseApiErrorMessage, eventItemId, runtimeConfigPayload, mergeComposerFileReferences } from '@suanlizi/app-core';
 import './styles.css';
 import './knowledgeBaseVisualization.css';
 import './components/settings/ModelsPage.css';
@@ -87,80 +88,7 @@ type BrowserDesktopRequestApi = {
   pendingAgentRequestTaskIds(): Promise<string[]>;
   subscribe(handler: (event: BrowserDesktopRequestEvent) => void): () => void;
 };
-function resolveThemeShortcutMode(current: RunConfig['themeMode']): 'light' | 'dark' {
-  if (current === 'dark') return 'dark';
-  if (current === 'light') return 'light';
-  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) return 'dark';
-  return 'light';
-}
 
-function nextThemeMode(current: RunConfig['themeMode']): RunConfig['themeMode'] {
-  return resolveThemeShortcutMode(current) === 'dark' ? 'light' : 'dark';
-}
-
-function useSystemTheme(): 'light' | 'dark' {
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => (
-    typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
-      ? 'dark'
-      : 'light'
-  ));
-
-  useEffect(() => {
-    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
-    if (!media) return undefined;
-    const update = (): void => setTheme(media.matches ? 'dark' : 'light');
-    update();
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
-
-  return theme;
-}
-
-function parseProviderEnvVarSaveFailure(detail: string): string {
-  const trimmed = detail.trim();
-  if (!trimmed) return '';
-  try {
-    const parsed = JSON.parse(trimmed) as { error?: unknown };
-    if (typeof parsed.error === 'string' && parsed.error.trim()) return parsed.error.trim();
-  } catch {
-    // API may return plain text from a proxy or dev server; fall through to raw detail.
-  }
-  return trimmed;
-}
-
-function parseApiErrorMessage(payload: unknown, fallback: string, locale: 'zh' | 'en' = 'zh'): string {
-  if (typeof payload === 'string' && payload.trim()) return formatSuanliziErrorMessage(undefined, payload.trim(), locale);
-  if (!payload || typeof payload !== 'object') return fallback;
-  const record = payload as { error?: unknown; message?: unknown };
-  let info: Parameters<typeof formatSuanliziErrorMessage>[0];
-  let code = '';
-  let message = '';
-  if (typeof record.error === 'string' && record.error.trim()) message = record.error.trim();
-  if (record.error && typeof record.error === 'object') {
-    const error = record.error as { code?: unknown; message?: unknown; info?: Parameters<typeof formatSuanliziErrorMessage>[0] };
-    if (typeof error.code === 'string' && error.code.trim()) code = error.code.trim();
-    if (error.info && typeof error.info === 'object') info = error.info;
-    if (!message && typeof error.message === 'string') message = error.message.trim();
-  }
-  if (!message && typeof record.message === 'string') message = record.message.trim();
-  return message ? formatSuanliziErrorMessage(info, code ? `${code}: ${message}` : message, locale) : fallback;
-}
-
-function eventItemId(event: Record<string, unknown>): string | undefined {
-  const item = event.item;
-  if (!item || typeof item !== 'object') return undefined;
-  const id = (item as { id?: unknown }).id;
-  return typeof id === 'string' && id.trim() ? id : undefined;
-}
-
-function runtimeConfigPayload(source: RunConfig): Partial<RunConfig> {
-  const { themeMode, userAvatarId, customUserAvatarDataUrl, ...payload } = source;
-  void themeMode;
-  void userAvatarId;
-  void customUserAvatarDataUrl;
-  return payload;
-}
 
 // ⚠️ 自定义窗口控制按钮（最小化/最大化/关闭）——Electron frame:false 无边框窗口必需。
 // 禁止擅自删除，否则用户无法操作窗口。按钮占 32px 高度，位于顶栏右侧不与内容重叠。
@@ -3849,10 +3777,6 @@ function App() {
   );
 }
 
-function mergeComposerFileReferences(text: string, references: string[]): string {
-  const tokens = references.map((path) => /\s/.test(path) ? `@"${path}"` : `@${path}`);
-  return [text.trim(), ...tokens].filter(Boolean).join(' ');
-}
 
 function readStoredRightPaneSizingMode(): 'standard' | 'files' | 'browser' | 'terminal' {
   // The active thread is not known during the first render. Restoring a

@@ -13,6 +13,7 @@
   },
   "include": ["src"],
   "references": [
-    { "path": "../../packages/protocol" }
+    { "path": "../../packages/protocol" },
+    { "path": "../../packages/app-core" }
   ]
 }
