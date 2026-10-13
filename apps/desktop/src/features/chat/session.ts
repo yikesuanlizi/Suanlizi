@@ -448,18 +448,6 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
               const belongsToActiveTurn = activeTurnThreadIdRef.current === id
                 && (!activeTurnIdRef.current || !terminalTurnId || activeTurnIdRef.current === terminalTurnId);
               if (belongsToActiveTurn) {
-                // 意外中断提示：当前回合被服务端标记为 interrupted（非用户主动停止）
-                // 时给出一条可追溯事件，配合 App.tsx 的"是否继续"按钮条引导恢复。
-                // — English: unexpected interruption notice for turns marked interrupted
-                // by the server (not stopped by the user); pairs with the resume banner in App.tsx.
-                if (event.terminalStatus === 'interrupted') {
-                  addEvent({
-                    kind: 'agent',
-                    title: locale === 'zh' ? '回复意外中断' : 'Reply interrupted unexpectedly',
-                    detail: locale === 'zh' ? '本轮回复未正常完成，可在下方选择是否继续。' : 'The reply did not finish; choose whether to continue below.',
-                    tone: 'warning',
-                  });
-                }
                 useComposerStore.getState().setBusy(false);
                 activeTurnIdRef.current = '';
                 activeTurnThreadIdRef.current = '';
@@ -669,6 +657,41 @@ export type SendMessageHooks = LoadThreadHooks & {
   /** 当前线程生效的 API 配置（App 内 useMemo 派生） */
   threadApiConfig: Partial<RunConfig>;
 };
+/** 意外中断探测结果。stale=true 表示 runtime 还停在 running/stopping 但已经
+ *  没有任何活动任务，也就是上一轮回复没来得及发终态就断了。 */
+export type ThreadHealth = {
+  executionStatus: string;
+  hasActiveRun: boolean;
+  stale: boolean;
+  stuckTurnId: string | null;
+};
+
+/** 只读探测某线程是否处于悬挂状态。
+ *
+ *  刻意不改任何服务端状态，也不补发事件：把「是否算意外中断」和「要不要
+ *  继续」分开，由用户决定。调用方应在挂载/聚焦时调用，而不是在发消息失败
+ *  时调用——发消息路径只负责返回 409。
+ *  — English: read-only probe. It never mutates state or replays events; the
+ *  caller decides whether to offer resume. */
+export async function probeThreadHealth(threadId: string): Promise<ThreadHealth | null> {
+  if (!threadId) return null;
+  let response: Response;
+  try {
+    response = await fetch(`/api/threads/${encodeURIComponent(threadId)}/health`, { method: 'POST' });
+  } catch {
+    return null;
+  }
+  if (!response.ok) return null;
+  const data = (await response.json().catch(() => null)) as Partial<ThreadHealth> | null;
+  if (!data || typeof data.stale !== 'boolean') return null;
+  return {
+    executionStatus: typeof data.executionStatus === 'string' ? data.executionStatus : 'terminal',
+    hasActiveRun: data.hasActiveRun === true,
+    stale: data.stale,
+    stuckTurnId: typeof data.stuckTurnId === 'string' ? data.stuckTurnId : null,
+  };
+}
+
 export function stopTurnWatch(epoch: number): void {
   const watch = turnWatchRef.current;
   if (!watch || watch.epoch !== epoch) return;

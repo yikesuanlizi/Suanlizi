@@ -572,29 +572,12 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
         const agent = (await createTenantAgent(config)).agent;
         const runtimeState = await agent.getRuntimeState(threadId);
         if (runtimeState.executionStatus === 'running' || runtimeState.executionStatus === 'stopping' || runtimeState.executionStatus === 'waiting_user_input') {
-          // Devin 式意外中断恢复：若某回合已无进行中的 agent 任务但状态仍为 running，
-          // 判定为历史中断遗留的悬挂回合，将其标记为 interrupted 并广播终态，
-          // 前端据此提示"是否继续"；若仍有活动任务则保持 409。
-          // — English: Devin-style recovery — if a turn has no active agent task but its status
-          // is still running, mark it interrupted and broadcast a terminal update so the client
-          // can offer "continue"; otherwise keep the 409 guard.
-          const activeHandle = tenantRuntime.activeRunRegistry.getByThreadId(threadId);
-          if (!activeHandle) {
-            const turns = await store.getTurns(threadId);
-            const stuckTurn = turns.find((turn) => turn.status === 'running');
-            if (stuckTurn) {
-              stuckTurn.status = 'interrupted';
-              stuckTurn.completedAt = new Date().toISOString();
-              await store.saveTurn(stuckTurn);
-            }
-            publishEvent({
-              type: 'thread.runtime.updated',
-              threadId,
-              turnId: stuckTurn?.turnId ?? runtimeState.checkpoint?.turnId ?? undefined,
-              status: 'terminal',
-              terminalStatus: 'interrupted',
-            }, tenantContext.tenantId);
-          }
+          // 纯并发闸门：有活动回合就拒绝，绝不在这里改写状态或吞掉用户消息。
+          // 悬挂检测由 GET /api/threads/:id/health 单独负责（只读），这样本路径
+          // 对「意外中断」和「正常忙」的处理完全一致。
+          // — English: this path is a pure concurrency guard. Stale-turn detection
+          // lives in the read-only health endpoint so this one never mutates state
+          // and never silently drops the user's message.
           sendError(res, 409, `Thread ${threadId} is ${runtimeState.executionStatus}`);
           return;
         }
@@ -626,6 +609,37 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
       } finally {
         tenantRuntime.activeRunRegistry.releaseTopLevel(topLevelReservation);
       }
+      return;
+    }
+
+    /* 意外中断探测（只读）。
+     * 用途：应用崩溃、进程被杀或 SSE 断线后，agent 任务已不存在但 runtime
+     * 仍停在 running / stopping，前端会一直收到 409。这类悬挂必须由独立的
+     * 查询端点发现，绝不能挂在发消息路径上——那条路径唯一的语义就是
+     * 「忙，拒绝」，在里面改状态会把用户那条消息吞掉。
+     * 本端点不改任何状态：先把事实报给前端，由用户决定是否 resume。
+     * — English: read-only probe for stale turns. It deliberately does not
+     * mutate state; the caller decides whether to resume. */
+    if (action === 'health') {
+      const config = await getThreadRunConfig(threadId);
+      const agent = (await createTenantAgent(config)).agent;
+      const runtimeState = await agent.getRuntimeState(threadId);
+      const executionStatus = runtimeState.executionStatus ?? 'terminal';
+      const busy = executionStatus === 'running'
+        || executionStatus === 'stopping'
+        || executionStatus === 'waiting_user_input';
+      /* 没有活动任务却仍报 busy，即为悬挂：上一轮回复没机会发终态就断了。 */
+      const hasActiveRun = Boolean(tenantRuntime.activeRunRegistry.getByThreadId(threadId));
+      const stuck = busy && !hasActiveRun;
+      const turns = stuck ? await store.getTurns(threadId) : [];
+      const stuckTurn = turns.find((turn) => turn.status === 'running') ?? null;
+      sendJson(res, 200, {
+        executionStatus,
+        hasActiveRun,
+        /** true 表示「上一轮可能意外中断」，前端据此询问是否继续。 */
+        stale: stuck,
+        stuckTurnId: stuckTurn?.turnId ?? runtimeState.checkpoint?.turnId ?? null,
+      });
       return;
     }
 
