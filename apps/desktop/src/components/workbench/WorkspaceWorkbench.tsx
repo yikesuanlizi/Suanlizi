@@ -58,6 +58,8 @@ export function WorkspaceWorkbench({
   onOpenCommandTerminal,
   suspendBrowser = false,
   showOps = false,
+  wide = false,
+  onToggleWidth,
   opsTask = null,
   opsTaskEvents = [],
   opsTaskBusy = false,
@@ -102,6 +104,9 @@ export function WorkspaceWorkbench({
   onOpenCommandTerminal?(handler: (itemId: string) => void): void;
   suspendBrowser?: boolean;
   showOps?: boolean;
+  /** 侧边栏档位：紧凑（1 倍）/ 宽（2.5 倍）。 */
+  wide?: boolean;
+  onToggleWidth?(): void;
   opsTask?: OpsTaskSession | null;
   opsTaskEvents?: OpsTaskTimelineEvent[];
   opsTaskBusy?: boolean;
@@ -269,6 +274,8 @@ export function WorkspaceWorkbench({
         runningAgentCount={hasActiveThread ? runningAgentCount : 0}
         utilitiesEnabled={hasActiveThread}
         showOps={opsVisible}
+        wide={wide}
+        onToggleWidth={onToggleWidth}
         locale={locale}
       />
 

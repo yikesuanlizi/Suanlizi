@@ -55,6 +55,8 @@ export function RightPane({
   browserRequestVersion = 0,
   suspendBrowser = false,
   showOps = false,
+  wide = false,
+  onToggleWidth,
   opsTask = null,
   opsTaskEvents = [],
   opsTaskBusy = false,
@@ -99,6 +101,9 @@ export function RightPane({
   browserRequestVersion?: number;
   suspendBrowser?: boolean;
   showOps?: boolean;
+  /** 侧边栏档位：紧凑（1 倍）/ 宽（2.5 倍）。 */
+  wide?: boolean;
+  onToggleWidth?(): void;
   opsTask?: OpsTaskSession | null;
   opsTaskEvents?: OpsTaskTimelineEvent[];
   opsTaskBusy?: boolean;
@@ -272,6 +277,8 @@ export function RightPane({
       onOpenCommandTerminal={onOpenCommandTerminal}
       suspendBrowser={suspendBrowser}
       showOps={opsVisible}
+      wide={wide}
+      onToggleWidth={onToggleWidth}
       opsTask={opsTask}
       opsTaskEvents={opsTaskEvents}
       opsTaskBusy={opsTaskBusy}

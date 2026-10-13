@@ -32,7 +32,7 @@ import { TaskCenterDrawer } from './components/tasks/TaskCenterDrawer.js';
 import { WorkspaceThreadList } from './components/WorkspaceThreadList.js';
 import { useBotControls, type WeixinLoginState } from './api/botClient.js';
 import { resizeTextareaToContent } from './shared/composer.js';
-import { useRightPaneSizing, useToastNotice } from './shared/uiState.js';
+import { useRightPaneSizing, useToastNotice, compactWidthForOpenTabs } from './shared/uiState.js';
 import { defaultConfig, defaultMcps } from './config/defaults.js';
 import { saveGlobalDefaults } from './features/settings/settingsClient.js';
 import { contextTokensForSelectedModel } from './api/modelContextReferencesClient.js';
@@ -207,7 +207,26 @@ export function App() {
   const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
   const isWorkflowView = workspaceView === 'workflow';
   const showRightPane = rightPaneVisible && hasActiveThread;
-  const { rightPaneGridTemplateColumns, startRightPaneResize } = useRightPaneSizing(showRightPane, isWorkflowView ? 'workflow' : rightPaneSizingMode);
+  /* 宽度基准取当前已开启标签里最宽的一个，而不是当前激活标签：
+     先开文件再开终端时，终端不会被挤在文件的窄宽度里。
+     这里刻意不用 useMemo：依赖是「已开启标签集合」，它由 RightPane 内部
+     state 持有，App 侧拿不到引用变化信号，memo 会拿到过期结果。计算本身
+     只是读一次 localStorage 加遍历，成本可忽略。
+     — English: no useMemo — the dependency lives in RightPane's state, so a
+     memo here would go stale; the computation is cheap enough to run inline. */
+  const rightPaneCompactWidth = compactWidthForOpenTabs(
+    readStoredWorkbenchState(threadId).openUtilityTabs,
+    typeof window === 'undefined' ? 1440 : window.innerWidth,
+  );
+  const { rightPaneGridTemplateColumns, startRightPaneResize } = useRightPaneSizing(
+    showRightPane,
+    isWorkflowView ? 'workflow' : rightPaneSizingMode,
+    rightPaneCompactWidth,
+  );
+  /* 侧边栏只有两档：紧凑（1 倍）与宽（2.5 倍）。 */
+  const toggleRightPaneWidth = useCallback(() => {
+    setRightPaneSizingMode((current) => (current === 'wide' ? 'standard' : 'wide') as typeof rightPaneSizingMode);
+  }, [setRightPaneSizingMode]);
   const { toast, showToast } = useToastNotice();
   const { botConfig, botStatus, bindRemoteAssistant, refreshBotStatus, saveBotConfig, connectWeixin, logoutWeixin, startDingtalkStream, stopDingtalkStream, testDingtalkMessage } = useBotControls();
   const { applyWebProviderState, clearWebProviderKey, saveWebProviderKey, webProviderState } = useWebProviderSettings();
@@ -2358,6 +2377,8 @@ export function App() {
                   workspaceRoot={activeWorkspaceRoot}
                   browserRequestVersion={browserRequest?.threadId === threadId ? browserRequest.version : 0}
                   suspendBrowser={suspendNativeBrowser}
+                  wide={rightPaneSizingMode === 'wide'}
+                  onToggleWidth={toggleRightPaneWidth}
                   onTabChange={(tab) => setRightPaneSizingMode(rightPaneSizingModeForTab(tab))}
                   onJumpToMonitor={jumpToMonitor}
                   onToggleMemoryExcluded={(excluded) => void toggleThreadMemoryExcluded(excluded)}
@@ -2512,10 +2533,13 @@ export function App() {
 }
 
 
-function rightPaneSizingModeForTab(tab: string): 'standard' | 'files' | 'browser' | 'terminal' {
-  if (tab === 'files' || tab.startsWith('new-tab:')) return 'files';
-  if (tab === 'browser') return 'browser';
-  if (tab.startsWith('terminal:')) return 'terminal';
+/** 侧边栏只有两档宽度：紧凑（1 倍）与宽（2.5 倍）。标签类型不再决定档位——
+ *  基准宽度由「已开启标签里最宽的那个」提供（见 compactWidthForOpenTabs），
+ *  档位只由用户显式选择。保留旧标签名分支只为读取历史存储时兼容。
+ *  — English: two tiers only. The tab no longer picks a tier; the base width
+ *  comes from the widest open tab and the tier is the user's choice. */
+function rightPaneSizingModeForTab(tab: string): 'standard' {
+  void tab;
   return 'standard';
 }
 

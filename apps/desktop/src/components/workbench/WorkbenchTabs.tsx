@@ -46,6 +46,8 @@ export function WorkbenchTabs({
   runningAgentCount,
   utilitiesEnabled = true,
   showOps = false,
+  wide = false,
+  onToggleWidth,
   locale,
 }: {
   activeTab: WorkbenchTab;
@@ -56,6 +58,9 @@ export function WorkbenchTabs({
   runningAgentCount: number;
   utilitiesEnabled?: boolean;
   showOps?: boolean;
+  /** 侧边栏当前档位：紧凑（1 倍）/ 宽（2.5 倍）。 */
+  wide?: boolean;
+  onToggleWidth?: () => void;
   locale: Locale;
 }) {
   const zh = locale === 'zh';
@@ -151,6 +156,17 @@ export function WorkbenchTabs({
         </div>
       </div>
       <div className="workbenchUtilityActions">
+        <button
+          type="button"
+          className="workbenchWidthToggle"
+          aria-label={wide ? (zh ? '切换为窄侧边栏' : 'Narrow pane') : (zh ? '切换为宽侧边栏' : 'Wide pane')}
+          aria-pressed={wide}
+          title={wide ? (zh ? '窄（1 倍）' : 'Narrow (1x)') : (zh ? '宽（2.5 倍）' : 'Wide (2.5x)')}
+          onClick={() => onToggleWidth?.()}
+        >
+          <Icon name="panel" />
+          <span className="workbenchWidthToggleLabel">{wide ? '2.5×' : '1×'}</span>
+        </button>
         <button
           type="button"
           className={isNewTabWorkbenchTab(activeTab) ? 'active' : ''}

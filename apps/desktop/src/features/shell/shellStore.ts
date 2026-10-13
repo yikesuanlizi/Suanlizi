@@ -9,7 +9,9 @@ import type { ApprovalRequest, EventLine, SkillDraft } from '../../shared/types.
 /** zustand setter 与 useState setter 签名兼容：支持值或 (current) => next。 */
 type Setter<T> = (next: T | ((current: T) => T)) => void;
 
-export type RightPaneSizingMode = 'standard' | 'files' | 'browser' | 'terminal';
+/** standard = 紧凑档（1 倍）；wide = 宽档（2.5 倍）。其余值只作为历史兼容的
+ *  标签名透传，宽度不再按标签分别存储。 */
+export type RightPaneSizingMode = 'standard' | 'wide' | 'files' | 'browser' | 'terminal';
 export type BrowserRequest = { threadId: string; version: number } | null;
 export type AgentDetailRequest = { threadId: string; nonce: number } | null;
 export type ResponsiveMode = 'side' | 'overlay' | 'sheet';

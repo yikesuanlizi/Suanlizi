@@ -22618,6 +22618,26 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   justify-content: center;
 }
 
+/* 宽度档位切换：宽一点的按钮，要同时容下图标和 1× / 2.5× 标记。 */
+.appShell .workbenchPane .workbenchUtilityActions > .workbenchWidthToggle {
+  width: auto;
+  min-width: 0;
+  gap: 4px;
+  padding: 0 8px;
+}
+
+.appShell .workbenchWidthToggleLabel {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+.appShell .workbenchPane .workbenchUtilityActions > .workbenchWidthToggle[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--nx-accent) 18%, transparent);
+}
+
 .appShell .workbenchDynamicTab {
   display: flex;
   flex: 0 0 auto;
