@@ -555,11 +555,14 @@ export function BrowserWorkbench({
             </span>
           </button>
         ))}
-        {tabs.length === 0 ? (
-          <button type="button" className="browserTab browserTabEmpty" onClick={createTab}>
-            新建标签
-          </button>
-        ) : null}
+        {/* 标签全部关闭后不要渲染任何形似标签的元素。
+            旧实现在这里放一个 browserTabEmpty 按钮，它复用了 .browserTab 样式，
+            外观与真标签一模一样却没有 × 按钮：主进程 destroy 已经执行（页面会
+            闪一下），列表清空后这个占位立刻补上来，于是表现为「唯一一个标签怎么
+            点 × 都关不掉」。工具栏的「新建标签」按钮本就能新建，无需占位。
+            — English: with no tabs left, render nothing that looks like a tab.
+            A tab-styled placeholder appeared where the user expected a close
+            button, reading as an un-closable tab. */}
       </div>
       <div className="browserViewContainer" ref={containerRef} data-testid="browserViewContainer">
         {activeTitle && tabs.length > 0 ? <span className="browserViewTitleHint">{activeTitle}</span> : null}

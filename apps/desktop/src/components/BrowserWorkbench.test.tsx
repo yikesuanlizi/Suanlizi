@@ -45,10 +45,17 @@ describe('BrowserWorkbench', () => {
     expect(html).toContain('placeholder="输入网址，Enter 打开"');
   });
 
-  it('无标签时显示「新建标签」空态入口', () => {
+  it('无标签时不再渲染形似标签的空态占位', () => {
+    /* 回归：这个占位按钮复用了 .browserTab 样式，外观与真标签一模一样，
+       却没有 × 按钮。关掉唯一标签后它立刻补上来，用户看到的就是「那个标签
+       怎么都关不掉」。工具栏的「新建标签」按钮已覆盖这一职责。
+       — English: no tab-styled placeholder. It looked like a real tab but had
+       no close button, so closing the last tab appeared to do nothing. */
     const html = renderToStaticMarkup(React.createElement(BrowserWorkbench));
-    expect(html).toContain('browserTabEmpty');
-    expect(html).toContain('新建标签');
+    expect(html).not.toContain('browserTabEmpty');
+    // 工具栏的「新建标签」按钮仍在，空态下依然可以新建。
+    // 注意不能断言不含「新建标签」字样——aria-label="新建标签" 本身就包含它。
+    expect(html).toContain('aria-label="新建标签"');
   });
 
   it('接收 active 状态以便切换工作台或打开覆盖层时隐藏原生视图', () => {

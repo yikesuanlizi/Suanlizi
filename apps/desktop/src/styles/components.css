@@ -22767,10 +22767,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   color: var(--nx-text-primary);
 }
 
-.appShell .browserTabEmpty {
-  border-style: dashed;
-}
-
 .appShell .browserTabTitle {
   overflow: hidden;
   text-overflow: ellipsis;
