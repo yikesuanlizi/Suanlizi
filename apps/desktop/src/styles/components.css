@@ -15749,9 +15749,16 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .transcript [data-virtuoso-scroller] {
   position: absolute;
   inset: 0;
-  padding: inherit;
+  /* padding: inherit copied .transcript's own 25px into a box that is already
+     inset:0 inside it, so the gutter was charged twice and message blocks were
+     laid out 50px wider than the space actually available. The padding belongs
+     to .transcript alone. */
+  padding: 0;
   overflow-x: hidden;
   overflow-anchor: none;
+  /* Without this a flex item keeps its content-based minimum, so wide agent
+     messages push past the visible edge instead of shrinking. */
+  min-width: 0;
 }
 
 /* Reclaim the user bubble width from the global max-width:100% !important reset.
@@ -22188,9 +22195,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   background: color-mix(in srgb, var(--nx-brand) 16%, transparent);
 }
 
+/* padding:0 left the tab bar and panel flush against the 7px divider, so the
+   raised surface read as the divider thickening into the transcript rather than
+   a separate pane. 1px on the left restores a visible seam; the divider keeps
+   its full 7px so the drag target is unchanged. */
 .appShell .eventPane,
 .appShell .workbenchPane {
-  padding: 0;
+  padding: 0 0 0 1px;
   background: var(--nx-surface-raised) !important;
 }
 
@@ -26426,39 +26437,29 @@ main.appShell.theme-light .miniIconButton svg {
   opacity: .62;
 }
 
-/* 三选一：关闭 / 落叶 / 花瓣 */
-.appShell .idleModeGroup {
-  display: flex;
+/* 落叶 / 花瓣各一个独立开关，两个可同时打开 */
+.appShell .idleAnimationToggles {
+  display: grid;
   flex: none;
-  gap: 2px;
-  padding: 2px;
+  gap: 6px;
+}
+
+.appShell .idleAnimationToggleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 5px 11px;
   border: 1px solid var(--nx-border);
   border-radius: 9px;
   background: color-mix(in srgb, var(--nx-chat-ink) 5%, transparent);
-}
-
-.appShell .idleModeChip {
-  padding: 4px 11px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--nx-chat-ink);
   font-size: 12px;
-  line-height: 1.4;
-  opacity: .66;
   cursor: pointer;
-  transition: background-color .15s ease, opacity .15s ease;
 }
 
-.appShell .idleModeChip:hover {
-  opacity: .9;
-}
-
-.appShell .idleModeChip.active {
-  background: var(--nx-surface-raised);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, .12);
-  opacity: 1;
-  font-weight: 600;
+.appShell .idleAnimationToggleRow input {
+  accent-color: var(--nx-accent, #2f9e5f);
+  cursor: pointer;
 }
 
 /* --- 顶栏优化 --- */

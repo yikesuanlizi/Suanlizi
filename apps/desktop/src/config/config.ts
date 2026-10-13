@@ -68,8 +68,11 @@ export interface RunConfig {
   /** 中文：是否启用系统监控（CPU/内存/磁盘）限流 */
     /** 仅控制桌面监控抽屉是否可见，不会传给 runtime 作为采样开关。 */
   monitorPanelVisible: boolean;
-  /** 中文：空闲状态的飘落动画。leaf=落叶，petal=花瓣，off=不绘制。 */
-  idleAnimationMode: 'off' | 'leaf' | 'petal';
+  /** 中文：空闲背景飘落动画的两个独立开关。两者可同时开启，
+ *  对应 idleFlitter 组件里 LEAF_SPRITE / PETAL_SPRITE 两套点阵各自的一批粒子。
+ *  单瓣花瓣从右上飘向左下（true 边），单叶对角飘移（false 边），互不干扰。 */
+  idleAnimationLeaf: boolean;
+  idleAnimationPetal: boolean;
   systemMonitorSamplingEnabled: boolean;
   systemMonitorLogRecordingEnabled: boolean;
   systemMonitorGuardEnabled: boolean;
@@ -133,7 +136,7 @@ const USER_FIELDS: Array<keyof RunConfig> = [
   'episodeFtsCandidateLimit',
   'episodeRerankEnabled',
   'monitorPanelVisible',
-  'idleAnimationMode',
+  'idleAnimationLeaf',
   'systemMonitorSamplingEnabled',
   'systemMonitorLogRecordingEnabled',
   'systemMonitorGuardEnabled',
