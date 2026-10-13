@@ -26676,6 +26676,14 @@ main.appShell.theme-light .miniIconButton svg {
   transform: rotate(180deg);
 }
 
+/* 思考程度一侧不允许被压缩：它有 62px 的固定标签槽位，压缩会让档位名
+   再次触发省略号并抖动。压缩只发生在模型框那一侧。
+   — English: only the model side shrinks; the effort label keeps its fixed slot. */
+.appShell .modelThinkingEffort,
+.appShell .modelThinkingDivider {
+  flex-shrink: 0;
+}
+
 /* 固定宽度：档位名从 Low 到 Workflow 长度差很多，若按内容宽度排版，
    每次切换都会挤动左侧的模型框和权限选择器。给一个能容纳最长档位的
    固定槽位，切换时只有文字变化，控件位置纹丝不动。
@@ -27024,9 +27032,14 @@ main.appShell.theme-light .miniIconButton svg {
   white-space: nowrap;
 }
 
-/* 整个胶囊不参与横向压缩：模型名自己截断，其余控件宽度保持稳定。 */
+/* 整条胶囊允许被压缩：模型名过长时应当优先收缩模型框，
+   而不是把左侧的权限模式往外挤。上一版误加的 flex:none
+   恰好禁止了收缩，导致长模型名把权限选择器顶出可视区。
+   — English: the capsule must be allowed to shrink so a long model name
+   truncates instead of pushing the permission picker out of view. */
 .appShell .modelThinkingCapsule {
-  flex: none;
+  min-width: 0;
+  flex: 0 1 auto;
 }
 
 /* ===== Codex 风格滑块面板：平滑发光轨道 + 白色圆钮 ===== */
@@ -27044,10 +27057,12 @@ main.appShell.theme-light .miniIconButton svg {
 }
 .appShell .thinkingEffortRail {
   position: absolute;
-  left: 13px;
-  right: 13px;
+  left: 11px;
+  right: 11px;
   top: 50%;
-  height: 14px;
+  /* 轨道本体 14px 时，粒子再粗也只是 14px 高的细条；这里加到 22px，
+     让「能量流」有真正的体量。滑块高度同步放大。 */
+  height: 22px;
   transform: translateY(-50%);
   border-radius: 999px;
   background: color-mix(in srgb, var(--nx-chat-ink) 10%, transparent);
@@ -27075,7 +27090,8 @@ main.appShell.theme-light .miniIconButton svg {
 .appShell .thinkingEffortThumb {
   position: absolute;
   top: 50%;
-  left: calc(13px + (100% - 26px) * var(--thinking-ratio, 0));
+  /* 11px 与 .thinkingEffortRail 的左右边距保持一致，否则滑块会偏离轨道端点。 */
+  left: calc(11px + (100% - 22px) * var(--thinking-ratio, 0));
   width: 26px;
   height: 26px;
   transform: translate(-50%, -50%);
