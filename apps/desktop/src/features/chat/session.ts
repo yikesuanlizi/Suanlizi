@@ -448,6 +448,18 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
               const belongsToActiveTurn = activeTurnThreadIdRef.current === id
                 && (!activeTurnIdRef.current || !terminalTurnId || activeTurnIdRef.current === terminalTurnId);
               if (belongsToActiveTurn) {
+                // 意外中断提示：当前回合被服务端标记为 interrupted（非用户主动停止）
+                // 时给出一条可追溯事件，配合 App.tsx 的"是否继续"按钮条引导恢复。
+                // — English: unexpected interruption notice for turns marked interrupted
+                // by the server (not stopped by the user); pairs with the resume banner in App.tsx.
+                if (event.terminalStatus === 'interrupted') {
+                  addEvent({
+                    kind: 'agent',
+                    title: locale === 'zh' ? '回复意外中断' : 'Reply interrupted unexpectedly',
+                    detail: locale === 'zh' ? '本轮回复未正常完成，可在下方选择是否继续。' : 'The reply did not finish; choose whether to continue below.',
+                    tone: 'warning',
+                  });
+                }
                 useComposerStore.getState().setBusy(false);
                 activeTurnIdRef.current = '';
                 activeTurnThreadIdRef.current = '';

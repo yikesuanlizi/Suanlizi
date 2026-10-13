@@ -572,6 +572,29 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
         const agent = (await createTenantAgent(config)).agent;
         const runtimeState = await agent.getRuntimeState(threadId);
         if (runtimeState.executionStatus === 'running' || runtimeState.executionStatus === 'stopping' || runtimeState.executionStatus === 'waiting_user_input') {
+          // Devin 式意外中断恢复：若某回合已无进行中的 agent 任务但状态仍为 running，
+          // 判定为历史中断遗留的悬挂回合，将其标记为 interrupted 并广播终态，
+          // 前端据此提示"是否继续"；若仍有活动任务则保持 409。
+          // — English: Devin-style recovery — if a turn has no active agent task but its status
+          // is still running, mark it interrupted and broadcast a terminal update so the client
+          // can offer "continue"; otherwise keep the 409 guard.
+          const activeHandle = tenantRuntime.activeRunRegistry.getByThreadId(threadId);
+          if (!activeHandle) {
+            const turns = await store.getTurns(threadId);
+            const stuckTurn = turns.find((turn) => turn.status === 'running');
+            if (stuckTurn) {
+              stuckTurn.status = 'interrupted';
+              stuckTurn.completedAt = new Date().toISOString();
+              await store.saveTurn(stuckTurn);
+            }
+            publishEvent({
+              type: 'thread.runtime.updated',
+              threadId,
+              turnId: stuckTurn?.turnId ?? runtimeState.checkpoint?.turnId ?? undefined,
+              status: 'terminal',
+              terminalStatus: 'interrupted',
+            }, tenantContext.tenantId);
+          }
           sendError(res, 409, `Thread ${threadId} is ${runtimeState.executionStatus}`);
           return;
         }

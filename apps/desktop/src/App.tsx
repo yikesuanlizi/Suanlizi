@@ -1967,6 +1967,62 @@ export function App() {
       showToast(config.locale === 'zh' ? '无法打开文件，仅桌面端支持。' : 'Unable to open file (desktop only).');
     }
   }
+  // Devin 式意外中断恢复：会话簇在 session.ts 命中 terminal/interrupted 时提示，
+  // 这里在对话底部渲染"是否继续"按钮条（本次 / 本会话永久 / 全部永久）。
+  // — English: Devin-style recovery banner shown when a turn ends interrupted unexpectedly.
+  type ResumeInterruptionScope = 'session' | 'all';
+  const [resumeInterruptionScope, setResumeInterruptionScope] = useState<ResumeInterruptionScope | null>(null);
+  const [resumeBannerDismissedFor, setResumeBannerDismissedFor] = useState<string | null>(null);
+  const lastInterruptedTurnId = useMemo(() => {
+    for (let index = items.length - 1; index >= 0; index -= 1) {
+      const turn = turns[index];
+      if (!turn || turn.status !== 'interrupted') continue;
+      const interruptedItem = items.find((item) => item.turnId === turn.turnId);
+      if (interruptedItem) return turn.turnId;
+    }
+    return null;
+  }, [items, turns]);
+  const showResumeBanner = Boolean(
+    hasActiveThread
+    && lastInterruptedTurnId
+    && lastInterruptedTurnId !== resumeBannerDismissedFor
+    && !busy
+    && workspaceView === 'chat'
+  );
+  const handleResumeInterruption = useCallback(async (scope: 'once' | ResumeInterruptionScope) => {
+    if (!threadId) return;
+    if (scope === 'once') {
+      setResumeBannerDismissedFor(lastInterruptedTurnId ?? 'dismissed');
+    } else {
+      setResumeInterruptionScope(scope);
+    }
+    try {
+      const response = await fetch(`/api/threads/${encodeURIComponent(threadId)}/resume-running`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(typeof data.error === 'string' ? data.error : `HTTP ${response.status}`);
+      }
+      setStatus(config.locale === 'zh' ? '正在继续回复' : 'Resuming reply');
+      useComposerStore.getState().setBusy(true);
+      addEvent({
+        kind: 'agent',
+        title: config.locale === 'zh' ? '已继续回复' : 'Reply resumed',
+        detail: '',
+        tone: 'success',
+      });
+    } catch (error) {
+      addEvent({
+        kind: 'error',
+        title: config.locale === 'zh' ? '继续失败' : 'Resume failed',
+        detail: error instanceof Error ? error.message : String(error),
+        tone: 'danger',
+      });
+    }
+  }, [threadId, lastInterruptedTurnId, config.locale]);
   async function deleteConversation(id: string) {
     if (!id) return;
     const accepted = await requestDecisionDialog({
@@ -2216,6 +2272,38 @@ export function App() {
                             busy={opsTaskAnchorBusy}
                             onAction={handleOpsTaskAction}
                           />
+                        ) : null}
+                        {showResumeBanner ? (
+                          <div className="resumeInterruptionBanner" role="group" aria-label={config.locale === 'zh' ? '回复意外中断' : 'Reply interrupted'}>
+                            <div className="resumeInterruptionText">
+                              <strong>{config.locale === 'zh' ? '回复意外中断' : 'Reply interrupted unexpectedly'}</strong>
+                              <span>{config.locale === 'zh' ? '是否继续本次回复？' : 'Continue this reply?'}</span>
+                            </div>
+                            <div className="resumeInterruptionActions">
+                              <button
+                                type="button"
+                                className="resumeActionButton"
+                                disabled={resumeInterruptionScope === 'all'}
+                                onClick={() => void handleResumeInterruption('once')}
+                              >{config.locale === 'zh' ? '继续本次' : 'Continue once'}</button>
+                              <button
+                                type="button"
+                                className="resumeActionButton"
+                                disabled={resumeInterruptionScope === 'all'}
+                                onClick={() => void handleResumeInterruption('session')}
+                              >{config.locale === 'zh' ? '本会话永久继续' : 'Always for this chat'}</button>
+                              <button
+                                type="button"
+                                className="resumeActionButton"
+                                onClick={() => void handleResumeInterruption('all')}
+                              >{config.locale === 'zh' ? '全部永久继续' : 'Always continue'}</button>
+                              <button
+                                type="button"
+                                className="resumeActionButton resumeDismissButton"
+                                onClick={() => setResumeBannerDismissedFor(lastInterruptedTurnId ?? 'dismissed')}
+                              >{config.locale === 'zh' ? '关闭' : 'Dismiss'}</button>
+                            </div>
+                          </div>
                         ) : null}
                         {preparingTurn?.threadId === threadId ? <TurnPreparingIndicator locale={config.locale} /> : null}
                         <div ref={transcriptEndRef} className="transcriptEndSentinel" aria-hidden="true" />

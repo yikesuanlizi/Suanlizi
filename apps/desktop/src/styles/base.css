@@ -133,3 +133,54 @@
     @apply m-0 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-100 p-3 text-xs leading-5 text-slate-700;
   }
 }
+/* Devin 式意外中断恢复条（resumeInterruptionBanner）— 会话底部"是否继续"操作条。 */
+.resumeInterruptionBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 16px 4px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--nx-chat-ink, #333) 18%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--nx-chat-ink, #333) 4%, transparent);
+}
+.resumeInterruptionText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.resumeInterruptionText strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.resumeInterruptionText span {
+  font-size: 12px;
+  opacity: 0.75;
+}
+.resumeInterruptionActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.resumeActionButton {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--nx-chat-ink, #333) 25%, transparent);
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.resumeActionButton:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--nx-chat-ink, #333) 8%, transparent);
+}
+.resumeActionButton:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.resumeDismissButton {
+  opacity: 0.7;
+}
