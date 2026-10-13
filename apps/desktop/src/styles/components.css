@@ -26426,38 +26426,39 @@ main.appShell.theme-light .miniIconButton svg {
   opacity: .62;
 }
 
-.appShell .toggleSwitch {
-  position: relative;
+/* 三选一：关闭 / 落叶 / 花瓣 */
+.appShell .idleModeGroup {
+  display: flex;
   flex: none;
-  width: 38px;
-  height: 22px;
-  padding: 0;
+  gap: 2px;
+  padding: 2px;
   border: 1px solid var(--nx-border);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--nx-chat-ink) 12%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--nx-chat-ink) 5%, transparent);
+}
+
+.appShell .idleModeChip {
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--nx-chat-ink);
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: .66;
   cursor: pointer;
-  transition: background-color .18s ease, border-color .18s ease;
+  transition: background-color .15s ease, opacity .15s ease;
 }
 
-.appShell .toggleSwitch span {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 999px;
+.appShell .idleModeChip:hover {
+  opacity: .9;
+}
+
+.appShell .idleModeChip.active {
   background: var(--nx-surface-raised);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, .28);
-  transition: transform .18s ease;
-}
-
-.appShell .toggleSwitch.active {
-  border-color: transparent;
-  background: #2f9e5f;
-}
-
-.appShell .toggleSwitch.active span {
-  transform: translateX(16px);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .12);
+  opacity: 1;
+  font-weight: 600;
 }
 
 /* --- 顶栏优化 --- */

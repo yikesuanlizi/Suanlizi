@@ -2127,7 +2127,7 @@ export function App() {
         <div className="contentGrid">
           <section className="transcript" ref={transcriptRef}>
             {!hasActiveThread ? (
-              <ConversationIdleAnimation enabled={config.idleAnimationEnabled !== false} theme={shortcutThemeMode === 'light' ? 'light' : 'dark'} />
+              <ConversationIdleAnimation mode={config.idleAnimationMode ?? 'leaf'} theme={shortcutThemeMode === 'light' ? 'light' : 'dark'} />
             ) : items.length === 0 && preparingTurn?.threadId !== threadId ? (
               <>
                 <div className="empty">{workspaceView === 'workflow'

@@ -2,38 +2,61 @@ import { useEffect, useRef } from 'react';
 import plumPixelSwingUrl from '../assets/plum-pixel-swing.svg';
 
 type IdleTheme = 'light' | 'dark';
-type Petal = {
+/** 空闲状态的飘落动画模式：off=不绘制，leaf=落叶，petal=花瓣。 */
+export type IdleAnimationMode = 'off' | 'leaf' | 'petal';
+
+type Flitter = {
   x: number;
   y: number;
   sway: number;
   swaySpeed: number;
   fallSpeed: number;
-  /** 朝向：初始化一次，整个生命周期固定（不累加，否则看起来在自转） */
+  /** 朝向：初始化一次后固定。绝不能每帧累加，否则看起来在自转。 */
   rotation: number;
   phase: number;
   tint: number;
   scale: number;
 };
 
-const COUNT = 11;
-/** 单瓣：李子花是圆弧顶的扇形，下缘收成细爪。
- *  7 宽 × 7 高，上半弧顶、下半收窄；不是上下对称的菱形。 */
+/* 叶片：细长菱形，中间最宽，两端收尖。 */
+const LEAF_SPRITE = [
+  '..XXX..',
+  '.XXXXX.',
+  'XXXXXXX',
+  '.XXXXX.',
+  '..XXX..',
+] as const;
+
+/* 单瓣：李子花瓣的圆弧顶 + 细爪基部。
+ * 关键：爪（最下一行单个格子）必须正对花心，所以它固定在 x=3（正中列）。
+ * 之前多瓣之所以对不齐，就是爪没落在中心列上。 */
 const PETAL_SPRITE = [
   '..XXX..',
   '.XXXXX.',
   'XXXXXXX',
   'XXXXXXX',
+  'XXXXXXX',
   '.XXXXX.',
-  '..XXX..',
   '...X...',
 ] as const;
 
-/** Falling blossom petals behind the idle brand. Drawn on the same pixel grid as
- *  plum-pixel-swing.svg so the mark and the background share one visual language. */
-export function ConversationIdleAnimation({ theme, enabled = true }: { theme: IdleTheme; enabled?: boolean }) {
+const COUNT = 11;
+
+/** Falling leaves / blossom petals behind the idle brand. Both modes share the
+ *  pixel grid of plum-pixel-swing.svg so mark and background feel related.
+ *  The petal claw sits on the sprite's centre column, which is what lets a
+ *  petal be aimed at a flower centre without drifting off it. */
+export function ConversationIdleAnimation({
+  theme,
+  mode = 'leaf',
+}: {
+  theme: IdleTheme;
+  mode?: IdleAnimationMode;
+}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const draggingRef = useRef(false);
   const dragPointRef = useRef({ x: 0, y: 0 });
+  const enabled = mode !== 'off';
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -51,7 +74,7 @@ export function ConversationIdleAnimation({ theme, enabled = true }: { theme: Id
     let coreRadius = 120;
     let unit = 3;
 
-    const spawnPetal = (seed: number): Petal => ({
+    const spawn = (seed: number): Flitter => ({
       x: Math.random(),
       y: seed * 0.9 - 0.1,
       sway: 0.6 + Math.random() * 1.3,
@@ -62,13 +85,24 @@ export function ConversationIdleAnimation({ theme, enabled = true }: { theme: Id
       tint: Math.floor(Math.random() * 3),
       scale: 0.7 + Math.random() * 0.6,
     });
-    /* 纵向必须打散，否则开局所有花瓣堆在 y≈0 排成一行。 */
-    const petals: Petal[] = Array.from({ length: COUNT }, () => spawnPetal(Math.random()));
+    /* 纵向必须打散，否则开局所有粒子堆在 y≈0 排成一行。 */
+    const flitters: Flitter[] = Array.from({ length: COUNT }, () => spawn(Math.random()));
 
-    /* 粉白瓣落在白底上要靠色相差区分，不能是纯白。 */
-    const palette = theme === 'dark'
-      ? { tints: ['#f6e3ea', '#eec9d7', '#fdf3f5'], edge: '#dfaebe', alpha: 0.9 }
-      : { tints: ['#fdeef2', '#f8dde6', '#fffafc'], edge: '#eec3d1', alpha: 0.95 };
+    const isPetal = mode === 'petal';
+    const sprite = isPetal ? PETAL_SPRITE : LEAF_SPRITE;
+    const spriteRows = sprite.length;
+    const spriteCols = 7;
+    /* 爪所在的行（花瓣模式才有）；叶片模式用底色渐深表示体积。 */
+    const clawRow = isPetal ? spriteRows - 1 : spriteRows;
+
+    /* 粉白瓣落在白底上要靠色相差区分；叶片则沿用原来的绿色阶。 */
+    const palette = isPetal
+      ? (theme === 'dark'
+        ? { tints: ['#f6e3ea', '#eec9d7', '#fdf3f5'], deep: '#dfaebe', alpha: 0.92 }
+        : { tints: ['#fdeef2', '#f8dde6', '#fffafc'], deep: '#eec3d1', alpha: 0.96 })
+      : (theme === 'dark'
+        ? { tints: ['#24361c', '#3c5c30', '#527a42'], deep: '#1b2a15', alpha: 0.62 }
+        : { tints: ['#2f5623', '#4d8538', '#6db252'], deep: '#27481d', alpha: 0.48 });
 
     const resize = () => {
       const bounds = host.getBoundingClientRect();
@@ -87,24 +121,89 @@ export function ConversationIdleAnimation({ theme, enabled = true }: { theme: Id
     observer.observe(host);
     resize();
 
-    const drawPetal = (petal: Petal, alpha: number, flip: number) => {
-      const span = unit * 6 * petal.scale;
-      const cell = span / 7;
+    /* 花心是整朵花的锚点：每瓣的爪都精确落在它上面。 */
+    /* 爪在点阵底端、中心轴上，距点阵中心 clawCells 格。 */
+    const clawCells = (spriteRows - 1) / 2;
+
+    const drawSprite = (item: Flitter, alpha: number, flip: number) => {
+      const span = unit * (isPetal ? 6 : 5) * item.scale;
+      const cell = span / spriteCols;
+      const ox = (spriteCols - 1) / 2;
+      const oy = (spriteRows - 1) / 2;
       context.save();
-      /* 只有 ±0.12rad 的轻微摇摆；任何随时间累加到 rotation 的写法
-         都会让花瓣看起来在自转。 */
-      context.rotate(petal.rotation + Math.sin(elapsed * 0.0006 + petal.phase) * 0.12);
+      /* 只有 ±0.12rad 的轻微摇摆，朝向本身固定。 */
+      context.rotate(item.rotation + Math.sin(elapsed * 0.0006 + item.phase) * 0.12);
       context.scale(0.35 + flip * 0.65, 1);
       context.globalAlpha = alpha;
-      const tint = palette.tints[petal.tint] ?? palette.tints[1];
-      for (let row = 0; row < PETAL_SPRITE.length; row += 1) {
-        const line = PETAL_SPRITE[row];
+      for (let row = 0; row < spriteRows; row += 1) {
+        const line = sprite[row];
         for (let column = 0; column < line.length; column += 1) {
           if (line[column] !== 'X') continue;
-          /* 下半部压深，做出向花心收拢的体积 */
-          context.fillStyle = row > PETAL_SPRITE.length * 0.55 ? palette.edge : tint;
-          context.fillRect((column - 3) * cell, (row - 3) * cell, cell + 0.5, cell + 0.5);
+          /* 爪和下半部压深，做出向花心收拢的体积 */
+          context.fillStyle = row >= clawRow || row > spriteRows * 0.55
+            ? palette.deep
+            : (palette.tints[item.tint] ?? palette.tints[1]);
+          context.fillRect((column - ox) * cell, (row - oy) * cell, cell + 0.5, cell + 0.5);
         }
+      }
+      context.restore();
+    };
+
+    /* 画一朵花：所有瓣共用中心，爪逐瓣精确落在中心上。 */
+    const drawBouquet = (cx: number, cy: number, sizePx: number, petalCount: number, alpha: number) => {
+      const petalSpan = sizePx * 1.05;
+      const petalCell = petalSpan / spriteCols;
+      const ox = (spriteCols - 1) / 2;
+      const oy = (spriteRows - 1) / 2;
+      /* 对齐的关键：爪（点阵底端、中心轴上）必须精确落在花心。
+         爪在局部坐标 (0, +clawCells)，旋转 rot=angle+π/2 后落到
+         ((R-clawCells)·cos, (R-clawCells)·sin)。令其为零 ⟹ R = clawCells。
+         换成像素就是 ringR = clawCells * cell —— 瓣心到花心的距离恰好等于爪长。
+         旧代码用 ringR = targetR，爪停在半径外侧，整朵花因此「散」开。
+         — English: the claw lands at (R-clawLen)·(cos,sin); zeroing it gives
+         R = clawLen. Using a decorative target radius instead leaves every claw
+         short of the centre, which is exactly the "petals not centred" look. */
+      const ringR = clawCells * petalCell;
+      /* 步长带抖动，避免排成正圆；瓣数也不固定 */
+      const baseAngle = Math.random() * Math.PI * 2;
+      let acc = 0;
+      for (let i = 0; i < petalCount; i += 1) {
+        acc += (Math.PI * 2 / petalCount) * (0.80 + Math.random() * 0.40);
+        const angle = baseAngle + acc;
+        /* 瓣心在花心之外 clawCells 格，爪正好落在花心上 */
+        const px = cx + Math.cos(angle) * ringR;
+        const py = cy + Math.sin(angle) * ringR;
+        /* 点阵底端（爪）要指向花心，所以旋转 = angle + π/2 */
+        const rot = angle + Math.PI / 2;
+        const facing = 0.5 + 0.5 * Math.cos(angle);
+        context.save();
+        context.globalAlpha = alpha * (0.7 + 0.3 * facing);
+        context.translate(px, py);
+        context.rotate(rot);
+        context.scale(0.9 + 0.1 * facing, 1);
+        for (let row = 0; row < spriteRows; row += 1) {
+          const line = sprite[row];
+          for (let column = 0; column < line.length; column += 1) {
+            if (line[column] !== 'X') continue;
+            context.fillStyle = row > spriteRows * 0.55 ? palette.deep : (palette.tints[i % 3] ?? palette.tints[1]);
+            context.fillRect((column - ox) * petalCell, (row - oy) * petalCell, petalCell + 0.5, petalCell + 0.5);
+          }
+        }
+        context.restore();
+      }
+      /* 花心：绿萼 + 花蕊，让"对准中心"有可见的靶点 */
+      context.save();
+      context.globalAlpha = alpha * 0.9;
+      context.fillStyle = isPetal ? (theme === 'dark' ? '#8fae5c' : '#7fa24e') : palette.tints[1];
+      context.beginPath();
+      context.arc(cx, cy, sizePx * 0.20, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = isPetal ? '#f6d76a' : '#f0c33c';
+      for (let i = 0; i < 5; i += 1) {
+        const a = baseAngle + i * 1.2566;
+        context.beginPath();
+        context.arc(cx + Math.cos(a) * sizePx * 0.10, cy + Math.sin(a) * sizePx * 0.10, sizePx * 0.05, 0, Math.PI * 2);
+        context.fill();
       }
       context.restore();
     };
@@ -122,17 +221,17 @@ export function ConversationIdleAnimation({ theme, enabled = true }: { theme: Id
       const centerY = height / 2;
 
       for (let index = 0; index < COUNT; index += 1) {
-        const petal = petals[index];
-        petal.y += petal.fallSpeed * delta;
-        if (petal.y > 1.06) {
-          Object.assign(petal, spawnPetal(0), { y: -0.04 });
+        const item = flitters[index];
+        item.y += item.fallSpeed * delta;
+        if (item.y > 1.06) {
+          Object.assign(item, spawn(0), { y: -0.04 });
           continue;
         }
 
-        const x = (petal.x + Math.sin(elapsed * petal.swaySpeed + petal.phase) * petal.sway * 0.045) * width;
-        const y = petal.y * height;
+        const x = (item.x + Math.sin(elapsed * item.swaySpeed + item.phase) * item.sway * 0.045) * width;
+        const y = item.y * height;
 
-        // Keep the copy area clear so the wordmark never sits on a petal.
+        // Keep the copy area clear so the wordmark never sits on a particle.
         const distance = Math.hypot(x - centerX, y - centerY);
         if (distance < coreRadius) continue;
         const edge = Math.min(1, (distance - coreRadius) / 34);
@@ -140,14 +239,20 @@ export function ConversationIdleAnimation({ theme, enabled = true }: { theme: Id
         const alpha = edge * fade * palette.alpha;
         if (alpha < 0.02) continue;
 
-        /* tumble 独立于朝向，只用来算侧翻（横向压缩）。
+        /* 侧翻独立于朝向，只用来算横向压缩。
            花瓣在白底上靠描边显形，压扁幅度大一点更立体。 */
-        const tumble = elapsed * 0.0009 + petal.phase;
-        const flip = Math.abs(Math.cos(tumble));
-        context.save();
-        context.translate(x, y);
-        drawPetal(petal, alpha, flip);
-        context.restore();
+        const flip = Math.abs(Math.cos(elapsed * 0.0009 + item.phase));
+
+        if (isPetal) {
+          /* 花瓣模式：每个粒子是一整朵花，4~6 瓣共享一个中心，爪逐瓣精确落在中心。
+             花瓣之间有抖动，所以不成正圆。 */
+          drawBouquet(x, y, unit * 13 * item.scale, 4 + (index % 3), alpha);
+        } else {
+          context.save();
+          context.translate(x, y);
+          drawSprite(item, alpha, flip);
+          context.restore();
+        }
       }
 
       context.globalAlpha = 1;
@@ -172,9 +277,8 @@ export function ConversationIdleAnimation({ theme, enabled = true }: { theme: Id
       else stopLoop();
     }, { threshold: 0.05 });
     visibilityObserver.observe(host);
-
     if (!enabled) {
-      /* 关闭动画：清空画布但保留品牌文案，静态展示。 */
+      /* off：完全不启动绘制循环，也不注册拖拽事件 */
       context.clearRect(0, 0, width, height);
     } else if (reducedMotion) {
       // Static frame: render once so the idle state is not blank.
@@ -192,8 +296,8 @@ export function ConversationIdleAnimation({ theme, enabled = true }: { theme: Id
       if (!draggingRef.current) return;
       const deltaX = event.clientX - dragPointRef.current.x;
       const deltaY = event.clientY - dragPointRef.current.y;
-      petals.forEach((petal) => { petal.x = (petal.x + deltaX * 0.0009 + 1) % 1; });
-      petals.forEach((petal) => { petal.phase += deltaY * 0.0004; });
+      flitters.forEach((item) => { item.x = (item.x + deltaX * 0.0009 + 1) % 1; });
+      flitters.forEach((item) => { item.phase += deltaY * 0.0004; });
       dragPointRef.current = { x: event.clientX, y: event.clientY };
     };
     const onPointerUp = () => {
@@ -215,7 +319,7 @@ export function ConversationIdleAnimation({ theme, enabled = true }: { theme: Id
       canvas.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('pointercancel', onPointerUp);
     };
-  }, [theme, enabled]);
+  }, [theme, mode, enabled]);
 
   return (
     <div className="conversationIdleAnimation" aria-label={theme === 'light' ? 'Suanlizi 空闲状态' : 'Suanlizi idle state'}>
@@ -234,7 +338,7 @@ export function ConversationIdleAnimation({ theme, enabled = true }: { theme: Id
           一棵李子树，一池酸粒子
         </p>
         <p className="conversationIdleHint">
-          花瓣还在落，消息还没来
+          {mode === 'petal' ? '花瓣还在落，消息还没来' : mode === 'off' ? '消息还没来' : '叶子还在落，消息还没来'}
         </p>
         <div className="conversationIdleActions">
           <span className="conversationIdleAction">选中项目开始</span>

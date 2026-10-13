@@ -12,6 +12,12 @@ export const USER_AVATAR_OPTIONS: Array<{ id: UserAvatarId; labelZh: string; lab
   { id: 'fox', labelZh: '小狐狸', labelEn: 'Fox' },
   { id: 'lightning', labelZh: '闪电球', labelEn: 'Lightning' },
   { id: 'mushroom', labelZh: '小蘑菇', labelEn: 'Mushroom' },
+  { id: 'jellyfish', labelZh: '水母', labelEn: 'Jellyfish' },
+  { id: 'penguin', labelZh: '小企鹅', labelEn: 'Penguin' },
+  { id: 'cactus', labelZh: '小仙人掌', labelEn: 'Cactus' },
+  { id: 'whale', labelZh: '小鲸鱼', labelEn: 'Whale' },
+  { id: 'snail', labelZh: '小蜗牛', labelEn: 'Snail' },
+  { id: 'firefly', labelZh: '萤火虫', labelEn: 'Firefly' },
 ];
 
 export function userAvatarLabel(id: string | undefined, locale: Locale): string {
@@ -163,6 +169,168 @@ function UserAvatarSvg({ id }: { id: UserAvatarId }) {
           <ellipse cx="68" cy="42" rx="5" ry="4" fill="#fff" stroke="#0f172a" strokeWidth="2.5" />
           <ellipse cx="78" cy="58" rx="4" ry="3.5" fill="#fff" stroke="#0f172a" strokeWidth="2.5" />
           <ellipse cx="42" cy="38" rx="8" ry="4" fill="#fff" opacity="0.3" />
+        </svg>
+      );
+    case 'jellyfish':
+      return (
+        <svg className="userAvatarSvg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+          <rect width="120" height="120" fill="#e0f2fe" />
+          <g stroke="#f472b6" strokeWidth="3.5" strokeLinecap="round" fill="none" opacity="0.85">
+            <path d="M48 66 Q44 84 50 96">
+              <animate attributeName="d" values="M48 66 Q44 84 50 96;M48 66 Q54 84 48 98;M48 66 Q44 84 50 96" dur="2.4s" repeatCount="indefinite" />
+            </path>
+            <path d="M60 68 Q58 88 62 102">
+              <animate attributeName="d" values="M60 68 Q58 88 62 102;M60 68 Q64 88 58 104;M60 68 Q58 88 62 102" dur="2.8s" repeatCount="indefinite" />
+            </path>
+            <path d="M72 66 Q76 84 70 96">
+              <animate attributeName="d" values="M72 66 Q76 84 70 96;M72 66 Q66 84 74 98;M72 66 Q76 84 70 96" dur="2.2s" repeatCount="indefinite" />
+            </path>
+          </g>
+          <g transform="translate(0 -4)">
+            <path d="M28 64 Q28 26 60 24 Q92 26 92 64 Q74 72 60 64 Q46 72 28 64 Z" fill="#f9a8d4" stroke="#0f172a" strokeWidth="4" strokeLinejoin="round" opacity="0.92">
+              <animateTransform attributeName="transform" type="translate" values="0 -4;0 3;0 -4" dur="3s" repeatCount="indefinite" />
+            </path>
+            <ellipse cx="48" cy="42" rx="10" ry="6" fill="#fff" opacity="0.5" transform="rotate(-18 48 42)" />
+            <circle cx="46" cy="48" r="4" fill="#0f172a" />
+            <circle cx="74" cy="48" r="4" fill="#0f172a" />
+            <circle cx="47.5" cy="46.5" r="1.4" fill="#fff" />
+            <circle cx="75.5" cy="46.5" r="1.4" fill="#fff" />
+            <path d="M54 58 Q60 63 66 58" stroke="#0f172a" strokeWidth="3" fill="none" strokeLinecap="round" />
+          </g>
+        </svg>
+      );
+    case 'penguin':
+      return (
+        <svg className="userAvatarSvg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+          <rect width="120" height="120" fill="#dbeafe" />
+          <ellipse cx="60" cy="108" rx="30" ry="5" fill="#93c5fd" opacity="0.5" />
+          <g transform="rotate(-4 60 60)">
+            <ellipse cx="60" cy="62" rx="30" ry="36" fill="#1e293b" stroke="#0f172a" strokeWidth="4" />
+            <ellipse cx="60" cy="70" rx="20" ry="26" fill="#f8fafc" stroke="#0f172a" strokeWidth="3">
+              <animate attributeName="ry" values="26;27.5;26" dur="2.6s" repeatCount="indefinite" />
+            </ellipse>
+            <ellipse cx="40" cy="96" rx="12" ry="6" fill="#f59e0b" stroke="#0f172a" strokeWidth="3.5" strokeLinejoin="round">
+              <animateTransform attributeName="transform" type="rotate" values="-10 40 96;12 40 96;-10 40 96" dur="1.4s" repeatCount="indefinite" />
+            </ellipse>
+            <ellipse cx="80" cy="96" rx="12" ry="6" fill="#f59e0b" stroke="#0f172a" strokeWidth="3.5" strokeLinejoin="round">
+              <animateTransform attributeName="transform" type="rotate" values="10 80 96;-12 80 96;10 80 96" dur="1.4s" repeatCount="indefinite" />
+            </ellipse>
+            <circle cx="50" cy="54" r="6" fill="#fff" stroke="#0f172a" strokeWidth="3" />
+            <circle cx="70" cy="54" r="6" fill="#fff" stroke="#0f172a" strokeWidth="3" />
+            <circle cx="50" cy="54" r="3" fill="#0f172a">
+              <animate attributeName="cy" values="54;53;54" dur="3.2s" repeatCount="indefinite" />
+            </circle>
+            <circle cx="70" cy="54" r="3" fill="#0f172a">
+              <animate attributeName="cy" values="54;53;54" dur="3.2s" repeatCount="indefinite" />
+            </circle>
+            <path d="M52 68 L68 68 L60 80 Z" fill="#fb923c" stroke="#0f172a" strokeWidth="3" strokeLinejoin="round" />
+          </g>
+        </svg>
+      );
+    case 'cactus':
+      return (
+        <svg className="userAvatarSvg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+          <rect width="120" height="120" fill="#fef3c7" />
+          <circle cx="96" cy="26" r="12" fill="#fbbf24" opacity="0.8">
+            <animate attributeName="opacity" values="0.8;0.45;0.8" dur="3s" repeatCount="indefinite" />
+          </circle>
+          <ellipse cx="60" cy="106" rx="30" ry="6" fill="#d6d3d1" stroke="#0f172a" strokeWidth="3.5" />
+          <path d="M40 102 L40 52 Q40 42 48 42 L48 102 Z" fill="#16a34a" stroke="#0f172a" strokeWidth="4" strokeLinejoin="round" />
+          <g transform="translate(0 2)">
+            <path d="M48 46 Q48 36 56 36" stroke="#0f172a" strokeWidth="4" fill="none" strokeLinecap="round" />
+            <rect x="72" y="54" width="14" height="30" rx="7" fill="#16a34a" stroke="#0f172a" strokeWidth="4" />
+            <rect x="34" y="62" width="14" height="26" rx="7" fill="#16a34a" stroke="#0f172a" strokeWidth="4">
+              <animate attributeName="height" values="26;29;26" dur="2.8s" repeatCount="indefinite" />
+            </rect>
+            <circle cx="79" cy="62" r="2.5" fill="#0f172a" />
+            <circle cx="41" cy="70" r="2.5" fill="#0f172a" />
+          </g>
+          <path d="M60 36 Q60 26 66 24" stroke="#22c55e" strokeWidth="5" fill="none" strokeLinecap="round">
+            <animateTransform attributeName="transform" type="rotate" values="0 60 36;6 60 36;0 60 36" dur="2.6s" repeatCount="indefinite" />
+          </path>
+          <circle cx="66" cy="22" r="6" fill="#f472b6" stroke="#0f172a" strokeWidth="3">
+            <animate attributeName="r" values="6;7;6" dur="2s" repeatCount="indefinite" />
+          </circle>
+        </svg>
+      );
+    case 'whale':
+      return (
+        <svg className="userAvatarSvg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+          <rect width="120" height="120" fill="#cffafe" />
+          <g fill="#a5f3fc" opacity="0.6">
+            <circle cx="24" cy="34" r="7" /><circle cx="34" cy="30" r="4.5" /><circle cx="16" cy="32" r="4" />
+          </g>
+          <g fill="#bae6fd" opacity="0.5">
+            <circle cx="98" cy="86" r="6" /><circle cx="106" cy="84" r="3.5" />
+          </g>
+          <g transform="translate(0 -6)">
+            <path d="M74 20 Q88 30 82 44 L74 40 Z" fill="#38bdf8" stroke="#0f172a" strokeWidth="3.5" strokeLinejoin="round">
+              <animateTransform attributeName="transform" type="rotate" values="0 74 20;-10 74 20;0 74 20" dur="2.2s" repeatCount="indefinite" />
+            </path>
+            <ellipse cx="52" cy="66" rx="38" ry="24" fill="#38bdf8" stroke="#0f172a" strokeWidth="4">
+              <animate attributeName="ry" values="24;26;24" dur="3s" repeatCount="indefinite" />
+            </ellipse>
+            <path d="M20 62 Q30 40 44 46 Q34 54 32 66 Z" fill="#38bdf8" stroke="#0f172a" strokeWidth="4" strokeLinejoin="round" />
+            <ellipse cx="30" cy="76" rx="20" ry="10" fill="#e0f2fe" opacity="0.85" />
+            <circle cx="30" cy="60" r="4.5" fill="#0f172a" />
+            <circle cx="31.5" cy="58.5" r="1.6" fill="#fff" />
+            <path d="M18 66 Q24 70 30 66" stroke="#0f172a" strokeWidth="3" fill="none" strokeLinecap="round" />
+            <path d="M62 42 Q66 30 62 22" stroke="#38bdf8" strokeWidth="5" fill="none" strokeLinecap="round">
+              <animate attributeName="d" values="M62 42 Q66 30 62 22;M62 42 Q70 32 66 22;M62 42 Q66 30 62 22" dur="2.4s" repeatCount="indefinite" />
+            </path>
+          </g>
+        </svg>
+      );
+    case 'snail':
+      return (
+        <svg className="userAvatarSvg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+          <rect width="120" height="120" fill="#dcfce7" />
+          <path d="M0 100 Q30 94 60 99 Q90 104 120 98 L120 120 L0 120 Z" fill="#86efac" stroke="#0f172a" strokeWidth="3.5" strokeLinejoin="round" />
+          <g>
+            <path d="M38 96 Q34 76 42 62" stroke="#f472b6" strokeWidth="4" fill="none" strokeLinecap="round" />
+            <path d="M42 62 Q46 56 42 50" stroke="#f472b6" strokeWidth="3" fill="none" strokeLinecap="round" />
+            <circle cx="42" cy="48" r="3" fill="#0f172a" />
+            <path d="M36 96 Q36 84 40 74 Q46 80 48 96 Z" fill="#fbcfe8" stroke="#0f172a" strokeWidth="3.5" strokeLinejoin="round" />
+            <g>
+              <path d="M70 94 L70 52" stroke="#0f172a" strokeWidth="5" fill="none" strokeLinecap="round" />
+              <path d="M78 88 Q94 88 96 74" stroke="#0f172a" strokeWidth="5" fill="none" strokeLinecap="round" />
+              <circle cx="72" cy="48" r="15" fill="#fbbf24" stroke="#0f172a" strokeWidth="4">
+                <animateTransform attributeName="transform" type="rotate" values="0 72 48;360 72 48" dur="6s" repeatCount="indefinite" />
+              </circle>
+              <path d="M72 42 Q80 48 72 54 Q64 48 72 42 Z" fill="#f59e0b" />
+              <circle cx="70" cy="42" r="3.4" fill="#fff">
+                <animate attributeName="opacity" values="0;0.9;0" dur="2s" repeatCount="indefinite" />
+              </circle>
+            </g>
+          </g>
+        </svg>
+      );
+    case 'firefly':
+      return (
+        <svg className="userAvatarSvg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+          <rect width="120" height="120" fill="#1e1b4b" />
+          <circle cx="60" cy="58" r="46" fill="#fbbf24" opacity="0.07" />
+          <g fill="#fef08a">
+            <circle cx="26" cy="34" r="2"><animate attributeName="opacity" values="0.2;1;0.2" dur="2.6s" repeatCount="indefinite" /></circle>
+            <circle cx="96" cy="42" r="1.8"><animate attributeName="opacity" values="1;0.2;1" dur="3.2s" repeatCount="indefinite" /></circle>
+            <circle cx="34" cy="92" r="1.6"><animate attributeName="opacity" values="0.3;1;0.3" dur="2s" repeatCount="indefinite" /></circle>
+            <circle cx="92" cy="88" r="2.2"><animate attributeName="opacity" values="1;0.3;1" dur="2.9s" repeatCount="indefinite" /></circle>
+          </g>
+          <g transform="translate(0 -2)">
+            <ellipse cx="60" cy="58" rx="9" ry="7" fill="#22c55e" stroke="#0f172a" strokeWidth="3.5" />
+            <ellipse cx="42" cy="52" rx="16" ry="7" fill="#fef08a" opacity="0.32" stroke="#0f172a" strokeWidth="3" transform="rotate(-24 42 52)">
+              <animateTransform attributeName="transform" type="rotate" values="-24 42 52;-38 42 52;-24 42 52" dur="0.7s" repeatCount="indefinite" additive="sum" />
+            </ellipse>
+            <ellipse cx="78" cy="52" rx="16" ry="7" fill="#fef08a" opacity="0.32" stroke="#0f172a" strokeWidth="3" transform="rotate(24 78 52)">
+              <animateTransform attributeName="transform" type="rotate" values="24 78 52;38 78 52;24 78 52" dur="0.7s" repeatCount="indefinite" additive="sum" />
+            </ellipse>
+            <circle cx="60" cy="58" r="26" fill="#fef08a" opacity="0.13">
+              <animate attributeName="r" values="22;32;22" dur="2.4s" repeatCount="indefinite" />
+              <animate attributeName="opacity" values="0.18;0.05;0.18" dur="2.4s" repeatCount="indefinite" />
+            </circle>
+            <circle cx="54" cy="55" r="2.6" fill="#0f172a" />
+            <circle cx="66" cy="55" r="2.6" fill="#0f172a" />
+          </g>
         </svg>
       );
     case 'asteroid':

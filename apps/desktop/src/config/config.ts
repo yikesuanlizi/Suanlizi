@@ -22,7 +22,7 @@ export type ReasoningEffort = 'no' | 'medium' | 'high' | 'xhigh' | 'max';
 // Chinese translation: UI theme: dark / light / follow system.
 export type ThemeMode = 'dark' | 'light' | 'system';// 用户头像预设 id，最后一个为自定义上传
 // Chinese translation: User avatar preset IDs, the last one is for custom uploads.
-export type UserAvatarId = 'asteroid' | 'rocket' | 'owl' | 'crystal' | 'paper-plane' | 'fox' | 'lightning' | 'mushroom' | 'custom';
+export type UserAvatarId = 'asteroid' | 'rocket' | 'owl' | 'crystal' | 'paper-plane' | 'fox' | 'lightning' | 'mushroom' | 'jellyfish' | 'penguin' | 'cactus' | 'whale' | 'snail' | 'firefly' | 'custom';
 
 export interface RunConfig {
   /** 工作区认证只看这个布尔标记；workspaceRoot 只是位置数据。 */
@@ -68,8 +68,8 @@ export interface RunConfig {
   /** 中文：是否启用系统监控（CPU/内存/磁盘）限流 */
     /** 仅控制桌面监控抽屉是否可见，不会传给 runtime 作为采样开关。 */
   monitorPanelVisible: boolean;
-  /** 中文：空闲状态的飘落花瓣动画；关闭后仅显示品牌文案，不做任何绘制。 */
-  idleAnimationEnabled: boolean;
+  /** 中文：空闲状态的飘落动画。leaf=落叶，petal=花瓣，off=不绘制。 */
+  idleAnimationMode: 'off' | 'leaf' | 'petal';
   systemMonitorSamplingEnabled: boolean;
   systemMonitorLogRecordingEnabled: boolean;
   systemMonitorGuardEnabled: boolean;
@@ -133,7 +133,7 @@ const USER_FIELDS: Array<keyof RunConfig> = [
   'episodeFtsCandidateLimit',
   'episodeRerankEnabled',
   'monitorPanelVisible',
-  'idleAnimationEnabled',
+  'idleAnimationMode',
   'systemMonitorSamplingEnabled',
   'systemMonitorLogRecordingEnabled',
   'systemMonitorGuardEnabled',

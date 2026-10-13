@@ -44,7 +44,7 @@ export const defaultConfig: RunConfig = {
   episodeFtsCandidateLimit: 40,
   episodeRerankEnabled: false,
   monitorPanelVisible: true,
-  idleAnimationEnabled: true,
+  idleAnimationMode: 'leaf',
   systemMonitorSamplingEnabled: false,
   systemMonitorLogRecordingEnabled: false,
   systemMonitorGuardEnabled: false,

@@ -52,7 +52,7 @@ export function AppearancePage({ locale, config, setConfig, markDirty, dirtyFiel
 
   const themeDirty = dirtyFields.themeMode ? 'dirty' : '';
   const localeDirty = dirtyFields.locale ? 'dirty' : '';
-  const idleDirty = dirtyFields.idleAnimationEnabled ? 'dirty' : '';
+  const idleDirty = dirtyFields.idleAnimationMode ? 'dirty' : '';
   const avatarDirty = dirtyFields.userAvatarId || dirtyFields.customUserAvatarDataUrl ? 'dirty' : '';
 
   return (
@@ -85,28 +85,39 @@ export function AppearancePage({ locale, config, setConfig, markDirty, dirtyFiel
           />
         </label>
       </div>
-      <div className={`idleAnimationPanel ${idleDirty ? 'panelDirty' : ''}`}>
+      /* idleAnimationMode: 'leaf' | 'petal' | 'off' */
+<div className={`idleAnimationPanel ${idleDirty ? 'panelDirty' : ''}`}>
         <div className="idleAnimationRow">
           <div className="idleAnimationText">
             <strong>{locale === 'zh' ? '空闲背景动画' : 'Idle background animation'}</strong>
             <small>{locale === 'zh'
-              ? '没有打开对话时，背景飘落花瓣。关闭后仅保留品牌文案，不占用 CPU。'
-              : 'Falling petals when no conversation is open. Turn off to keep the wordmark only.'}</small>
+              ? '没有打开对话时背景飘落的内容。可选落叶或花瓣，也可完全关闭。'
+              : 'What drifts behind the idle wordmark. Leaves, petals, or nothing.'}</small>
           </div>
-          <button
-            className={config.idleAnimationEnabled !== false ? 'toggleSwitch active' : 'toggleSwitch'}
-            type="button"
-            role="switch"
-            aria-checked={config.idleAnimationEnabled !== false}
-            aria-label={locale === 'zh' ? '空闲背景动画' : 'Idle background animation'}
-            onClick={() => {
-              const next = !(config.idleAnimationEnabled !== false);
-              setConfig((current) => ({ ...current, idleAnimationEnabled: next }));
-              markDirty('idleAnimationEnabled', true);
-            }}
-          >
-            <span />
-          </button>
+          <div className="idleModeGroup" role="radiogroup" aria-label={locale === 'zh' ? '空闲背景动画' : 'Idle background animation'}>
+            {([
+              { value: 'off', labelZh: '关闭', labelEn: 'Off' },
+              { value: 'leaf', labelZh: '落叶', labelEn: 'Leaves' },
+              { value: 'petal', labelZh: '花瓣', labelEn: 'Petals' },
+            ] as const).map((option) => {
+              const selected = (config.idleAnimationMode ?? 'leaf') === option.value;
+              return (
+                <button
+                  className={selected ? 'idleModeChip active' : 'idleModeChip'}
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    setConfig((current) => ({ ...current, idleAnimationMode: option.value }));
+                    markDirty('idleAnimationMode', true);
+                  }}
+                >
+                  {locale === 'zh' ? option.labelZh : option.labelEn}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
       <div className={`avatarSettingsPanel ${avatarDirty ? 'panelDirty' : ''}`}>
