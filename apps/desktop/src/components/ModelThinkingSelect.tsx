@@ -262,9 +262,9 @@ export const ModelThinkingSelect = memo(function ModelThinkingSelect({
         const progress = x / Math.max(12, thumbX);
         particles.push({
           x,
-          y: height * (0.24 + Math.random() * 0.52),
+          y: height * (0.22 + Math.random() * 0.56),
           vx: 0.4 + progress * progress * (1.1 + ratioRef.current * 2.2),
-          size: 1.1 + Math.random() * 2.3,
+          size: 1.5 + Math.random() * 3.1,
           bright: Math.random(),
         });
       }
@@ -305,16 +305,16 @@ export const ModelThinkingSelect = memo(function ModelThinkingSelect({
          — English: the colour is re-read every frame, so a theme switch
          re-tints the particles without restarting the loop. */
       const { red, green, blue, onDarkTrack } = readStyle();
-      /* 粒子更粗更密：size 上限从 2.0 提到 3.4，生成量随档位从 18 涨到 40。
+      /* 粒子更粗更密：size 上限从 3.4 提到 4.6，尾迹线宽与光晕同步放大。
          低档位稀疏细弱、高档位密集炽亮，切换时能一眼看出差别。
          — English: fatter, denser particles so the effort level reads at a glance. */
       const target = 18 + Math.round(ratio * 34);
       if (particles.length < target && Math.random() < 0.66 + ratio * 0.3) {
         particles.push({
           x: 1 + Math.random() * 5,
-          y: height * (0.24 + Math.random() * 0.52),
+          y: height * (0.22 + Math.random() * 0.56),
           vx: 0.32 + Math.random() * 0.28 + ratio * 0.18,
-          size: 1.1 + Math.random() * 2.3,
+          size: 1.5 + Math.random() * 3.1,
           bright: Math.random(),
         });
       }
@@ -345,12 +345,12 @@ export const ModelThinkingSelect = memo(function ModelThinkingSelect({
         gradient.addColorStop(1, `rgba(${red},${green},${blue},${alpha})`);
         /* 尾迹按粒子粗细决定线宽：高档位更亮更粗，低档位细弱如游丝。
            — English: trail width tracks particle size, so high levels read hotter. */
-        context.lineWidth = particle.size * (0.7 + progress * 0.9);
+        context.lineWidth = particle.size * (0.9 + progress * 1.15);
         context.lineCap = 'round';
         /* 尾迹挂一层同色光晕，越接近滑块越强，形成「能量涌向滑块」的观感。
            — English: a matching glow on the trail intensifies toward the thumb. */
-        context.shadowColor = `rgba(${headRed},${headGreen},${headBlue},${alpha * 0.9})`;
-        context.shadowBlur = particle.size * (2 + progress * 7);
+        context.shadowColor = `rgba(${headRed},${headGreen},${headBlue},${alpha * 0.95})`;
+        context.shadowBlur = particle.size * (2.6 + progress * 9);
         context.strokeStyle = gradient;
         context.beginPath();
         context.moveTo(start, particle.y);
@@ -358,7 +358,7 @@ export const ModelThinkingSelect = memo(function ModelThinkingSelect({
         context.stroke();
         /* 粒子头部：实心圆点 + 更亮的内核，高档位内核变白，像被加热的火花。
            — English: solid head plus a hot core that whitens at high levels. */
-        const radius = particle.size * (0.6 + progress * 0.4);
+        const radius = particle.size * (0.72 + progress * 0.5);
         context.fillStyle = `rgba(${headRed},${headGreen},${headBlue},${Math.min(1, alpha + 0.3)})`;
         context.beginPath();
         context.arc(particle.x, particle.y, radius, 0, Math.PI * 2);
@@ -367,7 +367,7 @@ export const ModelThinkingSelect = memo(function ModelThinkingSelect({
         if (coreAlpha > 0.04) {
           context.fillStyle = `rgba(255,255,255,${coreAlpha})`;
           context.beginPath();
-          context.arc(particle.x, particle.y, radius * (0.24 + progress * 0.22), 0, Math.PI * 2);
+          context.arc(particle.x, particle.y, radius * (0.3 + progress * 0.26), 0, Math.PI * 2);
           context.fill();
         }
         context.shadowBlur = 0;

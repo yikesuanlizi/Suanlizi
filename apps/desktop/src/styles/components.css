@@ -27005,10 +27005,28 @@ main.appShell.theme-light .miniIconButton svg {
   height: 13px;
   opacity: 0.55;
 }
+/* 模型名会很长（glm-5.3-flash、vendor/前缀、变体后缀…），必须真的截断。
+   之前只给了 max-width，但父级 flex 容器没设 min-width:0，flex 项的
+   默认 min-width:auto 会让它拒绝收缩，于是省略号永远不触发，整条控件
+   被长名字一路撑开，挤掉右侧的思考程度。
+   — English: flex items default to min-width:auto, so the ellipsis never
+   engaged and a long model name pushed everything else aside. */
+.appShell .modelThinkingSelect .modelThinkingModelDropdown,
+.appShell .modelThinkingSelect .modelThinkingModelDropdown .dropdownButton,
+.appShell .modelThinkingSelect .modelThinkingModelDropdown .dropdownSelectedValue {
+  min-width: 0;
+}
+
 .appShell .modelThinkingSelect .modelThinkingModelDropdown .dropdownButton .dropdownSelectedValue > span:last-child {
-  max-width: 120px;
+  max-width: 128px;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 整个胶囊不参与横向压缩：模型名自己截断，其余控件宽度保持稳定。 */
+.appShell .modelThinkingCapsule {
+  flex: none;
 }
 
 /* ===== Codex 风格滑块面板：平滑发光轨道 + 白色圆钮 ===== */
