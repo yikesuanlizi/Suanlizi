@@ -26583,34 +26583,46 @@ main.appShell.theme-light .miniIconButton svg {
 .appShell .modelThinkingCapsule {
   display: inline-flex;
   align-items: center;
-  gap: 0;
-  height: 32px;
-  border: 1px solid color-mix(in srgb, var(--nx-chat-ink) 14%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--nx-surface-raised) 88%, transparent);
+  gap: 2px;
+  height: 30px;
+  /* 无边框：模型与思考程度是两个独立控件，不该被一个胶囊圈在一起。
+     改用极淡底色 + 悬停加深来表达可点，层级靠底色而不是描边区分。
+     — English: no border. Model and reasoning are separate controls; they are
+     grouped by tint rather than by being enclosed in one pill. */
+  border: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--nx-chat-ink) 5%, transparent);
   overflow: hidden;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .appShell .modelThinkingCapsule:hover {
-  border-color: color-mix(in srgb, var(--nx-chat-ink) 22%, transparent);
+  background: color-mix(in srgb, var(--nx-chat-ink) 8%, transparent);
 }
 
 .appShell .modelThinkingSelect.isOpen .modelThinkingCapsule {
-  border-color: var(--nx-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-accent) 14%, transparent);
+  background: color-mix(in srgb, var(--nx-chat-ink) 9%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--nx-accent) 22%, transparent);
 }
 
 .appShell .modelThinkingModel {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 0 10px 0 12px;
-  font-size: 12px;
-  font-weight: 500;
+  padding: 0 9px;
+  height: 100%;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 450;
   color: var(--nx-chat-ink);
   white-space: nowrap;
   user-select: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.appShell .modelThinkingModel:hover {
+  background: color-mix(in srgb, var(--nx-chat-ink) 6%, transparent);
 }
 
 .appShell .modelThinkingModel svg {
@@ -26627,33 +26639,37 @@ main.appShell.theme-light .miniIconButton svg {
 
 .appShell .modelThinkingDivider {
   width: 1px;
-  height: 16px;
-  background: color-mix(in srgb, var(--nx-chat-ink) 12%, transparent);
+  height: 14px;
+  margin: 0 2px;
+  background: color-mix(in srgb, var(--nx-chat-ink) 10%, transparent);
 }
 
 .appShell .modelThinkingEffort {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 10px 0 8px;
+  gap: 5px;
+  padding: 0 9px;
   height: 100%;
-  border: none;
+  border: 0;
+  border-radius: 8px;
   background: transparent;
   color: var(--nx-chat-ink);
-  font-size: 12px;
-  font-weight: 500;
+  /* 原先 12px/500 在小控件里显得又细又挤，这里加重一号并给足字重。 */
+  font-size: 12.5px;
+  font-weight: 560;
+  letter-spacing: 0.01em;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
 
 .appShell .modelThinkingEffort:hover {
-  background: color-mix(in srgb, var(--nx-chat-ink) 6%, transparent);
+  background: color-mix(in srgb, var(--nx-chat-ink) 8%, transparent);
 }
 
 .appShell .modelThinkingEffort svg {
-  width: 14px;
-  height: 14px;
-  opacity: 0.6;
+  width: 13px;
+  height: 13px;
+  opacity: 0.55;
   transition: transform 0.2s ease;
 }
 
@@ -26662,8 +26678,8 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell .modelThinkingEffortLabel {
-  min-width: 40px;
-  text-align: center;
+  min-width: 0;
+  white-space: nowrap;
 }
 
 /* --- ModelThinkingSelect 弹出面板（复用 thinkingEffort 样式） --- */
@@ -26673,14 +26689,14 @@ main.appShell.theme-light .miniIconButton svg {
 
 
 
-/* --- ModelThinkingSelect 深色模式修复 --- */
+/* --- ModelThinkingSelect 深色模式 --- */
 .appShell.theme-dark .modelThinkingCapsule {
-  border-color: color-mix(in srgb, var(--nx-chat-ink) 20%, transparent);
-  background: color-mix(in srgb, var(--nx-surface-raised) 92%, transparent);
+  border: 0;
+  background: color-mix(in srgb, var(--nx-chat-ink) 9%, transparent);
 }
 
 .appShell.theme-dark .modelThinkingCapsule:hover {
-  border-color: color-mix(in srgb, var(--nx-chat-ink) 30%, transparent);
+  background: color-mix(in srgb, var(--nx-chat-ink) 13%, transparent);
 }
 
 .appShell.theme-dark .modelThinkingModel {

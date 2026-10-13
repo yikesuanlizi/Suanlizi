@@ -16,6 +16,11 @@ const LEVELS: Array<{ value: ComposerThinkingMode; label: string }> = [
 const THUMB = 26;
 const PARTICLE_CAP = 52;
 
+/* 轨道底色（浅色主题的白、 深色主题的深）决定粒子需要多亮多实。
+   变量原先叫 lightTrack，但判定条件是「spark 本身偏暗」，语义正好相反，
+   读代码时极易误判，改成 onDarkTrack。
+   — English: renamed for clarity; the condition tests the spark colour, not
+   the track colour, so particles get brighter on a light surface. */
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
@@ -39,16 +44,47 @@ function ratioFromClientX(track: HTMLElement, clientX: number): number {
   return clamp((clientX - rect.left - THUMB / 2) / span, 0, 1);
 }
 
-function parseColor(input: string): [number, number, number] {
+/* 用浏览器自己的色彩解析，不要手写正则。
+   原实现只认 #rrggbb 和 rgb(r,g,b)，一旦变量写成 #abc、#rrggbbaa、
+   color-mix() 或现代空格语法 rgb(30 98 143 / .5)，就会静默退回硬编码的
+   深蓝，在浅色主题下明显偏暗。
+
+   也不能只靠 style.color 归一化：轨道背景被 Tailwind 计算成 color(srgb ...)
+   语法，不是 rgb()，正则照样匹配不上。正确做法是把值交给 canvas 自己去
+   量化成像素——它接受全部 CSS 颜色语法，返回的就是浏览器解析后的结果。
+   — English: hand canvas a 1×1 context and read back the pixel; it accepts
+   every CSS colour syntax and hands back the browser-resolved value. */
+const colorProbe = typeof document !== 'undefined'
+  ? document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  : null;
+
+function parseColor(input: string, fallback: [number, number, number, number]): [number, number, number, number] {
   const value = input.trim();
-  const hex = /^#([0-9a-f]{6})$/i.exec(value);
-  if (hex) {
-    const parsed = Number.parseInt(hex[1], 16);
-    return [(parsed >> 16) & 255, (parsed >> 8) & 255, parsed & 255];
-  }
-  const rgb = /rgba?\((\d+),\s*(\d+),\s*(\d+)/i.exec(value);
-  if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
-  return [30, 98, 143];
+  if (!value || !colorProbe) return fallback;
+  // fillStyle 遇到非法值会保留上一次的内容，所以先写一个不可能命中的哨兵。
+  colorProbe.fillStyle = '#010203';
+  colorProbe.fillStyle = value;
+  if (colorProbe.fillStyle === '#010203' && !/^#010203$/i.test(value)) return fallback;
+  colorProbe.clearRect(0, 0, 1, 1);
+  colorProbe.fillRect(0, 0, 1, 1);
+  const [red, green, blue, alpha] = colorProbe.getImageData(0, 0, 1, 1).data;
+  if (red === 1 && green === 2 && blue === 3) return fallback;
+  return [red, green, blue, alpha / 255];
+}
+
+/** 粒子实际叠在轨道上，所以判断深浅要用「轨道叠在面板之后」的合成色。
+ *  轨道是半透明的：直接读它的 backgroundColor 会得到未合成的原色，深浅
+ *  可能与视觉相反（浅色面板上的深色半透明轨道读出来还是深色）。必须先与
+ *  面板背景做一次 alpha 合成再算亮度。
+ *  — English: composite the translucent rail over the panel before measuring
+ *  luminance; reading the rail alone can invert the perceived lightness. */
+function compositedLuminance(rail: HTMLElement, panel: HTMLElement): number {
+  const railColor = parseColor(getComputedStyle(rail).backgroundColor, [0, 0, 0, 0]);
+  const panelColor = parseColor(getComputedStyle(panel).backgroundColor, [255, 255, 255, 1]);
+  const alpha = railColor[3];
+  const mixed = railColor.slice(0, 3).map((channel, index) =>
+    channel * alpha + panelColor[index] * (1 - alpha));
+  return (mixed[0] * 0.2126 + mixed[1] * 0.7152 + mixed[2] * 0.0722) / 255;
 }
 
 type Particle = {
@@ -206,7 +242,12 @@ export const ModelThinkingSelect = memo(function ModelThinkingSelect({
     };
     resize();
 
-    const readColor = () => parseColor(getComputedStyle(panel).getPropertyValue('--thinking-spark') || '#1e628f');
+    /* 兜底色取浅色主题的 spark 值（#3d6c8c）而不是硬编码深蓝：解析失败时
+       在深色轨道上也还能看清，不至于出现一串突兀的亮蓝。 */
+    const readColor = () => parseColor(
+      getComputedStyle(panel).getPropertyValue('--thinking-spark'),
+      [61, 108, 140, 1],
+    );
     const thumbXFor = (width: number) => THUMB / 2 + ratioRef.current * Math.max(1, width - THUMB);
 
     const seed = (width: number, height: number) => {
@@ -226,6 +267,26 @@ export const ModelThinkingSelect = memo(function ModelThinkingSelect({
       }
     };
 
+    /* 每帧两次 getComputedStyle 会触发强制样式重算，太贵。缓存并只在轨道/面板
+       的 class 变化时重算：主题切换正是通过 class 走的（theme-light /
+       theme-dark），所以切主题仍会正确刷新，而稳态下零开销。
+       — English: cache the computed colours and invalidate on class change;
+       a theme switch is a class change, so it still refreshes correctly. */
+    let styleCacheKey = '';
+    let styleCache: { red: number; green: number; blue: number; onDarkTrack: boolean } | null = null;
+    const readStyle = () => {
+      const key = `${rail.className}|${panel.className}`;
+      if (styleCache && key === styleCacheKey) return styleCache;
+      const [red, green, blue] = readColor();
+      styleCacheKey = key;
+      styleCache = { red, green, blue, onDarkTrack: compositedLuminance(rail, panel) < 0.5 };
+      return styleCache;
+    };
+    /* class 变了就把缓存丢掉，下一帧重新取色。 */
+    const themeWatcher = new MutationObserver(() => { styleCache = null; });
+    themeWatcher.observe(rail, { attributes: true, attributeFilter: ['class'] });
+    themeWatcher.observe(panel, { attributes: true, attributeFilter: ['class'] });
+
     const draw = () => {
       const width = rail.clientWidth;
       const height = rail.clientHeight;
@@ -236,9 +297,11 @@ export const ModelThinkingSelect = memo(function ModelThinkingSelect({
       if (canvas.width < 2) resize();
       const ratio = ratioRef.current;
       const thumbX = thumbXFor(width);
-      const [red, green, blue] = readColor();
-      const luminance = (red * 0.2126 + green * 0.7152 + blue * 0.0722) / 255;
-      const lightTrack = luminance < 0.55;
+      /* 颜色每帧从 CSS 变量读，所以切主题时粒子会自动跟着换色，
+         不需要重启动画。轨道亮度决定粒子该多亮还是多暗。
+         — English: the colour is re-read every frame, so a theme switch
+         re-tints the particles without restarting the loop. */
+      const { red, green, blue, onDarkTrack } = readStyle();
       const target = 16 + Math.round(ratio * 30);
       if (particles.length < target && Math.random() < 0.62 + ratio * 0.3) {
         particles.push({
@@ -262,8 +325,10 @@ export const ModelThinkingSelect = memo(function ModelThinkingSelect({
           continue;
         }
         const fade = particle.x > thumbX - 16 ? Math.max(0, (thumbX + 2 - particle.x) / 18) : 1;
-        const alpha = (lightTrack ? 0.58 + particle.bright * 0.38 : 0.32 + particle.bright * 0.4) * fade * (0.42 + progress * 0.58);
-        const headMix = lightTrack ? 0.72 : 0.42;
+        /* 浅色轨道上粒子要更实更深才看得见；深色轨道上要更透，头部混白
+           多一些来提亮。轨道越暗，混白越多。 */
+        const alpha = (onDarkTrack ? 0.3 + particle.bright * 0.4 : 0.58 + particle.bright * 0.38) * fade * (0.42 + progress * 0.58);
+        const headMix = onDarkTrack ? 0.62 : 0.34;
         const headRed = Math.round(red + (255 - red) * headMix);
         const headGreen = Math.round(green + (255 - green) * headMix);
         const headBlue = Math.round(blue + (255 - blue) * headMix);
@@ -300,6 +365,7 @@ export const ModelThinkingSelect = memo(function ModelThinkingSelect({
       stopped = true;
       window.cancelAnimationFrame(frame);
       window.removeEventListener('resize', resize);
+      themeWatcher.disconnect();
     };
   }, [open]);
 
