@@ -612,37 +612,6 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
       return;
     }
 
-    /* 意外中断探测（只读）。
-     * 用途：应用崩溃、进程被杀或 SSE 断线后，agent 任务已不存在但 runtime
-     * 仍停在 running / stopping，前端会一直收到 409。这类悬挂必须由独立的
-     * 查询端点发现，绝不能挂在发消息路径上——那条路径唯一的语义就是
-     * 「忙，拒绝」，在里面改状态会把用户那条消息吞掉。
-     * 本端点不改任何状态：先把事实报给前端，由用户决定是否 resume。
-     * — English: read-only probe for stale turns. It deliberately does not
-     * mutate state; the caller decides whether to resume. */
-    if (action === 'health') {
-      const config = await getThreadRunConfig(threadId);
-      const agent = (await createTenantAgent(config)).agent;
-      const runtimeState = await agent.getRuntimeState(threadId);
-      const executionStatus = runtimeState.executionStatus ?? 'terminal';
-      const busy = executionStatus === 'running'
-        || executionStatus === 'stopping'
-        || executionStatus === 'waiting_user_input';
-      /* 没有活动任务却仍报 busy，即为悬挂：上一轮回复没机会发终态就断了。 */
-      const hasActiveRun = Boolean(tenantRuntime.activeRunRegistry.getByThreadId(threadId));
-      const stuck = busy && !hasActiveRun;
-      const turns = stuck ? await store.getTurns(threadId) : [];
-      const stuckTurn = turns.find((turn) => turn.status === 'running') ?? null;
-      sendJson(res, 200, {
-        executionStatus,
-        hasActiveRun,
-        /** true 表示「上一轮可能意外中断」，前端据此询问是否继续。 */
-        stale: stuck,
-        stuckTurnId: stuckTurn?.turnId ?? runtimeState.checkpoint?.turnId ?? null,
-      });
-      return;
-    }
-
     if (action === 'interrupt') {
       const body = await readJson<{ config?: Partial<AgentRunConfig> }>(req);
       const config = body.config ? await saveThreadRunConfig(threadId, body.config) : await getThreadRunConfig(threadId);

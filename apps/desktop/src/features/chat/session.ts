@@ -657,38 +657,45 @@ export type SendMessageHooks = LoadThreadHooks & {
   /** 当前线程生效的 API 配置（App 内 useMemo 派生） */
   threadApiConfig: Partial<RunConfig>;
 };
-/** 意外中断探测结果。stale=true 表示 runtime 还停在 running/stopping 但已经
- *  没有任何活动任务，也就是上一轮回复没来得及发终态就断了。 */
+/** 意外中断探测结果。stale=true 表示 runtime 还声称在跑但本进程已没有对应
+ *  活动任务，也就是上一轮回复没来得及发终态就断了（崩溃/ 强杀/ SSE 断线）。 */
 export type ThreadHealth = {
+  status: string;
   executionStatus: string;
-  hasActiveRun: boolean;
   stale: boolean;
-  stuckTurnId: string | null;
+  resumable: boolean;
+  turnId: string | null;
 };
 
-/** 只读探测某线程是否处于悬挂状态。
+/** 探测某线程是否处于悬挂状态。
  *
- *  刻意不改任何服务端状态，也不补发事件：把「是否算意外中断」和「要不要
- *  继续」分开，由用户决定。调用方应在挂载/聚焦时调用，而不是在发消息失败
- *  时调用——发消息路径只负责返回 409。
- *  — English: read-only probe. It never mutates state or replays events; the
- *  caller decides whether to offer resume. */
+ *  走既有的 GET /api/threads/:id/state——它已经有完整的僵尸判定
+ *  （runtime 声称 busy 但 activeRunRegistry 无条目），而且会把 checkpoint
+ *  收敛成 interrupted + executionStatus: terminal，从而真正拔掉后续 409 的
+ *  根因。曾另起POST /health 是重复实现，且缺少 checkpoint 收敛，已移除。
+ *  注意这里 GET 本身不幂等无害：收敛只写 checkpoint 终态，不丢消息。
+ *  — English: reuses the existing /state endpoint, which already detects
+ *  zombies and converges the checkpoint. A separate /health endpoint was a
+ *  duplicate that lacked the convergence step. */
 export async function probeThreadHealth(threadId: string): Promise<ThreadHealth | null> {
   if (!threadId) return null;
   let response: Response;
   try {
-    response = await fetch(`/api/threads/${encodeURIComponent(threadId)}/health`, { method: 'POST' });
+    response = await fetch(`/api/threads/${encodeURIComponent(threadId)}/state`);
   } catch {
     return null;
   }
   if (!response.ok) return null;
-  const data = (await response.json().catch(() => null)) as Partial<ThreadHealth> | null;
-  if (!data || typeof data.stale !== 'boolean') return null;
+  const data = (await response.json().catch(() => null)) as { state?: Record<string, unknown> } | null;
+  const state = data?.state;
+  if (!state || typeof state !== 'object') return null;
+  const checkpoint = (state.checkpoint ?? null) as Record<string, unknown> | null;
   return {
-    executionStatus: typeof data.executionStatus === 'string' ? data.executionStatus : 'terminal',
-    hasActiveRun: data.hasActiveRun === true,
-    stale: data.stale,
-    stuckTurnId: typeof data.stuckTurnId === 'string' ? data.stuckTurnId : null,
+    status: typeof state.status === 'string' ? state.status : 'terminal',
+    executionStatus: typeof state.executionStatus === 'string' ? state.executionStatus : 'terminal',
+    stale: state.stale === true,
+    resumable: state.resumable === true,
+    turnId: typeof checkpoint?.turnId === 'string' ? checkpoint.turnId : null,
   };
 }
 

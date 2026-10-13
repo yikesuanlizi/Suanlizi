@@ -1967,16 +1967,17 @@ export function App() {
       showToast(config.locale === 'zh' ? '无法打开文件，仅桌面端支持。' : 'Unable to open file (desktop only).');
     }
   }
-  /* 意外中断恢复：探测驱动，而不是从turn 状态推导。
+  /* 意外中断恢复：探测驱动，而不是从 turn 状态推导。
    *
-   *  关键约束：服务端不再改写 turn 状态（那会吞掉用户消息，见 server.ts 的
-   *  409 分支），所以这里不能用 turns[].status === 'interrupted' 判定。改为
-   *  挂载/切换线程时问一次 /health：runtime 仍报 busy 且没有任何活动任务，
-   *  就是悬挂。
+   *  关键约束：服务端不在发消息路径上改写状态（那会吞掉用户消息，见
+   *  server.ts 的 409 分支），所以这里不能用 turns[].status === 'interrupted'
+   *  判定。改为挂载/切换线程时问一次 GET /state：它会识别「runtime 声称在
+   *  跑但本进程已无活动任务」的僵尸，并把 checkpoint 收敛成终态，正好拔掉
+   *  后续 409 的根因。
    *  只有「继续本次」和「关闭」两个动作——「永久」需要真持久化偏好，
    *  在没有之前不摆一个点了不生效的按钮。
-   *  — English: probe-driven. The server no longer rewrites turn status, so the
-   *  banner must come from an explicit health probe rather than turn state. */
+   *  — English: probe-driven via the existing /state endpoint, which detects
+   *  zombies and converges the checkpoint. */
   const [staleTurnId, setStaleTurnId] = useState<string | null>(null);
   const [resumeBannerDismissedFor, setResumeBannerDismissedFor] = useState<string | null>(null);
 
@@ -1988,7 +1989,7 @@ export function App() {
     let cancelled = false;
     void probeThreadHealth(threadId).then((health) => {
       if (cancelled) return;
-      setStaleTurnId(health?.stale ? health.stuckTurnId ?? 'stale' : null);
+      setStaleTurnId(health?.stale ? health.turnId ?? 'stale' : null);
     });
     return () => { cancelled = true; };
   }, [hasActiveThread, threadId, workspaceView, busy]);
