@@ -85,7 +85,7 @@ describe('model settings draft state', () => {
   });
 
   it('keeps delete action wired for model presets', () => {
-    const main = readFileSync(join(here, 'main.tsx'), 'utf-8');
+    const main = readFileSync(join(here, 'App.tsx'), 'utf-8');
     const drawer = readFileSync(join(here, 'components', 'SettingsDrawer.tsx'), 'utf-8');
     const models = readFileSync(join(here, 'components', 'settings', 'ModelsPage.tsx'), 'utf-8');
 
@@ -133,7 +133,7 @@ describe('model settings draft state', () => {
   });
 
   it('surfaces provider env-var save failures instead of pretending settings were applied', () => {
-    const source = readFileSync(join(here, 'main.tsx'), 'utf-8');
+    const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
 
     expect(source).toContain("const detail = await response.text().catch(() => '');");
     expect(source).toContain('const reason = parseProviderEnvVarSaveFailure(detail);');

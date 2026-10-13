@@ -7,8 +7,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 describe('message actions', () => {
   it('renders timestamp, copy, user rollback, and agent branch actions below chat bubbles', () => {
+    const main = readFileSync(join(here, 'App.tsx'), 'utf-8');
     const itemView = readFileSync(join(here, 'components', 'ItemView.tsx'), 'utf-8');
-    const main = readFileSync(join(here, 'main.tsx'), 'utf-8');
     const icon = readFileSync(join(here, 'components', 'Icon.tsx'), 'utf-8');
 
     expect(itemView).toContain('messageActions');
@@ -36,3 +36,4 @@ describe('message actions', () => {
     expect(itemView).toContain('showActionRow && item.status');
   });
 });
+

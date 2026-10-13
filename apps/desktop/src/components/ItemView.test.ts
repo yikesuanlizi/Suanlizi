@@ -307,6 +307,98 @@ describe('message action visibility', () => {
   });
 });
 
+describe('reasoning live summary and active detection', () => {
+  it('shows the latest completed paragraph beside THINK while the block is live', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(AssistantTurnView, {
+        group: {
+          turnId: 'turn-live',
+          status: 'running',
+          items: [
+            {
+              id: 'r-live',
+              type: 'reasoning',
+              turnId: 'turn-live',
+              status: 'in_progress',
+              timestamp: '2026-08-23T00:00:00.000Z',
+              text: '第一段已完成\n\n**第二段结论** [ref](http://x) => y[0]\n正在写',
+            },
+          ],
+        },
+        locale: 'zh',
+      }),
+    );
+
+    expect(html).toContain('data-running="true"');
+    expect(html).toContain('reasoningPreview');
+    expect(html).toContain('第二段结论');
+    // 只剥行首/包裹标记，正文里的链接与代码符号必须保留。
+    expect(html).toContain('[ref](http://x) =&gt; y[0]');
+  });
+
+  it('hides the live summary once reasoning stops', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(AssistantTurnView, {
+        group: {
+          turnId: 'turn-done',
+          completedAt: '2026-08-23T00:00:06.000Z',
+          items: [
+            {
+              id: 'r-done',
+              type: 'reasoning',
+              turnId: 'turn-done',
+              status: 'completed',
+              timestamp: '2026-08-23T00:00:00.000Z',
+              text: '结论先行\n\n细节',
+            },
+          ],
+        },
+        locale: 'zh',
+      }),
+    );
+
+    expect(html).toContain('<details class="reasoningDetails">');
+    expect(html).not.toContain('reasoningPreview');
+    expect(html).toContain('reasoningElapsed');
+  });
+
+  it('stops treating an old status-less reasoning block as the active one', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(AssistantTurnView, {
+        group: {
+          turnId: 'turn-stale',
+          status: 'running',
+          items: [
+            { id: 'r-stale', type: 'reasoning', turnId: 'turn-stale', timestamp: '2026-08-23T00:00:00.000Z', text: '旧思考\n\n旧摘要' },
+            { id: 'a1', type: 'agent_message', turnId: 'turn-stale', text: '已回答', status: 'completed' },
+          ],
+        },
+        locale: 'zh',
+      }),
+    );
+
+    expect(html).not.toContain('data-running="true"');
+    expect(html).not.toContain('reasoningPreview');
+  });
+
+  it('falls back to the turn completion time for a terminal duration', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(AssistantTurnView, {
+        group: {
+          turnId: 'turn-fallback',
+          completedAt: '2026-08-23T00:00:05.000Z',
+          items: [
+            { id: 'r1', type: 'reasoning', turnId: 'turn-fallback', status: 'completed', timestamp: '2026-08-23T00:00:00.000Z', text: '思考' },
+          ],
+        },
+        locale: 'zh',
+      }),
+    );
+
+    expect(html).toContain('思考 5s');
+  });
+});
+
 describe('assistant turn file summary', () => {
   it('renders read and changed files after assistant turn content', () => {
     const html = renderToStaticMarkup(

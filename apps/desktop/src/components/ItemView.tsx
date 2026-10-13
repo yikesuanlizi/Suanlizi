@@ -359,13 +359,17 @@ export const AssistantTurnView = memo(function AssistantTurnView({
   const streamingAgentItemId = [...agentItems].reverse().find((item) => item.status === 'in_progress')?.id
     ?? (live ? agentItems.at(-1)?.id : undefined);
   // 只展开当前正在运行的思考/工具块；开始下一个块后，前一个自动收起。
+  // 无终态的 reasoning（取消/断线补写）只在它是回合最后一条时才算活跃，
+  // 否则旧文本会被长期当成「正在思考」而永不收起。
+  // — Chinese: a status-less reasoning item counts as active only when it is the
+  //   turn's last item; otherwise a stale block would stay open forever.
+  const lastItemId = group.items.at(-1)?.id;
   const activeExpandableId = live
     ? [...group.items].reverse().find((item) => {
         if (item.type === 'reasoning') {
-          // The latest reasoning block stays active through its completed event;
-          // otherwise the panel flashes closed before the next model/tool output.
           const status = (item as ThreadItem & { status?: string }).status;
-          return !status || status === 'in_progress';
+          if (status === 'in_progress') return true;
+          return !status && item.id === lastItemId;
         }
         return isToolItem(item) && item.status === 'in_progress';
       })?.id
@@ -488,9 +492,38 @@ function latestCompletedParagraphFirstLine(text: string): string {
   const paragraphs = text.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
   const latest = paragraphs.at(-1) ?? '';
   const line = latest.split(/\n/).map((part) => part.trim()).find(Boolean) ?? '';
-  return line.replace(/[#>*`~\[\]]/g, '').trim();
+  return stripInlineMarkdown(line);
 }
-function ReasoningDetails({
+
+/** 只剥掉行首的 Markdown 标记，避免误伤 `[a](b)`、`` `=>` ``、`` `x[0]` `` 这类正文。 */
+function stripInlineMarkdown(line: string): string {
+  let out = line.replace(/^(?:#{1,6}|[-*+]|\d+[.)])\s+/, '').trim();
+  while (out.length > 2 && /^([*_`~])\1?[\s\S]*\1\1?$/.test(out)) {
+    const inner = out.slice(1, -1).trim().replace(/^([*_`~])\1?/, '').replace(/\1?([*_`~])$/, '');
+    // 剥完明显变短（如把 `a*b` 当强调）说明不是包裹标记，保留原文。
+    if (inner.length < 2 || inner.length < out.length - 4) break;
+    out = inner;
+  }
+  return out;
+}
+
+/** 独立计时组件：秒级 tick 只重渲染这个 span，不牵动整棵回合树。 */
+const ElapsedLabel = memo(function ElapsedLabel({ startIso, status, endIso, locale }: {
+  startIso: string | undefined;
+  status: string;
+  endIso?: string | null;
+  locale: Locale;
+}) {
+  const elapsedMs = useElapsedMs(startIso, status, endIso);
+  if (elapsedMs === null) return null;
+  return (
+    <span className="reasoningElapsed">
+      {locale === 'zh' ? `思考 ${formatElapsed(elapsedMs)}` : `think ${formatElapsed(elapsedMs)}`}
+    </span>
+  );
+});
+
+const ReasoningDetails = memo(function ReasoningDetails({
   item,
   locale,
   onCopy,
@@ -510,13 +543,6 @@ function ReasoningDetails({
 }) {
   const text = item.text?.trim() ?? '';
   const [userExpanded, setUserExpanded] = useState(false);
-  // 思考时长（实时/冻结），跟在 THINK 小字后面。
-  // — English: reasoning elapsed (live/frozen), right after the THINK label.
-  const elapsedMs = useElapsedMs(
-    item.timestamp,
-    item.status ?? 'completed',
-    (item as ThreadItem & { completedAt?: string | null }).completedAt ?? endIso,
-  );
   const isCompactionProgress = item.id.startsWith('compaction-progress:');
   const isLive = active || keepOpen;
   const expanded = userExpanded;
@@ -559,11 +585,14 @@ function ReasoningDetails({
       <summary>
         {isCompactionProgress ? (
           <span className="reasoningElapsed">{compactionLabel}</span>
-        ) : elapsedMs !== null ? (
-          <span className="reasoningElapsed">
-            {locale === 'zh' ? `思考 ${formatElapsed(elapsedMs)}` : `think ${formatElapsed(elapsedMs)}`}
-          </span>
-        ) : null}
+        ) : (
+          <ElapsedLabel
+            startIso={item.timestamp}
+            status={item.status ?? 'completed'}
+            endIso={(item as ThreadItem & { completedAt?: string | null }).completedAt ?? endIso}
+            locale={locale}
+          />
+        )}
         {liveSummary ? <span className="reasoningPreview">{liveSummary}</span> : null}
       </summary>
       {expanded && text ? (
@@ -573,7 +602,8 @@ function ReasoningDetails({
       ) : null}
     </details>
   );
-}
+});
+
 function isToolItem(item: ThreadItem | undefined): boolean {
   return Boolean(item && (
     item.type === 'tool_call'

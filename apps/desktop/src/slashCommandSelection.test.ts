@@ -7,7 +7,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 describe('slash command selection UI', () => {
   it('selects argument-taking slash commands into a styled chip instead of executing immediately', () => {
-    const source = readFileSync(join(here, 'main.tsx'), 'utf-8');
+    const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
     const composer = readFileSync(join(here, 'components', 'ComposerBar.tsx'), 'utf-8');
     const styles = readFileSync(join(here, 'styles.css'), 'utf-8').replace(/\r\n/g, '\n');
 
@@ -47,7 +47,7 @@ describe('slash command selection UI', () => {
   });
 
   it('lists skills and MCP servers as quick actions instead of only opening settings', () => {
-    const source = readFileSync(join(here, 'main.tsx'), 'utf-8');
+    const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
     const composer = readFileSync(join(here, 'components', 'ComposerBar.tsx'), 'utf-8');
 
     expect(source).toContain("action: 'insert_skill'");

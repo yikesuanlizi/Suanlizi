@@ -10,6 +10,31 @@
     text-rendering: optimizeLegibility;
   }
 
+  /* body 是透明的，:root 的底色会从 appShell 未覆盖的边缘露出。
+     Electron 下原生 setBackgroundColor 会盖住它，浏览器（5178）下没人覆盖，
+     所以必须让 html 自身跟随主题，否则深色界面边缘泛白。
+     载体是 App.tsx 写入的 data-suanlizi-theme（唯一挂载在 <html> 上的信号）。
+     — English: body is transparent, so the :root tone shows wherever appShell
+     does not paint. Electron hides it with a native background colour; the browser
+     has no such bridge, so <html> must follow the theme itself. */
+  :root[data-suanlizi-theme='dark'] {
+    color-scheme: dark;
+    background: #101214;
+    color: #eceff2;
+  }
+
+  /* 根节点与 appShell 同步过渡，避免 html 边缘先于内容变色。
+     — English: keep <html> in step with the shell so edges do not shift early. */
+  :root {
+    transition:
+      background-color 200ms cubic-bezier(0.4, 0, 0.2, 1),
+      color 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  :root[data-theme-switching='true'] {
+    transition: none !important;
+  }
+
 
   * {
     @apply box-border;

@@ -104,7 +104,7 @@ describe('desktop shell regression guard', () => {
   });
 
   it('uses the resolved system theme as the shell class so old theme-system light rules cannot win', () => {
-    const source = readFileSync(join(here, 'main.tsx'), 'utf-8');
+    const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
 
     expect(source).toContain('const shortcutThemeMode = resolveThemeShortcutMode(config.themeMode);');
     expect(source).toContain('`theme-${shortcutThemeMode}`');

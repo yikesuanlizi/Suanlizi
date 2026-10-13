@@ -7,7 +7,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 describe('topbar actions', () => {
   it('does not render stop or fork buttons in the top-right toolbar', () => {
-    const source = readFileSync(join(here, 'main.tsx'), 'utf-8');
+    const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
     const topbar = source.match(/<header className="topbar">([\s\S]*?)<\/header>/)?.[1] ?? '';
     expect(topbar).not.toContain("title={t(config.locale, 'stop')}");
     expect(topbar).not.toContain("title={t(config.locale, 'fork')}");
@@ -15,7 +15,7 @@ describe('topbar actions', () => {
   });
 
   it('routes the activity button to the unified task monitor entry', () => {
-    const source = readFileSync(join(here, 'main.tsx'), 'utf-8');
+    const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
     const openUnifiedMonitor = source.match(/const openUnifiedMonitor[\s\S]*?\n  const mergeApproval/)?.[0] ?? '';
     expect(source).toContain('openUnifiedMonitor');
     expect(source).toContain("title={config.locale === 'zh' ? '任务监控' : 'Task monitor'}");
@@ -26,20 +26,20 @@ describe('topbar actions', () => {
   });
 
   it('does not wire the harness monitor into normal app chrome', () => {
-    const source = readFileSync(join(here, 'main.tsx'), 'utf-8');
+    const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
     expect(source).not.toContain('HarnessMonitor');
     expect(source).not.toContain('useHarnessMonitor');
   });
 
   it('uses a workflow draft title instead of no-conversation text while creating a workflow project', () => {
-    const source = readFileSync(join(here, 'main.tsx'), 'utf-8');
+    const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
     expect(source).toContain('workflowTitle');
     expect(source).toContain('未命名工作流项目');
     expect(source).toContain('activeThread?.title || workflowTitle || t(config.locale,');
   });
 
   it('keeps the production topbar as labelled icon controls', () => {
-    const source = readFileSync(join(here, 'main.tsx'), 'utf-8');
+    const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
     const topbar = source.match(/<header className="topbar">([\s\S]*?)<\/header>/)?.[1] ?? '';
 
     expect(topbar).toContain('mobileMenuButton');

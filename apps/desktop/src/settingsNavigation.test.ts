@@ -41,7 +41,7 @@ describe('settings navigation', () => {
   it('offers memory controls with list, delete, and export actions', () => {
     const source = readFileSync(join(here, 'components', 'SettingsDrawer.tsx'), 'utf-8');
     const memory = readFileSync(join(here, 'components', 'settings', 'MemoryPage.tsx'), 'utf-8');
-    const main = readFileSync(join(here, 'main.tsx'), 'utf-8');
+    const main = readFileSync(join(here, 'App.tsx'), 'utf-8');
 
     expect(source).toContain("{ id: 'memory'");
     expect(source).toContain('/api/memories/settings');

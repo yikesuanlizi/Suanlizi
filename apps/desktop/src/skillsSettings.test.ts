@@ -62,7 +62,7 @@ describe('skills settings', () => {
   it('shows the installed skills list and a refresh action', () => {
     const settingsDrawer = readFileSync(join(here, 'components', 'SettingsDrawer.tsx'), 'utf-8');
     const tools = readFileSync(join(here, 'components', 'settings', 'ToolsPage.tsx'), 'utf-8');
-    const main = readFileSync(join(here, 'main.tsx'), 'utf-8');
+    const main = readFileSync(join(here, 'App.tsx'), 'utf-8');
     const types = readFileSync(join(here, 'shared', 'types.ts'), 'utf-8');
 
     expect(types).toContain('interface SkillEntry');
@@ -99,7 +99,7 @@ describe('skills settings', () => {
   it('lets users remove installed skills from the plugin center', () => {
     const settingsDrawer = readFileSync(join(here, 'components', 'SettingsDrawer.tsx'), 'utf-8');
     const tools = readFileSync(join(here, 'components', 'settings', 'ToolsPage.tsx'), 'utf-8');
-    const main = readFileSync(join(here, 'main.tsx'), 'utf-8');
+    const main = readFileSync(join(here, 'App.tsx'), 'utf-8');
 
     // deleteSkill 通过 props 从主文件传入
     expect(settingsDrawer).toContain('deleteSkill');
@@ -112,7 +112,7 @@ describe('skills settings', () => {
   });
 
   it('handles MCP persistence fetch failures without an uncaught promise', () => {
-    const main = readFileSync(join(here, 'main.tsx'), 'utf-8');
+    const main = readFileSync(join(here, 'App.tsx'), 'utf-8');
 
     const mcpPersistence = main.slice(
       main.indexOf("fetch('/api/mcp'"),

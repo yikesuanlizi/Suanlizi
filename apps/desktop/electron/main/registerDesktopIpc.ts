@@ -67,17 +67,29 @@ async function readComposerPickedFile(filePath: string): Promise<ComposerPickedF
 }
 
 // ⚠️ 主题背景色必须与 React 应用区的 --nx-bg CSS 变量保持一致
-//（浅色 #f8fafc / 深色 #18191b，见 apps/desktop/src/styles.css 主题变量）。
-// 同时更新 titleBarOverlay，保证原生标题栏和客户区颜色无缝。禁止擅自改回旧色值。
-// — English: must match the app shell --nx-bg token; also syncs the titleBarOverlay.
+//（浅色 #f5f7fa / 深色 #18191b，见 apps/desktop/src/styles.css 主题变量）。
+// 禁止擅自改回旧色值。
+// — English: must match the app shell --nx-bg token.
 function applyWindowAppearance(host: BrowserWindow, visualTheme: VisualTheme): void {
   const dark = visualTheme === 'dark';
   const bg = dark ? '#18191b' : '#f5f7fa';
   host.setBackgroundColor(bg);
-  host.setTitleBarOverlay({
-    color: bg,
-    symbolColor: dark ? '#e6e8eb' : '#1a1d21',
-  });
+  // 主窗口是 frame:false（无边框，窗口按钮由 React 顶栏渲染），
+  // 这种窗口没有原生标题栏，调用 setTitleBarOverlay 会抛
+  // "Titlebar overlay is not enabled"。这里降级为静默跳过，
+  // 窗口背景色同步仍然生效。
+  // — English: the main window is frameless (controls live in the React
+  //   topbar), so it has no native title bar and setTitleBarOverlay throws.
+  //   Degrade silently; the background sync still applies.
+  try {
+    host.setTitleBarOverlay({
+      color: bg,
+      symbolColor: dark ? '#e6e8eb' : '#1a1d21',
+    });
+  } catch {
+    // 无边框窗口没有 titleBarOverlay，忽略。
+    // — English: a frameless window has no title bar overlay.
+  }
 }
 
 function capabilities(): DesktopCapabilitiesContract {

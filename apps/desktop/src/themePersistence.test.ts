@@ -7,7 +7,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 describe('appearance persistence', () => {
   it('keeps theme and user avatar outside thread config without auto-saving thread config', () => {
-    const source = readFileSync(join(here, 'main.tsx'), 'utf-8');
+    const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
 
     expect(source).toContain('const { themeMode, userAvatarId, customUserAvatarDataUrl, ...threadConfig } = apiConfig;');
     expect(source).toContain('const { workspaceRoot, themeMode, userAvatarId, customUserAvatarDataUrl, ...threadConfig } = data.config;');

@@ -7,7 +7,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 describe('composer model presets', () => {
   it('exposes saved model presets as a compact selector with full hover details', () => {
-    const source = readFileSync(join(here, 'main.tsx'), 'utf-8');
+    const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
     const composer = readFileSync(join(here, 'components', 'ComposerBar.tsx'), 'utf-8');
 
     expect(source).toContain('modelPresets={modelPresets}');
