@@ -468,6 +468,12 @@ export function BrowserWorkbench({
     [tabs, threadScope],
   );
 
+  /* 不做本地乐观删除：tab-closed 事件处理器已经负责激活相邻标签，
+     并同步 address / loading。若这里先把标签从 tabs 移除，事件到达时
+     findIndex 返回 -1、tabs.length <= 1 成立，会退回 null 触发自动新建。
+     主进程侧已保证 destroy 一定发出该事件，这里直接等待即可。
+     — English: no optimistic removal; the event handler owns the neighbour
+     activation and would misfire if the tab were already gone from state. */
   const closeTab = useCallback((tabId: string) => {
     const api = apiRef.current;
     if (!api) return;

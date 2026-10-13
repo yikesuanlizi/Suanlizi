@@ -567,6 +567,12 @@ export class BrowserViewManager {
     this.host.contentView.removeChildView(managed.view);
     this.adapters.get(managed.view.webContents.id)?.detach();
     this.adapters.delete(managed.view.webContents.id);
+    /* 这里必须自己发 tab-closed，不能只依赖 webContents 的 'destroyed' 回调：
+       webContents 一旦已是 destroyed 状态，下面 close() 会被跳过，事件就永远
+       不来，前端标签列表删不掉——表现就是「新建的空白标签页点关闭没反应」。
+       — English: emit here rather than relying on the webContents 'destroyed'
+       event, which never fires when the view is already destroyed. */
+    this.emit({ type: 'tab-closed', tabId });
     if (!managed.view.webContents.isDestroyed()) {
       managed.view.webContents.close();
     }
