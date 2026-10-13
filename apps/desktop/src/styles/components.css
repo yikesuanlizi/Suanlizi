@@ -27025,7 +27025,15 @@ main.appShell.theme-light .miniIconButton svg {
   min-width: 0;
 }
 
+/* 模型名固定槽位，而不是只给上限。
+   max-width 只是「最多这么宽」：gpt-4o 这种短名仍然按内容渲染成窄的，
+   一切换模型整条胶囊宽度就跟着变，右侧的思考程度和左侧的权限选择器
+   都会被带着挪动。给固定宽度 + 省略号，切换时控件位置纹丝不动，
+   与思考程度那 62px 标签槽位是同一个思路。
+   — English: a fixed slot, not just a cap. max-width still lets short names
+   render narrow, so the whole capsule resizes on every model switch. */
 .appShell .modelThinkingSelect .modelThinkingModelDropdown .dropdownButton .dropdownSelectedValue > span:last-child {
+  width: 128px;
   max-width: 128px;
   overflow: hidden;
   text-overflow: ellipsis;
