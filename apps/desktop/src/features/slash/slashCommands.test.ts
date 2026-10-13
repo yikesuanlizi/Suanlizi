@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getSlashCommandOptions, parseSlashCommand } from './slashCommands.js';
+import { getSlashCommandOptions, parseSlashCommand, shouldShowSlashList } from './slashCommands.js';
 
 describe('parseSlashCommand', () => {
   it('parses Goal and Dynamic Workflow as independent creation commands', () => {
@@ -68,5 +68,35 @@ describe('parseSlashCommand', () => {
       title: '计划',
     });
     expect(getSlashCommandOptions('en').map((option) => option.detail).join('\n')).not.toContain('打开');
+  });
+});
+
+describe('shouldShowSlashList', () => {
+  const base = { workspaceView: 'chat', hasActiveSlashOption: false, input: '/', busy: false, imageCount: 0 };
+
+  it('列表在输入以 / 开头时显示', () => {
+    expect(shouldShowSlashList(base)).toBe(true);
+  });
+
+  it('选中命令码后隐藏，避免盖住参数输入', () => {
+    expect(shouldShowSlashList({ ...base, hasActiveSlashOption: true })).toBe(false);
+  });
+
+  it('命令码被消费后列表必须能重新打开（/skills 的回归点）', () => {
+    // /skills 执行后输入框是 '/skills '，此时 activeSlashOption 必须已清空，
+    // 否则列表再也不出现，只剩一个孤零零的命令码。
+    expect(shouldShowSlashList({ ...base, input: '/skills ' })).toBe(true);
+    expect(shouldShowSlashList({ ...base, input: '/mcp ' })).toBe(true);
+  });
+
+  it('工作流视图、忙碌中、有附件图片时不显示', () => {
+    expect(shouldShowSlashList({ ...base, workspaceView: 'workflow' })).toBe(false);
+    expect(shouldShowSlashList({ ...base, busy: true })).toBe(false);
+    expect(shouldShowSlashList({ ...base, imageCount: 1 })).toBe(false);
+  });
+
+  it('非斜杠输入不显示', () => {
+    expect(shouldShowSlashList({ ...base, input: '你好' })).toBe(false);
+    expect(shouldShowSlashList({ ...base, input: '' })).toBe(false);
   });
 });

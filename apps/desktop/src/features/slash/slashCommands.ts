@@ -216,6 +216,30 @@ export function isSlashInput(input: string): boolean {
   return input.startsWith('/');
 }
 
+/** 斜杠列表是否应该显示。
+ *
+ *  这里必须把「已经选中一个命令码」当作独立的隐藏条件：命令码被选中后
+ *  输入框会变成空的（参数由用户继续键入），此时若继续显示列表就会盖住
+ *  输入；反过来，任何「把命令码消费掉」的操作都必须先清 activeSlashOption，
+ *  否则 /skills、/mcp 这类续填型命令执行后列表再也不会打开。
+ *  — English: selecting a command moves input ownership from the list to the
+ *  textbox. Every consumer must clear activeSlashOption, or continuation
+ *  commands like /skills leave the list permanently hidden.
+ */
+export function shouldShowSlashList(options: {
+  workspaceView: string;
+  hasActiveSlashOption: boolean;
+  input: string;
+  busy: boolean;
+  imageCount: number;
+}): boolean {
+  if (options.workspaceView === 'workflow') return false;
+  if (options.hasActiveSlashOption) return false;
+  if (options.busy) return false;
+  if (options.imageCount > 0) return false;
+  return isSlashInput(options.input);
+}
+
 function stripCommandPrefix(input: string, rawCommand: string, rawSubcommand?: string): string {
   const prefix = rawSubcommand ? `${rawCommand} ${rawSubcommand}` : rawCommand;
   return input.slice(prefix.length).trimStart();

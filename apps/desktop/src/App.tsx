@@ -39,7 +39,7 @@ import { contextTokensForSelectedModel } from './api/modelContextReferencesClien
 import { t } from './shared/i18n.js';
 import { composerAttachmentKind, extractGitHubSkillInstallUrls } from './features/input/composerInput.js';
 import { normalizeStoredMcps, resolveMcpDraftFromInput } from './features/settings/mcpConfig.js';
-import { getSlashCommandOptions, isSlashInput, parseSlashCommand, type SlashCommand, type SlashCommandOption } from './features/slash/slashCommands.js';
+import { getSlashCommandOptions, parseSlashCommand, shouldShowSlashList, type SlashCommand, type SlashCommandOption } from './features/slash/slashCommands.js';
 import { localizedSkillDescription } from './features/settings/skillDescriptions.js';
 import { readStored } from './shared/storage.js';
 import { buildChildActivityByThread, buildSubagentDirectory } from './features/agents/subagentActivity.js';
@@ -436,7 +436,13 @@ export function App() {
   }, [bindRemoteAssistant, botConfig?.dingtalk.clientId, botConfig?.dingtalk.clientSecret, botConfig?.dingtalk.enabled, botStatus?.dingtalk?.configured, connectWeixin, threadId]);
   /* 缓存/上下文面板：默认隐藏，由 /usage 命令唤起 */
   const [usagePanelVisible, setUsagePanelVisible] = useState(false);
-  const slashVisible = workspaceView !== 'workflow' && !activeSlashOption && isSlashInput(input) && !busy && images.length === 0;
+  const slashVisible = shouldShowSlashList({
+    workspaceView,
+    hasActiveSlashOption: Boolean(activeSlashOption),
+    input,
+    busy,
+    imageCount: images.length,
+  });
   const slashCommandOptions = useMemo<PaletteOption[]>(() => getSlashCommandOptions(config.locale), [config.locale]);
   const filteredSlashOptions = useMemo<PaletteOption[]>(() => {
     if (!slashVisible) return [];
@@ -1483,11 +1489,16 @@ export function App() {
   async function runSlashCommand(command: SlashCommand, attachments?: { fileReferences?: string[]; imageNames?: string[] }) {
     switch (command.kind) {
       case 'skills.list':
+        /* 清掉 activeSlashOption，否则 slashVisible 为 false，列表不会打开。 */
+        setActiveSlashOption(null);
         setInput('/skills ');
         window.requestAnimationFrame(() => composerInputRef.current?.focus());
         return;
       case 'skills.add':
         {
+          /* 参数已消费，命令码不该继续留在输入框里。 */
+          setActiveSlashOption(null);
+          setInput('');
           const installTargets = extractGitHubSkillInstallUrls(command.args);
           if (installTargets.length > 0) {
             await installSkillsFromGitHub(installTargets, command.args);
@@ -1497,10 +1508,12 @@ export function App() {
         }
         return;
       case 'mcp.list':
+        setActiveSlashOption(null);
         setInput('/mcp ');
         window.requestAnimationFrame(() => composerInputRef.current?.focus());
         return;
       case 'mcp.add':
+        setActiveSlashOption(null);
         setInput('');
         setActionBusy(true);
         try {
@@ -1555,6 +1568,7 @@ export function App() {
           return submitExecutionMode('plan', command.args, attachments);
         }
         if (!command.args.trim()) {
+          setActiveSlashOption(null);
           setInput(`/${command.mode} `);
           window.requestAnimationFrame(() => composerInputRef.current?.focus());
           return;
@@ -1591,6 +1605,7 @@ export function App() {
       return;
     }
     if (option.id === 'plan' || option.id === 'goal' || option.id === 'workflow' || option.id === 'ops') {
+      setActiveSlashOption(null);
       setInput('');
       void runSlashCommand(parseSlashCommand(option.command));
       return;
@@ -1608,6 +1623,17 @@ export function App() {
       setActiveSlashOption(option);
       setInput('');
       window.requestAnimationFrame(() => composerInputRef.current?.focus());
+      return;
+    }
+    /* 续填型命令（/skills、/mcp）：runSlashCommand 会把输入框填成
+       '/skills ' 之类的形式让列表接管。必须同时清掉 activeSlashOption，
+       否则 slashVisible 里的 !activeSlashOption 会把列表整个关掉，
+       表现就是「选完列表消失、只剩一个命令码」。
+       — English: these commands hand the input box to the list, so the stale
+       activeSlashOption has to be cleared or the list stays hidden. */
+    if (option.id === 'skills' || option.id === 'mcp') {
+      setActiveSlashOption(null);
+      void runSlashCommand(parseSlashCommand(option.command));
       return;
     }
     setInput('');

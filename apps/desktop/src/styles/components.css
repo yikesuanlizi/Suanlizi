@@ -4632,11 +4632,11 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   /* 两行式：标题+命令一行，说明一行。旧版三列硬对齐，命令与描述互相挤压。 */
   .slashOption {
-    @apply grid grid-cols-[22px_minmax(0,1fr)] items-start gap-x-2.5 gap-y-0 rounded-lg border border-transparent bg-transparent px-2 py-1.5 text-left shadow-none;
+    @apply grid grid-cols-[22px_minmax(0,1fr)] items-center gap-x-2 gap-y-0 rounded-lg border border-transparent bg-transparent px-2 py-0.5 text-left shadow-none;
   }
 
   .slashOption.compact {
-    @apply py-1;
+    @apply py-0;
   }
 
   .slashOption:hover:not(:disabled) {
@@ -4652,34 +4652,39 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     @apply bg-slate-200 text-slate-700;
   }
 
+  /* 单行紧凑：标题 + 命令码 + 说明挤在一行内。
+     旧版把 small 放到 col-start-2 独占第二行，导致每条两行、行距很大。
+     — English: one compact line; the detail used to wrap onto its own row. */
   .slashOptionText {
-    @apply grid min-w-0 grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-baseline gap-x-2;
+    @apply grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] items-baseline gap-x-1.5;
+    padding-block: 1px;
   }
 
   .slashOption.compact .slashOptionText {
-    @apply grid-cols-[minmax(0,1fr)];
+    @apply grid-cols-[auto_minmax(0,1fr)];
   }
 
+  /* 标题：细化，不再 semibold */
   .slashOption strong {
-    @apply min-w-0 truncate text-[12.5px] font-semibold leading-5 text-slate-800;
+    @apply min-w-0 truncate text-[12px] font-medium leading-[18px] text-slate-800;
   }
 
-  /* 命令改成 code 样式，和标题区分开 */
+  /* 命令码做成 chip，与标题同行 */
   .slashOptionCommand {
-    @apply justify-self-start truncate rounded bg-slate-100 px-1.5 font-mono text-[10.5px] leading-[18px] text-slate-600;
+    @apply justify-self-start truncate rounded bg-slate-100 px-1 font-mono text-[10px] leading-[15px] text-slate-500;
   }
 
   .slashOption:hover:not(:disabled) .slashOptionCommand {
     @apply bg-slate-200 text-slate-700;
   }
 
-  /* 描述独占第二行，右对齐消失，改为常规左对齐 */
+  /* 说明跟在同一行末尾，溢出省略，不再另起一行 */
   .slashOption small {
-    @apply col-start-2 mt-px min-w-0 truncate text-[11px] leading-4 text-slate-500;
+    @apply col-start-3 min-w-0 truncate text-[11px] leading-[15px] text-slate-500;
   }
 
   .slashOption.compact small {
-    @apply col-start-1;
+    @apply col-start-2;
   }
 
   .commandInputRow {
@@ -4715,6 +4720,12 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .commandChip {
     @apply inline-flex h-7 max-w-full min-w-0 shrink-0 items-center gap-2 rounded-full border border-slate-950 bg-white px-2.5 text-xs font-semibold text-slate-950 shadow-none;
+    /* commandInputRow 是单列 grid，chip 作为 grid item 默认 justify-self:stretch
+       会拉满整行。命令码后面要接自然语言参数，所以必须按内容宽度。
+       — English: a grid item stretches by default; the chip must hug its text
+       because natural-language arguments follow it. */
+    justify-self: start;
+    width: fit-content;
   }
 
   .commandChip span {
