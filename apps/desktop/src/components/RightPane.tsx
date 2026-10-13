@@ -219,17 +219,20 @@ export function RightPane({
     if (!hasActiveThread || !threadScope) return;
     const tabIndex = openUtilityTabs.indexOf(tab);
     const remainingUtilityTabs = openUtilityTabs.filter((item) => item !== tab);
-    const nextRemaining = remainingUtilityTabs.length > 0
-      ? remainingUtilityTabs
-      : [createNewTabWorkbenchTab()];
+    /* 允许关到零个标签。之前这里在关空时立刻补一个 createNewTabWorkbenchTab()，
+       于是「关掉最后一个标签」总是紧跟着冒出一个新的「新标签页」，
+       表现为该标签怎么点 × 都关不掉。右侧栏本来就带活动/文件等入口，
+       关空是合法状态，不需要占位。工具栏的 + 按钮随时可以再开新标签。
+       — English: allow closing down to zero. Auto-creating a new-tab here made
+       the last tab impossible to close; an empty strip is a valid state. */
     const nextActiveTab: RightPaneTab = activeTab === tab
-      ? remainingUtilityTabs[tabIndex] ?? remainingUtilityTabs[tabIndex - 1] ?? nextRemaining[0]
+      ? remainingUtilityTabs[tabIndex] ?? remainingUtilityTabs[tabIndex - 1] ?? 'activity'
       : activeTab;
 
-    setOpenUtilityTabs(nextRemaining);
+    setOpenUtilityTabs(remainingUtilityTabs);
     writeStoredWorkbenchState({
       activeTab: nextActiveTab,
-      openUtilityTabs: nextRemaining
+      openUtilityTabs: remainingUtilityTabs
     }, threadScope);
     if (activeTab !== tab) return;
     setActiveTab(nextActiveTab);

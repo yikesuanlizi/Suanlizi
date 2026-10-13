@@ -276,6 +276,22 @@ describe('RightPane', () => {
     expect(mainSource).toContain('event.taskId !== threadId');
   });
 
+  /* 回归：右侧栏「新标签页」怎么点 × 都关不掉。
+     handleCloseUtilityTab 曾在关空时立刻补一个 createNewTabWorkbenchTab()，
+     于是关掉最后一个标签后紧跟着又冒出一个新的「新标签页」，看起来就像
+     关不掉。正确行为是允许关到零个标签。
+     — English: closing the last tab must not auto-create a replacement. */
+  it('关闭最后一个标签时不自动补位新标签页', () => {
+    const rightPaneSource = readFileSync(join(here, 'RightPane.tsx'), 'utf-8');
+    const start = rightPaneSource.indexOf('const handleCloseUtilityTab');
+    expect(start).toBeGreaterThan(-1);
+    const body = rightPaneSource.slice(start, rightPaneSource.indexOf('}, [activeTab,', start));
+    // 关空时不再补new-tab 占位，直接落回 activity。
+    expect(body).not.toContain(': [createNewTabWorkbenchTab()]');
+    expect(body).toContain('setOpenUtilityTabs(remainingUtilityTabs)');
+    expect(body).toContain("?? 'activity'");
+  });
+
   it('shows resource details inside recent activity events instead of a separate resource block', () => {
     const html = renderToStaticMarkup(React.createElement(RightPane, {
       activeTab: 'activity',
