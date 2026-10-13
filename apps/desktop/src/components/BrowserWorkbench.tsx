@@ -132,6 +132,14 @@ export function BrowserWorkbench({
   const [rendererOverlayVisible, setRendererOverlayVisible] = useState(false);
   const effectiveActive = active && !rendererOverlayVisible;
   const activeRef = useRef(effectiveActive);
+  /* tabs 的镜像，供事件回调读取最新值而不必把 tabs 放进 effect 依赖。
+     初始化 effect 里有「无标签则新建」的逻辑，一旦它随 tabs 重跑就会变成：
+     关掉标签 → tabs 变空 → effect 重跑 → listTabs 返回空 → 又建一个新标签，
+     表现为「唯一的标签怎么点 × 都关不掉」。
+     — English: the init effect must not depend on tabs, or closing the last tab
+     immediately re-creates one. */
+  const tabsRef = useRef<BrowserTabState[]>(tabs);
+  tabsRef.current = tabs;
   const threadScope = threadId.trim();
 
   useEffect(() => {
@@ -283,14 +291,15 @@ export function BrowserWorkbench({
              而不是切到 B。
              — English: nulling activeTabId triggered the auto-create path, so
              closing a tab landed on a fresh "new tab" instead of the neighbour. */
-          const closingIndex = tabs.findIndex((t) => t.tabId === event.tabId);
+          const snapshot = tabsRef.current;
+          const closingIndex = snapshot.findIndex((t) => t.tabId === event.tabId);
           setTabs((prev) => prev.filter((t) => t.tabId !== event.tabId));
           setActiveTabId((current) => {
             if (current !== event.tabId) return current;
-            if (tabs.length <= 1) return null;
-            const fallback = tabs[closingIndex + 1] ?? tabs[closingIndex - 1] ?? tabs[0];
+            if (snapshot.length <= 1) return null;
+            const fallback = snapshot[closingIndex + 1] ?? snapshot[closingIndex - 1] ?? snapshot[0];
             if (fallback && fallback.tabId !== event.tabId) {
-              const next = tabs.find((t) => t.tabId === fallback.tabId);
+              const next = snapshot.find((t) => t.tabId === fallback.tabId);
               setAddress(next?.url ?? '');
               setLoading(next?.loading ?? false);
               void apiRef.current?.activateTab({ tabId: fallback.tabId, threadId: threadScope || undefined });
@@ -328,9 +337,13 @@ export function BrowserWorkbench({
       // 绑定由主进程保留，避免再次打开时退回 about:blank。
       if (threadScope) void api.hideAllTabs({ threadId: threadScope });
     };
-    /* tabs 在依赖里：关闭标签时需要它来找相邻标签的地址与可见性，
-       缺了会拿到过期数组，导致切到错误的目标。 */
-  }, [threadScope, tabs]);
+    /* 只依赖 threadScope。此前把 tabs 也放进依赖，导致关掉最后一个标签后
+       这个初始化 effect 重跑：清空状态 → listTabs 返回空 → 无标签则新建，
+       于是刚关掉的标签立刻又被补回来，表现为「唯一那个标签关不掉」。
+       事件回调需要的最新 tabs 改从 tabsRef 读，不再需要重建整个 effect。
+       — English: threadScope only. Including tabs made closing the last tab
+       re-run init, which recreated it; callbacks read tabsRef instead. */
+  }, [threadScope]);
 
   useEffect(() => {
     const request = navigationRequest;

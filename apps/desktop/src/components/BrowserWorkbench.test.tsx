@@ -59,4 +59,30 @@ describe('BrowserWorkbench', () => {
     expect(source).toContain(".settingsLayer, .dialogLayer");
     expect(source).toContain('onFocus={(event) => event.currentTarget.select()}');
   });
+
+  /* 回归：唯一那个标签页点 × 关不掉。
+     初始化 effect 曾经把 tabs 放进依赖，而它开头就清空 tabs/activeTabId 并
+     在 listTabs 为空时自动新建标签。于是关掉最后一个标签 → tabs 变空 →
+     effect 重跑 → 清空重建 → listTabs 空 → 又补一个标签，闭环绕回。
+     断言依赖里不能再出现 tabs。
+     — English: regression for the un-closable last tab. The init effect must
+     not depend on tabs, or closing the last tab immediately re-creates it. */
+  it('初始化 effect 只依赖 threadScope，不依赖 tabs', () => {
+    const source = readFileSync(new URL('./BrowserWorkbench.tsx', import.meta.url), 'utf8');
+    // 从初始化 effect 的起点向后找它自己的依赖数组；不能按下一个 useEffect
+    // 定位，因为 effect 内部还有嵌套的 useEffect 片段。
+    // — English: locate the dependency array by scanning forward; the effect
+    // body itself contains nested useEffect fragments.
+    const start = source.indexOf('// 初始化：获取 API');
+    const depsStart = source.indexOf('}, [', start);
+    const deps = source.slice(depsStart, source.indexOf(');', depsStart) + 2);
+    expect(deps).toBe('}, [threadScope]);');
+    expect(source).not.toContain('}, [threadScope, tabs]);');
+  });
+
+  it('事件回调从 tabsRef 读取最新标签，而非闭包快照', () => {
+    const source = readFileSync(new URL('./BrowserWorkbench.tsx', import.meta.url), 'utf8');
+    expect(source).toContain('const tabsRef = useRef<BrowserTabState[]>(tabs);');
+    expect(source).toContain('const snapshot = tabsRef.current;');
+  });
 });
