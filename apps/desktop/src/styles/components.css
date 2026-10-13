@@ -26585,24 +26585,23 @@ main.appShell.theme-light .miniIconButton svg {
   align-items: center;
   gap: 2px;
   height: 30px;
-  /* 无边框：模型与思考程度是两个独立控件，不该被一个胶囊圈在一起。
-     改用极淡底色 + 悬停加深来表达可点，层级靠底色而不是描边区分。
-     — English: no border. Model and reasoning are separate controls; they are
-     grouped by tint rather than by being enclosed in one pill. */
+  /* 无边框也无底色：模型与思考程度是两个独立控件，任何填充都会在输入框里
+     形成一块灰斑。层级改由字重、图标和分隔线表达。
+     — English: no border and no fill; a tinted pill reads as a grey smudge
+     inside the composer. Hierarchy comes from weight and the divider instead. */
   border: 0;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--nx-chat-ink) 5%, transparent);
+  background: transparent;
   overflow: hidden;
-  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+  transition: box-shadow 0.18s ease;
 }
 
 .appShell .modelThinkingCapsule:hover {
-  background: color-mix(in srgb, var(--nx-chat-ink) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-chat-ink) 14%, transparent);
 }
 
 .appShell .modelThinkingSelect.isOpen .modelThinkingCapsule {
-  background: color-mix(in srgb, var(--nx-chat-ink) 9%, transparent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--nx-accent) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-accent) 45%, transparent);
 }
 
 .appShell .modelThinkingModel {
@@ -26622,7 +26621,7 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell .modelThinkingModel:hover {
-  background: color-mix(in srgb, var(--nx-chat-ink) 6%, transparent);
+  background: color-mix(in srgb, var(--nx-accent) 10%, transparent);
 }
 
 .appShell .modelThinkingModel svg {
@@ -26663,7 +26662,7 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell .modelThinkingEffort:hover {
-  background: color-mix(in srgb, var(--nx-chat-ink) 8%, transparent);
+  background: color-mix(in srgb, var(--nx-accent) 10%, transparent);
 }
 
 .appShell .modelThinkingEffort svg {
@@ -26677,8 +26676,13 @@ main.appShell.theme-light .miniIconButton svg {
   transform: rotate(180deg);
 }
 
+/* 固定宽度：档位名从 Low 到 Workflow 长度差很多，若按内容宽度排版，
+   每次切换都会挤动左侧的模型框和权限选择器。给一个能容纳最长档位的
+   固定槽位，切换时只有文字变化，控件位置纹丝不动。
+   — English: fixed slot so switching effort never reflows the model picker. */
 .appShell .modelThinkingEffortLabel {
-  min-width: 0;
+  min-width: 62px;
+  text-align: right;
   white-space: nowrap;
 }
 
@@ -26692,11 +26696,11 @@ main.appShell.theme-light .miniIconButton svg {
 /* --- ModelThinkingSelect 深色模式 --- */
 .appShell.theme-dark .modelThinkingCapsule {
   border: 0;
-  background: color-mix(in srgb, var(--nx-chat-ink) 9%, transparent);
+  background: transparent;
 }
 
 .appShell.theme-dark .modelThinkingCapsule:hover {
-  background: color-mix(in srgb, var(--nx-chat-ink) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-chat-ink) 22%, transparent);
 }
 
 .appShell.theme-dark .modelThinkingModel {
@@ -26712,7 +26716,7 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell.theme-dark .modelThinkingEffort:hover {
-  background: color-mix(in srgb, var(--nx-chat-ink) 10%, transparent);
+  background: color-mix(in srgb, var(--nx-accent) 16%, transparent);
 }
 
 .appShell.theme-dark .modelThinkingEffort svg {

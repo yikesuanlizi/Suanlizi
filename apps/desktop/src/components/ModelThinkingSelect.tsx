@@ -14,7 +14,9 @@ const LEVELS: Array<{ value: ComposerThinkingMode; label: string }> = [
 ];
 
 const THUMB = 26;
-const PARTICLE_CAP = 52;
+/* 粒子变大变密后 52 会把尾部整段截掉，看起来像粒子流被一刀切断。
+   提到 96 让尾迹自然收尾，同时仍能给 draw() 的开销封顶。 */
+const PARTICLE_CAP = 96;
 
 /* 轨道底色（浅色主题的白、 深色主题的深）决定粒子需要多亮多实。
    变量原先叫 lightTrack，但判定条件是「spark 本身偏暗」，语义正好相反，
@@ -250,18 +252,19 @@ export const ModelThinkingSelect = memo(function ModelThinkingSelect({
     );
     const thumbXFor = (width: number) => THUMB / 2 + ratioRef.current * Math.max(1, width - THUMB);
 
+    /* 初始粒子与运行时同一套尺寸分布，否则面板刚打开的第一秒会显得比之后更细。 */
     const seed = (width: number, height: number) => {
       particles.length = 0;
       const thumbX = thumbXFor(width);
-      const count = 18 + Math.round(ratioRef.current * 22);
+      const count = 18 + Math.round(ratioRef.current * 34);
       for (let index = 0; index < count; index += 1) {
         const x = Math.random() * Math.max(12, thumbX * 0.96);
         const progress = x / Math.max(12, thumbX);
         particles.push({
           x,
-          y: height * (0.28 + Math.random() * 0.44),
+          y: height * (0.24 + Math.random() * 0.52),
           vx: 0.4 + progress * progress * (1.1 + ratioRef.current * 2.2),
-          size: 0.85 + Math.random() * 1.15,
+          size: 1.1 + Math.random() * 2.3,
           bright: Math.random(),
         });
       }
@@ -302,13 +305,16 @@ export const ModelThinkingSelect = memo(function ModelThinkingSelect({
          — English: the colour is re-read every frame, so a theme switch
          re-tints the particles without restarting the loop. */
       const { red, green, blue, onDarkTrack } = readStyle();
-      const target = 16 + Math.round(ratio * 30);
-      if (particles.length < target && Math.random() < 0.62 + ratio * 0.3) {
+      /* 粒子更粗更密：size 上限从 2.0 提到 3.4，生成量随档位从 18 涨到 40。
+         低档位稀疏细弱、高档位密集炽亮，切换时能一眼看出差别。
+         — English: fatter, denser particles so the effort level reads at a glance. */
+      const target = 18 + Math.round(ratio * 34);
+      if (particles.length < target && Math.random() < 0.66 + ratio * 0.3) {
         particles.push({
           x: 1 + Math.random() * 5,
-          y: height * (0.28 + Math.random() * 0.44),
+          y: height * (0.24 + Math.random() * 0.52),
           vx: 0.32 + Math.random() * 0.28 + ratio * 0.18,
-          size: 0.8 + Math.random() * 1.2,
+          size: 1.1 + Math.random() * 2.3,
           bright: Math.random(),
         });
       }
@@ -337,17 +343,34 @@ export const ModelThinkingSelect = memo(function ModelThinkingSelect({
         gradient.addColorStop(0, `rgba(${red},${green},${blue},0)`);
         gradient.addColorStop(0.62, `rgba(${red},${green},${blue},${alpha * 0.45})`);
         gradient.addColorStop(1, `rgba(${red},${green},${blue},${alpha})`);
-        context.strokeStyle = gradient;
-        context.lineWidth = particle.size * (0.7 + progress * 0.65);
+        /* 尾迹按粒子粗细决定线宽：高档位更亮更粗，低档位细弱如游丝。
+           — English: trail width tracks particle size, so high levels read hotter. */
+        context.lineWidth = particle.size * (0.7 + progress * 0.9);
         context.lineCap = 'round';
+        /* 尾迹挂一层同色光晕，越接近滑块越强，形成「能量涌向滑块」的观感。
+           — English: a matching glow on the trail intensifies toward the thumb. */
+        context.shadowColor = `rgba(${headRed},${headGreen},${headBlue},${alpha * 0.9})`;
+        context.shadowBlur = particle.size * (2 + progress * 7);
+        context.strokeStyle = gradient;
         context.beginPath();
         context.moveTo(start, particle.y);
         context.lineTo(particle.x, particle.y);
         context.stroke();
+        /* 粒子头部：实心圆点 + 更亮的内核，高档位内核变白，像被加热的火花。
+           — English: solid head plus a hot core that whitens at high levels. */
+        const radius = particle.size * (0.6 + progress * 0.4);
         context.fillStyle = `rgba(${headRed},${headGreen},${headBlue},${Math.min(1, alpha + 0.3)})`;
         context.beginPath();
-        context.arc(particle.x, particle.y, particle.size * (0.55 + progress * 0.28), 0, Math.PI * 2);
+        context.arc(particle.x, particle.y, radius, 0, Math.PI * 2);
         context.fill();
+        const coreAlpha = Math.min(1, alpha * (0.55 + ratio * 0.75));
+        if (coreAlpha > 0.04) {
+          context.fillStyle = `rgba(255,255,255,${coreAlpha})`;
+          context.beginPath();
+          context.arc(particle.x, particle.y, radius * (0.24 + progress * 0.22), 0, Math.PI * 2);
+          context.fill();
+        }
+        context.shadowBlur = 0;
       }
       if (particles.length > PARTICLE_CAP) particles.splice(0, particles.length - PARTICLE_CAP);
     };
