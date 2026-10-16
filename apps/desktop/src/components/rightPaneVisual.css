@@ -157,6 +157,10 @@
    在 components.css:18601 带 27px !important，压过原型的 15px。 */
 .appShell .workbenchPane .workbenchDynamicTabClose {
   flex: 0 0 15px !important;
+  /* flex-basis 必须单独写：旧规则在 @container 内用 longhand 的
+     flex-basis:27px !important，shorthand 的 flex 重置不掉它。 */
+  flex-basis: 15px !important;
+  min-width: 15px !important;
   width: 15px !important;
   height: 15px !important;
   border-radius: 3px !important;

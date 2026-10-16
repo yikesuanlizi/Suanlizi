@@ -620,6 +620,9 @@
   background: transparent !important;
   border-radius: var(--sl-radius-md) !important;
 }
+/* 头像是历史折叠标记 bug 的产物，components.css:26166 已把智能体网格改成
+   单列并刻意隐藏头像。强行 display:block 会让 40px 头像落进单列、
+   与正文叠在一起。原型没有对应结构，此处保持隐藏，不强行复刻。 */
 .appShell .messageBlock.agent > .messageAgentAvatar {
-  display: block !important;
+  display: none !important;
 }
