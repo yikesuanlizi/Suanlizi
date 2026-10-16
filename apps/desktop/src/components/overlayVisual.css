@@ -71,5 +71,13 @@
   .appShell.theme-light .settingsLayer .settingsBrandMark {
     background: var(--sl-plum) !important;
     border-color: transparent !important;
+    /* 实测（真实主题切换后的深色）：文字被
+       components.css 的 .appShell.theme-dark .settingsLayer :is(.settingsBrandMark,...)
+       color:#b7bec6 !important 压成灰，灰字压 plum 底对比度仅 1.68:1，几乎不可读。
+       品牌标记上的文字必须是白/近白才能在两套主题下都清晰。 */
+    color: #fff !important;
+    /* 实测：box-shadow: rgba(28,75,142,.25) 0 3px 8px —— plum 标记上挂了一圈
+       硬编码 azure 辉光，两套主题都有。既违反「不要辉光」，也违反三色分工。 */
+    box-shadow: none !important;
   }
 }
