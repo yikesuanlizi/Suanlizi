@@ -1,0 +1,1019 @@
+/* ══════════════════════════════════════════════════════════════
+   左侧栏 · 对齐 new-ui.html 原型
+   规范来源 new-ui.html <style> 里的 .sidebar / .brand / .groupTitle /
+   .thread / .sideFoot / .searchPanel 系列规则，值逐条照搬。
+   颜色只读 --sl-*（styles/variables.css 提供，两套主题都已定义）。
+   职责三分：plum 只做品牌标记，azure 承担全部交互语义，面是纯色三级灰阶。
+
+   选择器映射（原型 → 本文件）
+     .sidebar        → .threadListPanel
+     .brand          → .workspaceThreadsHeader
+     .brandPlum      → .sidebarBrandMark / .sidebarBrandPlum
+     .brandText      → .sidebarBrandText
+     .brandSearch    → .searchLauncher
+     .groupTitle     → .threadModuleHeader / .threadModuleTitle
+     .groupToggle    → .threadModuleToggle
+     .groupAction    → .threadModuleAction / .threadModuleHeader > button:not(.threadModuleToggle)
+     .grpBody        → .workspaceThreadRows
+     .wsGroup        → .workspaceGroup
+     .wsMain/.wsIcon/.wsName → .workspaceGroupMain / .row-icon / span
+     .thread         → .workspaceThreadRow
+     .t / .meta      → .workspaceThreadTitle / .workspaceThreadTimestamp
+     .rowActs/.rowAct → .workspaceThreadActions / button
+     .emptyRow/.emptyAdd → .workspaceThreadEmptyRow / .workspaceThreadCreateButton
+     .sideFoot       → .threadListFooter
+     .iconBtn        → .miniIconButton
+     .searchOverlay/.searchPanel → .dialogLayer.searchDialogLayer / .appDialog.searchDialog
+   ── English: values ported verbatim from the prototype sidebar rules;
+     only --sl-* tokens are used, plum stays brand-only, azure carries all
+     interaction semantics, surfaces stay flat grey.
+   ══════════════════════════════════════════════════════════════ */
+
+/* ══ 侧栏骨架 ══════════════════════════════════════════════════
+   原型 .sidebar 是 grid，行高写死 auto auto minmax(0,1fr) auto：
+   缺了 minmax(0,1fr) 行高会隐式 auto，滚动区被内容撑大并溢出视口。
+   本组件没有 .sideAct 那一行（不按要求新增「+ 新对话」按钮），
+   所以压缩成 auto minmax(0,1fr) auto 三行。 */
+.appShell .threadListPanel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+  /* components.css:21875 有同名 !important（旧 --nx-* 面），这里必须同样压过，
+     否则左栏拿不到原型的 --sl-panel 底色。 */
+  background: var(--sl-panel) !important;
+  border-right: 1px solid var(--sl-border);
+  color: var(--sl-ink);
+}
+
+.appShell .threadListPanel.collapsed {
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-content: start;
+  padding: 0;
+}
+
+/* ══ 品牌区 ══════════════════════════════════════════════════
+   原型末尾的「主页局部润色」覆盖了前面的基础值：gap 10、padding 14px 12px 10px、
+   logo 30x36、副标题 10.5px。两者同特异度，后者写在后面，胜出。 */
+.appShell .workspaceThreadsHeader {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 12px 10px;
+  border: 0;
+  background: transparent;
+}
+
+.appShell .sidebarBrandMark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 36px;
+  flex: 0 0 auto;
+}
+
+.appShell .sidebarBrandPlum {
+  width: 30px;
+  height: 36px;
+  image-rendering: pixelated;
+  flex: 0 0 auto;
+}
+
+.appShell .sidebarBrandText {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.appShell .sidebarBrandText strong {
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  color: var(--sl-ink);
+}
+
+.appShell .sidebarBrandText span {
+  margin-top: 1px;
+  font-size: 10.5px;
+  color: var(--sl-ink-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 搜索收成品牌名右边的一个图标，点开是居中面板 */
+.appShell .searchLauncher {
+  width: 28px;
+  height: 28px;
+  min-width: 0;
+  max-width: none;
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  gap: 0;
+  border: 1px solid transparent;
+  border-radius: var(--sl-radius-sm);
+  background: transparent;
+  color: var(--sl-ink-muted);
+  box-shadow: none;
+  opacity: .72;
+  transition:
+    background-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease),
+    border-color var(--sl-motion-fast) var(--sl-ease),
+    opacity var(--sl-motion-fast) var(--sl-ease);
+}
+
+.appShell .searchLauncher .icon,
+.appShell .searchLauncher svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+}
+
+.appShell .searchLauncher span {
+  display: none;
+}
+
+.appShell .searchLauncher:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sl-ink) 6%, transparent);
+  color: var(--sl-ink);
+  opacity: 1;
+}
+
+.appShell .searchLauncher.active,
+.appShell .searchLauncher[aria-expanded='true'] {
+  background: var(--sl-azure-soft);
+  border-color: color-mix(in srgb, var(--sl-azure) 35%, transparent);
+  color: var(--sl-azure);
+  opacity: 1;
+}
+
+/* ══ 滚动区 ══════════════════════════════════════════════════ */
+.appShell .threadListScroll {
+  grid-row: 2;
+  min-height: 0;
+  padding: 0 6px 8px;
+  background: transparent;
+  border: 0;
+}
+
+/* ══ 分组标题 ══════════════════════════════════════════════════ */
+.appShell .threadModuleHeader,
+.appShell .threadModuleTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 6px 5px;
+  border: 0;
+  background: transparent;
+  color: var(--sl-ink-faint);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .05em;
+}
+
+.appShell .threadModuleToggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.appShell .threadModuleToggle .icon,
+.appShell .threadModuleToggle svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  color: var(--sl-ink-muted);
+  /* 原型用 .chev 的 rotate(90deg) 表示展开；本组件用两枚不同图标切换，
+     语义等价，只保留原型同款过渡时长，不叠旋转。 */
+  transition: transform var(--sl-motion-fast) var(--sl-ease);
+}
+
+.appShell .threadModuleToggle span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--sl-ink);
+}
+
+/* 分组右上角的 + / 移除工作区 */
+.appShell .threadModuleAction,
+.appShell .threadModuleHeader > button:not(.threadModuleToggle),
+.appShell .workspaceGroupActions button {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--sl-ink-faint);
+  cursor: pointer;
+  transition:
+    background-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.appShell .threadModuleAction:hover:not(:disabled),
+.appShell .threadModuleHeader > button:not(.threadModuleToggle):hover:not(:disabled),
+.appShell .workspaceGroupActions button:hover:not(:disabled) {
+  background: var(--sl-azure-soft);
+  color: var(--sl-azure);
+}
+
+.appShell .threadModuleAction .icon,
+.appShell .threadModuleAction svg,
+.appShell .threadModuleHeader > button:not(.threadModuleToggle) svg,
+.appShell .workspaceGroupActions button svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+}
+
+/* ══ 项目分组 ══════════════════════════════════════════════════ */
+.appShell .workspaceGroup {
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 6px 4px;
+}
+
+.appShell .workspaceGroupHeader {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.appShell .workspaceGroupMain {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.appShell .workspaceGroupMain .row-icon,
+.appShell .workspaceGroupMain .icon,
+.appShell .workspaceGroupMain svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  color: var(--sl-ink-muted);
+}
+
+.appShell .workspaceGroupMain span {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--sl-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appShell .workspaceGroupActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+/* ══ 分组体 ══════════════════════════════════════════════════ */
+.appShell .workspaceThreadRows {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.appShell .workspaceThreadRows[hidden] {
+  display: none;
+}
+
+/* ══ 对话行 ══════════════════════════════════════════════════
+   选中态是「淡蓝左边条 + 极浅底」，不是色块。 */
+.appShell .workspaceThreadRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 29px;
+  padding: 4px 7px 4px 9px;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 0 var(--sl-radius-sm) var(--sl-radius-sm) 0;
+  background: transparent;
+  color: var(--sl-ink-muted);
+  font-size: 12px;
+  transition:
+    background-color var(--sl-motion-fast) var(--sl-ease),
+    border-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.appShell .workspaceThreadRow:hover {
+  background: color-mix(in srgb, var(--sl-ink) 4%, transparent);
+  color: var(--sl-ink);
+  box-shadow: none;
+}
+
+.appShell .workspaceThreadRow.active {
+  border-left-color: var(--sl-azure);
+  background: var(--sl-azure-soft);
+  color: var(--sl-ink);
+  box-shadow: none;
+}
+
+.appShell .workspaceThreadMain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.appShell .workspaceThreadTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 400;
+  color: inherit;
+}
+
+.appShell .workspaceThreadTimestamp {
+  flex: 0 0 auto;
+  font-size: 10px;
+  color: var(--sl-ink-faint);
+  transition: opacity var(--sl-motion-fast) var(--sl-ease);
+}
+
+/* 行悬停动作：编辑 / 删除。悬停前整组不吃点击，但按钮自己接住，
+   否则 hover 生效的那一瞬会误点穿透到下面的对话。 */
+.appShell .workspaceThreadActions {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  gap: 2px;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--sl-motion-fast) var(--sl-ease);
+}
+
+.appShell .workspaceThreadRow:hover .workspaceThreadActions,
+.appShell .workspaceThreadRow:focus-within .workspaceThreadActions,
+.appShell .workspaceThreadRow.active .workspaceThreadActions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.appShell .workspaceThreadRow:hover .workspaceThreadTimestamp,
+.appShell .workspaceThreadRow:focus-within .workspaceThreadTimestamp {
+  opacity: 0;
+}
+
+.appShell .workspaceThreadActions button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--sl-radius-sm);
+  background: var(--sl-panel);
+  color: var(--sl-ink-muted);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.appShell .workspaceThreadActions button:hover:not(:disabled) {
+  background: var(--sl-azure-soft);
+  color: var(--sl-azure);
+}
+
+.appShell .workspaceThreadActions button .icon,
+.appShell .workspaceThreadActions button svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+}
+
+.appShell .workspaceThreadRow:focus-within {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+}
+
+/* 运行中呼吸点 —— 装饰性动效 #1 */
+.appShell .threadActivityDot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--sl-azure);
+  animation: slSidebarBreathe 1.8s var(--sl-ease) infinite;
+}
+
+.appShell .threadActivityDot.unread {
+  background: var(--sl-plum);
+  animation: none;
+}
+
+@keyframes slSidebarBreathe {
+  0%, 100% { opacity: .35; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+
+/* ══ 分组空态 ══════════════════════════════════════════════════ */
+.appShell .workspaceThreadEmptyRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 16px;
+  font-size: 11.5px;
+  color: var(--sl-ink-faint);
+}
+
+.appShell .workspaceThreadEmpty {
+  padding: 4px 8px 4px 16px;
+  font-size: 11.5px;
+  color: var(--sl-ink-faint);
+}
+
+.appShell .workspaceThreadCreateButton {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--sl-radius-sm);
+  background: transparent;
+  color: var(--sl-ink-faint);
+  cursor: pointer;
+}
+
+.appShell .workspaceThreadCreateButton:hover:not(:disabled) {
+  background: var(--sl-azure-soft);
+  color: var(--sl-azure);
+}
+
+.appShell .workspaceThreadCreateButton svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+}
+
+/* 原型的「显示更多」是分组内的一个普通行，本组件叫 workspaceMoreButton。 */
+.appShell .workspaceMoreButton {
+  display: block;
+  width: 100%;
+  padding: 3px 8px 3px 16px;
+  border: 0;
+  background: none;
+  color: var(--sl-ink-faint);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.appShell .workspaceMoreButton:hover:not(:disabled) {
+  background: var(--sl-azure-soft);
+  color: var(--sl-azure);
+}
+
+/* ══ 底部工具条 ══════════════════════════════════════════════
+   原型是「图标 + 文字标签」，不是几个看不出含义的小图标。 */
+.appShell .threadListFooter {
+  grid-row: 3;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px;
+  border-top: 1px solid var(--sl-border);
+  background: var(--sl-panel);
+}
+
+.appShell .settingsButton {
+  display: grid;
+  place-items: center;
+  gap: 3px;
+  width: 100%;
+  height: auto;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: var(--sl-radius-sm);
+  background: transparent;
+  color: var(--sl-ink-muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  transition:
+    background-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.appShell .settingsButton:hover:not(:disabled) {
+  background: var(--sl-azure-soft);
+  color: var(--sl-azure);
+}
+
+.appShell .settingsButton .icon,
+.appShell .settingsButton svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  stroke-width: 1.5;
+}
+
+.appShell .miniIconButton {
+  display: grid;
+  place-items: center;
+  gap: 3px;
+  padding: 6px 2px;
+  border: 1px solid transparent;
+  border-radius: var(--sl-radius-sm);
+  background: transparent;
+  color: var(--sl-ink-muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  transition:
+    background-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease),
+    border-color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.appShell .miniIconButton:hover:not(:disabled),
+.appShell .miniIconButton.active {
+  background: var(--sl-azure-soft);
+  color: var(--sl-azure);
+}
+
+.appShell .miniIconButton .icon,
+.appShell .miniIconButton svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  stroke-width: 1.5;
+}
+
+/* ══ 折叠态（58px）══════════════════════════════════════════
+   原型 .app.collapsed：品牌区只剩图标，footer 折成紧凑网格。 */
+.appShell .threadListPanel.collapsed .sidebarBrandButton {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--sl-radius-md);
+  background: transparent;
+  color: var(--sl-ink-muted);
+  box-shadow: none;
+  cursor: pointer;
+  transition:
+    background-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.appShell .threadListPanel.collapsed .sidebarBrandButton svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
+
+.appShell .threadListPanel.collapsed .sidebarBrandButton:hover:not(:disabled) {
+  background: var(--sl-azure-soft);
+  color: var(--sl-azure);
+}
+
+.appShell .threadListPanel.collapsed .miniIconButton {
+  width: 26px;
+  height: 24px;
+  justify-self: center;
+  padding: 0;
+}
+
+/* ══ 居中搜索面板 ══════════════════════════════════════════════
+   原型是 position:fixed 的居中浮层，不是侧栏里的就地展开。
+   注意：本组件用 createPortal 把这层挂到 document.body，
+   所以这里不能带 .appShell 前缀 —— 带了永远选不中。 */
+.dialogLayer.searchDialogLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  align-items: start;
+  justify-items: center;
+  padding: 14vh 16px 0;
+  background: color-mix(in srgb, var(--sl-ink) 22%, transparent);
+  animation: slSidebarSearchFade var(--sl-motion-fast) var(--sl-ease);
+}
+
+.dialogLayer.searchDialogLayer[hidden] {
+  display: none;
+}
+
+@keyframes slSidebarSearchFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.appDialog.searchDialog {
+  display: grid;
+  width: min(560px, 92vw);
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-lg);
+  background: var(--sl-panel);
+  overflow: hidden;
+  box-shadow: 0 16px 48px color-mix(in srgb, var(--sl-ink) 26%, transparent);
+  animation: slSidebarSearchIn var(--sl-motion-slow) var(--sl-ease);
+}
+
+@keyframes slSidebarSearchIn {
+  from { opacity: 0; transform: translateY(-10px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+
+.searchDialogInput {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: auto;
+  padding: 11px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--sl-border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--sl-ink-muted);
+}
+
+.searchDialogInput .icon,
+.searchDialogInput svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--sl-ink-faint);
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+}
+
+.searchDialogInput input {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  color: var(--sl-ink);
+  font: inherit;
+  font-size: 14px;
+  box-shadow: none;
+}
+
+.searchDialogInput input::placeholder {
+  color: var(--sl-ink-faint);
+}
+
+.searchDialogInput button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--sl-ink-faint);
+  cursor: pointer;
+}
+
+.searchDialogInput button:hover:not(:disabled) {
+  color: var(--sl-ink);
+}
+
+.searchDialogInput button svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  color: currentColor;
+  stroke-width: 1.8;
+}
+
+.searchDialogResults {
+  display: grid;
+  gap: 1px;
+  max-height: min(380px, 52vh);
+  padding: 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.searchDialogResults::-webkit-scrollbar {
+  width: 8px;
+}
+
+.searchDialogResults::-webkit-scrollbar-thumb {
+  background: var(--sl-border);
+  border-radius: 99px;
+}
+
+.searchDialogResults p {
+  padding: 22px 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--sl-ink-faint);
+}
+
+.searchDialogResults button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 0;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: var(--sl-radius-sm);
+  background: transparent;
+  color: var(--sl-ink);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.searchDialogResults button:hover:not(:disabled) {
+  background: var(--sl-azure-soft);
+}
+
+.searchDialogResults span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--sl-ink);
+}
+
+.searchDialogResults small {
+  margin-left: auto;
+  flex: 0 0 auto;
+  max-width: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  color: var(--sl-ink-faint);
+}
+
+.searchDialogResults kbd {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border: 1px solid var(--sl-border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--sl-ink-faint);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.searchDialogResults kbd:hover {
+  color: var(--sl-ink);
+  border-color: var(--sl-ink-faint);
+}
+
+/* ══ 重命名对话框 ══════════════════════════════════════════════
+   这层没有走 portal，仍在 .appShell 内，但只重设 token 层的颜色/圆角，
+   不改尺寸与结构。 */
+.appShell .dialogLayer {
+  background: color-mix(in srgb, var(--sl-ink) 22%, transparent);
+}
+
+.appShell .renameThreadDialog {
+  border-color: var(--sl-border);
+  border-radius: var(--sl-radius-lg);
+  background: var(--sl-panel);
+  color: var(--sl-ink);
+  box-shadow: var(--sl-shadow-float);
+}
+
+.appShell .renameThreadDialog input {
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-sm);
+  background: var(--sl-card);
+  color: var(--sl-ink);
+}
+
+.appShell .renameThreadDialog input:focus {
+  border-color: var(--sl-azure);
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+}
+
+.appShell .dialogHeader h2 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sl-ink);
+}
+
+.appShell .dialogMessage {
+  color: var(--sl-danger);
+}
+
+.appShell .dialogActions {
+  gap: 8px;
+}
+
+.appShell .textButton {
+  border: 1px solid transparent;
+  border-radius: var(--sl-radius-sm);
+  background: transparent;
+  color: var(--sl-ink-muted);
+}
+
+.appShell .textButton:hover:not(:disabled) {
+  background: var(--sl-azure-soft);
+  color: var(--sl-azure);
+}
+
+.appShell .solidButton {
+  border: 1px solid transparent;
+  border-radius: var(--sl-radius-sm);
+  background: var(--sl-azure);
+  color: #fff;
+}
+
+.appShell .solidButton:hover:not(:disabled) {
+  background: var(--sl-azure-strong);
+  color: #fff;
+}
+
+.appShell .solidButton:disabled,
+.appShell .textButton:disabled {
+  opacity: .5;
+}
+
+.appShell .iconButton {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--sl-radius-sm);
+  background: transparent;
+  color: var(--sl-ink-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease),
+    border-color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.appShell .iconButton:hover:not(:disabled) {
+  background: var(--sl-azure-soft);
+  color: var(--sl-azure);
+}
+
+.appShell .iconButton .icon,
+.appShell .iconButton svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+}
+
+/* ══ focus 统一收口：禁止粗描边，只给 azure 光环 ══════════════ */
+.appShell .threadListPanel :is(
+  .searchLauncher,
+  .miniIconButton,
+  .threadModuleToggle,
+  .threadModuleAction,
+  .threadModuleHeader > button,
+  .workspaceGroupActions button,
+  .workspaceThreadCreateButton,
+  .workspaceMoreButton,
+  .settingsButton,
+  .iconButton
+):focus-visible {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+}
+
+/* ══ 降低动效偏好 ══════════════════════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+  .dialogLayer.searchDialogLayer,
+  .appDialog.searchDialog,
+  .appShell .threadActivityDot {
+    animation: none;
+  }
+
+  .appShell .threadListPanel :is(
+    .searchLauncher,
+    .miniIconButton,
+    .threadModuleToggle,
+    .threadModuleToggle .icon,
+    .workspaceThreadRow,
+    .workspaceThreadActions,
+    .workspaceThreadTimestamp,
+    .workspaceMoreButton,
+    .settingsButton,
+    .iconButton,
+    .threadModuleAction,
+    .workspaceGroupActions button
+  ) {
+    transition: none;
+  }
+}
+/* ══ 主题面压过旧的 --nx-* 强制规则 ═════════════════════════════
+   components.css 有三处用 !important 硬写左栏的面与边框：
+     L21875  .appShell .threadListPanel            (0,2,0)  background
+     L22984  .electron-shell .appShell.theme-light :is(…)  (0,4,0) background
+     L24236  .appShell.theme-dark :is(…)           (0,3,0)  background + border-color
+     L24330  .appShell.theme-dark :is(…)           (0,3,0)  background + border-color
+   三条都带 !important，特异度又高于本文件的 .appShell .threadListPanel，
+   所以「光写一条就完事」在这里会失效——左栏仍是旧 --nx-* 的面。
+   下面按同样的类名抬到 (0,5,0)，只覆盖 background 与 border-color，
+   其余布局属性不动。 */
+/* electron-shell 挂在 <body>（App.tsx:102），appShell/theme-* 挂在 <main>，
+   两级祖先，不是同一个元素 —— 这里必须写成后代，不能写成 .electron-shell.appShell。 */
+body.electron-shell .appShell.theme-light .conversationPane > .threadListPanel,
+.appShell.theme-light .conversationPane > .threadListPanel {
+  background: var(--sl-panel) !important;
+  border-color: var(--sl-border) !important;
+}
+
+body.electron-shell .appShell.theme-dark .conversationPane > .threadListPanel,
+.appShell.theme-dark .conversationPane > .threadListPanel {
+  background: var(--sl-panel) !important;
+  border-color: var(--sl-border) !important;
+}
+
+/* 折叠态同样被上面的 !important 覆盖到，重复一次保证 58px 也拿到 --sl-panel。 */
+body.electron-shell .appShell.theme-light .conversationPane > .threadListPanel.collapsed,
+.appShell.theme-light .conversationPane > .threadListPanel.collapsed,
+body.electron-shell .appShell.theme-dark .conversationPane > .threadListPanel.collapsed,
+.appShell.theme-dark .conversationPane > .threadListPanel.collapsed {
+  background: var(--sl-panel) !important;
+  border-color: var(--sl-border) !important;
+}

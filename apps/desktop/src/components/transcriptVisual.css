@@ -1,0 +1,583 @@
+/* ══════════════════════════════════════════════════════════════
+   对话流（transcript）· 对齐 new-ui.html 原型
+   值逐条照搬原型：.transcript / .msgScroll / .turn / .userMsg /
+   .agentMsg / .agentTurnRail / .agentAvatar / .agentName /
+   .agentMeta / .toolRow / .think* / .idle*。
+   只读 --sl-* token（styles/variables.css），不写死颜色，
+   禁渐变 / 光晕 / 毛玻璃。
+   —— 只做视觉，不改任何行为、状态与事件绑定。
+   ── English: transcript visuals ported verbatim from the prototype's
+     .transcript / .msgScroll / .turn / message / .think* / .idle* rules.
+     Colours come only from the --sl-* token layer. Visual only — no
+     behaviour, state or data-flow change.
+   ══════════════════════════════════════════════════════════════ */
+
+/* ─── 区域骨架 ──────────────────────────────────────────────── */
+
+.appShell .transcript {
+  position: relative;
+  display: block;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--sl-canvas);
+  padding: 0;
+}
+
+/* 原型里滚动的是 .msgScroll（absolute inset:0 + 内边距）；
+   应用里滚动容器是 Virtuoso 的 [data-virtuoso-scroller]，
+   内边距由 .transcript 提供，等价。 */
+.appShell .transcript [data-virtuoso-scroller] {
+  /* 28px→40px：加上应用自己的 .transcriptEndSentinel(72px) 恰好凑出原型
+     .msgScroll>.turn:last-child{margin-bottom:112px} 的底部呼吸空间。 */
+  padding: 16px 20px 40px;
+  scrollbar-width: thin;
+}
+.appShell .transcript [data-virtuoso-scroller]::-webkit-scrollbar {
+  width: 8px;
+}
+.appShell .transcript [data-virtuoso-scroller]::-webkit-scrollbar-thumb {
+  background: var(--sl-border);
+  border-radius: 99px;
+}
+.appShell .transcript [data-virtuoso-scroller]::-webkit-scrollbar-thumb:hover {
+  background: var(--sl-ink-faint);
+}
+
+/* 原型 .turn{margin-bottom:14px} */
+.appShell .messageBlock {
+  margin-bottom: 14px;
+}
+
+/* ─── 用户消息：右对齐淡蓝气泡 ──────────────────────────────── */
+/* 原型 .userMsg{max-width:74%;margin-left:auto;padding:8px 12px;
+     border:1px solid color-mix(azure 30%);border-radius:--sl-radius-md;
+     background:var(--sl-azure-soft);color:var(--sl-ink);font-size:13px;line-height:1.65} */
+.appShell .transcript .messageBlock.user {
+  /* 原型 .userMsg{max-width:74%}；右侧 44px 留给应用自有的用户头像列。 */
+  max-width: 74% !important;
+  margin-left: auto;
+  justify-items: end;
+}
+.appShell .message.user {
+  max-width: 100%;
+  width: fit-content;
+  margin-left: auto;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--sl-azure) 30%, transparent) !important;
+  border-radius: var(--sl-radius-md);
+  background: var(--sl-azure-soft) !important;
+  color: var(--sl-ink) !important;
+  font-size: 13px;
+  line-height: 1.65;
+  box-shadow: none !important;
+  white-space: normal;
+}
+.appShell .message.user strong {
+  color: var(--sl-ink) !important;
+}
+
+/* ─── 助手消息：左对齐，无气泡底色 ─────────────────────────── */
+/* 原型 .agentMsg{padding:6px 2px;color:var(--sl-ink);font-size:13px;line-height:1.75;max-width:88%} */
+.appShell .messageBlock.agent {
+  max-width: 88%;
+  justify-items: start;
+}
+.appShell .message.agent,
+.appShell .assistantTurnBubble {
+  max-width: 100%;
+  width: 100%;
+  padding: 6px 2px;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  color: var(--sl-ink) !important;
+  font-size: 13px;
+  line-height: 1.75;
+  box-shadow: none !important;
+  white-space: normal;
+}
+.appShell .assistantTurnText,
+.appShell .message.agent .markdownMessageText {
+  color: var(--sl-ink);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+/* ─── 助手头像（对应原型 .agentAvatar，plum 只做品牌标记）───── */
+.appShell .messageBlock.agent > .messageAgentAvatar {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  background: var(--sl-plum-soft);
+  color: var(--sl-plum);
+}
+.appShell .messageBlock.agent > .messageAgentAvatar svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* 动作行（复制 / 分支 / 回退）按原型 .agentMeta 的弱化字号收尾 */
+.appShell .messageActions {
+  gap: 8px;
+  padding: 2px 0 0;
+  color: var(--sl-ink-faint);
+  font-size: 10px;
+}
+.appShell .messageTimestamp {
+  margin-right: auto;
+  font-size: 10px;
+  color: var(--sl-ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+.appShell .messageBlock.user .messageActions {
+  justify-content: flex-end;
+}
+.appShell .messageActionButton {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--sl-radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--sl-ink-faint);
+}
+.appShell .messageActionButton svg {
+  width: 12px;
+  height: 12px;
+}
+.appShell .messageActionButton:hover:not(:disabled) {
+  background: var(--sl-azure-soft);
+  color: var(--sl-azure);
+  border-color: transparent;
+}
+.appShell .messageActionButton:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+}
+
+/* ─── 工具调用卡片（原型 .toolRow）───────────────────────────── */
+/* 原型 .toolRow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+     align-items:center;gap:8px;margin:6px 0;padding:5px 9px;
+     border:1px solid var(--sl-border);border-radius:var(--sl-radius-sm);
+     background:var(--sl-card);font-size:11.5px} */
+.appShell .message.tool,
+.appShell .message.inlineTool,
+.appShell .toolBatchDetails {
+  margin: 6px 0;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-sm);
+  background: var(--sl-card) !important;
+  box-shadow: none !important;
+  color: var(--sl-ink);
+  font-size: 11.5px;
+  transition: background-color var(--sl-motion-fast) var(--sl-ease),
+              border-color var(--sl-motion-fast) var(--sl-ease);
+}
+.appShell .message.tool[open],
+.appShell .message.inlineTool[open],
+.appShell .toolBatchDetails[open] {
+  background: color-mix(in srgb, var(--sl-ink) 4%, var(--sl-card)) !important;
+}
+.appShell :is(.message.tool, .message.inlineTool) > summary.toolSummary,
+.appShell .toolBatchDetails > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  padding: 5px 9px;
+  border-radius: var(--sl-radius-sm);
+  color: var(--sl-ink-muted);
+  cursor: pointer;
+  transition: background-color var(--sl-motion-fast) var(--sl-ease);
+}
+.appShell :is(.message.tool, .message.inlineTool) > summary.toolSummary:hover,
+.appShell .toolBatchDetails > summary:hover {
+  background: color-mix(in srgb, var(--sl-ink) 4%, transparent);
+}
+.appShell :is(.message.tool, .message.inlineTool) > summary.toolSummary:focus-visible,
+.appShell .toolBatchDetails > summary:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+}
+.appShell .toolSummaryMain {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+/* 原型 .toolRow .tt：单行省略，不换行不撑高 */
+.appShell .toolSummaryName {
+  margin: 0;
+  display: block;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sl-ink-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.appShell .toolSummaryValue {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sl-ink-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+/* 原型 .toolRow .ts */
+.appShell .toolSummaryMeta,
+.appShell .toolElapsed {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: 10px;
+  color: var(--sl-ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+.appShell .toolSummaryMeta {
+  min-width: 0;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-left: auto;
+}
+.appShell .toolElapsed {
+  margin-left: auto;
+}
+.appShell .toolSummaryStatus {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--sl-azure-soft);
+  color: var(--sl-azure);
+  font-size: 10px;
+}
+.appShell .toolSummaryStatus > svg {
+  width: 10px;
+  height: 10px;
+}
+.appShell .toolSummaryStatus.completed,
+.appShell .toolSummaryStatus.ok {
+  background: color-mix(in srgb, var(--sl-ok) 14%, transparent);
+  color: var(--sl-ok);
+}
+.appShell .toolSummaryStatus.failed,
+.appShell .toolSummaryStatus.cancelled {
+  background: color-mix(in srgb, var(--sl-danger) 14%, transparent);
+  color: var(--sl-danger);
+}
+.appShell .toolSummaryError {
+  min-width: 0;
+  flex: 0 1 42%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sl-danger);
+  font-size: 10px;
+}
+/* 展开后的载荷区：原型同族的卡片底色 */
+.appShell .toolBatchItems {
+  border-top: 1px solid var(--sl-border);
+  color: var(--sl-ink-muted);
+}
+
+/* ─── 思维链（原型 .think*）─────────────────────────────────── */
+/* 原型 .think{border:1px solid var(--sl-border);border-radius:--sl-radius-md;
+     background:var(--sl-card);overflow:hidden;margin:8px 0}
+     .think.solving{border-color:color-mix(azure 38%);
+       background:color-mix(azure 4%, var(--sl-card))} */
+.appShell .reasoningDetails {
+  margin: 8px 0;
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-md);
+  background: var(--sl-card);
+  color: var(--sl-ink-muted);
+  overflow: hidden;
+}
+.appShell .reasoningDetails[data-running='true'] {
+  border-color: color-mix(in srgb, var(--sl-azure) 38%, transparent);
+  background: color-mix(in srgb, var(--sl-azure) 4%, var(--sl-card));
+}
+
+/* 原型 .thinkHead{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;
+     align-items:center;gap:8px;width:100%;padding:6px 9px;
+     background:transparent;text-align:left;cursor:pointer} */
+.appShell .reasoningDetails > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 0;
+  padding: 6px 9px;
+  background: transparent;
+  color: var(--sl-ink-muted);
+  text-align: left;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+  list-style: none;
+  transition: background-color var(--sl-motion-fast) var(--sl-ease);
+}
+.appShell .reasoningDetails > summary::-webkit-details-marker {
+  display: none;
+}
+/* 原型 .thinkHead:hover{background:color-mix(ink 3%,transparent)} */
+.appShell .reasoningDetails > summary:hover {
+  background: color-mix(in srgb, var(--sl-ink) 3%, transparent);
+}
+.appShell .reasoningDetails > summary:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+}
+/* 原型的伪元素装饰（THINKING 字样与三点）不保留：换成语义状态点。 */
+.appShell .reasoningDetails > summary::before,
+.appShell .reasoningDetails > summary::after {
+  content: none;
+}
+
+/* 原型 .thinkMeta{font-size:10px;color:var(--sl-ink-faint);...} */
+.appShell .reasoningDetails .reasoningElapsed {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--sl-ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+/* 原型 .thinkDot.think-d：呼吸状态点 */
+.appShell .reasoningDetails .reasoningElapsed::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: var(--sl-azure);
+  opacity: .35;
+  animation: slThinkBreathe 1.6s var(--sl-ease) infinite;
+}
+@keyframes slThinkBreathe {
+  0%, 100% { opacity: .35; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+/* 原型 .thinkPreview：一行省略的摘要 */
+.appShell .reasoningPreview {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--sl-ink-muted);
+}
+/* 展开后摘要让位给正文（原型 .think.open .thinkPreview{opacity:0}） */
+.appShell .reasoningDetails[data-expanded='true'] .reasoningPreview {
+  opacity: 0;
+}
+
+/* 原型 .thinkBody{border-top:1px solid var(--sl-border);padding:8px 10px;
+     display:grid;gap:6px;font-size:11.5px;line-height:1.7;
+     color:var(--sl-ink-muted);max-height:var(--think-h,30vh);
+     overflow-y:auto;overscroll-behavior:contain;align-content:start} */
+.appShell .reasoningDetailsBody {
+  margin: 0;
+  border-top: 1px solid var(--sl-border);
+  padding: 8px 10px;
+  max-height: 30vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--sl-ink-muted);
+  font-size: 11.5px;
+  line-height: 1.7;
+  scrollbar-width: thin;
+}
+.appShell .reasoningDetailsBody::-webkit-scrollbar {
+  width: 8px;
+}
+.appShell .reasoningDetailsBody::-webkit-scrollbar-thumb {
+  background: var(--sl-border);
+  border-radius: 99px;
+}
+.appShell .reasoningDetailsBody::-webkit-scrollbar-thumb:hover {
+  background: var(--sl-ink-faint);
+}
+/* 原型 .thinkLine code —— 正文里的行内代码 */
+.appShell .reasoningDetailsBody code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--sl-ink) 7%, transparent);
+  color: var(--sl-azure-strong);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+}
+/* 原型 .thinkCode：代码片段独立成块，不挤在文字里 */
+.appShell .reasoningDetailsBody pre {
+  margin: 2px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--sl-border);
+  border-left: 2px solid var(--sl-azure);
+  border-radius: 0 var(--sl-radius-sm) var(--sl-radius-sm) 0;
+  background: var(--sl-canvas);
+  overflow-x: auto;
+  color: var(--sl-ink-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  line-height: 1.7;
+}
+
+/* 流式纯文本思考块 */
+.appShell .reasoningPlainText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ─── 错误通知 ──────────────────────────────────────────────── */
+.appShell :is(.message.error, .assistantTurnError, .childActivityError) {
+  margin: 8px 0;
+  padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--sl-danger) 40%, transparent) !important;
+  border-radius: var(--sl-radius-sm);
+  background: color-mix(in srgb, var(--sl-danger) 6%, transparent) !important;
+  color: var(--sl-danger) !important;
+  font-size: 11.5px;
+  line-height: 1.6;
+  box-shadow: none !important;
+}
+.appShell :is(.message.error, .assistantTurnError, .childActivityError) > svg {
+  color: var(--sl-danger);
+}
+.appShell :is(.message.error, .assistantTurnError, .childActivityError) .errorNoticeToggle {
+  border: 0;
+  background: transparent;
+  color: var(--sl-danger);
+  font-size: 11px;
+}
+.appShell :is(.message.error, .assistantTurnError, .childActivityError) .errorNoticeToggle:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+  border-radius: 3px;
+}
+
+/* ─── 回合准备中（等首个可见事件）───────────────────────────── */
+.appShell .turnPreparingBlock {
+  color: var(--sl-ink-faint);
+  font-size: 11px;
+}
+
+/* ─── 空态：像素李子 + 落叶 ────────────────────────────────── */
+/* 原型 .idle{position:relative;display:block;height:100%;min-height:0;
+     overflow:hidden;user-select:none} */
+.appShell .conversationIdleAnimation {
+  position: relative;
+  display: block;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  user-select: none;
+  background: var(--sl-canvas);
+}
+.appShell .conversationIdleAnimationCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+/* 原型 .idleCopy{position:absolute;inset:0;display:flex;flex-direction:column;
+     align-items:center;justify-content:center;transform:translateY(28px);
+     pointer-events:none;text-align:center} */
+.appShell .conversationIdleCopy {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(28px);
+  pointer-events: none;
+  text-align: center;
+}
+/* 原型 .idleBrand{display:inline-flex;align-items:center;gap:10px;margin-bottom:14px} */
+.appShell .conversationIdleBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+/* 原型 .idleBrand img{width:28px;height:39px;image-rendering:pixelated} */
+.appShell .conversationIdlePlum {
+  width: 28px;
+  height: 39px;
+  image-rendering: pixelated;
+  object-fit: contain;
+}
+/* 原型 .idleBrand strong{font-size:clamp(20px,2.3vw,30px);font-weight:650;
+     letter-spacing:.08em;line-height:1} —— plum 只做品牌标记 */
+.appShell .conversationIdleBrand strong {
+  font-size: clamp(20px, 2.3vw, 30px);
+  font-weight: 650;
+  letter-spacing: .08em;
+  line-height: 1;
+  color: var(--sl-plum);
+}
+/* 原型 .idleTag{font-size:13px;color:var(--sl-ink-muted);letter-spacing:.04em} */
+.appShell .conversationIdleTagline {
+  margin: 0;
+  font-size: 13px;
+  color: var(--sl-ink-muted);
+  letter-spacing: .04em;
+}
+/* 原型 .idleHint{font-size:12px;color:var(--sl-ink-faint);margin-top:6px} */
+.appShell .conversationIdleHint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--sl-ink-faint);
+}
+/* 原型 .idleActions{display:flex;align-items:center;gap:10px;margin-top:20px;
+     font-size:11px;color:var(--sl-ink-faint)} */
+.appShell .conversationIdleActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+  font-size: 11px;
+  color: var(--sl-ink-faint);
+}
+/* 原型 .idleActions .div{width:1px;height:10px;background:var(--sl-border-strong)} */
+.appShell .conversationIdleDivider {
+  width: 1px;
+  height: 10px;
+  background: var(--sl-border-strong);
+}
+
+/* 无线程但已选中（items 为空）时的提示行 */
+.appShell .empty {
+  color: var(--sl-ink-muted);
+  font-size: 13px;
+}
+
+/* ─── 减弱动效偏好 ─────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .appShell .reasoningDetails .reasoningElapsed::before {
+    animation: none !important;
+  }
+  .appShell .reasoningDetails > summary,
+  .appShell :is(.message.tool, .message.inlineTool) > summary.toolSummary {
+    transition: none;
+  }
+}
