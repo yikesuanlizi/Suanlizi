@@ -259,11 +259,49 @@ main.appShell .workspace .contentGrid aside.workbenchPane .workbenchTabs button[
     background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
     color: var(--sl-ink) !important;
   }
+  /* 实测第四轮：关闭按钮算出 15×26，height:15px 被这条
+     `.workbenchTabs button{min-height:26px !important}`（同层、作用在 button 上）
+     顶回 26px —— min-height 必须和 height 一起钉，否则 height 形同虚设。
+     注入对照实验：把同样声明放进 @layer components 后立刻算出 15×15。 */
   .workbenchPane .workbenchDynamicTabClose {
     flex: 0 0 15px !important;
+    flex-basis: 15px !important;
     width: 15px !important;
+    min-width: 15px !important;
+    max-width: 15px !important;
     height: 15px !important;
+    min-height: 15px !important;
+    max-height: 15px !important;
+    padding: 0 !important;
     border-radius: 3px !important;
     opacity: 0.55 !important;
+  }
+
+  /* 实测第四轮：标签算出宽 34px、文字 span 宽 0。
+     压制方是 components.css 的
+     `.appShell .workbenchPane .workbenchDynamicTab > button:first-child
+       { width:34px !important; min-width:34px !important }`
+     以及同族把 `button > span:not(.workbenchTabBadge)` 设成 display:none 的规则。
+     原型 .tab（new-ui.html:697）是「图标 + 文字」、宽度由内容决定、上限 150px，
+     所以这两条都要反制；补 .workbenchTabs 一级是为了高过 (0,4,2)。
+     实测注入后标签宽 84px、文字可见，符合原型。 */
+  .workbenchPane .workbenchTabs .workbenchDynamicTab > button:first-child {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 150px !important;
+    padding: 0 9px !important;
+  }
+  .workbenchPane .workbenchTabs .workbenchDynamicTab > button:first-child > span:not(.workbenchTabBadge) {
+    display: inline !important;
+  }
+  /* 实测：即使 width 已经是 10px，图标的 flex-basis 仍是 13px
+     （components.css 的 `.appShell .workbenchTabs button svg
+      { width:13px; flex:0 0 13px }`），flex 项按 basis 撑开，
+     算出的宽度就回到 13px。必须把 flex 一起钉死。
+     原型 .tabX svg 是 10px（new-ui.html:712）。 */
+  .workbenchPane .workbenchTabs .workbenchDynamicTabClose svg {
+    width: 10px !important;
+    height: 10px !important;
+    flex: 0 0 10px !important;
   }
 }

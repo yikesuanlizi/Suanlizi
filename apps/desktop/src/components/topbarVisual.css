@@ -198,3 +198,32 @@ body.electron-shell .appShell.theme-light .topbar {
 body.electron-shell .appShell.theme-dark .topbar {
   background: var(--sl-panel) !important;
 }
+
+/* ══════════════════════════════════════════════════════════════
+   实测第四轮（CDP getMatchedStylesForNode + 页面注入对照实验）：
+   图标按钮算出 34×34，而原型 .iconBtn 是 30×30（new-ui.html:428）。
+
+   压制它的是两条 `.appShell .topbar :is(.iconButton,.themeQuickButton)
+   { width:34px; min-width:34px; height:34px }`，一条在 @layer components
+   内、一条未分层。此前本文件的 `.appShell .topbar .iconButton{width:30px}`
+   是不带 !important 的普通声明，必输。
+
+   关键结论（注入对照实验实测，不是推断）：
+     · 未分层的 `width:30px !important` —— 无效，仍算出 34px；
+     · 同选择器放进 `@layer components` 且带 !important —— 立即生效。
+   这条 bundle 里 layered !important 优先于 unlayered !important，
+   所以反制规则必须进同一个层，并靠 styles.css 的导入顺序取胜。
+
+   ── English: measured. Unlayered !important loses to the legacy layered
+     rule in this bundle; the same declaration inside @layer components
+     wins. Prototype wants 30×30. ══════════════════════════════════════ */
+@layer components {
+  .appShell .topbar .iconButton,
+  .appShell .topbar .themeQuickButton,
+  .appShell .topbar .actions button {
+    width: 30px !important;
+    min-width: 30px !important;
+    height: 30px !important;
+    border-radius: var(--sl-radius-sm) !important;
+  }
+}

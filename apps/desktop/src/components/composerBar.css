@@ -1139,3 +1139,26 @@
   border-color: var(--sl-azure) !important;
   box-shadow: var(--sl-azure-focus) !important;
 }
+
+/* ══════════════════════════════════════════════════════════════
+   实测第四轮：.composer 外层算出 position:relative、背景纯白 #fff、
+   padding 8px；原型 .composer（new-ui.html:553）是吸底浮层
+   position:absolute; padding:8px 20px 16px; background:var(--sl-canvas)。
+   纯白背景压在 --sl-canvas(#f7f8fa) 上会显出一条亮带，
+   且输入框不再是「浮在消息之上」而是把消息流顶开。
+   压制方是 @layer utilities 内的 `.appShell.theme-light .composer
+   { background:#fff }` 与 layered 的 padding:8px !important，
+   按实测结论须进同一层。页面注入实验确认位置与背景随即翻转。
+   ── English: measured; the composer is a canvas-coloured overlay. ════════ */
+@layer components {
+  .appShell .composer {
+    position: absolute !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    z-index: 5 !important;
+    padding: 8px 20px 16px !important;
+    background: var(--sl-canvas) !important;
+    border-top: 1px solid var(--sl-border) !important;
+  }
+}

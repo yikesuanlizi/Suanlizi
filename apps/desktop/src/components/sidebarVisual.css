@@ -1133,3 +1133,31 @@ main.appShell.theme-light .miniIconButton:hover:not(:disabled) {
 .appShell .searchLauncher {
   border-radius: var(--sl-radius-sm) !important;
 }
+
+/* ══════════════════════════════════════════════════════════════
+   实测第四轮（同 topbarVisual.css 的层叠实测结论）：
+   分层 !important 压过未分层 !important，故反制规则必须进 @layer components。
+
+   1) 对话行算出 min-height 33px，原型 .thread 是 29px（new-ui.html:375）。
+      压制方：未分层 `.appShell .workspaceThreadRow{min-height:33px!important}`。
+   2) 空态行算出 padding `0 5px`，原型 .emptyRow 是 `4px 8px 4px 16px`
+      （new-ui.html:329）。压制方：同族 layered `padding:0 5px !important`。
+   3) 列表滚动容器算出 overflow-y:hidden，原型 .scroll 是 `overflow-y:auto`
+      （new-ui.html:324）。压制方：@layer components 内 `.threadListScroll{overflow:hidden}`。
+      页面注入实验确认三条均可被同层 !important 反制。
+   ── English: measured; see topbarVisual.css for the layer-order proof. ════════ */
+@layer components {
+  .appShell .workspaceThreadRow {
+    min-height: 29px !important;
+    border-radius: 0 var(--sl-radius-sm) var(--sl-radius-sm) 0 !important;
+  }
+  .appShell .workspaceThreadEmptyRow {
+    min-height: 30px !important;
+    padding: 4px 8px 4px 16px !important;
+  }
+  .appShell .threadListScroll {
+    overflow-y: auto !important;
+    min-height: 0 !important;
+    padding: 0 6px 8px !important;
+  }
+}
