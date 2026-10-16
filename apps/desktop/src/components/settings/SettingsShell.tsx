@@ -37,11 +37,18 @@ const SETTINGS_TAB_ICONS: Record<string, IconName> = {
   remote: 'messages',
 };
 
+export interface SettingsTab {
+  id: string;
+  label: string;
+  /** 左导航分组标题（智能体 / 运行时 / 关于）。缺省归入第一个分组。 */
+  group?: string;
+}
+
 export interface SettingsShellProps {
   locale: Locale;
   open: boolean;
   onClose: () => void;
-  settingsTabs: Array<{ id: string; label: string }>;
+  settingsTabs: SettingsTab[];
   activeSection: string;
   setActiveSection: (id: string) => void;
   saveState: SettingsSaveState;
@@ -55,6 +62,28 @@ export interface SettingsShellProps {
   onToggleTheme?: () => void;
 }
 
+// 左导航默认分组：与原型的「智能体 / 运行时 / 关于」三段一致。
+// 分组只影响小标题，不改变标签顺序，任何未列出的 tab 都保留在第一组。
+const SETTINGS_TAB_GROUPS: Record<string, string> = {
+  agent: 'agents',
+  accessPolicy: 'agents',
+  appearance: 'agents',
+  memory: 'agents',
+  knowledge: 'agents',
+  runtime: 'runtime',
+  ssh: 'runtime',
+  monitor: 'runtime',
+  plugins: 'runtime',
+  remote: 'runtime',
+  about: 'about',
+};
+
+const SETTINGS_GROUP_LABELS: Record<string, { zh: string; en: string }> = {
+  agents: { zh: '智能体', en: 'Agent' },
+  runtime: { zh: '运行时', en: 'Runtime' },
+  about: { zh: '关于', en: 'About' },
+};
+
 export function SettingsShell({
   locale,
   open,
@@ -63,10 +92,12 @@ export function SettingsShell({
   activeSection,
   setActiveSection,
   saveState,
+  onSave,
   onCancel,
   children,
   pluginMode = false,
   busyLayer = true,
+  saveLabel,
   visualThemeMode = 'light',
   onToggleTheme,
 }: SettingsShellProps) {
@@ -242,6 +273,40 @@ export function SettingsShell({
     : (locale === 'zh' ? '切换深色' : 'Switch to dark');
   const railLabel = locale === 'zh' ? '配置工作台' : 'Workbench';
 
+  // 左导航分组：按 SETTINGS_TAB_GROUPS 归组，保持 settingsTabs 的原始顺序。
+  // 未登记的 id 落到首个出现的分组（没有则落到 agents），保证新增分区不会被丢弃。
+  const railGroups = (() => {
+    const order: string[] = [];
+    const buckets = new Map<string, SettingsTab[]>();
+    for (const tab of settingsTabs) {
+      const firstGroupId = order[0] ?? 'agents';
+      const groupId = tab.group ?? SETTINGS_TAB_GROUPS[tab.id] ?? firstGroupId;
+      if (!buckets.has(groupId)) {
+        buckets.set(groupId, []);
+        order.push(groupId);
+      }
+      buckets.get(groupId)!.push(tab);
+    }
+    return order.map((groupId) => ({
+      id: groupId,
+      label: SETTINGS_GROUP_LABELS[groupId]
+        ? SETTINGS_GROUP_LABELS[groupId][locale === 'zh' ? 'zh' : 'en']
+        : groupId,
+      tabs: buckets.get(groupId) ?? [],
+    }));
+  })();
+
+  // 保存态文案：与 data-state 一一对应，语义色由 CSS 决定。
+  const saveStateLabel = saveState.saving
+    ? t(locale, 'saving')
+    : saveState.error
+      ? `${t(locale, 'failedToSave')}: ${saveState.error}`
+      : showSavedToast
+        ? t(locale, 'saved')
+        : saveState.dirty
+          ? t(locale, 'hasUnsavedChanges')
+          : (locale === 'zh' ? '没有未保存的更改' : 'No unsaved changes');
+
   return (
     <div className={`settingsLayer theme-${visualThemeMode}`} role="presentation">
       <button className="scrim" aria-label={t(locale, 'cancel')} onClick={handleCancel} type="button" />
@@ -257,18 +322,30 @@ export function SettingsShell({
         <header className="settingsHeader settingsTopbar">
           <div className="settingsBrand">
             <span className="settingsBrandMark" aria-hidden="true">S</span>
-            <strong className="settingsBrandName">Suanlizi</strong>
+            <span className="settingsBrandName">Suanlizi</span>
             <span className="settingsBrandSub">{t(locale, 'settings')}</span>
-            {saveState.dirty ? (
-              <span
-                className="unsavedDot"
-                title={t(locale, 'unsavedChangesHint')}
-                aria-label={t(locale, 'hasUnsavedChanges')}
-                role="status"
-              />
-            ) : null}
           </div>
           <div className="settingsTopActions">
+            {/* 保存态：未改动 / 已改动 / 已保存。语义色只用于状态本身。 */}
+            <span
+              className="settingsSaveState"
+              data-state={saveState.saving ? 'dirty' : saveState.error ? 'dirty' : saveState.dirty ? 'dirty' : showSavedToast ? 'saved' : 'clean'}
+              role="status"
+              aria-live="polite"
+            >
+              <i aria-hidden="true" />
+              <span>{saveStateLabel}</span>
+            </span>
+            <button
+              className="settingsSaveAll"
+              onClick={onSave}
+              disabled={saveState.saving}
+              type="button"
+            >
+              <Icon name="check" />
+              {saveLabel ?? (locale === 'zh' ? '保存全部' : 'Save all')}
+            </button>
+            <span className="settingsHeadDiv" aria-hidden="true" />
             {onToggleTheme ? (
               <button
                 className="iconButton settingsThemeToggle"
@@ -296,21 +373,32 @@ export function SettingsShell({
           <aside className="settingsRail">
             <div className="settingsRailLabel">{railLabel}</div>
             <nav className="settingsNav" aria-label={t(locale, 'settings')}>
-              {settingsTabs.map((tab) => (
-                <button
-                  className={activeSection === tab.id ? 'active' : ''}
-                  key={tab.id}
-                  aria-current={activeSection === tab.id ? 'page' : undefined}
-                  onClick={() => setActiveSection(tab.id)}
-                  type="button"
-                >
-                  <span className="settingsNavIcon" aria-hidden="true">
-                    <Icon name={SETTINGS_TAB_ICONS[tab.id] ?? 'gear'} />
-                  </span>
-                  <span className="settingsNavLabel">{tab.label}</span>
-                </button>
+              {railGroups.map((group) => (
+                <div key={group.id} className="settingsNavGroupBlock">
+                  <div className="settingsNavGroup">{group.label}</div>
+                  {group.tabs.map((tab) => (
+                    <button
+                      className={activeSection === tab.id ? 'active' : ''}
+                      key={tab.id}
+                      aria-current={activeSection === tab.id ? 'page' : undefined}
+                      onClick={() => setActiveSection(tab.id)}
+                      type="button"
+                    >
+                      <span className="settingsNavIcon" aria-hidden="true">
+                        <Icon name={SETTINGS_TAB_ICONS[tab.id] ?? 'gear'} />
+                      </span>
+                      <span className="settingsNavLabel">{tab.label}</span>
+                    </button>
+                  ))}
+                </div>
               ))}
             </nav>
+            <div className="settingsRailFoot">
+              <button type="button" onClick={handleCancel} title={closeLabel}>
+                <Icon name="x" />
+                {locale === 'zh' ? '关闭' : 'Close'}
+              </button>
+            </div>
           </aside>
 
           <div className={`settingsContent ${pluginMode ? 'pluginContentMode' : ''}`}>

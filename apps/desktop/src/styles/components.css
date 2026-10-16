@@ -1623,7 +1623,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 @layer components {
   .appShell {
     @apply grid h-screen min-h-0 overflow-hidden bg-transparent;
-    grid-template-columns: 292px minmax(0, 1fr);
+    /* 236px 照搬原型 .app；行高 minmax(0,1fr) 见 base.css 的 main.appShell。 */
+    grid-template-columns: 236px minmax(0, 1fr);
     transition: grid-template-columns 160ms ease;
   }
 
@@ -4964,28 +4965,17 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   /* ── Suanlizi desktop workspace skin ──────────────────────────────────────── */
+  /* 面=纯色三级灰阶，禁渐变、禁光晕。原 90deg 双色渐变 + ::before 网格光晕已移除，
+     壳层底色改由 token 层提供，两套主题各自取 --sl-canvas。
+     — English: the shell surface is a flat token colour; no gradient, no glow. */
   .appShell {
-    grid-template-columns: 294px minmax(0, 1fr);
-    background:
-      linear-gradient(90deg, #090b0d 0 294px, #121416 294px 100%);
-    color: #e6e8eb;
-  }
-
-  .appShell.sidebarCollapsed {
-    grid-template-columns: 58px minmax(0, 1fr);
+    grid-template-columns: 236px minmax(0, 1fr);
+    background: var(--sl-canvas);
+    color: var(--sl-ink);
   }
 
   .appShell::before {
-    content: "";
-    pointer-events: none;
-    position: fixed;
-    inset: 0;
-    background:
-      linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255,255,255,0.018) 1px, transparent 1px);
-    background-size: 24px 24px;
-    mask-image: linear-gradient(90deg, transparent 0, black 22%, black 78%, transparent 100%);
-    opacity: .34;
+    content: none;
   }
 
   .rail {

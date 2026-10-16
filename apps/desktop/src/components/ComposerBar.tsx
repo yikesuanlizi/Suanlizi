@@ -3,11 +3,15 @@ import type { RunConfig } from '../config/config.js';
 import { extractUrlTokens, summarizeUrlToken } from '../features/input/composerInput.js';
 import type { SlashCommandOption } from '../features/slash/slashCommands.js';
 import type { ComposerExecutionMode, ComposerThinkingMode } from '../features/composer/executionMode.js';
+import { executionModePlaceholderText } from '../features/composer/executionMode.js';
 import { resizeTextareaToContent } from '../shared/composer.js';
 import { t } from '../shared/i18n.js';
 import type { ComposerDraftTextFile } from '../api/composerDraftClient.js';
 import { DropdownSelect } from './DropdownSelect.js';
+import { ExecutionModePill } from './ExecutionModePill.js';
+import { ThinkingEffortSlider } from './ThinkingEffortSlider.js';
 import { ModelThinkingSelect } from './ModelThinkingSelect.js';
+import './composerBar.css';
 
 /* 命令列表的类别字形：靠首字母 + 类别色，避免每行都画图标 */
 const SLASH_GLYPH: Record<string, string> = {
@@ -106,6 +110,8 @@ export const ComposerBar = memo(function ComposerBar({
   executionMode = 'chat',
   thinkingMode = config.reasoningEffort as ComposerThinkingMode,
   onThinkingModeChange = () => undefined,
+  onExecutionModeChange = () => undefined,
+  activityLabel = '',
   onClearExecutionMode = () => undefined,
   workflowMode = false,
   workflowPlanning = false,
@@ -156,6 +162,10 @@ export const ComposerBar = memo(function ComposerBar({
   /** Dynamic Workflow 是思考程度的第四档，不属于执行入口。 */
   thinkingMode?: ComposerThinkingMode;
   onThinkingModeChange?: (mode: ComposerThinkingMode) => void;
+  /** 执行模式胶囊的唯一入口；四个模式都在，只是收进了一枚胶囊。 */
+  onExecutionModeChange?: (mode: ComposerExecutionMode) => void;
+  /** 胶囊活动条的当前文案；空串表示 Agent 空闲，活动条隐藏。 */
+  activityLabel?: string;
   onClearExecutionMode?: () => void;
   onOpenTextFile?: (file: ComposerTextFile) => void;
   onRemoveTextFile?: (fileId: string) => void;
@@ -385,6 +395,9 @@ export const ComposerBar = memo(function ComposerBar({
       onDragLeave={() => setDraggingImage(false)}
       onDrop={handleDrop}
     >
+      {/* 胶囊活动条：贴在输入框正上方，表示 Agent 正在做什么。
+          光环缓慢旋转 + 三点跳动 + 波形起伏 + 实时计时。 */}
+      {activityLabel ? <ComposerActivityCapsule label={activityLabel} /> : null}
       <div className="composerMain">
         <div className="composerInner">
           {images.length > 0 ? (
@@ -628,6 +641,8 @@ export const ComposerBar = memo(function ComposerBar({
           <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} hidden />
           </div>
           <div className="composerActions">
+          {/* 执行模式：四个模式收成一枚胶囊，点开才选。 */}
+          <ExecutionModePill locale={config.locale} mode={executionMode} onChange={(mode) => onExecutionModeChange(mode)} />
           {modeIndicator ? (
             <span className={`modeIndicator ${modeIndicator.className}`} aria-label={modeIndicator.label} title={modeIndicator.label}>
               {modeIndicator.icon ? <span className="modeIndicatorIcon">{modeIndicator.icon}</span> : null}
@@ -643,7 +658,7 @@ export const ComposerBar = memo(function ComposerBar({
               </button>
             </span>
           ) : null}
-          <DropdownSelect ariaLabel={config.locale === 'zh' ? '权限模式' : 'Permission mode'} className="modeSelect permissionSelect" title={config.locale === 'zh' ? '权限模式' : 'Permission mode'} value={config.permissions} onChange={(permissions) => updateThreadChoice('permissions', permissions as NonNullable<ThreadConfigOverrides['permissions']>)} options={[{ value: 'read_only', label: config.locale === 'zh' ? '只读审阅' : 'Read only', icon: <Icon name="hand" /> }, { value: 'workspace', label: config.locale === 'zh' ? '工作区写入' : 'Workspace write', icon: <Icon name="messageShield" /> }, { value: 'danger_full_access', label: config.locale === 'zh' ? '完全自主' : 'Full autonomy', icon: <Icon name="shieldAlert" />, tone: 'warning' }]} />
+          <DropdownSelect ariaLabel={config.locale === 'zh' ? '权限模式' : 'Permission mode'} className="modeSelect permissionSelect chip--perm" title={config.locale === 'zh' ? '权限模式' : 'Permission mode'} value={config.permissions} onChange={(permissions) => updateThreadChoice('permissions', permissions as NonNullable<ThreadConfigOverrides['permissions']>)} options={[{ value: 'read_only', label: config.locale === 'zh' ? '只读审阅' : 'Read only', icon: <Icon name="hand" /> }, { value: 'workspace', label: config.locale === 'zh' ? '工作区写入' : 'Workspace write', icon: <Icon name="messageShield" /> }, { value: 'danger_full_access', label: config.locale === 'zh' ? '完全自主' : 'Full autonomy', icon: <Icon name="shieldAlert" />, tone: 'warning' }]} />
           <ModelThinkingSelect
             locale={config.locale}
             thinkingMode={thinkingMode}
@@ -658,6 +673,12 @@ export const ComposerBar = memo(function ComposerBar({
               if (preset) applyModelPreset(preset);
             }}
           />
+          {/* 思考档位：横向拖动的粒子加速滑轨，不是下拉菜单。 */}
+          <ThinkingEffortSlider
+            ariaLabel={config.locale === 'zh' ? '思考程度' : 'Reasoning effort'}
+            value={thinkingMode}
+            onChange={(mode) => updateThinkingMode(mode)}
+          />
           </div>
         </>
         )}
@@ -667,11 +688,32 @@ export const ComposerBar = memo(function ComposerBar({
   );
 });
 
+/**
+ * 胶囊活动条：贴在输入框正上方，表示 Agent 正在做什么。
+ * 文案由调用方给（App 从当前 turn 的工具/思考状态推导），
+ * 这里只负责光环、三点、波形和实时计时，hover 时暂停。
+ */
+function ComposerActivityCapsule({ label }: { label: string }) {
+  const [elapsed, setElapsed] = React.useState(0);
+  React.useEffect(() => {
+    setElapsed(0);
+    const timer = window.setInterval(() => setElapsed((value) => value + 0.1), 100);
+    return () => window.clearInterval(timer);
+  }, [label]);
+  return (
+    <div className="composerCapsule" role="status" aria-live="polite">
+      <span className="composerCapsuleGlow" aria-hidden="true" />
+      <span className="composerCapsuleOrb" aria-hidden="true"><i /><i /><i /></span>
+      <span className="composerCapsuleText">{label}</span>
+      <span className="composerCapsuleWave" aria-hidden="true"><b /><b /><b /><b /><b /></span>
+      <span className="composerCapsuleElapsed">{elapsed.toFixed(1)}s</span>
+    </div>
+  );
+}
+
 /** 让输入提示直接说明当前提交会创建什么，避免把 Goal / Workflow 误当普通聊天。 */
 function executionModePlaceholder(mode: ComposerExecutionMode, locale: RunConfig['locale']): string {
-  if (mode === 'goal') return locale === 'zh' ? '输入目标任务…' : 'Describe a Goal…';
-  if (mode === 'plan') return locale === 'zh' ? '输入规划目标…' : 'Describe a plan…';
-  return t(locale, 'placeholder');
+  return executionModePlaceholderText(mode, locale) ?? t(locale, 'placeholder');
 }
 
 function modelPresetMatchesConfig(preset: ModelPreset, config: RunConfig): boolean {

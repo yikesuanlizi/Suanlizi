@@ -4,8 +4,11 @@
     color-scheme: light;
     font-family:
       "Microsoft YaHei UI", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-    background: #f3f4f6;
-    color: #111827;
+    background: var(--sl-canvas);
+    color: var(--sl-ink);
+    /* 原型正文基准 13px —— 端口照搬，不是建议值。
+       — English: the prototype's 13px body size, ported verbatim. */
+    font-size: 13px;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
   }
@@ -19,8 +22,6 @@
      has no such bridge, so <html> must follow the theme itself. */
   :root[data-suanlizi-theme='dark'] {
     color-scheme: dark;
-    background: #101214;
-    color: #eceff2;
   }
 
   /* 根节点与 appShell 同步过渡，避免 html 边缘先于内容变色。
@@ -39,10 +40,13 @@
   * {
     @apply box-border;
     scrollbar-width: thin;
-    scrollbar-color: rgba(148, 163, 184, .42) transparent;
+    scrollbar-color: var(--sl-border-strong) transparent;
     -ms-overflow-style: none;
   }
 
+  /* 滚动条照搬原型：8px、2px 透明描边、--sl-border-strong 药丸拇指、
+     background-clip:padding-box 让描边露出轨道色。
+     — English: scrollbar ported verbatim from the prototype. */
   *::-webkit-scrollbar {
     width: 8px;
     height: 8px;
@@ -55,12 +59,12 @@
   *::-webkit-scrollbar-thumb {
     border: 2px solid transparent;
     border-radius: 999px;
-    background: rgba(148, 163, 184, .42);
+    background: var(--sl-border-strong);
     background-clip: padding-box;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background: rgba(15, 23, 42, .55);
+    background: var(--sl-ink-faint);
     background-clip: padding-box;
   }
 
@@ -131,6 +135,24 @@
 
   pre {
     @apply m-0 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-100 p-3 text-xs leading-5 text-slate-700;
+  }
+
+  /* ── 壳层：左栏 236px + 主区 1fr ───────────────────────────
+     照搬原型 .app / .app.collapsed。grid-template-rows:minmax(0,1fr) 是关键：
+     缺了它行高是隐式 auto，会被内容撑大并溢出视口 —— 侧栏底部和输入框会被顶出屏幕。
+     这条规则是唯一权威来源，App.tsx 的内联 style 只是同值的冗余锁。
+     — English: the shell grid, ported verbatim. grid-template-rows:minmax(0,1fr)
+       is what stops the row from sizing to content and overflowing the viewport. */
+  main.appShell {
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+    overflow: hidden;
+  }
+
+  main.appShell.sidebarCollapsed {
+    grid-template-columns: 58px minmax(0, 1fr);
   }
 }
 /* Devin 式意外中断恢复条（resumeInterruptionBanner）— 会话底部"是否继续"操作条。 */

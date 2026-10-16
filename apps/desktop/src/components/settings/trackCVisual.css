@@ -1,0 +1,1251 @@
+/* ══════════════════════════════════════════════════════════════
+   轨道 C 视觉层：对话记录 / 右侧栏 / 设置外壳。
+   变量一律读 --sl-*（styles/variables.css 的统一 token 层），不在本文件
+   硬编码颜色或尺寸。三段色彩职责：
+     plum  李子紫  只做品牌标记（logo / 空态 / 选中）
+     azure 淡蓝    承担全部交互语义（focus / 运行 / 进度 / 链接）
+     面     纯色三级灰阶，禁渐变、禁光晕、禁毛玻璃
+   本文件只改视觉，不动行为、状态、IPC 与数据流。
+   ══════════════════════════════════════════════════════════════ */
+
+/* 滚动条：原型统一细滚动条（border 收边 + padding-box 裁切） */
+.appShell ::-webkit-scrollbar,
+.settingsLayer ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.appShell ::-webkit-scrollbar-thumb,
+.settingsLayer ::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--sl-border-strong);
+  background-clip: padding-box;
+}
+
+/* ══ 对话记录（.transcript）═════════════════════════════════
+   消息铺满整块高度，滚动条归本区自己；末条下面由 sentinel + footer
+   留出呼吸空间，不贴着输入框。 */
+
+/* 轮次节奏：14px 间距 + 180ms 入场（只用 opacity + translate3d） */
+.appShell .transcript .messageBlock {
+  margin-bottom: 14px;
+  animation: sl-msg 180ms var(--sl-ease) both;
+}
+
+@keyframes sl-msg {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+.appShell .transcript .transcriptTurnAnchor {
+  margin-bottom: 14px;
+}
+
+/* 用户 / 助手的不对称：用户右对齐淡蓝气泡，助手满宽无气泡。 */
+.appShell .message.user {
+  max-width: 74%;
+  margin-left: auto;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--sl-ink);
+  border: 1px solid color-mix(in srgb, var(--sl-azure) 30%, transparent);
+  border-radius: var(--sl-radius-md);
+  background: var(--sl-azure-soft);
+  box-shadow: none;
+}
+
+.appShell .message.user :where(h1, h2, h3, h4, h5, h6),
+.appShell .message.user strong {
+  color: var(--sl-ink);
+}
+
+.appShell .message.agent {
+  max-width: 88%;
+  padding: 6px 2px;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--sl-ink);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.appShell .message.agent .markdownMessageText {
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.appShell .message.agent :where(p, ul, ol, blockquote, table, hr) {
+  margin: 8px 0;
+}
+
+.appShell .message.agent :where(h1, h2, h3, h4, h5, h6),
+.appShell .message.agent :where(strong, b) {
+  color: var(--sl-ink);
+}
+
+/* 工具调用卡片：1px 细边框 + card 面，不用重色块 */
+.appShell .message.tool,
+.appShell .message.inlineTool {
+  padding: 5px 9px;
+  font-size: 11.5px;
+  color: var(--sl-ink-muted);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-sm);
+  background: var(--sl-card);
+  box-shadow: none;
+}
+
+.appShell .message.tool .toolSummaryName {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--sl-ink);
+}
+
+.appShell .message.tool .toolSummaryValue,
+.appShell .message.tool .toolSummaryMeta,
+.appShell .message.tool .toolSummaryStatus,
+.appShell .message.tool .toolElapsed {
+  font-size: 10px;
+  color: var(--sl-ink-faint);
+}
+
+/* 状态胶囊：语义色只用于状态 */
+.appShell .message.tool .toolSummaryStatus.ok,
+.appShell .message.tool .toolSummaryStatus.succeeded,
+.appShell .message.tool .toolSummaryStatus.completed {
+  color: var(--sl-ok);
+}
+
+.appShell .message.tool .toolSummaryStatus.failed,
+.appShell .message.tool .toolSummaryStatus.error {
+  color: var(--sl-danger);
+}
+
+.appShell .message.tool .toolSummaryStatus.in_progress {
+  color: var(--sl-azure);
+}
+
+.appShell .message.error {
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--sl-danger);
+  border: 1px solid color-mix(in srgb, var(--sl-danger) 32%, transparent);
+  border-radius: var(--sl-radius-sm);
+  background: color-mix(in srgb, var(--sl-danger) 8%, var(--sl-card));
+  box-shadow: none;
+}
+
+/* 思考块与工具批次：同一套行卡片语言 */
+.appShell .reasoningDetails,
+.appShell .toolBatchDetails,
+.appShell .internalItemDetails {
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-sm);
+  background: var(--sl-card);
+  box-shadow: none;
+}
+
+.appShell .reasoningDetailsBody,
+.appShell .toolBatchItems {
+  color: var(--sl-ink-muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+/* 空态与消息操作：留在 ink 灰阶，plum 留给真正的品牌位 */
+.appShell .transcript .empty {
+  color: var(--sl-ink-muted);
+}
+
+.appShell .messageActions,
+.appShell .messageActionButton {
+  color: var(--sl-ink-faint);
+}
+
+.appShell .messageActionButton:hover:not(:disabled) {
+  color: var(--sl-ink);
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent);
+  border-color: var(--sl-border);
+  box-shadow: none;
+}
+
+/* ══ 右侧栏（.workbenchPane）═══════════════════════════════
+   面板底色 + 左侧 1px 分隔线；标签条夹在固定标签与「+」之间，
+   scroller 必须 flex:1 才会被约束住，否则标签溢出被裁且滚不动。 */
+.appShell .eventPane.workbenchPane,
+.appShell .rightPane {
+  color: var(--sl-ink);
+  background: var(--sl-panel);
+  border-left: 1px solid var(--sl-border);
+}
+
+.appShell .workbenchTabs {
+  gap: 2px;
+  padding: 4px 6px;
+  background: var(--sl-panel);
+  border-bottom: 1px solid var(--sl-border);
+}
+
+.appShell .workbenchTabsScrollable {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.appShell .workbenchTabsScrollable::-webkit-scrollbar {
+  display: none;
+}
+
+.appShell .workbenchPrimaryTabWrap button,
+.appShell .workbenchDynamicTab button {
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12px;
+  color: var(--sl-ink-muted);
+  border: 1px solid transparent;
+  border-radius: var(--sl-radius-sm);
+  background: none;
+  transition: background-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease),
+    border-color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.appShell .workbenchPrimaryTabWrap button:hover,
+.appShell .workbenchDynamicTab button:hover {
+  color: var(--sl-ink);
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent);
+}
+
+.appShell .workbenchPrimaryTabWrap button.active,
+.appShell .workbenchDynamicTab.active button,
+.appShell .workbenchDynamicTab button[aria-selected='true'] {
+  color: var(--sl-ink);
+  background: var(--sl-azure-soft);
+  border-color: color-mix(in srgb, var(--sl-azure) 42%, transparent);
+}
+
+.appShell .workbenchPrimaryTabWrap button:focus-visible,
+.appShell .workbenchDynamicTab button:focus-visible,
+.appShell .workbenchDynamicTabClose:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+}
+
+/* 标签文字与关闭按钮：截断 + 渐隐，不硬截断也不互相遮挡 */
+.appShell .workbenchDynamicTab button > span:first-of-type,
+.appShell .workbenchDynamicTab > button > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appShell .workbenchDynamicTab {
+  max-width: 150px;
+}
+
+.appShell .workbenchDynamicTabClose {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  color: var(--sl-ink-faint);
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  opacity: .55;
+  cursor: pointer;
+  transition: opacity var(--sl-motion-fast) var(--sl-ease),
+    background-color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.appShell .workbenchDynamicTab:hover .workbenchDynamicTabClose {
+  opacity: 1;
+}
+
+.appShell .workbenchDynamicTabClose:hover {
+  background: color-mix(in srgb, var(--sl-ink) 10%, transparent);
+}
+
+.appShell .workbenchDynamicTabClose svg {
+  width: 10px;
+  height: 10px;
+}
+
+.appShell .workbenchUtilityActions > button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: var(--sl-ink-faint);
+  border: 0;
+  border-radius: var(--sl-radius-sm);
+  background: none;
+  cursor: pointer;
+  transition: background-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.appShell .workbenchUtilityActions > button:hover:not(:disabled) {
+  color: var(--sl-azure);
+  background: var(--sl-azure-soft);
+}
+
+.appShell .workbenchUtilityActions > button:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+}
+
+.appShell .workbenchUtilityActions .workbenchWidthToggle {
+  display: flex;
+  width: auto;
+  padding: 0 7px;
+  gap: 4px;
+  height: 26px;
+  font-size: 10.5px;
+}
+
+.appShell .workbenchUtilityActions svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* 内容区：终端 / 浏览器 / 文件占满，下方不留大片空白 */
+.appShell .workbenchContent {
+  min-height: 0;
+  background: var(--sl-panel);
+}
+
+.appShell .workbenchPanel {
+  min-height: 0;
+  overflow: hidden;
+  color: var(--sl-ink);
+  background: var(--sl-card);
+}
+
+/* ── 新标签页：两列工具卡 ─────────────────────────────────── */
+.appShell .workbenchNewTabPage {
+  padding: 20px 18px 28px;
+  gap: 22px;
+  background: var(--sl-panel);
+}
+
+.appShell .workbenchNewTabGrid {
+  gap: 8px;
+}
+
+.appShell .workbenchNewTabItem {
+  gap: 9px;
+  padding: 11px 12px;
+  font-size: 12.5px;
+  color: var(--sl-ink);
+  border: 1px solid var(--sl-border);
+  border-radius: 9px;
+  background: var(--sl-card);
+  box-shadow: none;
+  transition: border-color var(--sl-motion-fast) var(--sl-ease),
+    background-color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.appShell .workbenchNewTabItem:hover {
+  color: var(--sl-ink);
+  border-color: var(--sl-azure);
+  background: var(--sl-azure-soft);
+}
+
+.appShell .workbenchNewTabItemIcon {
+  color: var(--sl-ink-muted);
+}
+
+.appShell .workbenchNewTabItem:hover .workbenchNewTabItemIcon {
+  color: var(--sl-azure);
+}
+
+.appShell .workbenchNewTabItemLabel {
+  color: var(--sl-ink);
+}
+
+.appShell .workbenchNewTabItemDesc {
+  font-size: 10.5px;
+  color: var(--sl-ink-faint);
+}
+
+/* ── 文件：左预览 + 右树 ─────────────────────────────────── */
+.appShell .workspaceFiles,
+.appShell .workspaceFileTreePane,
+.appShell .workspacePreviewPane {
+  color: var(--sl-ink);
+  background: var(--sl-card);
+}
+
+.appShell .workspaceFilesHeader,
+.appShell .workspacePreviewHeader {
+  padding: 9px 12px;
+  font-size: 12px;
+  color: var(--sl-ink);
+  border-bottom: 1px solid var(--sl-border);
+  background: var(--sl-card);
+}
+
+.appShell .workspaceFilesHeader svg,
+.appShell .workspacePreviewHeader svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  color: var(--sl-ink-muted);
+}
+
+.appShell .workspaceFilesHeader h2 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sl-ink);
+}
+
+.appShell .workspaceFilesHeader p {
+  font-size: 10.5px;
+  color: var(--sl-ink-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appShell .workspaceFileList {
+  padding: 5px;
+  scrollbar-width: thin;
+}
+
+.appShell .workspaceFileSearch {
+  gap: 7px;
+  margin: 9px 12px;
+  padding: 0 9px;
+  color: var(--sl-ink-faint);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-sm);
+  background: var(--sl-canvas);
+}
+
+.appShell .workspaceFileSearch:focus-within {
+  border-color: var(--sl-azure);
+  box-shadow: var(--sl-azure-focus);
+}
+
+/* 文件树行：点过的行留个记号，不然点了看不出反应 */
+.appShell .workspaceFileRow {
+  gap: 6px;
+  padding: 5px 8px;
+  font-size: 11.5px;
+  color: var(--sl-ink);
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  cursor: pointer;
+  transition: background-color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.appShell .workspaceFileRow:hover {
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent);
+}
+
+.appShell .workspaceFileRow.active {
+  color: var(--sl-azure);
+  background: var(--sl-azure-soft);
+}
+
+.appShell .workspaceFileRow svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  color: var(--sl-ink-faint);
+}
+
+.appShell .workspaceFileError {
+  color: var(--sl-danger);
+}
+
+/* 分隔条：不参与拉伸，hover / focus 变 azure */
+.appShell .workspaceFileDivider {
+  background: transparent;
+}
+
+.appShell .workspaceFileDivider:hover,
+.appShell .workspaceFileDivider:focus-visible {
+  outline: none;
+  background: var(--sl-azure-soft);
+}
+
+/* ── 终端：占满 ─────────────────────────────────────────── */
+.appShell .terminalPanel,
+.appShell .terminalOutput {
+  min-height: 0;
+  color: var(--sl-ink);
+  background: var(--sl-card);
+}
+
+.appShell .terminalOutput .xterm-viewport {
+  padding: 12px;
+  scrollbar-width: thin;
+}
+
+/* ── 右栏卡片 / 键值 / 药丸 ─────────────────────────────── */
+.appShell .workbenchContent .card {
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-md);
+  background: var(--sl-card);
+  box-shadow: none;
+}
+
+.appShell .workbenchContent .cardHead {
+  gap: 7px;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--sl-ink);
+  border-bottom: 1px solid var(--sl-border);
+}
+
+.appShell .workbenchContent .cardHead svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  color: var(--sl-azure);
+}
+
+.appShell .workbenchContent .cardHead .r {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--sl-ink-faint);
+}
+
+.appShell .workbenchContent .cardBody {
+  padding: 9px 10px;
+  gap: 7px;
+  font-size: 11.5px;
+  color: var(--sl-ink-muted);
+}
+
+.appShell .workbenchContent .kv {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 7px;
+  align-items: baseline;
+}
+
+.appShell .workbenchContent .kv b {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--sl-ink-faint);
+}
+
+.appShell .workbenchContent .kv span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sl-ink);
+}
+
+.appShell .workbenchContent .pill {
+  padding: 1px 6px;
+  font-size: 10px;
+  color: var(--sl-azure-strong);
+  border-radius: 999px;
+  background: var(--sl-azure-soft);
+}
+
+.appShell .workbenchContent .pill.ok {
+  color: var(--sl-ok);
+  background: color-mix(in srgb, var(--sl-ok) 14%, transparent);
+}
+
+.appShell .workbenchContent .pill.warn {
+  color: var(--sl-warn);
+  background: color-mix(in srgb, var(--sl-warn) 16%, transparent);
+}
+
+.appShell .workbenchContent .bar {
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sl-ink) 8%, transparent);
+  overflow: hidden;
+}
+
+.appShell .workbenchContent .bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--sl-azure);
+  transition: width .3s var(--sl-ease);
+}
+
+.appShell .workbenchContent .bar i.ok {
+  background: var(--sl-ok);
+}
+
+.appShell .workbenchContent .bar i.warn {
+  background: var(--sl-warn);
+}
+
+/* ══ 设置外壳 v2 ════════════════════════════════════════════
+   顶栏（品牌 / 标题 / 保存态 / 保存全部 / 主题 / 关闭）
+   → 左导航（分组小标题 + 分区按钮 + 底部整宽关闭）
+   → 右内容（分区标题条 + 滚动区）
+   与原型 .setTop / .setRail / .setMain 一一对应。 */
+
+/* 遮罩层：整屏遮罩 + 居中面板 */
+.settingsLayer {
+  padding: 24px;
+  background: rgb(15 23 42 / .38);
+  animation: sl-fade var(--sl-motion-base) var(--sl-ease) both;
+}
+
+@keyframes sl-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* 遮罩本身不吃点击，背景铺满 */
+.settingsLayer .scrim {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  border: 0;
+  cursor: default;
+}
+
+.settingsLayer .settingsDrawer {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(1080px, calc(100vw - 48px));
+  height: min(680px, calc(100vh - 48px));
+  min-height: 0;
+  overflow: hidden;
+  color: var(--sl-ink);
+  border: 1px solid var(--sl-border);
+  border-radius: 14px;
+  background: var(--sl-card);
+  box-shadow: var(--sl-shadow-float);
+  animation: sl-panelIn var(--sl-motion-slow) var(--sl-ease-spring) both;
+}
+
+@keyframes sl-panelIn {
+  from { opacity: 0; transform: translate3d(8px, 0, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ── 顶栏：跨两列 ── */
+.settingsLayer .settingsHeader.settingsTopbar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding: 0 14px 0 16px;
+  border-bottom: 1px solid var(--sl-border);
+  background: var(--sl-card);
+}
+
+.settingsLayer .settingsBrand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* plum 只做品牌标记 */
+.settingsLayer .settingsBrandMark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 28px;
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  border-radius: 5px;
+  background: var(--sl-plum);
+}
+
+.settingsLayer .settingsBrandName {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: .01em;
+  color: var(--sl-ink);
+}
+
+.settingsLayer .settingsBrandSub {
+  font-size: 11px;
+  color: var(--sl-ink-faint);
+}
+
+.settingsLayer .settingsTopActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* 保存态：未改动 / 已改动 / 已保存 */
+.settingsLayer .settingsSaveState {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  color: var(--sl-ink-muted);
+  border: 1px solid var(--sl-border);
+  border-radius: 999px;
+  background: var(--sl-canvas);
+  transition: color var(--sl-motion-fast) var(--sl-ease),
+    border-color var(--sl-motion-fast) var(--sl-ease),
+    background-color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.settingsLayer .settingsSaveState[data-state='dirty'] {
+  color: var(--sl-warn);
+  border-color: color-mix(in srgb, var(--sl-warn) 40%, transparent);
+}
+
+.settingsLayer .settingsSaveState[data-state='saved'] {
+  color: var(--sl-ok);
+  border-color: color-mix(in srgb, var(--sl-ok) 40%, transparent);
+}
+
+.settingsLayer .settingsSaveState i {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: var(--sl-ink-faint);
+  transition: background-color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.settingsLayer .settingsSaveState[data-state='dirty'] i {
+  background: var(--sl-warn);
+}
+
+.settingsLayer .settingsSaveState[data-state='saved'] i {
+  background: var(--sl-ok);
+}
+
+/* 保存全部：顶栏唯一的主按钮 */
+.settingsLayer .settingsSaveAll {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  font: inherit;
+  font-size: 11.5px;
+  color: #fff;
+  border: 1px solid var(--sl-plum);
+  border-radius: var(--sl-radius-sm);
+  background: var(--sl-plum);
+  cursor: pointer;
+  transition: background-color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.settingsLayer .settingsSaveAll:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sl-plum) 88%, #000);
+}
+
+.settingsLayer .settingsSaveAll:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.settingsLayer .settingsSaveAll:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+}
+
+.settingsLayer .settingsSaveAll svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* 分隔线 */
+.settingsLayer .settingsHeadDiv {
+  width: 1px;
+  height: 20px;
+  flex: 0 0 1px;
+  background: var(--sl-border);
+}
+
+/* 主题 / 关闭：同尺寸图标按钮 */
+.settingsLayer .settingsTopActions .iconButton {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  color: var(--sl-ink-muted);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-sm);
+  background: var(--sl-card);
+  cursor: pointer;
+  transition: border-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.settingsLayer .settingsTopActions .iconButton:hover {
+  color: var(--sl-azure);
+  border-color: var(--sl-azure);
+}
+
+.settingsLayer .settingsTopActions .iconButton:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+}
+
+.settingsLayer .settingsTopActions .iconButton svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* ── 左导航：分组小标题 + 分区按钮 ── */
+.settingsLayer .settingsBody {
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.settingsLayer .settingsRail {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  padding: 12px 10px;
+  background: var(--sl-panel);
+  border-right: 1px solid var(--sl-border);
+}
+
+.settingsLayer .settingsRailLabel {
+  padding: 4px 8px 8px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  color: var(--sl-ink-faint);
+}
+
+.settingsLayer .settingsNav {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  min-height: 0;
+  padding-bottom: 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* 每个分组块自带网格：小标题 + 该组分区按钮，块内沿用 2px 节奏 */
+.settingsLayer .settingsNavGroupBlock {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+}
+
+/* 分组小标题：智能体 / 运行时 / 关于 */
+.settingsLayer .settingsNavGroup {
+  margin: 10px 0 4px;
+  padding: 0 8px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  color: var(--sl-ink-faint);
+}
+
+.settingsLayer .settingsNavGroup:first-child {
+  margin-top: 0;
+}
+
+.settingsLayer .settingsNav button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  color: var(--sl-ink-muted);
+  border: 1px solid transparent;
+  border-radius: var(--sl-radius-sm);
+  background: none;
+  cursor: pointer;
+  transition: background-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease),
+    border-color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.settingsLayer .settingsNav button:hover {
+  color: var(--sl-ink);
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent);
+}
+
+/* 选中态：品牌 plum（三段职责里的「选中」位） */
+.settingsLayer .settingsNav button[aria-current='page'],
+.settingsLayer .settingsNav button.active {
+  color: var(--sl-plum);
+  border-color: color-mix(in srgb, var(--sl-plum) 30%, transparent);
+  background: var(--sl-plum-soft);
+}
+
+.settingsLayer .settingsNav button:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+}
+
+.settingsLayer .settingsNavIcon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 15px;
+  color: inherit;
+}
+
+.settingsLayer .settingsNavIcon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.settingsLayer .settingsNavLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 底部整宽「关闭」 */
+.settingsLayer .settingsRailFoot {
+  margin-top: auto;
+  padding: 8px 6px 2px;
+  border-top: 1px solid var(--sl-border);
+}
+
+.settingsLayer .settingsRailFoot button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--sl-ink-muted);
+  border: 1px solid transparent;
+  border-radius: var(--sl-radius-sm);
+  background: none;
+  cursor: pointer;
+  transition: background-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.settingsLayer .settingsRailFoot button:hover {
+  color: var(--sl-ink);
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent);
+}
+
+.settingsLayer .settingsRailFoot button:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+}
+
+.settingsLayer .settingsRailFoot svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+}
+
+/* ── 右内容：分区标题条 + 滚动区 ── */
+.settingsLayer .settingsContent {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+  background: var(--sl-canvas);
+}
+
+.settingsLayer .settingsPageHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 22px 12px;
+  border-bottom: 1px solid var(--sl-border);
+  background: var(--sl-card);
+}
+
+.settingsLayer .settingsPageHeaderTitles {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.settingsLayer .settingsPageHeaderTitle {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--sl-ink);
+}
+
+.settingsLayer .settingsPageHeaderDesc {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--sl-ink-faint);
+}
+
+.settingsLayer .settingsPageHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.settingsLayer .settingsFieldset {
+  min-height: 0;
+  padding: 18px 22px 28px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.settingsLayer .settingsFieldset:disabled {
+  cursor: wait;
+}
+
+/* 分组卡片：纯色 card + 1px 边框，层级靠背景不靠阴影 */
+.settingsLayer .settingsCard,
+.settingsLayer .settingsSection {
+  border-color: var(--sl-border);
+  background: var(--sl-card);
+  box-shadow: none;
+}
+
+.settingsLayer .settingsSectionHeaderTitle,
+.settingsLayer .settingsCardTitle {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: .02em;
+  color: var(--sl-ink);
+}
+
+.settingsLayer .settingsHelpBadge,
+.settingsLayer .settingsFieldHint {
+  color: var(--sl-ink-faint);
+}
+
+/* 行：标签 + 控件，长标签换行不截断 */
+.settingsLayer .settingsFieldRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+.settingsLayer .settingsFieldLabel {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--sl-ink);
+  overflow-wrap: anywhere;
+}
+
+.settingsLayer .settingsFieldControl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+/* 输入控件：canvas 面 + azure focus */
+.settingsLayer .settingsFieldRow input,
+.settingsLayer .settingsFieldRow select,
+.settingsLayer .settingsFieldRow textarea {
+  height: 30px;
+  padding: 0 9px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--sl-ink);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-sm);
+  background: var(--sl-canvas);
+  transition: border-color var(--sl-motion-fast) var(--sl-ease),
+    box-shadow var(--sl-motion-fast) var(--sl-ease);
+}
+
+.settingsLayer .settingsFieldRow textarea {
+  height: auto;
+  min-height: 64px;
+  padding: 7px 9px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.settingsLayer .settingsFieldRow select {
+  width: 230px;
+  max-width: 100%;
+  color-scheme: light dark;
+}
+
+.settingsLayer .settingsFieldRow input:focus-visible,
+.settingsLayer .settingsFieldRow select:focus-visible,
+.settingsLayer .settingsFieldRow textarea:focus-visible {
+  outline: none;
+  border-color: var(--sl-azure);
+  box-shadow: var(--sl-azure-focus);
+}
+
+.settingsLayer .settingsFieldRow input[type='password'] {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  letter-spacing: .06em;
+}
+
+/* 开关轨道：azure 承担「打开」这一交互语义 */
+.settingsLayer .settingsToggleTrack {
+  background: var(--sl-border-strong);
+}
+
+.settingsLayer .settingsToggleRow input:checked ~ .settingsToggleTrack,
+.settingsLayer .settingsToggleTrack.on {
+  background: var(--sl-azure);
+}
+
+.settingsLayer .settingsToggleRow:focus-within .settingsToggleTrack {
+  box-shadow: var(--sl-azure-focus);
+}
+
+/* 状态标签：语义色只用于状态 */
+.settingsLayer .settingsSectionHeaderChip {
+  font-size: 10.5px;
+  color: var(--sl-ink-muted);
+  border: 1px solid var(--sl-border);
+  border-radius: 999px;
+  background: var(--sl-canvas);
+}
+
+.settingsLayer .settingsSectionHeaderChip.ok {
+  color: var(--sl-ok);
+  border-color: color-mix(in srgb, var(--sl-ok) 40%, transparent);
+  background: color-mix(in srgb, var(--sl-ok) 10%, transparent);
+}
+
+/* 保存 toast */
+.settingsLayer .settingsSaveToast {
+  color: var(--sl-ok);
+  border: 1px solid color-mix(in srgb, var(--sl-ok) 40%, transparent);
+  border-radius: 999px;
+  background: var(--sl-card);
+  box-shadow: var(--sl-shadow-pop);
+}
+
+/* 窄屏：导航横排，内容不挤压 */
+@media (max-width: 860px) {
+  .settingsLayer {
+    padding: 12px;
+  }
+
+  .settingsLayer .settingsDrawer {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    width: calc(100vw - 24px);
+    height: calc(100vh - 24px);
+  }
+
+  .settingsLayer .settingsHeader.settingsTopbar {
+    height: 48px;
+  }
+
+  .settingsLayer .settingsBody {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .settingsLayer .settingsRail {
+    grid-template-rows: auto;
+    padding: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: 0;
+    border-bottom: 1px solid var(--sl-border);
+  }
+
+  .settingsLayer .settingsRailLabel,
+  .settingsLayer .settingsRailFoot {
+    display: none;
+  }
+
+  .settingsLayer .settingsNav {
+    display: flex;
+    gap: 6px;
+    padding: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .settingsLayer .settingsNavGroup {
+    display: none;
+  }
+
+  /* 窄屏横排时分组块退化为纯 flex，标题藏起、按钮一行排开 */
+  .settingsLayer .settingsNavGroupBlock {
+    display: flex;
+    gap: 6px;
+  }
+
+  .settingsLayer .settingsNav button {
+    width: auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .settingsLayer .settingsPageHeader {
+    padding: 12px 14px 10px;
+  }
+
+  .settingsLayer .settingsFieldset {
+    padding: 14px 14px 24px;
+  }
+
+  .settingsLayer .settingsFieldRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 10px 0;
+  }
+
+  .settingsLayer .settingsFieldControl {
+    justify-content: flex-start;
+  }
+
+  .settingsLayer .settingsFieldRow select {
+    width: 100%;
+  }
+}
+
+/* 尊重系统的减少动效偏好：动画全停，只留静态 */
+@media (prefers-reduced-motion: reduce) {
+  .settingsLayer,
+  .settingsLayer .settingsDrawer,
+  .appShell .transcript .messageBlock,
+  .appShell .workbenchContent .bar i {
+    animation: none;
+  }
+
+  .settingsLayer .settingsSaveState,
+  .settingsLayer .settingsNav button,
+  .settingsLayer .settingsRailFoot button,
+  .settingsLayer .settingsTopActions .iconButton,
+  .settingsLayer .settingsSaveAll,
+  .appShell .workbenchPrimaryTabWrap button,
+  .appShell .workbenchDynamicTab button,
+  .appShell .workspaceFileRow {
+    transition: none;
+  }
+}

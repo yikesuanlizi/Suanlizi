@@ -11,6 +11,7 @@ import {
 } from '../features/workspaces/workspaces.js';
 import { isWorkflowProjectThread } from '../features/workflow/workflow.js';
 import { Icon, SidebarIcon, SidebarIconSprite, type SidebarIconName } from './Icon.js';
+import './composerBar.css';
 
 type RemoteThreadBinding = {
   activeThreadId: string;
@@ -123,18 +124,15 @@ export function WorkspaceThreadList({
     <section className="threadListPanel" aria-label={t(locale, 'conversations')}>
       <SidebarIconSprite />
       <div className="workspaceThreadsHeader">
-        <button className={searchVisible ? 'searchLauncher active' : 'searchLauncher'} type="button" title={locale === 'zh' ? '搜索对话' : 'Search chats'} onClick={() => setSearchOpen(true)}>
+        <span className="sidebarBrandMark" aria-hidden="true">
+          <PlumPixelMark />
+        </span>
+        <span className="sidebarBrandText">
+          <strong>Suanlizi</strong>
+          <span>{locale === 'zh' ? '本地个人工作台' : 'Local personal workspace'}</span>
+        </span>
+        <button className={searchVisible ? 'searchLauncher active' : 'searchLauncher'} type="button" title={locale === 'zh' ? '搜索对话' : 'Search chats'} aria-label={locale === 'zh' ? '搜索对话' : 'Search chats'} aria-haspopup="dialog" aria-expanded={searchVisible} onClick={() => setSearchOpen(true)}>
           <SidebarIcon className="icon" name="search" />
-          <span>{locale === 'zh' ? '搜索' : 'Search'}</span>
-        </button>
-        <button
-          className="miniIconButton"
-          type="button"
-          title={t(locale, 'collapseSidebar')}
-          aria-label={t(locale, 'collapseSidebar')}
-          onClick={onToggleSidebar}
-        >
-          <Icon className="icon" name="chevron" />
         </button>
       </div>
 
@@ -235,9 +233,18 @@ export function WorkspaceThreadList({
         />
       ) : null}
       <footer className="threadListFooter">
-        <button className="settingsButton" type="button" onClick={onOpenSettings}>
+        <button className="settingsButton" type="button" title={t(locale, 'settings')} onClick={onOpenSettings}>
           <SidebarIcon className="icon" name="gear" />
           <span>{t(locale, 'settings')}</span>
+        </button>
+        <button
+          className="miniIconButton"
+          type="button"
+          title={t(locale, 'collapseSidebar')}
+          aria-label={t(locale, 'collapseSidebar')}
+          onClick={onToggleSidebar}
+        >
+          <Icon className="icon" name="chevron" />
         </button>
       </footer>
     </section>
@@ -246,6 +253,57 @@ export function WorkspaceThreadList({
 
 function isWorkflowThread(thread: ThreadMeta): boolean {
   return isWorkflowProjectThread(thread);
+}
+
+/**
+ * 品牌标记：像素李子。与原型同源（viewBox 0 0 176 246 + clip-path），
+ * plum 只做品牌标记，不参与任何交互语义。
+ */
+function PlumPixelMark() {
+  return (
+    <svg className="sidebarBrandPlum" viewBox="0 0 176 246" shapeRendering="crispEdges" role="img" aria-label="Suanlizi">
+      <defs>
+        <clipPath id="plum-body"><path d="M80 94H120V102H136V110H144V118H152V134H160V158H152V182H144V198H120V206H80V198H64V190H56V182H48V166H40V142H48V118H56V110H64V102H80Z" /></clipPath>
+      </defs>
+      <g fill="#6b4a2a">
+        <path d="M24 24h16v8h16v8h8v8h16v8h8v6h-8v-4h-16v-8h-8v-8h-16v-8H24Z" />
+        <rect x="86" y="56" width="8" height="8" />
+        <rect x="90" y="64" width="8" height="8" />
+        <rect x="94" y="72" width="8" height="8" fill="#5a3d20" />
+        <rect x="96" y="80" width="8" height="8" fill="#5a3d20" />
+        <rect x="98" y="88" width="8" height="10" fill="#4a3018" />
+      </g>
+      <rect x="64" y="32" width="16" height="8" fill="#3f7031" />
+      <path d="M64 32H88V24H96V16H104V8H88V16H80V24H72V32H64Z" fill="#4d8538" />
+      <rect x="88" y="16" width="16" height="8" fill="#5a9a42" />
+      <rect x="96" y="8" width="8" height="8" fill="#6db252" />
+      <g clipPath="url(#plum-body)">
+        <rect x="40" y="94" width="120" height="112" fill="#4a2260" />
+        <rect x="88" y="124" width="80" height="82" fill="#3a1c52" />
+        <rect x="120" y="160" width="48" height="46" fill="#2a1240" />
+        <rect x="40" y="102" width="64" height="48" fill="#6b3f86" />
+        <rect x="48" y="110" width="40" height="28" fill="#8b5aa8" />
+        <rect x="56" y="118" width="16" height="8" fill="#9a6bb8" />
+        <rect x="72" y="198" width="64" height="8" fill="#5a2e72" />
+        <g fill="#241030">
+          <rect x="96" y="102" width="4" height="10" />
+          <rect x="90" y="116" width="4" height="12" />
+          <rect x="84" y="132" width="4" height="14" />
+          <rect x="76" y="150" width="4" height="14" />
+          <rect x="70" y="168" width="4" height="14" />
+          <rect x="76" y="186" width="4" height="12" />
+        </g>
+        <g fill="#d8c8e8" opacity=".62">
+          <rect x="128" y="168" width="4" height="4" />
+          <rect x="140" y="180" width="4" height="4" />
+          <rect x="120" y="188" width="4" height="4" />
+        </g>
+      </g>
+      <rect x="92" y="94" width="16" height="8" fill="#2a1240" />
+      <rect x="88" y="96" width="4" height="8" fill="#3a1c52" />
+      <rect x="108" y="96" width="4" height="8" fill="#3a1c52" />
+    </svg>
+  );
 }
 
 function SearchDialog({

@@ -2164,6 +2164,8 @@ export function App() {
       sidebarCollapsed ? 'sidebarCollapsed' : '',
     ].filter(Boolean).join(' ')}
     style={{
+      /* 壳层栅格与 base.css 的 main.appShell 同值：左栏 236px / 折叠 58px，
+         行高 minmax(0,1fr) 防止内容把行撑大溢出视口。内联是给同值的冗余锁。 */
       gridTemplateColumns: sidebarCollapsed
         ? '58px minmax(0, 1fr)'
         : '236px minmax(0, 1fr)',
