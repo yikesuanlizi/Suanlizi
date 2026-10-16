@@ -221,7 +221,7 @@
 }
 
 .appShell .turnRailMarker:focus-visible {
-  outline: 1px solid color-mix(in srgb, var(--nx-brand) 70%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--sl-azure) 70%, transparent);
   outline-offset: 2px;
 }
 
@@ -2129,14 +2129,14 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .themeQuickButton:hover:not(:disabled) {
-    border-color: var(--nx-accent);
-    background: color-mix(in srgb, var(--nx-accent) 7%, var(--nx-card));
+    border-color: var(--sl-azure);
+    background: color-mix(in srgb, var(--sl-azure) 7%, var(--nx-card));
     color: var(--sl-ink);
   }
 
   .themeQuickButton:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-accent) 16%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-azure) 16%, transparent);
   }
 
   .contentGrid {
@@ -8622,8 +8622,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .solidButton,
   .sendButton,
   .primaryAction {
-    border-color: var(--nx-accent);
-    background: var(--nx-accent);
+    border-color: var(--sl-azure);
+    background: var(--sl-azure);
     color: var(--nx-panel);
   }
 
@@ -9440,8 +9440,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .workflowNode:hover,
   .workflowNode.active,
   .workflowNode.selected {
-    border-color: var(--nx-blue);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-blue) 18%, transparent), var(--nx-card-shadow);
+    border-color: var(--sl-azure);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-azure) 18%, transparent), var(--sl-azure);
   }
 
   .workflowNodeStatus,
@@ -9524,8 +9524,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   input:focus,
   textarea:focus,
   select:focus {
-    border-color: var(--nx-blue);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-blue) 18%, transparent);
+    border-color: var(--sl-azure);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-azure) 18%, transparent);
     outline: none;
   }
 
@@ -10009,15 +10009,15 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .userAvatarOption:hover {
-    border-color: color-mix(in srgb, var(--nx-blue) 45%, var(--sl-border));
-    background: color-mix(in srgb, var(--nx-blue) 7%, var(--nx-panel));
+    border-color: color-mix(in srgb, var(--sl-azure) 45%, var(--sl-border));
+    background: color-mix(in srgb, var(--sl-azure) 7%, var(--nx-panel));
     transform: translateY(-1px);
   }
 
   .userAvatarOption.active {
-    border-color: var(--nx-blue);
-    background: color-mix(in srgb, var(--nx-blue) 11%, var(--nx-panel));
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-blue) 16%, transparent);
+    border-color: var(--sl-azure);
+    background: color-mix(in srgb, var(--sl-azure) 11%, var(--nx-panel));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-azure) 16%, transparent);
   }
 
   .userAvatarOption span {
@@ -13640,7 +13640,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .message.agent .turnFileSummaryPath:focus-visible {
-  outline: 2px solid var(--nx-blue);
+  outline: 2px solid var(--sl-azure);
   outline-offset: 2px;
 }
 
@@ -15890,7 +15890,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .composer .composerResizeHandle:hover span,
 .appShell .composer .composerResizeHandle:hover span::before,
-.appShell .composer .composerResizeHandle:hover span::after { background: var(--nx-accent); }
+.appShell .composer .composerResizeHandle:hover span::after { background: var(--sl-azure); }
 
 .appShell .composer textarea,
 .appShell .commandInputRow textarea { resize: none; }
@@ -15995,8 +15995,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .composerTextFileChip.active {
-  border-color: var(--nx-accent);
-  background: color-mix(in srgb, var(--nx-accent) 16%, transparent);
+  border-color: var(--sl-azure);
+  background: color-mix(in srgb, var(--sl-azure) 16%, transparent);
 }
 
 .appShell .composerTextFileButton {
@@ -16017,7 +16017,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   width: 13px;
   height: 13px;
   flex: 0 0 13px;
-  color: var(--nx-accent);
+  color: var(--sl-azure);
 }
 
 .appShell .composerTextFileButton > span {
@@ -16368,7 +16368,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .workspaceThreadMain > svg { width: 15px; height: 15px; color: var(--sl-ink); flex: none; }
 .appShell .workspaceThreadMain > .row-icon,
 .appShell .workspaceGroupMain > .row-icon { color: var(--sl-ink-faint); }
-.appShell .workspaceThreadRow.active .row-icon { color: var(--nx-brand); }
+.appShell .workspaceThreadRow.active .row-icon { color: var(--sl-azure); }
 .appShell .iconSprite { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
 
 .appShell .reasoningDetails {
@@ -17237,8 +17237,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell:not(.theme-light) .settingsDrawer .settingsNav :is(button, a).active,
 .appShell:not(.theme-light) .settingsDrawer .settingsNav :is(button, a):hover {
-  background: var(--nx-accent-soft);
-  border-color: var(--nx-accent);
+  background: var(--sl-azure-soft);
+  border-color: var(--sl-azure);
   color: var(--sl-ink);
 }
 
@@ -17302,8 +17302,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell:not(.theme-light) .settingsDrawer .settingsNav :is(button, a).active,
 .appShell:not(.theme-light) .settingsDrawer .settingsNav :is(button, a):hover {
-  background: var(--nx-accent-soft) !important;
-  border-color: var(--nx-accent) !important;
+  background: var(--sl-azure-soft) !important;
+  border-color: var(--sl-azure) !important;
   color: var(--sl-ink) !important;
 }
 
@@ -17317,10 +17317,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsNav :is(button, a).active,
 .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsNav :is(button, a):hover {
-  background: var(--nx-accent-soft) !important;
-  border-color: var(--nx-accent) !important;
+  background: var(--sl-azure-soft) !important;
+  border-color: var(--sl-azure) !important;
   color: var(--sl-ink) !important;
-  box-shadow: inset 3px 0 0 var(--nx-accent) !important;
+  box-shadow: inset 3px 0 0 var(--sl-azure) !important;
 }
 
 .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsSection:not(.pluginCatalogShell) > h3,
@@ -17365,10 +17365,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsNav :is(button, a).active,
   .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsNav :is(button, a):hover {
-    background: var(--nx-accent-soft) !important;
-    border-color: var(--nx-accent) !important;
+    background: var(--sl-azure-soft) !important;
+    border-color: var(--sl-azure) !important;
     color: var(--sl-ink) !important;
-    box-shadow: inset 3px 0 0 var(--nx-accent) !important;
+    box-shadow: inset 3px 0 0 var(--sl-azure) !important;
   }
 
   .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsSection:not(.pluginCatalogShell) > h3,
@@ -17471,8 +17471,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .appShell .topbar .panelButton.active {
-    border-color: var(--nx-accent);
-    background: var(--nx-accent-soft);
+    border-color: var(--sl-azure);
+    background: var(--sl-azure-soft);
     color: var(--sl-ink);
   }
 
@@ -17518,8 +17518,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .appShell:not(.theme-light) .threadListPanel :is(.workspaceThreadRow:hover, .workspaceThreadRow.active, .workspaceGroupHeader:hover) {
-    background: var(--nx-accent-soft);
-    border-color: color-mix(in srgb, var(--sl-border) 86%, var(--nx-accent));
+    background: var(--sl-azure-soft);
+    border-color: color-mix(in srgb, var(--sl-border) 86%, var(--sl-azure));
   }
 }
 
@@ -17587,8 +17587,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .appShell .commandInputRow:focus-within {
-    border-color: var(--nx-accent);
-    box-shadow: 0 0 0 3px var(--nx-accent-soft);
+    border-color: var(--sl-azure);
+    box-shadow: 0 0 0 3px var(--sl-azure-soft);
   }
 
   .appShell .commandInputRow textarea {
@@ -17596,8 +17596,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .appShell .sendButton {
-    border-color: var(--nx-accent);
-    background: var(--nx-accent);
+    border-color: var(--sl-azure);
+    background: var(--sl-azure);
     color: var(--nx-surface-canvas);
     border-radius: 10px;
   }
@@ -17619,8 +17619,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .appShell .sendButton.planningButton {
-    border-color: var(--nx-accent);
-    background: var(--nx-accent-soft);
+    border-color: var(--sl-azure);
+    background: var(--sl-azure-soft);
     color: var(--sl-ink);
   }
 }
@@ -17913,8 +17913,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .agentDetailBack:hover {
-  border-color: color-mix(in srgb, var(--nx-brand) 58%, var(--sl-border));
-  background: var(--nx-brand-soft);
+  border-color: color-mix(in srgb, var(--sl-azure) 58%, var(--sl-border));
+  background: var(--sl-azure-soft);
   color: var(--sl-ink);
 }
 
@@ -18220,8 +18220,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .commandTerminalTab.active {
-  border-color: color-mix(in srgb, var(--nx-brand) 58%, var(--sl-border));
-  background: var(--nx-brand-soft);
+  border-color: color-mix(in srgb, var(--sl-azure) 58%, var(--sl-border));
+  background: var(--sl-azure-soft);
   color: var(--sl-ink);
 }
 
@@ -18327,8 +18327,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .commandExecPreviewBtn:hover {
-  border-color: color-mix(in srgb, var(--nx-brand) 58%, var(--sl-border));
-  background: var(--nx-brand-soft);
+  border-color: color-mix(in srgb, var(--sl-azure) 58%, var(--sl-border));
+  background: var(--sl-azure-soft);
   color: var(--sl-ink);
 }
 
@@ -18398,8 +18398,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .commandInputRow:focus-within {
-  border-color: var(--nx-accent);
-  box-shadow: 0 0 0 3px var(--nx-accent-soft);
+  border-color: var(--sl-azure);
+  box-shadow: 0 0 0 3px var(--sl-azure-soft);
 }
 
 .appShell .commandInputRow textarea {
@@ -18407,8 +18407,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .sendButton {
-  border-color: var(--nx-brand);
-  background: var(--nx-brand);
+  border-color: var(--sl-azure);
+  background: var(--sl-azure);
   color: var(--nx-surface-canvas);
   border-radius: 10px;
 }
@@ -18430,8 +18430,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .sendButton.planningButton {
-  border-color: var(--nx-brand);
-  background: var(--nx-brand-soft);
+  border-color: var(--sl-azure);
+  background: var(--sl-azure-soft);
   color: var(--sl-ink);
 }
 
@@ -18461,8 +18461,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .workbenchTabs button.active {
-  border-color: color-mix(in srgb, var(--nx-brand) 58%, var(--sl-border));
-  background: var(--nx-brand-soft);
+  border-color: color-mix(in srgb, var(--sl-azure) 58%, var(--sl-border));
+  background: var(--sl-azure-soft);
   color: var(--sl-ink);
   box-shadow: none;
 }
@@ -18521,8 +18521,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .agentStageAvatarCard[data-selected="true"] {
-  border-color: var(--nx-brand);
-  box-shadow: 0 0 0 2px var(--nx-brand-soft);
+  border-color: var(--sl-azure);
+  box-shadow: 0 0 0 2px var(--sl-azure-soft);
 }
 
 .appShell .agentStage :is(h2, h3, strong),
@@ -18608,8 +18608,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .workbenchPane .workbenchTabs button.active {
-  border-color: color-mix(in srgb, var(--nx-brand) 58%, var(--sl-border)) !important;
-  background: var(--nx-brand-soft) !important;
+  border-color: color-mix(in srgb, var(--sl-azure) 58%, var(--sl-border)) !important;
+  background: var(--sl-azure-soft) !important;
   color: var(--sl-ink) !important;
 }
 
@@ -18680,10 +18680,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .settingsLayer .settingsDrawer .settingsNav :is(button, a).active {
-  border-color: color-mix(in srgb, var(--nx-settings-brand) 54%, var(--nx-settings-border)) !important;
-  background: var(--nx-settings-brand-soft) !important;
+  border-color: color-mix(in srgb, var(--sl-azure) 54%, var(--nx-settings-border)) !important;
+  background: var(--sl-azure-soft) !important;
   color: var(--nx-settings-text) !important;
-  box-shadow: inset 2px 0 0 var(--nx-settings-brand) !important;
+  box-shadow: inset 2px 0 0 var(--sl-azure) !important;
 }
 
 .settingsLayer .settingsDrawer :is(h1, h2, h3, h4, strong, .section-title, .card-title) {
@@ -18707,8 +18707,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .settingsLayer .settingsDrawer :is(input, textarea, select, .dropdownButton):focus,
 .settingsLayer .settingsDrawer .dropdownSelect:focus-within .dropdownButton {
-  border-color: var(--nx-settings-brand) !important;
-  box-shadow: 0 0 0 3px var(--nx-settings-brand-soft) !important;
+  border-color: var(--sl-azure) !important;
+  box-shadow: 0 0 0 3px var(--sl-azure-soft) !important;
 }
 
 .settingsLayer .settingsDrawer .settingsHeader .iconButton,
@@ -18721,14 +18721,14 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .settingsLayer .settingsDrawer .settingsHeader .iconButton:hover:not(:disabled),
 .settingsLayer .settingsDrawer :is(.whiteButton, .textButton, .miniIconButton, .btn):hover:not(:disabled) {
-  border-color: var(--nx-settings-brand) !important;
+  border-color: var(--sl-azure) !important;
   background: var(--nx-settings-panel) !important;
   color: var(--nx-settings-text) !important;
 }
 
 .settingsLayer .settingsDrawer :is(.solidButton, .btn-primary) {
-  border-color: var(--nx-settings-brand) !important;
-  background: var(--nx-settings-brand) !important;
+  border-color: var(--sl-azure) !important;
+  background: var(--sl-azure) !important;
   color: var(--nx-settings-on-brand) !important;
   box-shadow: none !important;
 }
@@ -18753,8 +18753,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .settingsLayer .settingsDrawer .userAvatarOption.active {
-  border-color: var(--nx-settings-brand) !important;
-  box-shadow: 0 0 0 2px var(--nx-settings-brand-soft) !important;
+  border-color: var(--sl-azure) !important;
+  box-shadow: 0 0 0 2px var(--sl-azure-soft) !important;
 }
 
 .settingsLayer .settingsDrawer :is(.dropdownMenu, .settingsConfirmPanel, .appDialog) {
@@ -18791,10 +18791,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .settingsLayer.theme-light .settingsDrawer .settingsNav button.active,
 .settingsLayer.theme-dark .settingsDrawer .settingsNav a.active,
 .settingsLayer.theme-light .settingsDrawer .settingsNav a.active {
-  border-color: color-mix(in srgb, var(--nx-settings-brand) 54%, var(--nx-settings-border)) !important;
-  background: var(--nx-settings-brand-soft) !important;
+  border-color: color-mix(in srgb, var(--sl-azure) 54%, var(--nx-settings-border)) !important;
+  background: var(--sl-azure-soft) !important;
   color: var(--nx-settings-text) !important;
-  box-shadow: inset 2px 0 0 var(--nx-settings-brand) !important;
+  box-shadow: inset 2px 0 0 var(--sl-azure) !important;
 }
 
 .settingsLayer.theme-dark .settingsDrawer .settingsHeader .iconButton,
@@ -18829,10 +18829,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .settingsLayer.theme-dark .settingsDrawer .settingsNav :is(button, a).active,
 .appShell .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button, a).active {
-  border-color: color-mix(in srgb, var(--nx-settings-brand) 54%, var(--nx-settings-border)) !important;
-  background: var(--nx-settings-brand-soft) !important;
+  border-color: color-mix(in srgb, var(--sl-azure) 54%, var(--nx-settings-border)) !important;
+  background: var(--sl-azure-soft) !important;
   color: var(--nx-settings-text) !important;
-  box-shadow: inset 2px 0 0 var(--nx-settings-brand) !important;
+  box-shadow: inset 2px 0 0 var(--sl-azure) !important;
 }
 
 .appShell .settingsLayer.theme-dark .settingsDrawer :is(input, textarea, select, .dropdownButton, .botReadonlyField, .settingsHeader .iconButton),
@@ -18854,10 +18854,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .settingsLayer.theme-light .settingsDrawer .settingsNav button.active,
 .appShell .settingsLayer.theme-dark .settingsDrawer .settingsNav a.active,
 .appShell .settingsLayer.theme-light .settingsDrawer .settingsNav a.active {
-  border-color: color-mix(in srgb, var(--nx-settings-brand) 54%, var(--nx-settings-border)) !important;
-  background: var(--nx-settings-brand-soft) !important;
+  border-color: color-mix(in srgb, var(--sl-azure) 54%, var(--nx-settings-border)) !important;
+  background: var(--sl-azure-soft) !important;
   color: var(--nx-settings-text) !important;
-  box-shadow: inset 2px 0 0 var(--nx-settings-brand) !important;
+  box-shadow: inset 2px 0 0 var(--sl-azure) !important;
 }
 
 /* Suanlizi settings workbench density contract */
@@ -19233,7 +19233,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .settingsLayer .settingsDrawer .settingsNav button.active .settingsNavIcon {
-  color: var(--nx-settings-accent, #356fcb);
+  color: var(--sl-azure);
 }
 
 /* Content */
@@ -19540,7 +19540,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .settingsLayer .settingsDrawer .settingsField input:focus,
 .settingsLayer .settingsDrawer .settingsField select:focus,
 .settingsLayer .settingsDrawer .settingsField textarea:focus {
-  border-color: var(--nx-settings-accent, #356fcb);
+  border-color: var(--sl-azure);
   box-shadow: 0 0 0 3px #e8f0ff;
 }
 
@@ -19722,7 +19722,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .settingsLayer .settingsDrawer .settingsToggleTrack.on {
-  background: var(--nx-settings-accent, #356fcb);
+  background: var(--sl-azure);
 }
 
 .settingsLayer .settingsDrawer .settingsToggleTrack.on::after {
@@ -20099,7 +20099,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .settingsLayer .settingsDrawer .pluginCatalogTabs button.active .pluginCatalogTabCount {
-  background: var(--nx-settings-accent, #356fcb);
+  background: var(--sl-azure);
   color: #fff;
 }
 
@@ -20987,7 +20987,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .settingsLayer .settingsDrawer .settingsNav a.active .settingsNavIcon,
 .settingsLayer.theme-light .settingsDrawer .settingsNav button.active .settingsNavIcon,
 .settingsLayer.theme-light .settingsDrawer .settingsNav a.active .settingsNavIcon {
-  color: var(--nx-settings-focus, #2f67bf) !important;
+  color: var(--sl-azure) !important;
 }
 
 .settingsLayer .settingsDrawer .settingsNavIcon,
@@ -21188,8 +21188,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .settingsLayer .settingsDrawer .settingsField select:focus,
 .settingsLayer.theme-light .settingsDrawer .settingsField input:focus,
 .settingsLayer.theme-light .settingsDrawer .settingsField select:focus {
-  border-color: var(--nx-settings-focus, #2f67bf) !important;
-  box-shadow: 0 0 0 3px var(--nx-settings-focus-soft, rgba(47, 103, 191, .18)) !important;
+  border-color: var(--sl-azure) !important;
+  box-shadow: 0 0 0 3px var(--sl-azure-soft)) !important;
 }
 
 /* Buttons (page-actions area) */
@@ -21387,7 +21387,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .settingsLayer .settingsDrawer .settingsNav button.active .settingsNavIcon,
 .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsNav button.active .settingsNavIcon {
-  color: var(--nx-settings-focus, #2f67bf) !important;
+  color: var(--sl-azure) !important;
 }
 
 .appShell .settingsLayer .settingsDrawer .settingsNav button,
@@ -21548,7 +21548,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .settingsLayer .settingsDrawer label.settingsToggleTrack.on,
 .settingsLayer .settingsDrawer .settingsToggleTrack.on {
-  background: var(--nx-settings-focus, #2f67bf) !important;
+  background: var(--sl-azure) !important;
 }
 
 .settingsLayer .settingsDrawer label.settingsToggleTrack.on::after,
@@ -21627,8 +21627,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .settingsLayer .settingsDrawer .pluginRowCardInput:focus {
-  border-color: var(--nx-settings-focus, #2f67bf) !important;
-  box-shadow: 0 0 0 3px var(--nx-settings-focus-soft, rgba(47, 103, 191, .18)) !important;
+  border-color: var(--sl-azure) !important;
+  box-shadow: 0 0 0 3px var(--sl-azure-soft)) !important;
 }
 
 /* --- 6. Compact Option（cluster内的开关行） --- */
@@ -21895,9 +21895,9 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .brandMark,
 .appShell .sidebarBrandButton {
-  border-color: color-mix(in srgb, var(--nx-brand) 34%, var(--sl-border));
-  background: var(--nx-brand-soft);
-  color: var(--nx-brand);
+  border-color: color-mix(in srgb, var(--sl-plum) 34%, var(--sl-border));
+  background: var(--sl-plum-soft);
+  color: var(--sl-plum);
 }
 
 .appShell .threadListHeader {
@@ -21945,8 +21945,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .workspaceThreadRow.active {
-  border-color: color-mix(in srgb, var(--nx-brand) 28%, var(--sl-border));
-  background: var(--nx-brand-soft);
+  border-color: color-mix(in srgb, var(--sl-azure) 28%, var(--sl-border));
+  background: var(--sl-azure-soft);
 }
 
 .appShell .workspace {
@@ -22011,9 +22011,9 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .topbar :is(.iconButton, .themeQuickButton):hover:not(:disabled),
 .appShell .topbar .panelButton.active {
-  border-color: color-mix(in srgb, var(--nx-brand) 45%, var(--sl-border));
-  background: var(--nx-brand-soft);
-  color: var(--nx-brand);
+  border-color: color-mix(in srgb, var(--sl-azure) 45%, var(--sl-border));
+  background: var(--sl-azure-soft);
+  color: var(--sl-azure);
 }
 
 .appShell .transcript {
@@ -22062,8 +22062,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .commandInputRow:focus-within,
 .appShell.theme-light .commandInputRow:focus-within {
-  border-color: color-mix(in srgb, var(--nx-brand) 52%, var(--sl-border));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-brand) 12%, transparent);
+  border-color: color-mix(in srgb, var(--sl-azure) 52%, var(--sl-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-azure) 12%, transparent);
 }
 
 .appShell .composer textarea,
@@ -22076,9 +22076,9 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .sendButton {
   width: 32px;
   height: 32px;
-  border-color: var(--nx-brand);
+  border-color: var(--sl-azure);
   border-radius: 9px;
-  background: var(--nx-brand);
+  background: var(--sl-azure);
 }
 
 .appShell .composerBottom {
@@ -22201,7 +22201,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .rightPaneDivider:hover,
 .appShell .rightPaneDivider:focus-visible {
-  background: color-mix(in srgb, var(--nx-brand) 16%, transparent);
+  background: color-mix(in srgb, var(--sl-azure) 16%, transparent);
 }
 
 /* padding:0 left the tab bar and panel flush against the 7px divider, so the
@@ -22633,7 +22633,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .workbenchPane .workbenchUtilityActions > .workbenchWidthToggle[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--nx-accent) 18%, transparent);
+  background: color-mix(in srgb, var(--sl-azure) 18%, transparent);
 }
 
 .appShell .workbenchDynamicTab {
@@ -22647,7 +22647,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .workbenchDynamicTab.active {
-  border-color: color-mix(in srgb, var(--nx-brand) 40%, var(--sl-border));
+  border-color: color-mix(in srgb, var(--sl-azure) 40%, var(--sl-border));
   background: var(--sl-panel);
 }
 
@@ -22890,7 +22890,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .browserAddressForm input:focus {
-  border-color: var(--nx-brand);
+  border-color: var(--sl-azure);
 }
 
 .appShell .browserViewport {
@@ -23470,7 +23470,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   max-block-size: 16px !important;
   margin: 0 !important;
   padding: 0 !important;
-  accent-color: var(--nx-settings-accent, #356fcb);
+  accent-color: var(--sl-azure);
 }
 
 .settingsLayer .settingsDrawer .settingsToggleRow > input[type="checkbox"],
@@ -23498,7 +23498,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 }
 
 .settingsLayer .settingsDrawer .settingsToggleRow:focus-within {
-  outline: 2px solid color-mix(in srgb, var(--nx-settings-accent, #356fcb) 32%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--sl-azure) 32%, transparent);
   outline-offset: 3px;
   border-radius: 6px;
 }
@@ -23548,7 +23548,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
     max-block-size: 16px !important;
     margin: 0 !important;
     padding: 0 !important;
-    accent-color: var(--nx-settings-accent, #356fcb) !important;
+    accent-color: var(--sl-azure) !important;
   }
 
   .settingsLayer .settingsDrawer .settingsToggleRow > input[type="checkbox"],
@@ -24043,7 +24043,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   transition: background 120ms ease;
 }
 
-.appShell .composer .composerResizeHandle:hover::after { background: var(--nx-accent); }
+.appShell .composer .composerResizeHandle:hover::after { background: var(--sl-azure); }
 
 /* assistant-ui inspired chat surface: neutral canvas, unframed agent replies, compact composer. */
 .appShell {
@@ -24194,7 +24194,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   height: 34px;
   border: 0 !important;
   border-radius: 999px;
-  background: var(--nx-brand) !important;
+  background: var(--sl-azure) !important;
   box-shadow: none !important;
 }
 
@@ -26382,8 +26382,8 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell .composer:focus-within {
-  border-color: var(--nx-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-accent) 18%, transparent);
+  border-color: var(--sl-azure);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-azure) 18%, transparent);
 }
 
 .appShell .composer textarea {
@@ -26523,7 +26523,7 @@ main.appShell.theme-light .miniIconButton svg {
   right: 8px;
   height: 2px;
   border-radius: 1px;
-  background: var(--nx-accent);
+  background: var(--sl-azure);
 }
 
 /* --- 消息气泡优化 --- */
@@ -26619,7 +26619,7 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell .modelThinkingSelect.isOpen .modelThinkingCapsule {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-accent) 45%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sl-azure) 45%, transparent);
 }
 
 .appShell .modelThinkingModel {
@@ -26639,7 +26639,7 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell .modelThinkingModel:hover {
-  background: color-mix(in srgb, var(--nx-accent) 10%, transparent);
+  background: color-mix(in srgb, var(--sl-azure) 10%, transparent);
 }
 
 .appShell .modelThinkingModel svg {
@@ -26680,7 +26680,7 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell .modelThinkingEffort:hover {
-  background: color-mix(in srgb, var(--nx-accent) 10%, transparent);
+  background: color-mix(in srgb, var(--sl-azure) 10%, transparent);
 }
 
 .appShell .modelThinkingEffort svg {
@@ -26742,7 +26742,7 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell.theme-dark .modelThinkingEffort:hover {
-  background: color-mix(in srgb, var(--nx-accent) 16%, transparent);
+  background: color-mix(in srgb, var(--sl-azure) 16%, transparent);
 }
 
 .appShell.theme-dark .modelThinkingEffort svg {
@@ -26814,7 +26814,7 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell .workbenchTabs button.active::after {
-  background: var(--nx-accent);
+  background: var(--sl-azure);
 }
 
 /* rightPaneTabs 同步优化 */
@@ -26836,7 +26836,7 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell .rightPaneTabs button.active::after {
-  background: var(--nx-accent);
+  background: var(--sl-azure);
 }
 
 /* --- 2. 消息区域：间距、气泡、代码块 --- */
@@ -26951,8 +26951,8 @@ main.appShell.theme-light .miniIconButton svg {
 
 /* --- 5. 输入框聚焦效果 --- */
 .appShell .composer:focus-within {
-  border-color: var(--nx-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-accent) 14%, transparent);
+  border-color: var(--sl-azure);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-azure) 14%, transparent);
 }
 
 /* --- 6. 按钮 hover 过渡 --- */
@@ -27158,7 +27158,7 @@ main.appShell.theme-light .miniIconButton svg {
   right: 12px;
   height: 2px;
   border-radius: 2px;
-  background: var(--nx-accent);
+  background: var(--sl-azure);
 }
 .appShell.theme-dark .workbenchTabs button.active,
 .dark .workbenchTabs button.active {
@@ -27228,7 +27228,7 @@ html, body, #root {
 
 .appShell .workbenchNewTabItem:hover {
   background: color-mix(in srgb, var(--sl-ink) 5%, transparent);
-  border-color: color-mix(in srgb, var(--nx-accent) 40%, var(--sl-border));
+  border-color: color-mix(in srgb, var(--sl-azure) 40%, var(--sl-border));
 }
 
 .appShell .workbenchNewTabItemIcon {
@@ -27244,8 +27244,8 @@ html, body, #root {
 }
 
 .appShell .workbenchNewTabItem:hover .workbenchNewTabItemIcon {
-  background: color-mix(in srgb, var(--nx-accent) 14%, transparent);
-  color: var(--nx-accent);
+  background: color-mix(in srgb, var(--sl-azure) 14%, transparent);
+  color: var(--sl-azure);
 }
 
 .appShell .workbenchNewTabItemIcon svg {
