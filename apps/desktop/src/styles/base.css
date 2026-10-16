@@ -137,24 +137,6 @@
     @apply m-0 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-100 p-3 text-xs leading-5 text-slate-700;
   }
 
-  /* ── 壳层：左栏 236px + 主区 1fr ───────────────────────────
-     照搬原型 .app / .app.collapsed。grid-template-rows:minmax(0,1fr) 是关键：
-     缺了它行高是隐式 auto，会被内容撑大并溢出视口 —— 侧栏底部和输入框会被顶出屏幕。
-     这条规则是唯一权威来源，App.tsx 的内联 style 只是同值的冗余锁。
-     — English: the shell grid, ported verbatim. grid-template-rows:minmax(0,1fr)
-       is what stops the row from sizing to content and overflowing the viewport. */
-  main.appShell {
-    display: grid;
-    grid-template-columns: 236px minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    height: 100%;
-    overflow: hidden;
-  }
-
-  main.appShell.sidebarCollapsed {
-    grid-template-columns: 58px minmax(0, 1fr);
-  }
-}
 /* Devin 式意外中断恢复条（resumeInterruptionBanner）— 会话底部"是否继续"操作条。 */
 .resumeInterruptionBanner {
   display: flex;
@@ -167,6 +149,26 @@
   border-radius: 10px;
   background: color-mix(in srgb, var(--nx-chat-ink, #333) 4%, transparent);
 }
+}
+
+  /* ── 壳层：左栏 236px + 主区 1fr ───────────────────────────
+   照搬原型 .app / .app.collapsed。grid-template-rows:minmax(0,1fr) 是关键：
+   缺了它行高是隐式 auto，会被内容撑大并溢出视口 —— 侧栏底部和输入框会被顶出屏幕。
+   这条规则是唯一权威来源，App.tsx 的内联 style 只是同值的冗余锁。
+   — English: the shell grid, ported verbatim. grid-template-rows:minmax(0,1fr)
+   is what stops the row from sizing to content and overflowing the viewport. */
+main.appShell {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  overflow: hidden;
+}
+
+main.appShell.sidebarCollapsed {
+  grid-template-columns: 58px minmax(0, 1fr);
+}
+
 .resumeInterruptionText {
   display: flex;
   flex-direction: column;
