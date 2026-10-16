@@ -5,7 +5,7 @@ import { RUN_CONFIG_STORAGE_KEY, mergeRunConfigDefaults, type RunConfig, type We
 import { Icon } from './components/Icon.js';
 import { AppDialog, SettingsHelpDialog, SkillDraftDialog, type AppDialogState } from './components/Dialogs.js';
 import { ComposerBar, type PaletteOption } from './components/ComposerBar.js';
-import { AssistantTurnView, ItemView, TurnPreparingIndicator } from './components/ItemView.js';
+import { AssistantTurnView, ItemView, TurnPreparingIndicator, type AssistantTurnGroup } from './components/ItemView.js';
 import { TranscriptTurnRail, type TranscriptTurnRailEntry } from './components/TranscriptTurnRail.js';
 import { ApprovalPanel } from './components/ApprovalPanel.js';
 import { SettingsDrawer } from './components/SettingsDrawer.js';
@@ -56,7 +56,8 @@ import { actionDetail, actionTitle, completeLocalSkillDraftItem, createLocalSkil
 import { optimisticDeleteThread } from './features/chat/threads.js';
 import { compactWorkspaceRoots, forgetWorkspaceRoot, pickWorkspaceRoot, rememberWorkspaceRoots, saveRememberedWorkspaceRoots, threadsInWorkspace, workspaceKey, workspacePickerNotice, workspacePickerStatus } from './features/workspaces/workspaces.js';
 import { controlThreadWorkflow, createWorkflowDraftErrorItem, createWorkflowDraftReplyItem, createWorkflowDraftUserItem, isUntitledWorkflowProjectTitle, loadThreadWorkflow, parseThreadWorkflow, parseWorkflowCheckpointItems, planWorkflowDraft, saveThreadWorkflow, workflowThreadTitleFromGoal, type WorkflowBlueprintCompileResult, type WorkflowComponentDefinition, type WorkflowPlanDraft, type WorkflowRuntimeAction, type WorkflowSnapshot } from './features/workflow/workflow.js';
-import { applyAgentMessageDelta, describeEvent, groupTranscriptItems, removeThreadItem, withSyntheticUserMessages, type EventDraft } from './features/chat/threadView.js';
+import { applyAgentMessageDelta, describeEvent, groupTranscriptItemsIncremental, removeThreadItem, withSyntheticUserMessages, type EventDraft, type IncrementalTranscriptGrouping, type TranscriptGroup } from './features/chat/threadView.js';
+import { useTranscriptWindow } from './features/chat/transcriptWindow.js';
 import { fetchThreadConfigOverrides, patchThreadConfigOverrides, type ThreadConfigOverrides } from './api/threadConfigClient.js';
 import { clearComposerDraftRemote, fetchComposerDraft, fetchComposerDraftText, patchComposerDraft, removeComposerDraftTextFile, saveComposerDraftTextFile, type ComposerDraftTextFile } from './api/composerDraftClient.js';
 import { createLatestRequestGuard } from './features/chat/latestRequestGuard.js';
@@ -231,6 +232,8 @@ function App() {
   const transcriptFollowRef = useRef(transcriptFollow);
   transcriptFollowRef.current = transcriptFollow;
   const transcriptContentAnchorRef = useRef<number | null>(null);
+  const transcriptSignatureItemsRef = useRef<ThreadItem[]>([]);
+  const transcriptSignaturePartsRef = useRef<string[]>([]);
   const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
   const activeTurnThreadIdRef = useRef<string>('');
   const activeTurnIdRef = useRef<string>('');
@@ -302,7 +305,17 @@ function App() {
       return null;
     });
   }
-  const transcriptGroups = useMemo(() => groupTranscriptItems(items, turns), [items, turns]);
+  // 增量分组：流式 delta 只让内容真正变化的回合产生新的 group 对象，
+  // 其余回合原样复用，因此 memo 化的行不会整条重渲染。
+  // — English: incremental grouping — a delta only rebuilds the turns that
+  //   actually changed, so memoised rows survive.
+  const transcriptGroupingRef = useRef<IncrementalTranscriptGrouping | undefined>(undefined);
+  const transcriptGroups = useMemo(() => {
+    const next = groupTranscriptItemsIncremental(transcriptGroupingRef.current, items, turns);
+    transcriptGroupingRef.current = next;
+    return next.groups;
+  }, [items, turns]);
+  const transcriptWindow = useTranscriptWindow(transcriptRef, transcriptGroups.length);
   const transcriptTurnSummaries = useMemo<TranscriptTurnRailEntry[]>(() => {
     const repliesByTurn = new Map<string, string>();
     for (const group of transcriptGroups) {
@@ -325,8 +338,22 @@ function App() {
       });
   }, [transcriptGroups]);
   const scrollToTranscriptTurn = useCallback((turnId: string) => {
-    transcriptTurnRefs.current.get(turnId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, []);
+    const mounted = transcriptTurnRefs.current.get(turnId);
+    if (mounted) {
+      mounted.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    // 窗口化时该回合可能未挂载，按行下标把它滚进窗口再定位。
+    // — English: under windowing the turn may be unmounted; scroll it in first.
+    const index = transcriptGroups.findIndex(
+      (group) => (group.kind === 'user' ? group.item.turnId ?? group.item.id : group.turnId) === turnId,
+    );
+    if (index < 0) return;
+    transcriptWindow.scrollToRow(index);
+    requestAnimationFrame(() => {
+      transcriptTurnRefs.current.get(turnId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, [transcriptGroups, transcriptWindow.scrollToRow]);
   const latestRollbackTurnId = useMemo(() => {
     for (let index = items.length - 1; index >= 0; index -= 1) {
       const item = items[index];
@@ -354,17 +381,31 @@ function App() {
     () => hasActiveThread ? resolveDisplayContextPressure(compactionPressure, modelCapabilities) : null,
     [compactionPressure, hasActiveThread, modelCapabilities],
   );
-  const transcriptContentSignature = useMemo(() => items.map((item) => [
-    item.id,
-    item.type,
-    item.status ?? '',
-    // Track every streaming item, not only the last array entry. Reasoning,
-    // tool output, and an assistant answer can grow while another item is
-    // appended after them; all of those changes may increase scrollHeight.
-    item.text?.length ?? 0,
-    item.toolName ?? '',
-    JSON.stringify(item.result ?? item.error ?? '').length,
-  ].join(':')).join('|'), [items]);
+  // 签名逐项缓存：只有被替换的 item 才重新计算那一段，未变项沿用上次的字符串。
+  // Track every streaming item, not only the last array entry. Reasoning,
+  // tool output, and an assistant answer can grow while another item is
+  // appended after them; all of those changes may increase scrollHeight.
+  const transcriptContentSignature = useMemo(() => {
+    const previousParts = transcriptSignaturePartsRef.current;
+    const previousItems = transcriptSignatureItemsRef.current;
+    const parts: string[] = new Array(items.length);
+    for (let index = 0; index < items.length; index += 1) {
+      const item = items[index];
+      parts[index] = previousItems[index] === item
+        ? previousParts[index]
+        : [
+          item.id,
+          item.type,
+          item.status ?? '',
+          item.text?.length ?? 0,
+          item.toolName ?? '',
+          JSON.stringify(item.result ?? item.error ?? '').length,
+        ].join(':');
+    }
+    transcriptSignatureItemsRef.current = items;
+    transcriptSignaturePartsRef.current = parts;
+    return parts.join('|');
+  }, [items]);
   const openRemoteAssistants = useCallback((platform: 'weixin' | 'dingtalk') => {
     const targetThreadId = threadId || undefined;
     void (async () => {
@@ -3040,14 +3081,25 @@ function App() {
             ) : (
               <>
                 <TranscriptTurnRail entries={transcriptTurnSummaries} transcriptRef={transcriptRef} onSelect={scrollToTranscriptTurn} />
-                {transcriptGroups.map((group) => (
-                  group.kind === 'user' ? (
+                {transcriptWindow.startSpacerHeight > 0
+                  ? <div aria-hidden="true" className="transcriptWindowSpacer" style={{ height: transcriptWindow.startSpacerHeight }} />
+                  : null}
+                {transcriptGroups.map((group, index) => {
+                  // 窗口化：只有落在可视窗口内的回合才生成 React 元素，窗口外的返回 null，
+                  // 由上下等高占位撑开，从而保持 scrollHeight 与锚定语义不变。
+                  // 每行根元素带 data-transcript-row，供窗口化模块回读行高。
+                  // — English: only rows inside the window produce elements; the rest
+                  //   are stood in for by the equal-height spacers, so scrollHeight
+                  //   keeps its meaning and the data attribute feeds height read-back.
+                  const { start, end, windowed, renderRow } = transcriptWindow;
+                  if (windowed && (index < start || index > end)) return null;
+                  return renderRow(index, group.kind === 'user' ? (
                     <div
                       className="transcriptTurnAnchor"
                       key={group.item.id}
-                      ref={(element) => {
+                      ref={(node) => {
                         const turnId = group.item.turnId ?? group.item.id;
-                        if (element) transcriptTurnRefs.current.set(turnId, element);
+                        if (node) transcriptTurnRefs.current.set(turnId, node);
                         else transcriptTurnRefs.current.delete(turnId);
                       }}
                     >
@@ -3065,11 +3117,9 @@ function App() {
                     </div>
                   ) : (
                     <AssistantTurnView
-                      group={{
-                        ...group,
-                        items: group.items as ThreadItem[],
-                        status: group.turnId && runningTurnIds.has(group.turnId) ? 'running' : group.status,
-                      }}
+                      // 只有运行状态真的需要覆盖时才新建 group 对象，否则每次渲染都会让 memo 失效。
+                      // — English: only allocate a new group object when the running override applies.
+                      group={assistantTurnGroupProp(group, runningTurnIds)}
                       key={group.id}
                       locale={config.locale}
                       canRegenerate={Boolean(group.turnId && group.turnId === latestRollbackTurnId && !busy && !actionBusy)}
@@ -3080,8 +3130,11 @@ function App() {
                       onPreviewFile={previewFileFromItem}
                       workspaceRoot={activeWorkspaceRoot}
                     />
-                  )
-                ))}
+                  ));
+                })}
+                {transcriptWindow.endSpacerHeight > 0
+                  ? <div aria-hidden="true" className="transcriptWindowSpacer" style={{ height: transcriptWindow.endSpacerHeight }} />
+                  : null}
                 {preparingTurn?.threadId === threadId ? <TurnPreparingIndicator locale={config.locale} /> : null}
                 {opsTask && (opsTask.state === 'waiting_confirmation' || opsTask.state === 'blocked') ? (
                   <OpsTaskAnchorCard locale={config.locale} task={opsTask} busy={opsTaskBusy} onAction={handleOpsTaskAction} />
@@ -3223,6 +3276,22 @@ function App() {
   );
 }
 
+
+/**
+ * 只有当运行状态覆盖真正改变了分组状态时才新建 group 对象，
+ * 否则把缓存对象原样交给 memo 化的 AssistantTurnView。
+ * — English: only allocate a new group object when the running override
+ *   actually changes the status, so the memoised row can skip re-rendering.
+ */
+function assistantTurnGroupProp(
+  group: Extract<TranscriptGroup, { kind: 'assistant' }>,
+  runningTurnIds: ReadonlySet<string>,
+): AssistantTurnGroup {
+  const running = Boolean(group.turnId && runningTurnIds.has(group.turnId));
+  const status = running ? 'running' : group.status;
+  if (group.status === status) return group as AssistantTurnGroup;
+  return { ...group, items: group.items as ThreadItem[], status } as AssistantTurnGroup;
+}
 
 function rightPaneVisibilityStorageKey(threadId: string): string {
   return `suanlizi.workbench.visibility.v1:${encodeURIComponent(threadId)}`;

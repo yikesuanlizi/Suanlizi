@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "tsBuildInfoFile": "dist/.tsbuildinfo"
+  },
+  "include": ["src"],
+  "references": [
+    { "path": "../../packages/protocol" },
+    { "path": "../../packages/model-gateway" },
+    { "path": "../../packages/sandbox" },
+    { "path": "../../packages/storage" },
+    { "path": "../../packages/tools" },
+    { "path": "../../packages/runtime" }
+  ]
+}

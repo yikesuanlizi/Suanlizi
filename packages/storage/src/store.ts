@@ -122,6 +122,105 @@ export interface RollbackMarker {
 
 /** Abstract SQLite DB handle — callers inject the real better-sqlite3 instance. */
 // 抽象 SQLite DB 句柄：由调用方注入真实的 better-sqlite3 实例
+/**
+ * Apply the durability pragmas the write-heavy thread store depends on.
+ *
+ * WAL removes the rollback-journal rewrite and per-commit fsync of the default
+ * journal mode; synchronous=NORMAL keeps WAL commits crash-safe while only
+ * fsyncing at checkpoints. Each pragma is applied independently so a read-only
+ * or locked database keeps its current mode instead of failing construction,
+ * and the JSON fallback store (no pragma()) is left untouched.
+ */
+function applySqlitePragmas(db: SqliteDb): void {
+  if (typeof db.pragma !== 'function') return;
+  for (const statement of ['journal_mode = WAL', 'synchronous = NORMAL']) {
+    try {
+      db.pragma(statement);
+    } catch {
+      // Keep the current mode: an unavailable pragma is not fatal.
+    }
+  }
+}
+
+/** Tail-read window growth starts here and doubles until it covers maxItems. */
+const TAIL_READ_MIN_BYTES = 64 * 1024;
+
+/**
+ * Read the last `maxItems` thread items from a rollout JSONL without loading the
+ * whole file: open, stat, then read a bounded buffer backwards, doubling the
+ * window until enough complete lines are available.
+ *
+ * Returns null when the file cannot be read or the window never covers
+ * maxItems lines, so the caller can fall back to a full read.
+ *
+ * Two fragment cases are handled: a trailing partial line (process killed
+ * mid-append) and a leading partial line (the window starts mid-line).
+ */
+async function readTailItems(filePath: string, maxItems: number): Promise<ThreadItem[] | null> {
+  let handle: fs.FileHandle | undefined;
+  try {
+    handle = await fs.open(filePath, 'r');
+    const { size } = await handle.stat();
+    if (size === 0) return [];
+    let windowBytes = Math.min(size, TAIL_READ_MIN_BYTES);
+    while (windowBytes < size) {
+      const items = await readTailWindow(handle, size, windowBytes, maxItems);
+      if (items) return items;
+      windowBytes = Math.min(size, windowBytes * 2);
+    }
+    return await readTailWindow(handle, size, size, maxItems);
+  } catch {
+    return null;
+  } finally {
+    await handle?.close().catch(() => undefined);
+  }
+}
+
+/** Read one backwards window and parse the complete lines it contains. */
+async function readTailWindow(
+  handle: fs.FileHandle,
+  size: number,
+  windowBytes: number,
+  maxItems: number,
+): Promise<ThreadItem[] | null> {
+  const start = Math.max(0, size - windowBytes);
+  const length = size - start;
+  if (length <= 0) return null;
+  const buffer = Buffer.allocUnsafe(length);
+  const { bytesRead } = await handle.read(buffer, 0, length, start);
+  let text = buffer.toString('utf-8', 0, bytesRead);
+
+  // A trailing partial line means the process died mid-append: drop it.
+  if (!text.endsWith('\n')) {
+    const lastBreak = text.lastIndexOf('\n');
+    if (lastBreak < 0) return null;
+    text = text.slice(0, lastBreak + 1);
+  }
+  // The window may start mid-line: drop that leading fragment too.
+  if (start > 0) {
+    const firstBreak = text.indexOf('\n');
+    text = firstBreak < 0 ? '' : text.slice(firstBreak + 1);
+  }
+
+  const lines = text.split('\n').filter((line) => line.trim());
+  if (lines.length < maxItems && start > 0) return null;
+
+  const items: ThreadItem[] = [];
+  for (const line of lines) {
+    try {
+      const parsed = JSON.parse(line) as { type?: string } & Record<string, unknown>;
+      if (parsed.type === '__checkpoint__' || parsed.type === '__rollback__') continue;
+      items.push(parsed as unknown as ThreadItem);
+    } catch {
+      // skip malformed lines
+    }
+  }
+  // Control/malformed lines do not count toward the window guarantee, so keep
+  // reading until the caller can rely on at least maxItems items.
+  if (items.length < maxItems && start > 0) return null;
+  return items;
+}
+
 interface SqliteDb {
   exec(sql: string): void;
   prepare(sql: string): SqliteStatement;
@@ -343,6 +442,7 @@ export class LocalThreadStore implements ThreadStore {
     this.dataDir = dataDir;
     this.sqlitePath = path.join(dataDir, 'threads.db');
     this.tenantId = safeTenantId(tenantId);
+    applySqlitePragmas(db);
     // The JSON fallback implements the thread-shaped SQL shim but does not
     // expose pragma(), so it must never be treated as a real SQLite index.
     if (typeof db.pragma === 'function') {
@@ -861,10 +961,38 @@ export class LocalThreadStore implements ThreadStore {
       .run(...params);
   }
 
+  private rolloutDirReady: Promise<string> | null = null;
+
+  /** Create the rollout directory once per store instance instead of per append. */
+  private ensureRolloutDir(): Promise<string> {
+    if (!this.rolloutDirReady) {
+      const dir = this.tenantRolloutDir();
+      this.rolloutDirReady = fs.mkdir(dir, { recursive: true }).then(() => dir);
+    }
+    return this.rolloutDirReady;
+  }
+
+  /** Run a body inside one explicit transaction so multi-statement writes commit atomically. */
+  private transact<T>(run: () => T): T {
+    this.db.exec('BEGIN');
+    try {
+      const result = run();
+      this.db.exec('COMMIT');
+      return result;
+    } catch (err) {
+      try {
+        this.db.exec('ROLLBACK');
+      } catch {
+        // A failed rollback must not mask the original error.
+      }
+      throw err;
+    }
+  }
+
   async appendItems(threadId: ThreadId, items: ThreadItem[]): Promise<void> {
     // Append to JSONL rollout
     const rolloutPath = this.rolloutPath(threadId);
-    await fs.mkdir(path.dirname(rolloutPath), { recursive: true });
+    await this.ensureRolloutDir();
     const lines = items.map((item) => JSON.stringify(item)).join('\n') + '\n';
     await fs.appendFile(rolloutPath, lines, 'utf-8');
   }
@@ -916,8 +1044,22 @@ export class LocalThreadStore implements ThreadStore {
   }
 
   async getRecentItems(threadId: ThreadId, maxItems: number = 100): Promise<ThreadItem[]> {
-    const all = await this.getItems(threadId);
-    return all.slice(-maxItems);
+    if (maxItems <= 0) return [];
+    // Fast path: read only the tail of the rollout file. Returns null when the
+    // window does not cover enough lines, or on any error, so the caller falls
+    // back to the full read.
+    const tail = await readTailItems(this.rolloutPath(threadId), maxItems);
+    if (!tail) {
+      const all = await this.getItems(threadId);
+      return all.slice(-maxItems);
+    }
+    // The active-turn filter must run BEFORE the slice: filtering first and
+    // slicing after would shorten the window when the tail holds inactive items.
+    const thread = await this.getThread(threadId);
+    if (!thread) return tail.slice(-maxItems);
+    const activeTurnIds = new Set((await this.getTurns(threadId)).map((turn) => turn.turnId));
+    const active = tail.filter((item) => isActiveThreadItem(item, activeTurnIds, thread.turnCount));
+    return active.slice(-maxItems);
   }
 
   async getTurns(threadId: ThreadId): Promise<TurnMeta[]> {
@@ -1550,8 +1692,9 @@ export class LocalThreadStore implements ThreadStore {
   }
 
   async appendRunEvent(event: RunEvent): Promise<void> {
-    this.db
-      .prepare(
+    this.transact(() => {
+      this.db
+        .prepare(
         `INSERT OR REPLACE INTO run_events (
         tenant_id, run_id, event_id, thread_id, turn_id, parent_run_id, workflow_id,
         workflow_node_id, sequence, category, type, level, message, tool_name,
@@ -1578,6 +1721,7 @@ export class LocalThreadStore implements ThreadStore {
         JSON.stringify(event.metadata ?? {}),
         event.createdAt,
       );
+    });
   }
 
   async listRunRecords(
@@ -1648,6 +1792,7 @@ export class LocalThreadStore implements ThreadStore {
     const run = await this.getRunRecord(draft.runId);
     if (!run) throw new Error('RUN_NOT_FOUND');
 
+    return this.transact(() => {
     const head = this.db
       .prepare('SELECT next_sequence FROM run_trace_heads WHERE tenant_id = ? AND run_id = ?')
       .get(this.tenantId, draft.runId) as { next_sequence?: number } | undefined;
@@ -1690,6 +1835,7 @@ export class LocalThreadStore implements ThreadStore {
       );
 
     return envelope;
+    });
   }
 
   async getRunTraceHead(runId: string): Promise<number> {

@@ -121,16 +121,44 @@ export function applyAgentMessageDelta<T extends ThreadItemLike>(
   event: { itemId?: string; delta?: string; turnId?: string; threadId?: string },
 ): T[] {
   if (!event.itemId || typeof event.delta !== 'string' || event.delta.length === 0) return current;
-  let found = false;
-  const next = current.map((item) => {
-    if (item.id !== event.itemId) return item;
-    found = true;
-    if (isErrorItem(item)) return item;
-    if (item.status && item.status !== 'in_progress') return item;
-    return { ...item, turnId: item.turnId ?? event.turnId, text: `${item.text ?? ''}${event.delta}` };
-  });
-  if (found) return next;
-  return [...next, { id: event.itemId, type: 'agent_message', turnId: event.turnId, status: 'in_progress', text: event.delta, timestamp: new Date().toISOString() } as T];
+  // 每个 SSE delta 只改一个 item：先按 itemId 定位下标，再对浅拷贝定点赋值，
+  // 避免对整条 transcript 做一次 O(n) 的 map + 数组分配。
+  // — English: a delta touches one item only; look the index up and assign into
+  //   a shallow copy instead of mapping the whole transcript per token.
+  let index = itemIndexById(current).get(event.itemId);
+  if (index !== undefined && current[index]?.id !== event.itemId) {
+    itemIndexCache.delete(current as unknown as object);
+    index = itemIndexById(current).get(event.itemId);
+  }
+  const item = index === undefined ? undefined : current[index];
+  if (item === undefined || index === undefined) {
+    return [...current, { id: event.itemId, type: 'agent_message', turnId: event.turnId, status: 'in_progress', text: event.delta, timestamp: new Date().toISOString() } as T];
+  }
+  if (isErrorItem(item)) return current;
+  if (item.status && item.status !== 'in_progress') return current;
+  const next = current.slice();
+  next[index] = { ...item, turnId: item.turnId ?? event.turnId, text: `${item.text ?? ''}${event.delta}` };
+  return next;
+}
+
+/**
+ * itemId → 下标 的映射按数组实例缓存。只有数组结构（长度/顺序）变化时才重建，
+ * 因此流式追加内容不会让索引表失效，而整条替换/插入会让它在下一次 delta 时重建。
+ * — English: the id→index table is cached per array instance and only rebuilt
+ *   when the array structure changes.
+ */
+const itemIndexCache = new WeakMap<object, Map<string, number>>();
+
+export function itemIndexById<T extends ThreadItemLike>(items: readonly T[]): Map<string, number> {
+  const cached = itemIndexCache.get(items as unknown as object);
+  if (cached && cached.size === items.length) return cached;
+  const index = new Map<string, number>();
+  for (let position = 0; position < items.length; position += 1) {
+    const id = items[position]?.id;
+    if (typeof id === 'string' && id.length > 0) index.set(id, position);
+  }
+  itemIndexCache.set(items as unknown as object, index);
+  return index;
 }
 
 export function removeThreadItem<T extends ThreadItemLike>(current: T[], itemId?: string): T[] {
@@ -176,38 +204,55 @@ export function groupTranscriptItems<T extends ThreadItemLike>(
   items: T[],
   turns: TurnLike[] = [],
 ): TranscriptGroup[] {
-  const turnStatus = new Map(turns.map((turn) => [turn.turnId, turn.status]));
-  const userByTurn = new Map<string, ThreadItemLike>();
-  const assistantItemsByTurn = new Map<string, ThreadItemLike[]>();
-  const turnOrder: string[] = [];
-  const unscoped: ThreadItemLike[] = [];
-  for (const item of items) {
-    if (!isTranscriptItem(item)) continue;
-    const key = item.turnId;
-    if (!key) { unscoped.push(item); continue; }
-    if (!turnOrder.includes(key)) turnOrder.push(key);
-    if (item.type === 'user_message') userByTurn.set(key, item);
-    else {
-      const existing = assistantItemsByTurn.get(key) ?? [];
-      existing.push(item);
-      assistantItemsByTurn.set(key, existing);
-    }
-  }
-  const orderedTurnIds = [
-    ...turns.map((turn) => turn.turnId).filter((turnId) => turnOrder.includes(turnId)),
-    ...turnOrder.filter((turnId) => !turns.some((turn) => turn.turnId === turnId)),
-  ];
+  return groupTranscriptItemsCollecting(items, turns).groups;
+}
+
+/**
+ * 增量分组结果：既保存分组本身，也保存它们背后的桶，供下一次调用复用。
+ * — English: incremental grouping result — keeps the buckets behind the groups
+ *   so the next call can reuse them.
+ */
+export interface IncrementalTranscriptGrouping {
+  groups: TranscriptGroup[];
+  userByTurn: Map<string, ThreadItemLike>;
+  assistantByTurn: Map<string, ThreadItemLike[]>;
+  turnIndexById: Map<string, TurnLike>;
+  seenTurnIds: Set<string>;
+  unscoped: ThreadItemLike[];
+}
+
+
+/** 两个桶的成员是否逐个保持引用不变（未发生内容替换或增删）。 */
+function sameItemRun<T>(a: readonly T[] | undefined, b: readonly T[] | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  for (let index = 0; index < a.length; index += 1) if (a[index] !== b[index]) return false;
+  return true;
+}
+
+function buildTranscriptGroups(
+  userByTurn: Map<string, ThreadItemLike>,
+  assistantByTurn: Map<string, ThreadItemLike[]>,
+  turnIndexById: Map<string, TurnLike>,
+  seenTurnIds: Set<string>,
+  unscoped: ThreadItemLike[],
+): TranscriptGroup[] {
+  const orderedTurnIds: string[] = [];
+  for (const turnId of turnIndexById.keys()) if (seenTurnIds.has(turnId)) orderedTurnIds.push(turnId);
+  for (const turnId of seenTurnIds) if (!turnIndexById.has(turnId)) orderedTurnIds.push(turnId);
   const groups: TranscriptGroup[] = [];
   for (const turnId of orderedTurnIds) {
     const user = userByTurn.get(turnId);
     if (user) groups.push({ kind: 'user', item: user });
-    const assistantItems = assistantItemsByTurn.get(turnId);
+    const assistantItems = assistantByTurn.get(turnId);
     if (!assistantItems?.length) continue;
     const orderedItems = orderItemsByTimestamp(assistantItems);
+    const turn = turnIndexById.get(turnId);
     const group: Extract<TranscriptGroup, { kind: 'assistant' }> = {
       kind: 'assistant', id: `assistant:${turnId}`, turnId, items: orderedItems,
-      status: turnStatus.get(turnId), timestamp: orderedItems.find((item) => item.timestamp)?.timestamp,
-      completedAt: turns.find((turn) => turn.turnId === turnId)?.completedAt ?? null,
+      status: turn?.status,
+      timestamp: orderedItems.find((item) => item.timestamp)?.timestamp,
+      completedAt: turn?.completedAt ?? null,
     };
     if (orderedItems.some((item) => item.status === 'in_progress')) group.status = 'running';
     groups.push(group);
@@ -215,6 +260,135 @@ export function groupTranscriptItems<T extends ThreadItemLike>(
   for (const item of unscoped) groups.push({ kind: 'assistant', id: `assistant:item:${item.id}`, items: [item], status: item.status, timestamp: item.timestamp });
   return groups;
 }
+
+/**
+ * 流式场景下的分组：只有内容真正变化的回合会产生新的 group 对象，
+ * 其余回合原样复用，因此 memo 化的行不会因为一次 delta 全部重渲染。
+ * — English: streaming-friendly grouping — only turns whose members actually
+ *   changed get a fresh group object, so memoised rows survive a delta.
+ */
+export function groupTranscriptItemsIncremental<T extends ThreadItemLike>(
+  previous: IncrementalTranscriptGrouping | undefined,
+  items: T[],
+  turns: TurnLike[] = [],
+): IncrementalTranscriptGrouping {
+  if (!previous) return groupTranscriptItemsCollecting(items, turns);
+  const userByTurn = new Map<string, ThreadItemLike>();
+  const assistantByTurn = new Map<string, ThreadItemLike[]>();
+  const seenTurnIds = new Set<string>();
+  const unscoped: ThreadItemLike[] = [];
+  for (const item of items) {
+    if (!isTranscriptItem(item)) continue;
+    const key = item.turnId;
+    if (!key) { unscoped.push(item); continue; }
+    seenTurnIds.add(key);
+    if (item.type === 'user_message') userByTurn.set(key, item);
+    else {
+      const bucket = assistantByTurn.get(key);
+      if (bucket) bucket.push(item);
+      else assistantByTurn.set(key, [item]);
+    }
+  }
+  const turnIndexById = new Map<string, TurnLike>();
+  for (const turn of turns) if (!turnIndexById.has(turn.turnId)) turnIndexById.set(turn.turnId, turn);
+
+  const unchanged = seenTurnIds.size === previous.seenTurnIds.size
+    && unscoped.length === previous.unscoped.length
+    && unscoped.every((item, index) => previous.unscoped[index] === item);
+  if (unchanged) {
+    let reusable = true;
+    for (const [turnId, bucket] of assistantByTurn) {
+      if (!sameItemRun(previous.assistantByTurn.get(turnId), bucket)) { reusable = false; break; }
+    }
+    if (reusable) {
+      for (const [turnId, user] of userByTurn) {
+        if (previous.userByTurn.get(turnId) !== user) { reusable = false; break; }
+      }
+    }
+    if (reusable) {
+      let turnsUnchanged = previous.turnIndexById.size === turnIndexById.size;
+      if (turnsUnchanged) {
+        for (const [turnId, turn] of turnIndexById) {
+          if (previous.turnIndexById.get(turnId) !== turn) { turnsUnchanged = false; break; }
+        }
+      }
+      if (turnsUnchanged) return previous;
+    }
+  }
+
+  // 逐回合判定：未变化的回合直接复用上一次的 group 对象。
+  const groups = buildTranscriptGroupsReusing(previous, userByTurn, assistantByTurn, turnIndexById, seenTurnIds, unscoped);
+  return { groups, userByTurn, assistantByTurn, turnIndexById, seenTurnIds, unscoped };
+}
+
+function buildTranscriptGroupsReusing(
+  previous: IncrementalTranscriptGrouping,
+  userByTurn: Map<string, ThreadItemLike>,
+  assistantByTurn: Map<string, ThreadItemLike[]>,
+  turnIndexById: Map<string, TurnLike>,
+  seenTurnIds: Set<string>,
+  unscoped: ThreadItemLike[],
+): TranscriptGroup[] {
+  const previousById = new Map<string, TranscriptGroup>();
+  for (const group of previous.groups) if (group.kind === 'assistant' && group.id) previousById.set(group.id, group);
+  const groups: TranscriptGroup[] = [];
+  const orderedTurnIds: string[] = [];
+  for (const turnId of turnIndexById.keys()) if (seenTurnIds.has(turnId)) orderedTurnIds.push(turnId);
+  for (const turnId of seenTurnIds) if (!turnIndexById.has(turnId)) orderedTurnIds.push(turnId);
+  for (const turnId of orderedTurnIds) {
+    const user = userByTurn.get(turnId);
+    if (user) groups.push({ kind: 'user', item: user });
+    const assistantItems = assistantByTurn.get(turnId);
+    if (!assistantItems?.length) continue;
+    const previousGroup = previousById.get(`assistant:${turnId}`);
+    const previousItems = previousGroup?.kind === 'assistant' ? previousGroup.items : undefined;
+    const turn = turnIndexById.get(turnId);
+    if (previousGroup && previousGroup.kind === 'assistant'
+      && sameItemRun(previousItems, assistantItems)
+      && previousGroup.status === (turn?.status ?? undefined)
+      && (previousGroup.completedAt ?? null) === (turn?.completedAt ?? null)) {
+      groups.push(previousGroup);
+      continue;
+    }
+    const orderedItems = orderItemsByTimestamp(assistantItems);
+    const group: Extract<TranscriptGroup, { kind: 'assistant' }> = {
+      kind: 'assistant', id: `assistant:${turnId}`, turnId, items: orderedItems,
+      status: turn?.status,
+      timestamp: orderedItems.find((item) => item.timestamp)?.timestamp,
+      completedAt: turn?.completedAt ?? null,
+    };
+    if (orderedItems.some((item) => item.status === 'in_progress')) group.status = 'running';
+    groups.push(group);
+  }
+  for (const item of unscoped) groups.push({ kind: 'assistant', id: `assistant:item:${item.id}`, items: [item], status: item.status, timestamp: item.timestamp });
+  return groups;
+}
+
+function groupTranscriptItemsCollecting<T extends ThreadItemLike>(items: T[], turns: TurnLike[]): IncrementalTranscriptGrouping {
+  const userByTurn = new Map<string, ThreadItemLike>();
+  const assistantByTurn = new Map<string, ThreadItemLike[]>();
+  const seenTurnIds = new Set<string>();
+  const unscoped: ThreadItemLike[] = [];
+  for (const item of items) {
+    if (!isTranscriptItem(item)) continue;
+    const key = item.turnId;
+    if (!key) { unscoped.push(item); continue; }
+    seenTurnIds.add(key);
+    if (item.type === 'user_message') userByTurn.set(key, item);
+    else {
+      const bucket = assistantByTurn.get(key);
+      if (bucket) bucket.push(item);
+      else assistantByTurn.set(key, [item]);
+    }
+  }
+  const turnIndexById = new Map<string, TurnLike>();
+  for (const turn of turns) if (!turnIndexById.has(turn.turnId)) turnIndexById.set(turn.turnId, turn);
+  return {
+    groups: buildTranscriptGroups(userByTurn, assistantByTurn, turnIndexById, seenTurnIds, unscoped),
+    userByTurn, assistantByTurn, turnIndexById, seenTurnIds, unscoped,
+  };
+}
+
 
 function mergeItemVersion<T extends ThreadItemLike>(existing: T | undefined, incoming: T): T {
   if (!existing) return incoming;

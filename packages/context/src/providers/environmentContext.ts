@@ -1,3 +1,4 @@
+import { estimateTextTokens } from '@suanlizi/protocol';
 import type { ContextProvider, ProviderContext, EnvironmentContext, ContextProviderResult } from '../types.js';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -133,7 +134,7 @@ export class EnvironmentContextProvider implements ContextProvider {
         id: `env:${env.cwd}`,
         source: this.name,
         priority: this.priority,
-        tokens: Math.ceil(content.length / 3.5),
+        tokens: estimateTextTokens(content),
         content,
       }],
       contextPatch: envChanged ? { world: { environment: env } } : undefined,

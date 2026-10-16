@@ -1,3 +1,4 @@
+import { estimateTextTokens } from '@suanlizi/protocol';
 import type {
   AgentContext,
   ContextChunk,
@@ -8,11 +9,7 @@ import type {
   ProviderOutput,
   ContextProviderResult,
 } from './types.js';
-
-function estimateTokens(text: string): number {
-  if (!text) return 0;
-  return Math.ceil(text.length / 3.5);
-}
+import { truncateToTokenBudget } from './tokenBudget.js';
 
 function isProviderOutput(result: ContextProviderResult): result is ProviderOutput {
   return !Array.isArray(result) && 'chunks' in result;
@@ -52,17 +49,13 @@ function applyContextPatch(base: AgentContext, patch: ProviderOutput['contextPat
 }
 
 function truncateChunk(chunk: ContextChunk, maxTokens: number): ContextChunk {
-  if (chunk.tokens <= maxTokens) return chunk;
   const trailer = '\n...[truncated]';
-  const trailerTokens = estimateTokens(trailer);
-  const availableTokens = Math.max(50, maxTokens - trailerTokens);
-  const ratio = availableTokens / chunk.tokens;
-  const truncateAt = Math.floor(chunk.content.length * ratio);
-  const truncated = chunk.content.slice(0, Math.max(0, truncateAt)) + trailer;
+  const availableTokens = Math.max(1, maxTokens - estimateTextTokens(trailer));
+  const truncated = truncateToTokenBudget(chunk.content, availableTokens) + trailer;
   return {
     ...chunk,
     content: truncated,
-    tokens: estimateTokens(truncated),
+    tokens: estimateTextTokens(truncated),
     metadata: { ...chunk.metadata, truncated: true },
   };
 }
@@ -114,7 +107,9 @@ export function createContextEngine(config: ContextEngineConfig): ContextEngine 
             ...chunk,
             source: chunk.source || provider.name,
             priority: chunk.priority ?? provider.priority,
-            tokens: chunk.tokens || estimateTokens(chunk.content),
+            // 计数口径由引擎统一拥有：provider 自报的 tokens 一律忽略并重算，
+            // 否则截断比例会建立在不一致的基数上。
+            tokens: estimateTextTokens(chunk.content),
           });
         }
       } catch (err) {

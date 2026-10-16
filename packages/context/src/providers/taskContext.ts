@@ -1,3 +1,4 @@
+import { estimateTextTokens } from '@suanlizi/protocol';
 import type { ContextProvider, ProviderContext, TaskCognition, ContextProviderResult } from '../types.js';
 
 export interface TaskContextProviderOptions {
@@ -103,7 +104,7 @@ export class TaskContextProvider implements ContextProvider {
         id: `task:${ctx.threadId}:${ctx.turnId}`,
         source: this.name,
         priority: this.priority,
-        tokens: Math.ceil(content.length / 3.5),
+        tokens: estimateTextTokens(content),
         content,
       }],
       contextPatch: cognitionChanged ? { cognition: taskCognition } : undefined,

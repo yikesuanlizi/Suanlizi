@@ -28,3 +28,4 @@ export * from './errorMessages.js';
 // 协议版本号：用于跨端兼容性与版本协商；英文说明：Protocol version for cross-runtime compatibility
 export const PROTOCOL_VERSION = '0.1.0';
 export * from './providerFavicon.js';
+export * from './tokenEstimate.js';

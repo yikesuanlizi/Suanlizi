@@ -16,6 +16,7 @@
     { "path": "packages/wiki-core" },
     { "path": "apps/api" },
     { "path": "apps/web" },
-    { "path": "apps/desktop" }
+    { "path": "apps/desktop" },
+    { "path": "apps/cli" }
   ]
 }

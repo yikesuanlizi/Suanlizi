@@ -149,6 +149,16 @@ export class ToolRegistry {
   private tools: Map<string, ToolDefinition> = new Map();
   // 工具别名表：alias -> 规范名，默认带 ls/cat 等常见 Unix 习惯映射
   private aliases: Map<string, string> = new Map(DEFAULT_TOOL_ALIASES);
+  // toOpenAITools 结果只取决于注册表内容，缓存排序后的快照并在注册变更时失效
+  private sortedToolsCache: ToolDefinition[] | null = null;
+
+  /** Registered tools sorted by name; invalidated on every registration change. */
+  private sortedTools(): ToolDefinition[] {
+    if (!this.sortedToolsCache) {
+      this.sortedToolsCache = [...this.tools.values()].sort((a, b) => a.name.localeCompare(b.name));
+    }
+    return this.sortedToolsCache;
+  }
 
   // 注册一个新工具；同名重复注册会抛错，避免静默覆盖
   register(tool: ToolDefinition): void {
@@ -156,6 +166,16 @@ export class ToolRegistry {
       throw new Error(`Tool "${tool.name}" is already registered`);
     }
     this.tools.set(tool.name, tool);
+    this.sortedToolsCache = null;
+  }
+
+  /** Remove a registered tool by name (alias-resolved). Returns whether it existed. */
+  // 注销一个已注册工具（先做别名解析），返回是否确实移除
+  unregister(name: string): boolean {
+    const resolved = this.resolveName(name);
+    const removed = this.tools.delete(resolved);
+    if (removed) this.sortedToolsCache = null;
+    return removed;
   }
 
   // 按名获取工具定义，会先做别名解析
@@ -172,6 +192,7 @@ export class ToolRegistry {
   registerAlias(alias: string, canonicalName: string): void {
     if (alias === canonicalName) return;
     this.aliases.set(alias, canonicalName);
+    this.sortedToolsCache = null;
   }
 
   // 把传入的工具名解析成注册表里的规范名（无别名则原样返回）
@@ -186,20 +207,23 @@ export class ToolRegistry {
     type: 'function';
     function: { name: string; description: string; parameters: ToolParamSchema };
   }> {
-    const include = filter.include ? new Set([...filter.include].map((name) => this.resolveName(name))) : null;
     const exclude = new Set([...(filter.exclude ?? [])].map((name) => this.resolveName(name)));
-    return this.list()
+    const include = filter.include
+      ? new Set([...filter.include].map((name) => this.resolveName(name)))
+      : null;
+    // Sorted order comes from the cache; the entries themselves are rebuilt so
+    // callers never share a mutable object with the registry.
+    return this.sortedTools()
       .filter((tool) => !include || include.has(tool.name))
       .filter((tool) => !exclude.has(tool.name))
-      .sort((a, b) => a.name.localeCompare(b.name))
       .map((t) => ({
-      type: 'function' as const,
-      function: {
-        name: t.name,
-        description: t.description,
-        parameters: t.parameters,
-      },
-    }));
+        type: 'function' as const,
+        function: {
+          name: t.name,
+          description: t.description,
+          parameters: t.parameters,
+        },
+      }));
   }
 
   /** Search registered tools by name and description for delayed schema binding. */
@@ -331,11 +355,21 @@ const DEFAULT_TOOL_ALIASES = new Map<string, string>([
 /** 默认进入模型上下文的工具输出上限（Unicode code point）。 */
 const DEFAULT_TOOL_RESULT_LIMIT = 8_000;
 
+/**
+ * Marker appended to a semantically pruned JSON payload. It is a plain string
+ * element, not a top-level key, so it never overwrites fields the tool itself
+ * emitted.
+ */
+const TRUNCATION_MARKER_TEXT =
+  '[... tool result truncated: additional items removed ...]';
+
 /** 太短的首尾窗口继续用旧的尾部截断，保证测试和错误信息稳定。 */
 function pruneToolOutput(output: string, maxOutputLength: number): string {
   if (maxOutputLength < 200) {
     return `${output.slice(0, maxOutputLength)}\n... [truncated ${output.length - maxOutputLength} chars]`;
   }
+  const semantic = pruneJsonSemantically(output, maxOutputLength);
+  if (semantic !== null) return semantic;
   const marker = '\n\n[... tool result middle pruned ...]\n\n';
   const budget = Math.max(80, maxOutputLength - [...marker].length);
   const headLength = Math.floor(budget * 0.6);
@@ -344,6 +378,88 @@ function pruneToolOutput(output: string, maxOutputLength: number): string {
   const head = codePoints.slice(0, headLength).join('');
   const tail = codePoints.slice(-tailLength).join('');
   return `${head}${marker}${tail}`;
+}
+
+/**
+ * Trim a JSON payload semantically instead of by string slicing.
+ *
+ * Arrays keep a leading run of items plus a marker; objects keep every top-level
+ * key and shrink their largest array field. Returns null when the payload is not
+ * JSON or no representation fits the budget.
+ *
+ * Truncation facts are reported inside the marker string, never as injected
+ * top-level `truncated`/`total` keys — an already-truncated payload that already
+ * carries those keys must not have them overwritten.
+ */
+function pruneJsonSemantically(output: string, maxOutputLength: number): string | null {
+  const trimmedStart = output.trimStart();
+  if (!trimmedStart.startsWith('{') && !trimmedStart.startsWith('[')) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(output);
+  } catch {
+    return null;
+  }
+  const result = Array.isArray(parsed) ? pruneJsonArray(parsed, maxOutputLength) : pruneJsonObject(parsed, maxOutputLength);
+  if (result === null) return null;
+  const serialized = JSON.stringify(result);
+  return [...serialized].length <= maxOutputLength ? serialized : null;
+}
+
+/** Keep the first N array items plus a marker, halving N until the result fits. */
+function pruneJsonArray(items: unknown[], maxOutputLength: number): unknown[] | null {
+  for (let keep = items.length; keep >= 1; keep = Math.floor(keep / 2)) {
+    const head = items.slice(0, keep);
+    const candidate = [...head, JSON.stringify(TRUNCATION_MARKER_TEXT)];
+    const serialized = JSON.stringify(candidate);
+    if ([...serialized].length <= maxOutputLength) return candidate;
+  }
+  return null;
+}
+
+/** Keep every top-level key; shrink the largest array field until the result fits. */
+function pruneJsonObject(value: unknown, maxOutputLength: number): Record<string, unknown> | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const source = value as Record<string, unknown>;
+  const arrayKeys = Object.keys(source).filter((key) => Array.isArray(source[key]));
+  if (arrayKeys.length === 0) {
+    const serialized = JSON.stringify(source);
+    return [...serialized].length <= maxOutputLength ? source : null;
+  }
+  let working = source;
+  for (let round = 0; round < 64; round++) {
+    const serialized = JSON.stringify(working);
+    if ([...serialized].length <= maxOutputLength) return working;
+    // Shrink the currently largest array field.
+    let largestKey: string | null = null;
+    let largestLength = -1;
+    for (const key of Object.keys(working)) {
+      const current = working[key];
+      if (!Array.isArray(current)) continue;
+      if (current.length > largestLength) {
+        largestLength = current.length;
+        largestKey = key;
+      }
+    }
+    if (largestKey === null) return null;
+    const current = working[largestKey] as unknown[];
+    if (current.length === 0) return null;
+    const nextKeep = Math.floor(current.length / 2);
+    if (nextKeep < 1) {
+      const reduced = { ...working, [largestKey]: [JSON.stringify(TRUNCATION_MARKER_TEXT)] };
+      // Nothing left to shrink: if the marker-only form still does not fit,
+      // retrying it can never converge, so stop instead of spinning out the
+      // round budget on identical serializations.
+      if (JSON.stringify(reduced) === JSON.stringify(working)) return null;
+      working = reduced;
+      continue;
+    }
+    working = {
+      ...working,
+      [largestKey]: [...current.slice(0, nextKeep), JSON.stringify(TRUNCATION_MARKER_TEXT)],
+    };
+  }
+  return null;
 }
 // 给工具结果 data 追加 truncation 元数据；data 不是对象则包成 { value, truncation }
 function withTruncationMetadata(

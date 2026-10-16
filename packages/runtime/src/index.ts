@@ -361,3 +361,4 @@ export type { WorkflowResultEvidenceInput } from './harness/evidenceLedger.js';
 
 // Runtime 包的版本号，供外部诊断与日志输出使用。
 export const RUNTIME_VERSION = '0.1.0';
+export { fitMessagesToBudget, estimateRuntimeChatTokens } from './agent.js';

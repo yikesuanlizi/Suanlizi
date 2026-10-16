@@ -1,0 +1,21 @@
+{
+  "name": "@suanlizi/cli",
+  "version": "1.9.0",
+  "private": true,
+  "type": "module",
+  "description": "Suanlizi 无界面命令行入口：headless 运行内核、基准测试与线程检查",
+  "bin": {
+    "suanlizi": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@suanlizi/model-gateway": "1.9.0",
+    "@suanlizi/protocol": "1.9.0",
+    "@suanlizi/runtime": "1.9.0",
+    "@suanlizi/sandbox": "1.9.0",
+    "@suanlizi/storage": "1.9.0",
+    "@suanlizi/tools": "1.9.0"
+  }
+}

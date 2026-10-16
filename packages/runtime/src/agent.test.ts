@@ -16,8 +16,9 @@ import type {
   EpisodeRecord,
   ThreadWorkingSetSnapshot,
 } from '@suanlizi/protocol';
-import { RUN_TRACE_VERSION } from '@suanlizi/protocol';
-import { AgentLoop } from './agent.js';
+import { RUN_TRACE_VERSION, estimateMessagesTokens } from '@suanlizi/protocol';
+import { AgentLoop, estimateRuntimeChatTokens, fitMessagesToBudget } from './agent.js';
+import type { ChatMessage } from '@suanlizi/model-gateway';
 import { ThreadStateManager } from './state.js';
 import type { RunEvent, RunFeedback, RunRecord, ThreadStore } from '@suanlizi/storage';
 import { LocalHookRegistry, LocalSkillRegistry } from '@suanlizi/extensions';
@@ -2441,6 +2442,96 @@ describe('AgentLoop runtime middleware', () => {
     ]));
   });
 
+  it('still runs readonly tools concurrently at moderate system monitor level', async () => {
+    const threadId = 'thread-parallel-moderate';
+    const tools = new ToolRegistry();
+    const release = deferred<void>();
+    let active = 0;
+    let maxActive = 0;
+    let started = 0;
+    const makeTool = (name: string, output: string): ToolDefinition & { supportsParallelToolCalls: true } => ({
+      name,
+      description: `${name} moderate test tool`,
+      parameters: { type: 'object', properties: {}, additionalProperties: false },
+      requiredPolicy: 'readonly',
+      supportsParallelToolCalls: true,
+      async execute() {
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        started += 1;
+        if (started === 2) release.resolve();
+        await release.promise;
+        active -= 1;
+        return { status: 'completed', output };
+      },
+    });
+    tools.register(makeTool('moderate_a', 'A result'));
+    tools.register(makeTool('moderate_b', 'B result'));
+    const agent = new AgentLoop({
+      workspaceRoot: process.cwd(),
+      sandbox: { level: 'workspace_write', workspaceRoot: process.cwd() },
+      model: new TwoToolCallsModel('moderate_a', 'moderate_b') as never,
+      store: new FakeStore(threadId, 'previous-turn'),
+      tools,
+      maxParallelReadonlyTools: 8,
+      systemMonitor: { enabled: true, guardEnabled: true },
+    });
+    // 中文注释：强制 moderate 级别（机器只是"忙"），不应把只读工具全部串行化
+    // — Chinese: force moderate level (machine merely busy); readonly tools must stay concurrent.
+    (agent as unknown as { _systemMonitor: unknown })._systemMonitor = {
+      isGuardEnabled: () => true,
+      getStatus: () => ({ level: 'moderate' }),
+    };
+
+    await agent.runTurn(threadId, { type: 'text', text: 'run both readonly tools' });
+
+    expect(maxActive).toBe(2);
+  });
+
+  it('collapses readonly tools to fully serial at severe system monitor level', async () => {
+    const threadId = 'thread-parallel-severe';
+    const tools = new ToolRegistry();
+    const log: string[] = [];
+    let active = 0;
+    let maxActive = 0;
+    const makeTool = (name: string): ToolDefinition & { supportsParallelToolCalls: true } => ({
+      name,
+      description: `${name} severe test tool`,
+      parameters: { type: 'object', properties: {}, additionalProperties: false },
+      requiredPolicy: 'readonly',
+      supportsParallelToolCalls: true,
+      async execute() {
+        log.push(`start:${name}`);
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        active -= 1;
+        log.push(`end:${name}`);
+        return { status: 'completed', output: `${name} result` };
+      },
+    });
+    tools.register(makeTool('severe_a'));
+    tools.register(makeTool('severe_b'));
+    const agent = new AgentLoop({
+      workspaceRoot: process.cwd(),
+      sandbox: { level: 'workspace_write', workspaceRoot: process.cwd() },
+      model: new TwoToolCallsModel('severe_a', 'severe_b') as never,
+      store: new FakeStore(threadId, 'previous-turn'),
+      tools,
+      maxParallelReadonlyTools: 8,
+      systemMonitor: { enabled: true, guardEnabled: true },
+    });
+    (agent as unknown as { _systemMonitor: unknown })._systemMonitor = {
+      isGuardEnabled: () => true,
+      getStatus: () => ({ level: 'severe' }),
+    };
+
+    await agent.runTurn(threadId, { type: 'text', text: 'run both readonly tools' });
+
+    expect(maxActive).toBe(1);
+    expect(log).toEqual(['start:severe_a', 'end:severe_a', 'start:severe_b', 'end:severe_b']);
+  });
+
   it('keeps tool calls serial unless the tool explicitly opts into parallel execution', async () => {
     const threadId = 'thread-runtime-serial-tools';
     const tools = new ToolRegistry();
@@ -3299,6 +3390,136 @@ describe('AgentLoop interrupt handling', () => {
     ]));
     expect(store.savedTurns.at(-1)).toMatchObject({ status: 'interrupted' });
     expect(store.checkpoint).toMatchObject({ status: 'interrupted', itemIndex: 2 });
+  });
+
+  // 中文注释：compactThread 同时写 tag（进系统提示）与 context_compaction item，
+  // 历史上两者都会随请求发出，导致同一段摘要重复一次；且多次压缩会在窗口内叠加。
+  // — Chinese: compactThread writes the summary twice (tag + item); only the
+  // system-prompt copy should reach the model, and repeats must not stack.
+  const SUMMARY_TEXT = '用户此前讨论了压缩策略的取舍 UNIQUE_COMPACTION_SUMMARY_MARKER';
+  const compactionItem = (id: string, turnId: string, summaryText: string): ThreadItem => ({
+    id,
+    type: 'context_compaction' as const,
+    turnId,
+    status: 'completed' as const,
+    trigger: 'auto' as const,
+    compactedTurnIds: [],
+    retainedTurnIds: [],
+    summary: {
+      userGoal: '',
+      completedWork: '',
+      keyConstraints: '',
+      filesAndArtifacts: '',
+      toolResults: '',
+      subagentResults: '',
+      openTasks: '',
+      risks: '',
+      raw: summaryText,
+    },
+    tokensBefore: 100,
+    tokensAfter: 10,
+  });
+
+  const userMessageItem = (id: string, turnId: string, text: string): ThreadItem => ({
+    id,
+    type: 'user_message' as const,
+    turnId,
+    text,
+  });
+
+  const messagesText = (messages: Array<{ role: string; content: unknown }>): string =>
+    messages.map((message) => `${message.role}:${String(message.content)}`).join('\n');
+
+  const countOccurrences = (haystack: string, needle: string): number =>
+    haystack.split(needle).length - 1;
+
+  function compactedThreadStore(threadId: ThreadId, summaryItems: ThreadItem[]): FakeStore {
+    const store = new FakeStore(threadId, 'previous-turn');
+    store.thread = {
+      ...store.thread,
+      status: 'compacted',
+      tags: { ...store.thread.tags, compactedSummary: SUMMARY_TEXT },
+    };
+    store.items = [...summaryItems];
+    return store;
+  }
+
+  it('sends the compaction summary to the model exactly once after a compaction', async () => {
+    const threadId = 'thread-compaction-summary-once';
+    const store = compactedThreadStore(threadId, [
+      compactionItem('item-cc-1', 'previous-turn', SUMMARY_TEXT),
+      userMessageItem('item-msg-old', 'previous-turn', 'old question'),
+    ]);
+    const model = new CapturingModel();
+    const agent = new AgentLoop({
+      workspaceRoot: process.cwd(),
+      sandbox: { level: 'workspace_write', workspaceRoot: process.cwd() },
+      model: model as never,
+      store,
+    });
+
+    await agent.runTurn(threadId, { type: 'text', text: 'keep going' });
+
+    const request = model.requests[0];
+    expect(request).toBeDefined();
+    const text = messagesText(request!.messages as Array<{ role: string; content: unknown }>);
+    // 摘要仍必须到达模型（不能丢失压缩知识），但只能出现一次。
+    expect(countOccurrences(text, 'UNIQUE_COMPACTION_SUMMARY_MARKER')).toBe(1);
+    expect(request!.messages.some((message) => message.role === 'system'
+      && String(message.content).includes('## Previous Conversation Summary'))).toBe(true);
+  });
+
+  it('does not stack repeated context_compaction items across multiple compactions', async () => {
+    const threadId = 'thread-compaction-summary-stacking';
+    const store = compactedThreadStore(threadId, [
+      compactionItem('item-cc-1', 'turn-a', `${SUMMARY_TEXT} (第一次)`),
+      userMessageItem('item-msg-1', 'turn-a', 'interim question'),
+      compactionItem('item-cc-2', 'turn-b', `${SUMMARY_TEXT} (第二次)`),
+      userMessageItem('item-msg-2', 'turn-b', 'later question'),
+      compactionItem('item-cc-3', 'turn-c', `${SUMMARY_TEXT} (第三次)`),
+    ]);
+    const model = new CapturingModel();
+    const agent = new AgentLoop({
+      workspaceRoot: process.cwd(),
+      sandbox: { level: 'workspace_write', workspaceRoot: process.cwd() },
+      model: model as never,
+      store,
+    });
+
+    await agent.runTurn(threadId, { type: 'text', text: 'keep going' });
+
+    const request = model.requests[0];
+    const text = messagesText(request!.messages as Array<{ role: string; content: unknown }>);
+    expect(countOccurrences(text, 'UNIQUE_COMPACTION_SUMMARY_MARKER')).toBe(1);
+    // 任何 context_compaction item 都不应再进入消息历史。
+    expect(text).not.toContain('Context compaction');
+    // 非压缩条目不受影响。
+    expect(text).toContain('later question');
+  });
+
+  it('keeps at most one context_compaction item when no summary tag is available', async () => {
+    const threadId = 'thread-compaction-summary-absent';
+    const store = new FakeStore(threadId, 'previous-turn');
+    store.items = [
+      compactionItem('item-cc-1', 'turn-a', `${SUMMARY_TEXT} (第一次)`),
+      compactionItem('item-cc-2', 'turn-b', `${SUMMARY_TEXT} (第二次)`),
+      compactionItem('item-cc-3', 'turn-c', `${SUMMARY_TEXT} (第三次)`),
+    ];
+    const model = new CapturingModel();
+    const agent = new AgentLoop({
+      workspaceRoot: process.cwd(),
+      sandbox: { level: 'workspace_write', workspaceRoot: process.cwd() },
+      model: model as never,
+      store,
+    });
+
+    await agent.runTurn(threadId, { type: 'text', text: 'keep going' });
+
+    const text = messagesText(model.requests[0]!.messages as Array<{ role: string; content: unknown }>);
+    // 没有 tag 兜底时模型仍需知道发生过压缩，但最多一份（最新的那份）。
+    expect(countOccurrences(text, 'Context compaction')).toBe(1);
+    expect(text).toContain('第三次');
+    expect(text).not.toContain('第一次');
   });
 });
 
@@ -5327,3 +5548,180 @@ function escapeRuntimeXml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
+
+describe('fitMessagesToBudget 预算裁剪', () => {
+  type TrimMessage = Parameters<typeof fitMessagesToBudget>[0][number];
+
+  function user(text: string): TrimMessage {
+    return { role: 'user', content: text };
+  }
+
+  function toolCallTurn(callId: string, body: string): TrimMessage[] {
+    return [
+      {
+        role: 'assistant',
+        content: null,
+        tool_calls: [{
+          id: callId,
+          type: 'function',
+          function: { name: 'read_file', arguments: JSON.stringify({ path: body }) },
+        }],
+      } as unknown as TrimMessage,
+      { role: 'tool', content: `result:${body}`, tool_call_id: callId } as unknown as TrimMessage,
+    ];
+  }
+
+  it('预算充足时原样返回，不做任何裁剪', () => {
+    const messages = [user('system'), user('hello'), user('world')];
+    expect(fitMessagesToBudget(messages, 100_000)).toBe(messages);
+  });
+
+  it('预算不足时保留首条和末条', () => {
+    const messages = [
+      user('system'),
+      user('a'.repeat(400)),
+      user('b'.repeat(400)),
+      user('final question'),
+    ];
+    const fitted = fitMessagesToBudget(messages, 200);
+    expect(fitted[0]).toBe(messages[0]);
+    expect(fitted[fitted.length - 1]).toBe(messages[messages.length - 1]);
+    expect(fitted.length).toBeLessThan(messages.length);
+  });
+
+  it('长度不超过 2 时保持原样（守卫）', () => {
+    const messages = [user('x'.repeat(5000)), user('y'.repeat(5000))];
+    expect(fitMessagesToBudget(messages, 10)).toBe(messages);
+  });
+
+  it('裁剪后不会留下孤儿 tool 结果 —— tool_calls 与 tool 结果整轮一起保留或丢弃', () => {
+    const messages: TrimMessage[] = [user('system')];
+    for (let index = 0; index < 40; index += 1) {
+      messages.push(...toolCallTurn(`call-${index}`, `body-${index}-${'x'.repeat(200)}`));
+    }
+    messages.push(user('final question'));
+
+    const fitted = fitMessagesToBudget(messages, 600);
+
+    const assistantIds = new Set<string>();
+    for (const message of fitted) {
+      if (message.role === 'assistant' && message.tool_calls?.length) {
+        for (const call of message.tool_calls) assistantIds.add(call.id);
+      }
+    }
+    const toolIds = new Set<string>();
+    for (const message of fitted) {
+      if (message.role === 'tool' && typeof message.tool_call_id === 'string') {
+        toolIds.add(message.tool_call_id);
+      }
+    }
+    // 每个保留下来的 tool 结果都必须有对应的 assistant tool_calls，反之亦然。
+    expect([...toolIds].every((id) => assistantIds.has(id))).toBe(true);
+    expect([...assistantIds].every((id) => toolIds.has(id))).toBe(true);
+    // 至少保留了一整轮，说明整轮粒度确实在起作用。
+    expect(toolIds.size).toBeGreaterThan(0);
+  });
+
+  it('裁剪结果不超过预算', () => {
+    const messages: TrimMessage[] = [user('system')];
+    for (let index = 0; index < 20; index += 1) {
+      messages.push(user(`message ${index} ${'y'.repeat(300)}`));
+    }
+    const fitted = fitMessagesToBudget(messages, 500);
+    expect(estimateRuntimeChatTokens(fitted).inputTokens).toBeLessThanOrEqual(500);
+  });
+});
+
+describe('estimateRuntimeChatTokens 与 gateway 口径一致', () => {
+  it('计入 tool_calls 的参数开销', () => {
+    const args = JSON.stringify({ path: 'z'.repeat(4000) });
+    const withCalls = [{
+      role: 'assistant' as const,
+      content: '',
+      tool_calls: [{ id: 'c1', type: 'function' as const, function: { name: 'read_file', arguments: args } }],
+    }] as ChatMessage[];
+    const withoutCalls = [{ role: 'assistant' as const, content: '' }] as ChatMessage[];
+    expect(estimateRuntimeChatTokens(withCalls).inputTokens)
+      .toBeGreaterThan(estimateRuntimeChatTokens(withoutCalls).inputTokens);
+  });
+
+  it('计入 reasoning_content，并保留导出形状', () => {
+    const base = [{ role: 'assistant' as const, content: 'short' }];
+    const withReasoning = [{
+      role: 'assistant' as const,
+      content: 'short',
+      reasoning_content: 'r'.repeat(2000),
+    }];
+    const estimate = estimateRuntimeChatTokens(withReasoning);
+    expect(estimate.inputTokens)
+      .toBeGreaterThan(estimateRuntimeChatTokens(base).inputTokens);
+    expect(estimate.messageCount).toBe(1);
+    expect(estimate.imageCount).toBe(0);
+    expect(estimate.charCount).toBeGreaterThan(0);
+  });
+
+  it('与协议包的 estimateMessagesTokens 完全一致', () => {
+    const messages = [
+      { role: 'system', content: 'sys' },
+      { role: 'user', content: [{ type: 'text', text: 'hi' }, { type: 'image_url', image_url: { url: 'data:x' } }] },
+    ] as unknown as Parameters<typeof estimateRuntimeChatTokens>[0];
+    expect(estimateRuntimeChatTokens(messages)).toEqual(estimateMessagesTokens(messages));
+  });
+});
+
+describe('mid-turn compaction 重建消息不丢动态上下文', () => {
+  // restoreDynamicContext 只依赖 dynamicContextLostTurns，直接借用原型方法，
+  // 避免为一个纯函数测试搭起完整的 AgentLoop 依赖。
+  type RestoreTarget = {
+    dynamicContextLostTurns: Map<string, string>;
+    restoreDynamicContext: (
+      turnId: string,
+      request: { messages: Array<{ role: string; content: unknown }> },
+    ) => { messages: Array<{ role: string; content: unknown }> } | undefined;
+  };
+
+  const SEP = String.fromCharCode(10, 10);
+
+  function makeTarget(): RestoreTarget {
+    const target = Object.create(AgentLoop.prototype) as RestoreTarget;
+    target.dynamicContextLostTurns = new Map();
+    return target;
+  }
+
+  it('重建后的 system 消息被补回动态上下文', () => {
+    const target = makeTarget();
+    target.dynamicContextLostTurns.set(
+      'turn-restore',
+      'BASE SYSTEM' + SEP + '## Dynamic Context' + SEP + 'date: 2026-10-16' + SEP + 'permissions: default',
+    );
+    const request = {
+      messages: [
+        { role: 'system', content: 'BASE SYSTEM' },
+        { role: 'user', content: 'hi' },
+      ],
+    };
+
+    const result = target.restoreDynamicContext('turn-restore', request as never);
+    expect(result).toBeTruthy();
+    const system = result!.messages.find((message) => message.role === 'system')!;
+    expect(system.content).toBe(
+      'BASE SYSTEM' + SEP + '## Dynamic Context' + SEP + 'date: 2026-10-16' + SEP + 'permissions: default',
+    );
+    // 只补一次，不重复注入。
+    expect(target.restoreDynamicContext('turn-restore', request as never)).toBeUndefined();
+  });
+
+  it('没有丢失标记的 turn 不做任何改动', () => {
+    const target = makeTarget();
+    const request = { messages: [{ role: 'system', content: 'SYS' }] };
+    expect(target.restoreDynamicContext('turn-unmarked', request as never)).toBeUndefined();
+  });
+
+  it('system 已含动态上下文时不重复追加', () => {
+    const target = makeTarget();
+    const full = 'BASE' + SEP + 'DYNAMIC';
+    target.dynamicContextLostTurns.set('turn-same', full);
+    const request = { messages: [{ role: 'system', content: full }] };
+    expect(target.restoreDynamicContext('turn-same', request as never)).toBeUndefined();
+  });
+});

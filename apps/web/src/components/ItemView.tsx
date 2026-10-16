@@ -237,6 +237,14 @@ export function TurnPreparingIndicator({ locale }: { locale: Locale }) {
   );
 }
 
+/**
+ * 默认 props 用模块级常量，避免每次渲染都新建对象/数组，让 memo 的浅比较能真正命中。
+ * — English: module-level defaults so a fresh object/array is not allocated per
+ *   render and the memo comparison can actually succeed.
+ */
+const EMPTY_CHILD_ACTIVITY_BY_THREAD: Record<string, ThreadItem[]> = {};
+const EMPTY_THREAD_ITEMS: ThreadItem[] = [];
+
 export const AssistantTurnView = memo(function AssistantTurnView({
   group,
   locale,
@@ -246,8 +254,9 @@ export const AssistantTurnView = memo(function AssistantTurnView({
   onRegenerate,
   onPreviewFile,
   onOpenFile,
-  childActivityByThread = {},
+  childActivityByThread = EMPTY_CHILD_ACTIVITY_BY_THREAD,
   workspaceRoot = '',
+  ...rowProps
 }: {
   group: AssistantTurnGroup;
   locale: Locale;
@@ -263,40 +272,74 @@ export const AssistantTurnView = memo(function AssistantTurnView({
   onOpenFile?: (path: string) => void;
   childActivityByThread?: Record<string, ThreadItem[]>;
   workspaceRoot?: string;
+  // 透传给行根节点的 DOM 属性（窗口化用 data-transcript-row 量高）。
+  // — English: DOM attributes forwarded to the row root, used by windowing to
+  //   measure row heights via data-transcript-row.
+  [key: `data-${string}`]: string | undefined;
 }) {
-  const agentText = group.items
-    .filter((item) => item.type === 'agent_message' && item.text)
-    .map((item) => sanitizeAgentMessageTextForDisplay(item.text ?? '', locale))
-    .join('\n\n');
-  const errorText = group.items
-    .filter((item) => item.type === 'error')
-    .map((item) => item.message ?? item.text ?? item.error?.message ?? '')
-    .filter(Boolean)
-    .join('\n\n');
+  // 一次遍历收集本回合需要的派生值，替代原先 6 次独立扫描。
+  // 倒序查找用显式下标递减，避免 findLast 需要的 ES2023 lib 以及数组整体反转拷贝。
+  // — English: one pass collects every derived value the turn needs; reverse
+  //   lookups walk indices down instead of copying the array.
+  const agentTexts: string[] = [];
+  const errorTexts: string[] = [];
+  let timestamp = group.timestamp;
+  let firstTimestamp: string | undefined;
+  let assistantTimestamp: string | undefined;
+  let hasRunningItem = false;
+  let lastAgentItemId: string | undefined;
+  let firstToolIndex = -1;
+  for (let index = 0; index < group.items.length; index += 1) {
+    const item = group.items[index];
+    if (!firstTimestamp && item.timestamp) firstTimestamp = item.timestamp;
+    if (item.status === 'in_progress') hasRunningItem = true;
+    if (item.type === 'agent_message') {
+      if (item.timestamp) assistantTimestamp = item.timestamp;
+      if (item.text) {
+        if (lastAgentItemId === undefined) lastAgentItemId = item.id;
+        const display = sanitizeAgentMessageTextForDisplay(item.text, locale);
+        if (display) { agentTexts.push(display); lastAgentItemId = item.id; }
+      }
+    } else if (item.type === 'error') {
+      const message = item.message ?? item.text ?? item.error?.message ?? '';
+      if (message) errorTexts.push(message);
+    } else if (firstToolIndex === -1 && isToolItem(item)) {
+      firstToolIndex = index;
+    }
+  }
+  const agentText = agentTexts.join('\n\n');
+  const errorText = errorTexts.join('\n\n');
   const text = agentText || errorText;
-  const timestamp = group.timestamp ?? group.items.find((item) => item.timestamp)?.timestamp ?? new Date().toISOString();
-  const assistantTimestamp = [...group.items].reverse().find((item) => item.type === 'agent_message' && item.timestamp)?.timestamp;
-  const hasRunningItem = group.items.some((item) => item.status === 'in_progress');
+  timestamp = timestamp ?? firstTimestamp ?? new Date().toISOString();
   const live = group.status === 'running' || hasRunningItem;
-  const agentItems = group.items.filter((item) => item.type === 'agent_message' && item.text);
-  const streamingAgentItemId = [...agentItems].reverse().find((item) => item.status === 'in_progress')?.id
-    ?? (live ? agentItems.at(-1)?.id : undefined);
+  const streamingAgentItemId = (() => {
+    for (let index = group.items.length - 1; index >= 0; index -= 1) {
+      const item = group.items[index];
+      if (item.type === 'agent_message' && item.status === 'in_progress' && item.text) return item.id;
+    }
+    return live ? lastAgentItemId : undefined;
+  })();
   // 只让当前正在运行的思考/工具块展开；一旦下一个块开始，前一个块自动收起，
   // 避免长回合把输入框和最新回答推到视口之外。
-  const activeExpandableId = live
-    ? [...group.items].reverse().find((item) => {
-        if (item.type === 'reasoning') {
-          // The latest reasoning block stays active through its completed event;
-          // otherwise the panel flashes closed before the next model/tool output.
-          const status = (item as ThreadItem & { status?: string }).status;
-          return !status || status === 'in_progress';
-        }
-        return isToolItem(item) && item.status === 'in_progress';
-      })?.id
-    : undefined;
+  const activeExpandableId = (() => {
+    if (!live) return undefined;
+    for (let index = group.items.length - 1; index >= 0; index -= 1) {
+      const item = group.items[index];
+      if (item.type === 'reasoning') {
+        // The latest reasoning block stays active through its completed event;
+        // otherwise the panel flashes closed before the next model/tool output.
+        const status = (item as ThreadItem & { status?: string }).status;
+        if (!status || status === 'in_progress') return item.id;
+      } else if (isToolItem(item) && item.status === 'in_progress') {
+        return item.id;
+      }
+    }
+    return undefined;
+  })();
   return (
     <MessageFrame
       align="agent"
+      rowProps={rowProps}
       item={{
         id: `assistant-${group.turnId ?? group.items[0]?.id ?? 'turn'}`,
         type: 'agent_message',
@@ -338,7 +381,7 @@ export const AssistantTurnView = memo(function AssistantTurnView({
             // 子 Agent 行仍按桌面端专用样式单独展示。
             // — Chinese: group every tool item in the turn, even when reasoning
             //   blocks or agent rows appear between tool calls.
-            if (index !== group.items.findIndex((candidate) => isToolItem(candidate))) return null;
+            if (index !== firstToolIndex) return null;
             const batch = collectTurnToolItems(group.items);
             return (
             <ToolBatchDetails
@@ -1057,7 +1100,7 @@ function RollbackConflictBlock({ item, locale }: { item: ThreadItem; locale: Loc
 }
 
 function ToolDetails({
-  childItems = [],
+  childItems = EMPTY_THREAD_ITEMS,
   compact = false,
   item,
   locale,
@@ -1253,6 +1296,7 @@ function MessageFrame({
   showTurnAction = true,
   showRegenerate = false,
   text,
+  rowProps,
   userAvatarId,
   customUserAvatarDataUrl,
 }: {
@@ -1269,6 +1313,8 @@ function MessageFrame({
   showTurnAction?: boolean;
   showRegenerate?: boolean;
   text: string;
+  /** 透传到行根节点的 DOM 属性（窗口化量高）。 */
+  rowProps?: Record<string, string | undefined>;
   userAvatarId?: string;
   customUserAvatarDataUrl?: string;
 }) {
@@ -1281,7 +1327,7 @@ function MessageFrame({
   const showActions = showActionRow && item.status !== 'in_progress';
   const moodVariant = messageMoodVariant(item);
   return (
-    <div className={align === 'user' ? 'messageBlock user' : 'messageBlock agent'}>
+    <div className={align === 'user' ? 'messageBlock user' : 'messageBlock agent'} {...rowProps}>
       {align === 'agent' ? (
         <div className={['messageAgentAvatar', moodVariant].join(' ')} aria-hidden="true">
           <RobotMoodIcon variant={moodVariant} />

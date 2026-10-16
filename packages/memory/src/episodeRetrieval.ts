@@ -1,5 +1,6 @@
 import type { EpisodeRecord, EpisodeSearchOptions, EpisodeSearchResult, ThreadId, TurnId } from '@suanlizi/protocol';
 import type { ThreadStore } from '@suanlizi/storage';
+import { estimateTextTokens } from '@suanlizi/protocol';
 
 export interface RetrievalContext {
   threadId: ThreadId;
@@ -37,13 +38,12 @@ export async function retrieveEpisodesForWorkingSet(
   }
 
   const limited: EpisodeSearchResult[] = [];
-  let usedChars = 0;
-  const maxChars = Math.max(80, Math.floor(options.tokenBudget * 4));
+  let usedTokens = 0;
   for (const result of selected) {
     if (limited.length >= options.injectLimit) break;
-    const size = estimateEpisodeChars(result.episode);
-    if (usedChars + size > maxChars && limited.length > 0) break;
-    usedChars += size;
+    const size = estimateEpisodeTokens(result.episode);
+    if (usedTokens + size > options.tokenBudget && limited.length > 0) break;
+    usedTokens += size;
     limited.push(result);
   }
   return limited;
@@ -277,17 +277,18 @@ function tokenize(text: string): string[] {
   return [...new Set([...ascii, ...cjk])];
 }
 
-function estimateEpisodeChars(episode: EpisodeRecord): number {
-  return (
-    episode.title.length +
-    episode.objective.length +
-    episode.summary.length +
-    episode.facts.join('').length +
-    episode.decisions.join('').length +
-    episode.artifacts.join('').length +
-    episode.openTasks.join('').length +
-    episode.entities.join('').length +
-    episode.keywords.join('').length +
-    120
-  );
+function estimateEpisodeTokens(episode: EpisodeRecord): number {
+  // 与原先的字符计数同构：正文按共享估算器计价，固定 120 为结构字段的常数开销。
+  const body = [
+    episode.title,
+    episode.objective,
+    episode.summary,
+    ...episode.facts,
+    ...episode.decisions,
+    ...episode.artifacts,
+    ...episode.openTasks,
+    ...episode.entities,
+    ...episode.keywords,
+  ].join('\n');
+  return estimateTextTokens(body) + 120;
 }

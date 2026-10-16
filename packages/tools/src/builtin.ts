@@ -1063,67 +1063,131 @@ async function walkAndSearch(
     return;
   }
 
-  // 预计算：判断 pattern 是否为纯文本（不含正则特殊字符），纯文本用 indexOf 更快
-  // — English: pre-compute: check if pattern is plain text (no regex special chars), use indexOf for speed
-  const regexSpecialChars = /[.*+?^${}()|[\]\\]/;
-  const isPlainText = !regexSpecialChars.test(pattern);
-  const searchLower = opts.caseSensitive ? pattern : pattern.toLowerCase();
+  // Walk entries in readdir order, but batch the file reads of each contiguous
+  // run of files through a bounded-concurrency pool. Recursion into a directory
+  // still happens at its original position, so output ordering is unchanged.
+  let pendingFiles: string[] = [];
+  const flushFiles = async (): Promise<void> => {
+    if (pendingFiles.length === 0) return;
+    const batch = pendingFiles;
+    pendingFiles = [];
+    // Workers return their own matches; results are merged in readdir order so
+    // concurrency never reorders the output.
+    const perFile = await mapWithConcurrency(batch, FILE_READ_CONCURRENCY, (fullPath) =>
+      searchFileForPattern(fullPath, dir, pattern, opts),
+    );
+    for (const matches of perFile) {
+      for (const match of matches) {
+        results.push(match);
+        if (results.length > 200) return;
+      }
+    }
+  };
 
   for (const entry of entries) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       if (entry.name.startsWith('.') || shouldSkipDirectory(entry.name)) continue;
+      await flushFiles();
       await walkAndSearch(fullPath, pattern, opts, results);
+      if (results.length > 200) return;
     } else if (entry.isFile()) {
-      if (opts.fileTypes && opts.fileTypes.length > 0) {
-        const ext = path.extname(entry.name);
-        if (!opts.fileTypes.some((ft) => ext === ft || entry.name.endsWith(ft))) continue;
-      }
-      try {
-        const stat = await fs.stat(fullPath);
-        // 跳过大于 1MB 的文件，避免读取大文件导致超时
-        // — English: skip files larger than 1MB to avoid timeouts from reading huge files
-        if (stat.size > 1024 * 1024) continue;
-
-        const content = await fs.readFile(fullPath, 'utf-8');
-        const lines = content.split('\n');
-
-        // 快速二进制检测：如果包含 NUL 字节，跳过
-        // — English: quick binary detection: skip if contains NUL bytes
-        if (content.includes('\0')) continue;
-
-        if (isPlainText) {
-          // 纯文本快速路径：用 indexOf/includes，比正则快很多
-          // — English: plain text fast path: much faster than regex
-          for (let i = 0; i < lines.length; i++) {
-            const line = lines[i];
-            const found = opts.caseSensitive
-              ? line.includes(searchLower)
-              : line.toLowerCase().includes(searchLower);
-            if (found) {
-              addSearchResult(results, fullPath, dir, i, lines, opts.contextLines);
-              if (results.length > 200) return;
-            }
-          }
-        } else {
-          const flags = opts.caseSensitive ? 'g' : 'gi';
-          const regex = safeRegex(pattern, flags);
-          if (!regex) continue;
-
-          for (let i = 0; i < lines.length; i++) {
-            if (regex.test(lines[i])) {
-              // Reset lastIndex for global regex
-              regex.lastIndex = 0;
-              addSearchResult(results, fullPath, dir, i, lines, opts.contextLines);
-              if (results.length > 200) return;
-            }
-          }
-        }
-      } catch {
-        // skip unreadable files
-      }
+      pendingFiles.push(fullPath);
     }
   }
+  await flushFiles();
+}
+
+/** Search one file's contents, appending matches to the shared result list. */
+async function searchFileForPattern(
+  fullPath: string,
+  dir: string,
+  pattern: string,
+  opts: WalkOptions,
+): Promise<SearchMatch[]> {
+  const results: SearchMatch[] = [];
+  const entryName = path.basename(fullPath);
+  if (opts.fileTypes && opts.fileTypes.length > 0) {
+    const ext = path.extname(entryName);
+    if (!opts.fileTypes.some((ft) => ext === ft || entryName.endsWith(ft))) return results;
+  }
+  try {
+    const stat = await fs.stat(fullPath);
+    // 跳过大于 1MB 的文件，避免读取大文件导致超时
+    // — English: skip files larger than 1MB to avoid timeouts from reading huge files
+    if (stat.size > 1024 * 1024) return results;
+
+    const content = await fs.readFile(fullPath, 'utf-8');
+
+    // 快速二进制检测：如果包含 NUL 字节，跳过
+    // — English: quick binary detection: skip if contains NUL bytes
+    if (content.includes('\0')) return results;
+
+    const lines = content.split('\n');
+    const isPlainText = !REGEX_SPECIAL_CHARS.test(pattern);
+    const searchLower = opts.caseSensitive ? pattern : pattern.toLowerCase();
+
+    if (isPlainText) {
+      // 纯文本快速路径：用 indexOf/includes，比正则快很多
+      // — English: plain text fast path: much faster than regex
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const found = opts.caseSensitive
+          ? line.includes(searchLower)
+          : line.toLowerCase().includes(searchLower);
+        if (found) {
+          addSearchResult(results, fullPath, dir, i, lines, opts.contextLines);
+          if (results.length > 200) return results;
+        }
+      }
+    } else {
+      const flags = opts.caseSensitive ? 'g' : 'gi';
+      const regex = safeRegex(pattern, flags);
+      if (!regex) return results;
+
+      for (let i = 0; i < lines.length; i++) {
+        if (regex.test(lines[i])) {
+          // Reset lastIndex for global regex
+          regex.lastIndex = 0;
+          addSearchResult(results, fullPath, dir, i, lines, opts.contextLines);
+          if (results.length > 200) return results;
+        }
+      }
+    }
+  } catch {
+    // skip unreadable files
+  }
+  return results;
+}
+
+/** Regex metacharacter probe used to pick the plain-text fast path. */
+const REGEX_SPECIAL_CHARS = /[.*+?^${}()|[\]\\]/;
+
+/** Max concurrent file reads inside one directory walk. */
+const FILE_READ_CONCURRENCY = 16;
+
+/**
+ * Run `worker` over `items` with at most `limit` in flight, returning results in
+ * INPUT order — each item writes into its own preallocated slot, so a slow file
+ * never reorders the output.
+ */
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  worker: (item: T) => Promise<R>,
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const size = Math.max(1, Math.min(limit, items.length));
+  const slots = new Array<R>(items.length);
+  let next = 0;
+  const runners = Array.from({ length: size }, async () => {
+    while (next < items.length) {
+      const index = next++;
+      slots[index] = await worker(items[index]);
+    }
+  });
+  await Promise.all(runners);
+  return slots;
 }
 
 function addSearchResult(
@@ -1195,25 +1259,43 @@ async function collectFileEntries(
       return a.name.localeCompare(b.name);
     });
 
+  let pending: { fullPath: string; relPath: string }[] = [];
+  const flushPending = async (): Promise<void> => {
+    if (pending.length === 0) return;
+    const batch = pending;
+    pending = [];
+    // Stat the batch concurrently; results stay in sorted order because each
+    // worker writes back into its own preallocated slot.
+    const sizes = await mapWithConcurrency(batch, FILE_READ_CONCURRENCY, async (entry) => {
+      try {
+        return (await fs.stat(entry.fullPath)).size;
+      } catch {
+        return undefined;
+      }
+    });
+    // The cap is enforced here too, not only between batches: a flat directory
+    // pushes every file into one batch, so a per-entry check elsewhere would
+    // never run and maxEntries would be silently ignored.
+    for (let i = 0; i < batch.length && opts.entries.length < opts.maxEntries; i++) {
+      opts.entries.push({ path: batch[i].relPath, kind: 'file', size: sizes[i] });
+    }
+  };
+
   for (const entry of sorted) {
     if (opts.entries.length >= opts.maxEntries) return;
     const fullPath = path.join(dir, entry.name);
     const relPath = path.relative(opts.root, fullPath) || entry.name;
     if (entry.isDirectory()) {
+      await flushPending();
       opts.entries.push({ path: relPath, kind: 'directory' });
       if (opts.recursive) {
         await collectFileEntries(fullPath, opts);
       }
     } else if (entry.isFile()) {
-      let size: number | undefined;
-      try {
-        size = (await fs.stat(fullPath)).size;
-      } catch {
-        size = undefined;
-      }
-      opts.entries.push({ path: relPath, kind: 'file', size });
+      pending.push({ fullPath, relPath });
     }
   }
+  await flushPending();
 }
 
 function shouldSkipDirectory(name: string): boolean {

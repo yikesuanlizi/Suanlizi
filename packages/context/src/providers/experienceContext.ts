@@ -4,6 +4,7 @@ import type {
   ContextProviderResult,
   ExperienceRef,
 } from '../types.js';
+import { estimateTextTokens } from '@suanlizi/protocol';
 import type { Experience } from '../experience/types.js';
 import type { ExperienceEngine } from '../experience/experienceEngine.js';
 
@@ -152,7 +153,7 @@ export class ExperienceContextProvider implements ContextProvider {
         id: `experiences:${ctx.threadId}:${ctx.turnId}`,
         source: this.name,
         priority: this.priority,
-        tokens: Math.ceil(content.length / 3.5),
+        tokens: estimateTextTokens(content),
         content,
       }],
       contextPatch: {

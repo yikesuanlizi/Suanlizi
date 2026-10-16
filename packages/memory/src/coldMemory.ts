@@ -1,5 +1,6 @@
 import type { MemoryRecord, MemoryRecordScope, MemoryRecordType, ThreadId, TurnId } from '@suanlizi/protocol';
 import type { ThreadStore } from '@suanlizi/storage';
+import { estimateTextTokens } from '@suanlizi/protocol';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 
@@ -183,12 +184,15 @@ export async function searchColdMemories(
     .filter((result) => result.score > 0 && isRelevantMemoryResult(result))
     .sort((a, b) => b.score - a.score || b.record.updatedAt.localeCompare(a.record.updatedAt));
   const limited: MemorySearchResult[] = [];
-  let usedChars = 0;
-  const maxChars = Math.max(80, Math.floor((options.tokenBudget ?? DEFAULT_MEMORY_SETTINGS.memoryTokenBudget) * 4));
+  const tokenBudget = options.tokenBudget ?? DEFAULT_MEMORY_SETTINGS.memoryTokenBudget;
+  let usedTokens = 0;
   for (const result of ranked) {
     if (limited.length >= (options.limit ?? DEFAULT_MEMORY_SETTINGS.memoryInjectLimit)) break;
-    usedChars += result.record.text.length;
-    if (usedChars > maxChars && limited.length > 0) break;
+    // 逐条按共享估算器累计 token 预算：中文条目自然占更多 token，
+    // 因此同样预算下能容纳的中文字符数少于 ASCII，不复用过时的 `budget * 4`。
+    const cost = estimateTextTokens(result.record.text);
+    if (usedTokens + cost > tokenBudget && limited.length > 0) break;
+    usedTokens += cost;
     limited.push(result);
   }
   return limited;

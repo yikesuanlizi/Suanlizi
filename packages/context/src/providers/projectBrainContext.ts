@@ -3,6 +3,8 @@ import type {
   ContextProviderResult,
   ProviderContext,
 } from '../types.js';
+import { estimateTextTokens } from '@suanlizi/protocol';
+import { truncateToTokenBudget } from '../tokenBudget.js';
 import type {
   ArchitectureSummary,
   ProjectBrainCache,
@@ -101,7 +103,7 @@ export class ProjectBrainContextProvider implements ContextProvider {
   }
 
   private estimateTokens(text: string): number {
-    return Math.ceil(text.length / 3.5);
+    return estimateTextTokens(text);
   }
 
   private async ensureArchitectureScanned(signal?: AbortSignal): Promise<void> {
@@ -349,7 +351,10 @@ export class ProjectBrainContextProvider implements ContextProvider {
 
     let tokens = this.estimateTokens(content);
     if (tokens > tokenBudget) {
-      content = content.slice(0, Math.floor(tokenBudget * 3.5)) + '\n...[truncated]' + closingTag;
+      // 标记和闭合标签也要计入预算，否则截断后的实际注入量会超出 tokenBudget。
+      const trailer = `\n...[truncated]${closingTag}`;
+      const available = Math.max(1, tokenBudget - this.estimateTokens(trailer));
+      content = truncateToTokenBudget(content, available) + trailer;
       tokens = this.estimateTokens(content);
     }
 

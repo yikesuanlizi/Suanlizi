@@ -8,8 +8,10 @@ import type {
   TurnMeta,
   ThreadMeta,
 } from '@suanlizi/protocol';
+import { estimateTextTokens } from '@suanlizi/protocol';
 import type { ThreadStore } from '@suanlizi/storage';
 import type { ModelGateway } from '@suanlizi/model-gateway';
+import { truncateTextToTokenBudget } from './tokenBudget.js';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
@@ -54,9 +56,14 @@ export interface CompactOptions {
   /** Maximum tokens before triggering compaction. */
   // 触发压缩前的最大 token 数
   maxTokens: number;
-  /** Approximate tokens per character (conservative estimate). */
-  // 每个字符的大致 token 数（保守估算）
-  tokensPerChar: number;
+  /**
+   * Safety multiplier applied on top of the shared token estimator
+   * (`estimateTextTokens` from @suanlizi/protocol).
+   * 1 = use the shared estimate as-is; >1 reserves extra headroom, <1 is
+   * rejected (clamped to a small positive floor).
+   * 施加在共享估算结果上的保守系数；1 表示直接采用共享估算。
+   */
+  tokenSafetyMultiplier: number;
   /** Minimum number of turns to keep uncompacted at the tail. */
   // 尾部保留不压缩的最小回合数
   keepRecentTurns: number;
@@ -88,7 +95,7 @@ export interface CompactOptions {
 
 const DEFAULT_COMPACT_OPTIONS: CompactOptions = {
   maxTokens: 40_000,
-  tokensPerChar: 0.25,
+  tokenSafetyMultiplier: 1,
   keepRecentTurns: 3,
   trigger: 'manual',
   strategy: 'llm',
@@ -108,18 +115,22 @@ export function shouldCompact(
   return getCompactionPressure(items, opts).status === 'hard';
 }
 
-function estimateMemoryTextTokens(text: string): number {
-  if (!text) return 0;
-  let cjk = 0;
-  let other = 0;
-  for (const character of text) {
-    const code = character.codePointAt(0) ?? 0;
-    if ((code >= 0x3040 && code <= 0x30ff)
-      || (code >= 0x3400 && code <= 0x9fff)
-      || (code >= 0xf900 && code <= 0xfaff)) cjk += 1;
-    else other += 1;
-  }
-  return Math.ceil(cjk * 1.5 + other / 4);
+/**
+ * Resolve the safety multiplier, rejecting non-positive or non-finite values.
+ * 归一化保守系数：非正数或非有限值回退到 1。
+ */
+function resolveTokenMultiplier(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 1;
+  return value;
+}
+
+/**
+ * Estimate the token cost of a text fragment on the single shared basis:
+ * `estimateTextTokens(text) * tokenSafetyMultiplier`.
+ * 文本 token 估算只有一个口径：共享估算器乘以保守系数，不再做两套公式取大。
+ */
+export function estimateMemoryTokens(text: string, multiplier = 1): number {
+  return Math.ceil(estimateTextTokens(text) * resolveTokenMultiplier(multiplier));
 }
 
 export function getCompactionPressure(
@@ -139,7 +150,7 @@ export function getCompactionPressure(
     // Keep custom rates as a lower bound for compatibility, but use a denser
     // estimate for CJK/code-heavy content so compaction happens before the
     // provider tokenizer rejects the request.
-    return sum + Math.max(text.length * resolved.tokensPerChar, estimateMemoryTextTokens(text));
+    return sum + estimateMemoryTokens(text, resolved.tokenSafetyMultiplier);
   }, 0);
   const softThreshold = resolved.maxTokens * resolved.softCompactRatio;
   const hardThreshold = resolved.maxTokens * resolved.hardCompactRatio;
@@ -228,7 +239,7 @@ export async function compactThread(
 
   const tokensBefore = resolved.tokensBeforeOverride ?? effectiveItems.reduce((sum, item) => {
     const text = extractItemText(item);
-    return sum + Math.max(text.length * resolved.tokensPerChar, estimateMemoryTextTokens(text));
+    return sum + estimateMemoryTokens(text, resolved.tokenSafetyMultiplier);
   }, 0);
   const pressure = getCompactionPressure(effectiveItems, resolved);
 
@@ -284,16 +295,11 @@ export async function compactThread(
     : modelSummary;
   const structuredSummary = parseCompactionSummary(summary);
   const retainedTurnIdSet = new Set(retainedTurnIds);
-  const retainedChars = allItems.reduce((sum, item) => (
-    item.turnId && retainedTurnIdSet.has(item.turnId) ? sum + extractItemText(item).length : sum
-  ), 0);
-  const estimatedTokensAfter = Math.ceil(
-    Math.max(summary.length * resolved.tokensPerChar, estimateMemoryTextTokens(summary))
-    + Math.max(retainedChars * resolved.tokensPerChar, estimateMemoryTextTokens(allItems
+  const estimatedTokensAfter = estimateMemoryTokens(summary, resolved.tokenSafetyMultiplier)
+    + estimateMemoryTokens(allItems
       .filter((item) => item.turnId && retainedTurnIdSet.has(item.turnId))
       .map(extractItemText)
-      .join('\n'))),
-  );
+      .join('\n'), resolved.tokenSafetyMultiplier);
   // A summary is itself a compressed representation. Cap the reported size at
   // the pre-compaction estimate so a conservative CJK estimate cannot make a
   // successful compaction look larger and immediately retrigger compaction.
@@ -353,7 +359,7 @@ function buildCompactionConversationText(
   allItems: ThreadItem[],
   opts: CompactOptions,
 ): string {
-  const maxChars = Math.max(4000, Math.floor((opts.maxTokens * 0.6) / opts.tokensPerChar));
+  const maxTokens = Math.floor(opts.maxTokens * 0.6 * resolveTokenMultiplier(opts.tokenSafetyMultiplier));
   const lines: string[] = [];
   let used = 0;
   for (const turn of turns) {
@@ -361,15 +367,16 @@ function buildCompactionConversationText(
       .filter((item) => item.turnId === turn.turnId)
       .map((item) => `${item.type}: ${extractItemText(item)}`)
       .join('\n');
-    let block = `Turn ${turn.index}: ${JSON.stringify(turn.userInput)}\n${turnItems}`;
-    const remaining = maxChars - used;
-    if (remaining <= 0) break;
-    if (block.length > remaining) {
-      block = `${block.slice(0, Math.max(0, remaining - 80))}\n[compaction input truncated]`;
-    }
-    lines.push(block);
-    used += block.length;
-    if (used >= maxChars) break;
+    const block = `Turn ${turn.index}: ${JSON.stringify(turn.userInput)}\n${turnItems}`;
+    const bounded = truncateTextToTokenBudget(block, maxTokens - used);
+    if (bounded.length === 0) break;
+    lines.push(
+      bounded.length < block.length
+        ? `${bounded.slice(0, Math.max(0, bounded.length - 30))}\n[compaction input truncated]`
+        : bounded,
+    );
+    used += estimateMemoryTokens(bounded, opts.tokenSafetyMultiplier);
+    if (used >= maxTokens) break;
   }
   return lines.join('\n');
 }

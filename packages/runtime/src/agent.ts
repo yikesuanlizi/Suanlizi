@@ -33,7 +33,7 @@ import type {
   AgentDecisionResponse,
   ThreadExecutionStatus,
 } from '@suanlizi/protocol';
-import { RUN_TRACE_VERSION } from '@suanlizi/protocol';
+import { RUN_TRACE_VERSION, estimateMessagesTokens } from '@suanlizi/protocol';
 import { ModelGateway, type AnthropicContentBlock, type ChatMessage, type ToolCall, type LlamaSlotLeaseManager } from '@suanlizi/model-gateway';
 import { artifactRoot, ToolRegistry, type ToolContext, type ToolDefinition, type ToolResult, type WebProviderRouterOptions, BUILTIN_TOOLS } from '@suanlizi/tools';
 import { Sandbox, resolveSandboxEffective, type SandboxConfig, type SandboxLevel, DenyAllApprovalHandler } from '@suanlizi/sandbox';
@@ -399,6 +399,13 @@ export class AgentLoop {
     traceSession: RunTraceSession | null;
   }>();
   private runtimeMiddleware: ReturnType<typeof composeRuntimeMiddleware>;
+  /**
+   * 因 mid-turn compaction 重建消息而丢失动态上下文的 turn。
+   * 值是注入前的 system 原文，beforeModel 用它把丢失的动态上下文补回新 system 消息。
+   */
+  private dynamicContextLostTurns = new Map<TurnId, string>();
+  /** AGENTS.md 读取缓存；签名为 (mtimeMs:size)，文件变了就重读。 */
+  private agentsMdCache: { path: string; signature: string; text: string | null } | null = null;
   /** Per-thread episode working set snapshot (in-memory cache). */
   private threadWorkingSets = new Map<ThreadId, ThreadWorkingSetSnapshot>();
   /** Per-thread currently open episode (in-memory cache). */
@@ -666,6 +673,9 @@ export class AgentLoop {
         contextBudget: contextBudget(),
         emit: (event) => this.emit(event),
       }),
+      // 兜底：mid-turn compaction 重建消息后 system 消息是全新的，动态上下文已经不在里面，
+      // 而动态上下文中间件对本 turn 仍记着 inserted === true 不会再补。这里补回去。
+      { beforeModel: (ctx, request) => this.restoreDynamicContext(ctx.turnId, request) },
       createExperienceWritebackMiddleware({
         experienceEngine: this._experienceEngine,
       }),
@@ -3144,7 +3154,16 @@ export class AgentLoop {
             webSearchRecommended,
             false,
           );
+          // rebuilt 里的 system 消息是全新构建的，不含动态上下文；而动态上下文中间件
+          // 对同一 turnId 仍记着 inserted === true，beforeModel 不会重放。那样这一轮会
+          // 静默丢掉日期、权限、checkpoint 和文件变更。记下注入前的 system 原文，
+          // 由 restoreDynamicContext 在下一次 beforeModel 把动态上下文补回去。
+          const previousSystem = messages
+            .filter((message) => message.role === 'system')
+            .map((message) => systemContentText(message.content))
+            .join('\n\n');
           messages.splice(0, messages.length, ...rebuilt);
+          if (previousSystem) this.dynamicContextLostTurns.set(runtimeContext.turnId, previousSystem);
         }
       }
     }
@@ -3706,10 +3725,13 @@ export class AgentLoop {
       || toolDef.requiresApproval === true) {
       return false;
     }
-    // 中文注释：系统监控限流 — moderate 及以上强制串行
-    // — Chinese: system monitor throttle — moderate+ forces sequential execution
-    const level = this.systemMonitorLevel;
-    if (level === 'moderate' || level === 'severe') return false;
+    // 中文注释：系统监控限流 — 仅 severe 强制串行；moderate 保留小并发
+    // — Chinese: system monitor throttle — only severe forces sequential
+    // execution; moderate keeps a small cap (see maxParallelBatchSize).
+    // The throttle exists to protect CPU/memory, not to serialize the most
+    // common agent behaviour (a burst of read_file calls) whenever the machine
+    // is merely "busy".
+    if (this.systemMonitorLevel === 'severe') return false;
     return true;
   }
 
@@ -3719,8 +3741,10 @@ export class AgentLoop {
     const level = this.systemMonitorLevel;
     switch (level) {
       case 'severe':
-      case 'moderate':
         return 1; // 全串行
+      case 'moderate':
+        // 小并发（上限 2），机器只是"忙"时不应把只读工具全部串行化
+        return Math.min(this.config.maxParallelReadonlyTools, 2);
       case 'light':
         return Math.min(this.config.maxParallelReadonlyTools, 2); // 并发数减半（不超过用户上限）
       case 'none':
@@ -5088,7 +5112,7 @@ export class AgentLoop {
       : `You are a spawned subagent. Role: ${agentRole ?? 'subagent'}. Nickname: ${agentNickname ?? 'subagent'}. Complete the delegated task independently and end with a concise result.`;
     const roleProfilePrompt = buildRoleProfilePrompt(activeRoleProfile);
     const envelopeLine = envelope
-      ? `\n\n## Agent Transfer Envelope\n${JSON.stringify(envelope, null, 2)}`
+      ? `\n\n## Agent Transfer Envelope\n${JSON.stringify(envelope)}`
       : '';
     const roleProfileLine = roleProfilePrompt ? `\n\n${roleProfilePrompt}` : '';
     const child = new AgentLoop(
@@ -5163,11 +5187,17 @@ export class AgentLoop {
     // Recent history
     // 最近历史
     const recentItems = await this.config.store.getRecentItems(threadId, 50);
-    const compactedTurnIds = new Set(parseCompactedRanges(thread.tags?.compactedRanges)
-      .flatMap((range) => range.compactedTurnIds));
-    const effectiveItems = recentItems.filter((item) => {
-      return !(item.turnId && compactedTurnIds.has(item.turnId) && item.type !== 'context_compaction');
-    });
+    // 压缩摘要只保留系统提示中的那一份（cacheable stable prefix）。
+    // Compaction summary is carried only by the system prompt; the
+    // context_compaction items are dropped from message history so the same
+    // 1k-8k token text cannot ship twice per request, nor stack once per
+    // compaction. Only the most recent item is kept as a fallback, and only
+    // when no summary tag exists to inject (e.g. a mid-turn compaction).
+    // — Chinese: see above; fallback keeps at most one item.
+    const effectiveItems = stripRedundantCompactionItems(
+      filterEffectiveCompactionItems(recentItems, thread.tags?.compactedRanges),
+      Boolean(thread.status === 'compacted' && thread.tags?.compactedSummary),
+    );
     messages.push(...threadItemsToModelMessages(effectiveItems));
 
     // Current user input - support multimodal (text + images)
@@ -5224,12 +5254,35 @@ export class AgentLoop {
     return `<turn_instructions>\n${sections.join('\n\n')}\n</turn_instructions>`;
   }
 
+  /**
+   * AGENTS.md 按 (路径, mtimeMs, size) 记忆：buildSystemPrompt 每轮至少跑两次，
+   * 每次都读盘没有必要。文件变了就重新读。
+   */
+  private async loadAgentsMdCached(): Promise<string | null> {
+    const root = this.config.workspaceRoot;
+    const agentsPath = path.join(root, 'AGENTS.md');
+    const cached = this.agentsMdCache;
+    let signature: string | null = null;
+    try {
+      const stat = await fs.stat(agentsPath);
+      signature = `${stat.mtimeMs}:${stat.size}`;
+      if (cached?.path === root && cached.signature === signature) return cached.text;
+    } catch {
+      // 文件不存在 —— 与 loadAgentsMd 保持一致的行为。
+      this.agentsMdCache = null;
+      return null;
+    }
+    const text = await loadAgentsMd(root);
+    this.agentsMdCache = { path: root, signature, text };
+    return text;
+  }
+
   private async buildSystemPrompt(thread: ThreadMeta, userInput?: UserInput): Promise<string> {
     let prompt = this.config.systemPrompt;
 
     // Inject AGENTS.md
     // 注入 AGENTS.md
-    const agentsMd = await loadAgentsMd(this.config.workspaceRoot);
+    const agentsMd = await this.loadAgentsMdCached();
     if (agentsMd) {
       prompt += `\n\n## Project Rules (AGENTS.md)\n${agentsMd}`;
     }
@@ -5283,7 +5336,8 @@ export class AgentLoop {
     if (results.length === 0) return '';
 
     const usedAt = new Date().toISOString();
-    for (const result of results) {
+    // 每条记录各自有 try/catch、互不影响，可以并行写用量。
+    await Promise.all(results.map(async (result) => {
       try {
         await this.config.store.recordMemoryUsage?.(result.record.id, usedAt);
       } catch (err) {
@@ -5295,13 +5349,13 @@ export class AgentLoop {
           metadata: { memoryId: result.record.id },
         });
       }
-    }
+    }));
 
     const lines = results.map((result) => {
       const record = result.record;
       const sourceThreadId = record.sourceThreadId ?? 'unknown';
-      const score = result.score.toFixed(2);
-      return `- [memory:${record.id} ${record.type} score=${score} sourceThreadId=${sourceThreadId}] ${record.text}`;
+      // 不把 score 写进提示词：检索排序抖动会让这一行每轮都变，破坏 cache 前缀。
+      return `- [memory:${record.id} ${record.type} sourceThreadId=${sourceThreadId}] ${record.text}`;
     });
     return [
       '## Cold Memories',
@@ -5928,12 +5982,58 @@ export class AgentLoop {
       lifecycleError = err;
     } finally {
       try {
+        this.dynamicContextLostTurns.delete(runtimeContext.turnId);
         await this.runtimeMiddleware.afterTurn(runtimeContext, result);
       } catch (err) {
         lifecycleError ??= err;
       }
     }
     if (lifecycleError) throw lifecycleError;
+  }
+
+  /**
+   * mid-turn compaction 之后把动态上下文补回新的 system 消息。
+   *
+   * 动态上下文中间件按 turnId 记忆「已插入」，而 mid-turn compaction 用
+   * buildMessages 重建的 system 消息不含动态上下文，中间件也不会重放 —— 那一条 turn
+   * 会静默丢掉日期、权限、checkpoint 和文件变更。这里在 beforeModel 末端补一次。
+   *
+   * 补回方式不能依赖「重建后的 system 是重建前的严格前缀」：mid-turn compaction 本身
+   * 会让 compactThread 把 thread.status 置为 compacted、写入 compactedSummary，
+   * 于是重建出的 system 多出「## Previous Conversation Summary」一段，base 文本
+   * 必然已经变了。所以改为按 <dynamic_context>…</dynamic_context> 标记块切出丢失的
+   * 那一段直接补回（动态上下文整块追加，边界是稳定的），前缀差集只作兜底。
+   */
+  private restoreDynamicContext(
+    turnId: TurnId,
+    request: RuntimeModelRequest,
+  ): RuntimeModelRequest | undefined {
+    const previousSystem = this.dynamicContextLostTurns.get(turnId);
+    if (!previousSystem) return undefined;
+    const firstSystem = request.messages.find((message) => message.role === 'system');
+    if (!firstSystem) {
+      // 没有 system 消息可挂载，保留标记等下一次重建后再补，避免插到历史中间。
+      return undefined;
+    }
+    this.dynamicContextLostTurns.delete(turnId);
+    const currentSystem = systemContentText(firstSystem.content);
+    const lostBlock = extractDynamicContextBlock(previousSystem);
+    let restore = lostBlock ?? '';
+    if (!restore && currentSystem !== previousSystem && previousSystem.startsWith(currentSystem)) {
+      // 没有标记块时退回前缀差集。
+      restore = previousSystem.slice(currentSystem.length);
+    }
+    if (!restore.trim()) return undefined;
+    if (lostBlock && currentSystem.includes(lostBlock)) return undefined;
+    // restore 是从 system 原文尾部切出来的，已经带着分隔用的空行；
+    // 先剥掉再交给 appendSystemBlock，避免多出一段空行。
+    const merged = appendSystemBlock(firstSystem.content, restore.replace(/^\s+/, ''));
+    const next: ChatMessage[] = [{ ...firstSystem, content: merged }];
+    for (const message of request.messages) {
+      if (message !== firstSystem) next.push(message);
+    }
+    request.messages.splice(0, request.messages.length, ...next);
+    return { ...request, messages: request.messages };
   }
 
   private async createRuntimeTurnContext(
@@ -6357,6 +6457,36 @@ function filterEffectiveCompactionItems(items: ThreadItem[], compactedRangesRaw:
     || !compactedTurnIds.has(item.turnId)
     || item.type === 'context_compaction'
   ));
+}
+
+/**
+ * Drop context_compaction items from model message history.
+ *
+ * `compactThread` writes the summary twice: once as `thread.tags.compactedSummary`
+ * (injected into the system prompt, inside the cacheable stable prefix) and once
+ * as a `context_compaction` item (which `threadItemsToModelMessages` turns into
+ * an assistant message carrying the same full text). Keeping both ships the
+ * identical summary twice on every request after any compaction, and repeated
+ * compactions stack further copies inside the 50-item window.
+ *
+ * When the system prompt already carries the summary (`hasSummary`), every
+ * item is redundant and removed. Otherwise — a compaction that did not update
+ * the tag, e.g. a mid-turn compaction — keep at most the newest item so the
+ * model still learns what happened, but never more than one.
+ */
+function stripRedundantCompactionItems(items: ThreadItem[], hasSummary: boolean): ThreadItem[] {
+  let lastCompactionIndex = -1;
+  for (let i = items.length - 1; i >= 0; i -= 1) {
+    if (items[i].type === 'context_compaction') {
+      lastCompactionIndex = i;
+      break;
+    }
+  }
+  if (lastCompactionIndex < 0) return items;
+  if (hasSummary) {
+    return items.filter((item) => item.type !== 'context_compaction');
+  }
+  return items.filter((item, i) => item.type !== 'context_compaction' || i === lastCompactionIndex);
 }
 
 function normalizeFileChanges(data: unknown): Array<{
@@ -7249,57 +7379,133 @@ function itemToMessage(item: ThreadItem): ChatMessage | null {
   }
 }
 
-function fitMessagesToBudget(messages: ChatMessage[], maxTokens: number): ChatMessage[] {
+/** 把 system 消息的 content（字符串或多模态块）压成纯文本，便于做前缀比较。 */
+function systemContentText(content: ChatMessage['content']): string {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content
+    .map((part) => {
+      if (!part || typeof part !== 'object') return '';
+      const typed = part as { type?: string; text?: string };
+      return typed.type === 'text' && typeof typed.text === 'string' ? typed.text : '';
+    })
+    .join('');
+}
+
+/**
+ * 切出一段 system 文本里的 <dynamic_context>…</dynamic_context> 标记块（含标签本身）。
+ * 找不到时返回 null。dynamic_context 的开闭标签由 createDynamicContextMiddleware 固定生成。
+ */
+function extractDynamicContextBlock(text: string): string | null {
+  const open = '<dynamic_context>';
+  const close = '</dynamic_context>';
+  const start = text.indexOf(open);
+  if (start < 0) return null;
+  const end = text.indexOf(close, start);
+  if (end < 0) return null;
+  return text.slice(start, end + close.length);
+}
+
+/** 把一段 system 文本追加到已有 system content 末尾。 */
+function appendSystemBlock(current: ChatMessage['content'], addition: string): ChatMessage['content'] {
+  if (!addition) return current;
+  if (typeof current === 'string') return current ? `${current}\n\n${addition}` : addition;
+  return [
+    ...(Array.isArray(current) ? current : []),
+    { type: 'text' as const, text: addition },
+  ];
+}
+
+/** 内部实现，导出仅供同包测试直接断言裁剪语义。 */
+export function fitMessagesToBudget(messages: ChatMessage[], maxTokens: number): ChatMessage[] {
   if (estimateRuntimeChatTokens(messages).inputTokens <= maxTokens) return messages;
   if (messages.length <= 2) return messages;
 
+  // 每条消息的 token 只算一次，从新到旧累加运行和：O(n·m) → O(n)。
+  // 裁剪粒度是「整轮」——带 tool_calls 的 assistant 连同其后连续的 role:'tool' 结果
+  // 必须整轮保留或整轮丢弃，否则会留下没有对应 tool_calls 的孤儿 tool 结果
+  // （网关会静默丢弃未匹配的 tool_results，模型只看到调用没有结果）。
+  const costs = new Array<number>(messages.length);
+  for (let index = 0; index < messages.length; index += 1) {
+    costs[index] = estimateRuntimeChatTokens([messages[index]]).inputTokens;
+  }
+
   const first = messages[0];
   const last = messages[messages.length - 1];
-  const middle = messages.slice(1, -1);
+
+  // turns 与 turnCosts 平行存储，不需要按对象反查下标。
+  const turns: ChatMessage[][] = [];
+  const turnCosts: number[] = [];
+  for (let index = 1; index < messages.length - 1; index += 1) {
+    const message = messages[index];
+    if (message.role === 'assistant' && message.tool_calls?.length) {
+      const turn: ChatMessage[] = [message];
+      let cost = costs[index];
+      let next = index + 1;
+      while (next < messages.length - 1 && messages[next].role === 'tool') {
+        turn.push(messages[next]);
+        cost += costs[next];
+        next += 1;
+      }
+      turns.push(turn);
+      turnCosts.push(cost);
+      index = next - 1;
+      continue;
+    }
+    turns.push([message]);
+    turnCosts.push(costs[index]);
+  }
+
+  // 末条消息被无条件钉住。如果它本身是 role:'tool'，钉住它就等于在开头留下一条
+  // 没有对应 tool_calls 的孤儿结果（网关会静默丢弃未匹配的 tool_results，模型只看到
+  // 结果没有调用）。这种情况把末条一起并入最后一轮，按整轮预算取舍。
+  let head: ChatMessage[] = [first];
   const retained: ChatMessage[] = [];
-  for (let index = middle.length - 1; index >= 0; index -= 1) {
-    const candidate = [first, middle[index], ...retained, last];
-    if (estimateRuntimeChatTokens(candidate).inputTokens <= maxTokens) {
-      retained.unshift(middle[index]);
+  let running = costs[0];
+  if (last.role === 'tool') {
+    if (turns.length === 0) return messages;
+    const finalTurn = turns[turns.length - 1];
+    const finalCost = turnCosts[turnCosts.length - 1];
+    if (running + finalCost + costs[costs.length - 1] <= maxTokens) {
+      retained.push(...finalTurn, last);
+      running += finalCost + costs[costs.length - 1];
+      turns.pop();
+      turnCosts.pop();
+    } else {
+      // 放不下就整轮丢弃（含末条），不能只留孤儿结果。
+      turns.pop();
+      turnCosts.pop();
+    }
+  } else {
+    running += costs[costs.length - 1];
+    retained.push(last);
+  }
+
+  for (let index = turns.length - 1; index >= 0; index -= 1) {
+    if (running + turnCosts[index] <= maxTokens) {
+      running += turnCosts[index];
+      retained.unshift(...turns[index]);
     }
   }
-  return [first, ...retained, last];
+  return [...head, ...retained];
 }
 
-function estimateRuntimeChatTokens(messages: ChatMessage[]): {
+// 与 gateway 共用协议包的唯一口径（含 tool_calls / reasoning_content），
+// 否则 runtime 会低估预算、放过超窗请求。返回形状保持不变，调用方无需改动。
+/** 与 gateway 共用协议包的唯一口径（含 tool_calls / reasoning_content）。内部实现，导出仅供同包测试。 */
+export function estimateRuntimeChatTokens(messages: ChatMessage[]): {
   inputTokens: number;
   messageCount: number;
   imageCount: number;
   charCount: number;
 } {
-  let charCount = 0;
-  let imageCount = 0;
-  for (const message of messages) {
-    charCount += message.role.length + 4;
-    if (typeof message.content === 'string') {
-      charCount += message.content.length;
-      continue;
-    }
-    for (const part of message.content) {
-      if (part.type === 'text') {
-        charCount += part.text.length;
-      } else if (part.type === 'image_url') {
-        imageCount += 1;
-        charCount += 85;
-      }
-    }
-  }
-  return {
-    inputTokens: Math.max(1, Math.ceil(charCount / 4) + messages.length * 3 + imageCount * 85),
-    messageCount: messages.length,
-    imageCount,
-    charCount,
-  };
+  return estimateMessagesTokens(messages);
 }
 
 function formatToolHistoryPayload(payload: unknown): string {
   if (payload === undefined || payload === null) return '';
-  return typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
+  // 紧凑 JSON：这份结构化结果会进入后续每一轮的历史，缩进会白白膨胀 20-40% token。
+  return typeof payload === 'string' ? payload : JSON.stringify(payload);
 }
 
 function isTextToolPlaceholder(content: unknown): boolean {
@@ -7450,7 +7656,7 @@ function formatCollabToolOutput(item: CollabToolCallItem, locale: Locale): strin
     const message = item.error?.message ?? (zh ? '协作工具失败。' : 'Collaboration tool failed.');
     return zh ? `失败：${message}` : `Failed: ${message}`;
   }
-  const json = typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
+  const json = typeof payload === 'string' ? payload : JSON.stringify(payload);
   return zh
     ? `${item.tool} 已完成。\n${json}`
     : `${item.tool} completed.\n${json}`;

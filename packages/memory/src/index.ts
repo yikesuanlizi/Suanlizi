@@ -1,5 +1,6 @@
 export {
   compactThread,
+  estimateMemoryTokens,
   getCompactionPressure,
   shouldCompact,
   resumeThread,
@@ -7,6 +8,12 @@ export {
   rollbackTurns,
 } from './memory.js';
 export type { CompactOptions, ResumeResult } from './memory.js';
+export {
+  CJK_CHARS_PER_TOKEN,
+  exceedsTokenBudget,
+  tokenBudgetToCharCap,
+  truncateTextToTokenBudget,
+} from './tokenBudget.js';
 export {
   LIGHT_MEMORY_KEY,
   deleteLightMemory,

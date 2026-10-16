@@ -20300,6 +20300,13 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   pointer-events: none;
 }
 
+/* 窗口化占位：撑开被裁掉的上方回合，保持滚动条长度与锚定语义不变。 */
+.appShell .transcriptWindowSpacer {
+  flex: 0 0 auto;
+  width: 1px;
+  pointer-events: none;
+}
+
 /* A small gap marker bridges submit -> first streamed event without adding a card. */
 .appShell .turnPreparingBlock {
   display: flex;

@@ -1,5 +1,6 @@
 export { createContextEngine } from './contextEngine.js';
 export type { ContextEngine } from './contextEngine.js';
+export { truncateToTokenBudget } from './tokenBudget.js';
 
 export {
   createInitialAgentContext,

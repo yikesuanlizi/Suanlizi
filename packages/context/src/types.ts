@@ -100,6 +100,11 @@ export interface ContextChunk {
   id: string;
   source: string;
   priority: number;
+  /**
+   * token 数，仅作为展示提示。引擎在收集 chunk 时会**无条件**用
+   * `@suanlizi/protocol` 的 `estimateTextTokens(content)` 重新计算并覆盖该字段，
+   * 因此 provider 传入的数值永远不参与预算或截断比例计算。
+   */
   tokens: number;
   content: string;
   metadata?: Record<string, unknown>;
