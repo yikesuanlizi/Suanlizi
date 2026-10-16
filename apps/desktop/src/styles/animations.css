@@ -111,3 +111,54 @@
   0%, 72% { opacity: 1; max-height: 180px; margin-block: 8px; overflow: hidden; }
   100% { opacity: 0; max-height: 0; margin-block: 0; padding-block: 0; border-width: 0 !important; border-color: transparent !important; overflow: hidden; pointer-events: none; }
 }
+/* ══════════════════════════════════════════════════════════════
+   迁自 new-ui.html 原型的动画规格 —— 逐帧照搬，未作近似
+   思考粒子的呼吸/加速、胶囊的进场与波动、终端的扫描与行进、
+   菜单与面板的进场、药丸的扫光与晃动，均以原型为准。
+   注意 --slide / --dx / --dy 不是主题色 token，而是动画的运行时
+   参数，由引用方在 animation-name 旁就地设置，不要写进 token 层。
+   ══════════════════════════════════════════════════════════════ */
+
+@keyframes agMsgIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes capBounce{0%,72%,100%{transform:translateY(0);opacity:.55}36%{transform:translateY(-4px);opacity:1}}
+@keyframes capIn{from{opacity:0;transform:translateY(6px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes capSpin{to{transform:rotate(360deg)}}
+@keyframes capWave{0%,100%{transform:scaleY(.28)}50%{transform:scaleY(1)}}
+@keyframes effBreathe{0%,100%{opacity:.4;transform:scale(1)}50%{opacity:1;transform:scale(1.25)}}
+@keyframes effBreatheFast{0%,100%{opacity:.35;transform:scale(1)}50%{opacity:1;transform:scale(1.45)}}
+@keyframes effRun{from{transform:translateX(-6px)}to{transform:translateX(88px)}}
+@keyframes effSpin{to{transform:rotate(360deg)}}
+@keyframes filePrevIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@keyframes indLand{0%{transform:scale(.85);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes menuIn{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes menuInUp{from{opacity:0;transform:translateY(4px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes modePop{0%{transform:none}40%{transform:translateY(-1.5px)}100%{transform:none}}
+@keyframes modeSlide{from{transform:translateX(0)}to{transform:translateX(var(--slide))}}
+@keyframes modelTilt{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+@keyframes mpPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 40%,transparent)}
+  70%{box-shadow:0 0 0 5px transparent}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes permFlip{0%{transform:translateX(0)}45%{transform:translateX(8px)}100%{transform:translateX(0)}}
+@keyframes permPulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}
+@keyframes pillGlow{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--sl-azure) 0%,transparent)}
+  50%{box-shadow:0 0 0 3px color-mix(in srgb,var(--sl-azure) 22%,transparent)}}
+@keyframes pillPop{0%{transform:scale(1)}35%{transform:scale(1.16)}70%{transform:scale(.96)}100%{transform:scale(1)}}
+@keyframes pillSweep{0%{background-position:-60px 0}100%{background-position:60px 0}}
+@keyframes pillWobble{0%,100%{transform:translateX(0)}25%{transform:translateX(-1.5px)}75%{transform:translateX(1.5px)}}
+@keyframes rippleOut{from{transform:scale(0);opacity:.42}to{transform:scale(1);opacity:0}}
+@keyframes rowIn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+@keyframes searchFade{from{opacity:0}to{opacity:1}}
+@keyframes searchIn{from{opacity:0;transform:translateY(-10px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes sl-breathe{0%,100%{opacity:.35;transform:scale(1)}50%{opacity:1;transform:scale(1.18)}}
+@keyframes sl-burst{from{opacity:.9;transform:translate(-50%,-50%) scale(1)}
+  to{opacity:0;transform:translate(-50%,-50%) translate(var(--dx),var(--dy)) scale(.2)}}
+@keyframes sl-caret{0%,50%{opacity:1}50.01%,100%{opacity:0}}
+@keyframes sl-fade{from{opacity:0}to{opacity:1}}
+@keyframes sl-line{from{opacity:0;transform:translate3d(0,3px,0)}to{opacity:1;transform:none}}
+@keyframes sl-msg{from{opacity:0;transform:translate3d(0,6px,0)}to{opacity:1;transform:none}}
+@keyframes sl-panelIn{from{opacity:0;transform:translate3d(8px,0,0)}to{opacity:1;transform:none}}
+@keyframes sl-spin{to{transform:rotate(360deg)}}
+@keyframes termBlink{to{opacity:0}}
+@keyframes termFill{0%{width:12%}55%{width:74%}88%,100%{width:74%;opacity:.5}}
+@keyframes termMarch{to{transform:translateX(12px)}}
+@keyframes termScan{0%{transform:translateX(-100%)}55%,100%{transform:translateX(100%)}}
+@keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
