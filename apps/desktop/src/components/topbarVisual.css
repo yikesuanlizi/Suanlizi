@@ -227,3 +227,32 @@ body.electron-shell .appShell.theme-dark .topbar {
     border-radius: var(--sl-radius-sm) !important;
   }
 }
+
+/* ══════════════════════════════════════════════════════════════
+   实测修复：顶栏「更多操作」菜单完全点不到（用户可见回归）
+   实测 菜单 @1420,1006 180x130，视口 1600x1000；首个菜单项 @1425,1011，
+   elementsFromPoint 命中层数 = 0 —— 整张菜单在视口之外。
+
+   根因（CDP 实测）：有一条未分层规则
+   .rightPane, .workbenchPane, .workspace { transform: translate3d(0,0,0) }
+   （GPU 合成提升）。非 none 的 transform 会让该元素成为其后代的
+   position:fixed 包含块，于是 .topbarMenu 的 fixed 不再相对视口，
+   而 layered 规则里的 top:calc(100% + 6px) / right:0 相对 .workspace
+   生效，把菜单顶到了 100% 高度之外。
+
+   原型 .menu 就是 position:fixed 的下拉，锚在触发按钮下方。
+   这里改为显式绝对定位并锚到顶栏右下，与触发按钮对齐，
+   不再依赖 fixed 的包含块——transform 祖先也就无从干扰。
+   ── English: measured off-screen with zero hit-test hits; the GPU
+     transform on .workspace was hijacking the fixed containing block.
+   ══════════════════════════════════════════════════════════════ */
+@layer components {
+  .appShell .topbar .topbarMenu {
+    position: absolute !important;
+    top: calc(100% + 6px) !important;
+    right: 0 !important;
+    left: auto !important;
+    bottom: auto !important;
+    z-index: 120 !important;
+  }
+}

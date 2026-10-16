@@ -1,0 +1,56 @@
+/* 浮层：设置抽屉 / 应用对话框 / 搜索面板 / 顶栏菜单
+   ── 语义（Chinese）────────────────────────────────────────────
+   对齐 new-ui.html 的 .ovlBackdrop / .ovlPanel / .searchPanel。
+   规则一律进 @layer components：本仓库实测「layered !important 压过
+   unlayered !important」（与 CSS 规范相反，见 topbarVisual.css 顶部说明），
+   放在层外会被 components.css 的旧规则压死。
+
+   ── English ──────────────────────────────────────────────────
+   Ported from the prototype's .ovlBackdrop / .ovlPanel / .searchPanel.
+   Every rule lives inside @layer components: measured behaviour in this
+   Tailwind v4 bundle is that a layered !important beats an unlayered one,
+   so unlayered rules here would lose to legacy rules in components.css.
+   ══════════════════════════════════════════════════════════════ */
+
+@layer components {
+  /* ── 遮罩：纯色，禁止毛玻璃 ──
+     实测原 .settingsLayer 带 backdrop-filter: blur(8px)，而原型
+     .ovlBackdrop 是 rgb(15 23 42/.38) 纯色。 */
+  .settingsLayer,
+  .dialogLayer,
+  .appDialogLayer {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: rgb(15 23 42 / 0.38) !important;
+  }
+
+  /* ── 抽屉面板：原型 .ovlPanel 的卡片 ──
+     实测原值 border-radius:0、border:0、shadow:none，整块被压成
+     无框满屏层。原型要求 1px --sl-border + 12px + --sl-shadow-float。 */
+  .settingsLayer .settingsDrawer {
+    border: 1px solid var(--sl-border) !important;
+    border-radius: var(--sl-radius-lg) !important;
+    background: var(--sl-card) !important;
+    box-shadow: var(--sl-shadow-float) !important;
+    width: min(1180px, calc(100vw - 32px)) !important;
+  }
+
+  /* ── 应用对话框 ──
+     实测 border:0、圆角 9.75px、阴影是双层 tailwind 阴影。 */
+  .appDialog {
+    border: 1px solid var(--sl-border) !important;
+    border-radius: var(--sl-radius-lg) !important;
+    background: var(--sl-card) !important;
+    box-shadow: var(--sl-shadow-float) !important;
+  }
+
+  /* ── 搜索面板 ──
+     实测 border:0、背景是 --sl-card。原型 .searchPanel 要 --sl-panel。 */
+  .slashPalette,
+  .searchPanel {
+    border: 1px solid var(--sl-border) !important;
+    border-radius: var(--sl-radius-lg) !important;
+    background: var(--sl-panel) !important;
+    box-shadow: 0 16px 48px color-mix(in srgb, var(--sl-ink) 26%, transparent) !important;
+  }
+}
