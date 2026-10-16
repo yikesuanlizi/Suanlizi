@@ -395,17 +395,37 @@
      display:grid;gap:6px;font-size:11.5px;line-height:1.7;
      color:var(--sl-ink-muted);max-height:var(--think-h,30vh);
      overflow-y:auto;overscroll-behavior:contain;align-content:start} */
+/* components.css:15738 对同一条选择器写了 `max-height:none !important;
+   overflow-y:visible !important`（同特异度、靠前），components.css 的
+   reasoningDetails 合并规则又用 !important 压了 color。原型 .thinkBody
+   要求 max-height var(--think-h,30vh) + overflow-y:auto，这里按原型取回。
+   — English: the legacy !important pair wins on order alone; the prototype
+     is explicit, so we re-assert the prototype values. */
 .appShell .reasoningDetailsBody {
   margin: 0;
   border-top: 1px solid var(--sl-border);
   padding: 8px 10px;
-  max-height: 30vh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  color: var(--sl-ink-muted);
+  max-height: 30vh !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  color: var(--sl-ink-muted) !important;
   font-size: 11.5px;
   line-height: 1.7;
   scrollbar-width: thin;
+}
+/* components.css 的 .appShell .reasoningDetailsBody{color:var(--nx-chat-ink)!important}
+   特异度 (0,10,3)，!important 对齐时比本条 (0,2,0) 高，同带 !important 也压不过。
+   且 --nx-chat-ink(#202124/#edf2f7) 与 --sl-ink-muted 不是同一支颜色，
+   只能在这里把祖先链补齐到同等特异度。
+   — English: the legacy !important out-specifies ours; its colour is a different
+     token, so we match its specificity rather than reusing its value. */
+/* 特异度按「命中本元素的那一条 alternative」算：旧规则里的 .message.tool>pre
+   等分支不匹配 div，本元素只命中 .appShell .reasoningDetailsBody (0,2,0)，
+   与本条同分，靠后取胜。不需要额外抬权重。
+   — English: specificity is per matching alternative; the pre branches do not
+     match, so this ties on (0,2,0) and wins on order. */
+.appShell .reasoningDetailsBody {
+  color: var(--sl-ink-muted) !important;
 }
 .appShell .reasoningDetailsBody::-webkit-scrollbar {
   width: 8px;

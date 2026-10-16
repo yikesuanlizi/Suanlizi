@@ -121,3 +121,55 @@
 .appShell .topbarMenu button.danger:hover {
   background: color-mix(in srgb, var(--sl-danger) 14%, transparent);
 }
+
+/* ══════════════════════════════════════════════════════════════
+   级联补正 · 对抗验证实测
+   components.css:26483 的 .appShell .topbar 带 backdrop-filter:blur(12px)
+   且 min-height:48px，与原型 46px 冲突。原型明令「面：禁渐变、禁光晕、
+   禁毛玻璃」——顶栏是面层，这层毛玻璃必须清掉。
+   components.css:17417 的 .appShell .topbar .topbarMenu（0,3,0）压过本文件
+   的 .appShell .topbarMenu（0,2,0），菜单定位与层级会失效，故升到同等特异性。
+   ── English: clears a glassmorphic blur the prototype forbids on surfaces,
+     and matches the menu's real ancestor chain so its positioning applies.
+   ══════════════════════════════════════════════════════════════ */
+.appShell .topbar {
+  min-height: 46px !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.appShell .topbar .topbarMenu {
+  min-width: 180px;
+  padding: 4px;
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-md);
+  background: var(--sl-panel);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--sl-ink) 16%, transparent);
+  animation: menuIn var(--sl-motion-fast) var(--sl-ease);
+}
+.appShell .topbar .topbarMenu[hidden] {
+  display: none;
+}
+.appShell .topbar .topbarMenu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--sl-radius-sm);
+  background: transparent;
+  color: var(--sl-ink);
+  font-size: 12.5px;
+  text-align: left;
+}
+.appShell .topbar .topbarMenu button:hover {
+  background: color-mix(in srgb, var(--sl-ink) 7%, transparent);
+}
+.appShell .topbar .topbarMenu button.danger {
+  color: var(--sl-danger);
+}
+.appShell .topbar .topbarMenu button.danger:hover {
+  background: color-mix(in srgb, var(--sl-danger) 14%, transparent);
+}

@@ -9,29 +9,51 @@
      underline. Dimensions ported verbatim from the prototype's .tab* rules.
    ══════════════════════════════════════════════════════════════ */
 
-.appShell .workbenchTabs {
+/* components.css:18555 / 22209 用的是同一条祖先链再多一级 `.workbenchPane`，
+   特异度 (0,3,0)，且 background / border-bottom-color 带 !important。
+   加载顺序再靠后也压不过 —— 补上这级祖先并对齐 !important，
+   否则下面所有标签条规则都是死规则。
+   DOM：WorkbenchTabs 由 WorkspaceWorkbench.tsx:267 的 <aside class="eventPane workbenchPane">
+   直接渲染，workbenchPane 必然是祖先。
+   — English: the legacy selector carries one extra ancestor class; matching it
+     (and its !important) is the only way these declarations take effect. */
+.appShell .workbenchPane .workbenchTabs {
   gap: 2px;
   padding: 4px 6px;
-  background: transparent;
-  border-bottom: 1px solid var(--sl-border);
+  background: transparent !important;
+  border-bottom: 1px solid var(--sl-border) !important;
+  /* components.css:12623 的 `.workbenchTabs{padding:8px 10px!important}` 在
+     @layer components 里，且选择器比本条短；!important 优先于层，
+     所以 padding 必须在这里同带 !important 才能取回原型的 4px 6px。 */
+  padding: 4px 6px !important;
+  min-height: 0;
   align-items: center;
 }
 
 /* 标签条必须能横向滚动，否则标签溢出被裁且点不到。
    原型对此有明确注释：缺了 flex:1 约束，scrollWidth 会等于 clientWidth 而滚不动。 */
-.appShell .workbenchTabsScrollable,
-.appShell .workbenchPrimaryTabs {
+.appShell .workbenchTabsScrollable {
   flex: 1 1 auto;
   min-width: 0;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
   display: flex;
   align-items: center;
   gap: 2px;
 }
-.appShell .workbenchTabsScrollable::-webkit-scrollbar,
-.appShell .workbenchPrimaryTabs::-webkit-scrollbar {
+.appShell .workbenchTabsScrollable::-webkit-scrollbar {
   display: none;
+}
+/* 固定标签条是「不滚动」的那一段：原型只给 .tabScroller 滚动能力。
+   components.css:22560 给它写的是 overflow:hidden，这里必须保持一致，
+   不能顺手加 overflow-x:auto —— 那会把固定区的标签也横向滚走。 */
+.appShell .workbenchPrimaryTabs {
+  flex: 0 0 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 
 /* 「+」与右侧操作组不被滚动裁掉 */
@@ -43,7 +65,12 @@
   gap: 2px;
 }
 
-.appShell .workbenchTabs button {
+/* components.css:22217 的 `.appShell .workbenchPane .workbenchTabs button`
+   特异度 (0,3,1)，把标签压成 31px / 7px 圆角。补上 workbenchPane 才能落到
+   原型的 26px / --sl-radius-sm / gap 5px。
+   — English: the legacy rule is one class more specific and pins 31px tabs;
+     the prototype is 26px, so we match the ancestor chain here. */
+.appShell .workbenchPane .workbenchTabs button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -105,7 +132,9 @@
 }
 
 /* 关闭按钮：常态半透明，悬停标签时才显形 */
-.appShell .workbenchDynamicTabClose {
+/* 同上：components.css:22658 的 `.appShell .workbenchPane .workbenchDynamicTabClose`
+   特异度 (0,3,0)，且窄容器下 18601 还带 !important 的 27px。 */
+.appShell .workbenchPane .workbenchDynamicTabClose {
   display: grid;
   place-items: center;
   width: 15px;
@@ -117,9 +146,9 @@
   transition: opacity var(--sl-motion-fast) var(--sl-ease),
     background-color var(--sl-motion-fast) var(--sl-ease);
 }
-.appShell .workbenchTabs button:hover .workbenchDynamicTabClose {
+.appShell .workbenchPane .workbenchTabs button:hover .workbenchDynamicTabClose {
   opacity: 1;
 }
-.appShell .workbenchDynamicTabClose:hover {
+.appShell .workbenchPane .workbenchDynamicTabClose:hover {
   background: color-mix(in srgb, var(--sl-ink) 10%, transparent);
 }

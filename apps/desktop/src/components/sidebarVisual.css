@@ -1017,3 +1017,56 @@ body.electron-shell .appShell.theme-dark .conversationPane > .threadListPanel.co
   background: var(--sl-panel) !important;
   border-color: var(--sl-border) !important;
 }
+
+/* ══════════════════════════════════════════════════════════════
+   级联补正 · 对抗验证实测
+   .searchLauncher（2 类）输给 components.css:6824 的
+   .appShell.theme-light .searchLauncher（3 类）；.miniIconButton（2 类）
+   输给 components.css:23139 的
+   .appShell .workspaceThreadsHeader > .miniIconButton（4 类）。
+   两条按各自真实祖先链升到同等特异性，否则新样式完全不生效。
+   ── English: both selectors lost the cascade to more specific legacy
+     rules; these mirror the real ancestor chains so they actually apply.
+   ══════════════════════════════════════════════════════════════ */
+.appShell.theme-light .searchLauncher,
+.appShell.theme-dark .searchLauncher {
+  width: 28px;
+  height: 28px;
+  min-width: 0;
+  max-width: none;
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--sl-radius-sm);
+  background: transparent;
+  color: var(--sl-ink-muted);
+  transition: background-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease);
+}
+.appShell.theme-light .searchLauncher:hover,
+.appShell.theme-dark .searchLauncher:hover {
+  background: color-mix(in srgb, var(--sl-ink) 7%, transparent);
+  color: var(--sl-ink);
+}
+
+.appShell .workspaceThreadsHeader > .miniIconButton,
+.appShell .threadListFooter > .miniIconButton {
+  display: grid;
+  place-items: center;
+  padding: 6px 2px;
+  border: 1px solid transparent;
+  border-radius: var(--sl-radius-sm);
+  background: transparent;
+  color: var(--sl-ink-muted);
+  font-size: 10px;
+  transition: background-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease);
+}
+.appShell .workspaceThreadsHeader > .miniIconButton:hover,
+.appShell .threadListFooter > .miniIconButton:hover {
+  background: color-mix(in srgb, var(--sl-ink) 7%, transparent);
+  color: var(--sl-ink);
+}
