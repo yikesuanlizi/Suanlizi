@@ -1,0 +1,125 @@
+/* ══════════════════════════════════════════════════════════════
+   右侧栏 · 对齐 new-ui.html 原型
+   原型的标签条是「边框 + 底色」选中态，不是下划线：
+     .tab[aria-selected="true"]{border-color:color-mix(azure 42%);
+       background:var(--sl-azure-soft);color:var(--sl-ink)}
+   尺寸照搬：标签行 padding 4px 6px、标签高 26px、圆角 --sl-radius-sm、
+   标签间距 2px、标签最大宽 150px、图标 13px。
+   ── English: prototype uses a border+fill selected state, not an
+     underline. Dimensions ported verbatim from the prototype's .tab* rules.
+   ══════════════════════════════════════════════════════════════ */
+
+.appShell .workbenchTabs {
+  gap: 2px;
+  padding: 4px 6px;
+  background: transparent;
+  border-bottom: 1px solid var(--sl-border);
+  align-items: center;
+}
+
+/* 标签条必须能横向滚动，否则标签溢出被裁且点不到。
+   原型对此有明确注释：缺了 flex:1 约束，scrollWidth 会等于 clientWidth 而滚不动。 */
+.appShell .workbenchTabsScrollable,
+.appShell .workbenchPrimaryTabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.appShell .workbenchTabsScrollable::-webkit-scrollbar,
+.appShell .workbenchPrimaryTabs::-webkit-scrollbar {
+  display: none;
+}
+
+/* 「+」与右侧操作组不被滚动裁掉 */
+.appShell .workbenchUtilityTabs,
+.appShell .workbenchUtilityActions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.appShell .workbenchTabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 150px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--sl-radius-sm);
+  background: transparent;
+  color: var(--sl-ink-muted);
+  font-size: 12px;
+  transition: background-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease),
+    border-color var(--sl-motion-fast) var(--sl-ease);
+}
+
+/* 原型用 aria-selected 表达选中；兼容应用既有的 aria-current / data-active */
+.appShell .workbenchTabs button[aria-selected="true"],
+.appShell .workbenchTabs button[aria-current="true"],
+.appShell .workbenchTabs button[data-active="true"],
+.appShell .workbenchPrimaryTabWrap[data-active="true"] > button {
+  border-color: color-mix(in srgb, var(--sl-azure) 42%, transparent);
+  background: var(--sl-azure-soft);
+  color: var(--sl-ink);
+}
+
+.appShell .workbenchTabs button:hover:not([aria-selected="true"]) {
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent);
+  color: var(--sl-ink);
+}
+
+.appShell .workbenchTabs button:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+}
+
+.appShell .workbenchTabs button svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+}
+
+.appShell .workbenchTabLabel,
+.appShell .workbenchTabs button > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appShell .workbenchTabBadge {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sl-azure) 16%, transparent);
+  color: var(--sl-azure-strong);
+  font-size: 11px;
+  padding: 0 6px;
+}
+
+/* 关闭按钮：常态半透明，悬停标签时才显形 */
+.appShell .workbenchDynamicTabClose {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  border-radius: 3px;
+  color: var(--sl-ink-faint);
+  opacity: 0.55;
+  transition: opacity var(--sl-motion-fast) var(--sl-ease),
+    background-color var(--sl-motion-fast) var(--sl-ease);
+}
+.appShell .workbenchTabs button:hover .workbenchDynamicTabClose {
+  opacity: 1;
+}
+.appShell .workbenchDynamicTabClose:hover {
+  background: color-mix(in srgb, var(--sl-ink) 10%, transparent);
+}

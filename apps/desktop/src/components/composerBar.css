@@ -1073,3 +1073,53 @@
     .appShell .composerCapsuleWave b { transform: scaleY(.55); }
   }
 }
+/* ══════════════════════════════════════════════════════════════
+   输入框卡片 · 对齐 new-ui.html 原型
+   原型规格：padding 8px 8px 8px 12px、圆角 --sl-radius-lg、
+   背景 --sl-card、边框 --sl-border；聚焦时边框转 --sl-azure
+   并加 --sl-azure-focus 光环。textarea 无边框、min-height 20px、
+   max-height 88px、line-height 1.6、占位符 --sl-ink-faint。
+   ── English: the input is a card in the prototype (radius lg, --sl-card),
+     not a bare field. Values ported verbatim.
+   ══════════════════════════════════════════════════════════════ */
+
+.composerInner {
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-lg);
+  background: var(--sl-card);
+  padding: 8px 8px 8px 12px;
+  transition: border-color var(--sl-motion-fast) var(--sl-ease),
+    box-shadow var(--sl-motion-fast) var(--sl-ease);
+}
+.composerInner:focus-within {
+  border-color: var(--sl-azure);
+  box-shadow: var(--sl-azure-focus);
+}
+
+.composerInner textarea,
+.composerMain textarea {
+  border: 0;
+  background: none;
+  outline: none;
+  resize: none;
+  min-height: 20px;
+  max-height: 88px;
+  font: inherit;
+  color: var(--sl-ink);
+  line-height: 1.6;
+  padding: 4px 0;
+}
+.composerInner textarea::placeholder,
+.composerMain textarea::placeholder {
+  color: var(--sl-ink-faint);
+}
+
+/* 发送按钮：原型 32×32、圆角 --sl-radius-md */
+.composerMain .send,
+.composerInner .send {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--sl-radius-md);
+}

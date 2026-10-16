@@ -1,0 +1,123 @@
+/* ══════════════════════════════════════════════════════════════
+   顶栏 · 对齐 new-ui.html 原型
+   原型规格：min-height 46px、padding 0 10px 0 16px、底边 --sl-border、
+   背景 --sl-panel；标题 13px/600，状态行 11px/--sl-ink-muted；
+   右侧动作区 gap 4px，图标按钮 30×30 圆角 --sl-radius-sm。
+   应用原有 .appShell .topbar 在 components.css 里有两处冲突定义
+   （16141 行 66px、21948 行 58px），本文件以更高优先级统一接管。
+   ── English: prototype topbar is 46px with a --sl-panel background and
+     a --sl-border bottom rule; two conflicting definitions existed in
+     components.css, so this sheet takes precedence deliberately.
+   ══════════════════════════════════════════════════════════════ */
+
+.appShell .topbar {
+  min-height: 46px;
+  height: 46px;
+  padding: 0 10px 0 16px;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--sl-panel);
+  border-bottom: 1px solid var(--sl-border);
+  /* 保留原有的层叠上下文与 z-index：空闲态 canvas 会盖住下拉菜单，
+     菜单能打开却点不动。— English: keep the stacking context. */
+  position: relative;
+  z-index: 30;
+}
+
+.appShell .conversationTitle {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.appShell .conversationTitle strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sl-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.appShell .conversationTitle span {
+  font-size: 11px;
+  color: var(--sl-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appShell .topbar .actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.appShell .topbar .iconButton,
+.appShell .topbar .actions button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--sl-radius-sm);
+  background: transparent;
+  color: var(--sl-ink-muted);
+  transition: background-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease),
+    border-color var(--sl-motion-fast) var(--sl-ease);
+}
+.appShell .topbar .iconButton:hover,
+.appShell .topbar .actions button:hover {
+  background: color-mix(in srgb, var(--sl-ink) 7%, transparent);
+  color: var(--sl-ink);
+}
+.appShell .topbar .iconButton:focus-visible,
+.appShell .topbar .actions button:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+}
+.appShell .topbar svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* 下拉菜单：固定定位 + 淡入，与原型 .menu 一致 */
+.appShell .topbarMenu {
+  position: fixed;
+  z-index: 120;
+  min-width: 180px;
+  padding: 4px;
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-md);
+  background: var(--sl-panel);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--sl-ink) 16%, transparent);
+  animation: menuIn var(--sl-motion-fast) var(--sl-ease);
+}
+.appShell .topbarMenu[hidden] {
+  display: none;
+}
+.appShell .topbarMenu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--sl-radius-sm);
+  background: transparent;
+  color: var(--sl-ink);
+  font-size: 12.5px;
+  text-align: left;
+}
+.appShell .topbarMenu button:hover {
+  background: color-mix(in srgb, var(--sl-ink) 7%, transparent);
+}
+.appShell .topbarMenu button.danger {
+  color: var(--sl-danger);
+}
+.appShell .topbarMenu button.danger:hover {
+  background: color-mix(in srgb, var(--sl-danger) 14%, transparent);
+}
