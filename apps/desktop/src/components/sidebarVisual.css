@@ -1053,7 +1053,8 @@ body.electron-shell .appShell.theme-dark .conversationPane > .threadListPanel.co
 }
 
 .appShell .workspaceThreadsHeader > .miniIconButton,
-.appShell .threadListFooter > .miniIconButton {
+.appShell .threadListFooter > .miniIconButton,
+.appShell .threadListPanel > .miniIconButton {
   display: grid;
   place-items: center;
   padding: 6px 2px;
@@ -1066,7 +1067,60 @@ body.electron-shell .appShell.theme-dark .conversationPane > .threadListPanel.co
     color var(--sl-motion-fast) var(--sl-ease);
 }
 .appShell .workspaceThreadsHeader > .miniIconButton:hover,
-.appShell .threadListFooter > .miniIconButton:hover {
+.appShell .threadListFooter > .miniIconButton:hover,
+.appShell .threadListPanel > .miniIconButton:hover {
   background: color-mix(in srgb, var(--sl-ink) 7%, transparent);
   color: var(--sl-ink);
+}
+
+/* 第二轮验证实测：
+   1) .workspaceThreadsHeader > .miniIconButton 与 .threadListFooter 在真实
+      DOM 里都不存在该按钮——折叠态的 miniIconButton 是 .threadListPanel
+      的直接子元素（WorkspaceThreadList.tsx:116）。
+   2) 即便补上 .threadListPanel > .miniIconButton，padding 仍输给
+      .appShell .threadListPanel.collapsed .miniIconButton（0,4,0）的 padding:0，
+      color 仍输给 main.appShell.theme-light .miniIconButton（0,3,1, !important）。
+   故按各自真实祖先链补齐，并带上必要的 !important。 */
+/* 第三轮验证实测：展开态的按钮父元素是 .threadListFooter（不是 .threadListPanel），
+   而 components.css:26189 的 main.appShell.theme-light .miniIconButton 是
+   (0,3,1) !important，压过此前 (0,3,0) 的补正。补上 main 与父元素后升到 (0,4,1)。 */
+main.appShell .threadListFooter > .miniIconButton,
+main.appShell .threadListPanel.collapsed > .miniIconButton {
+  color: var(--sl-ink-muted) !important;
+  padding: 6px 2px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  border-radius: var(--sl-radius-sm) !important;
+}
+main.appShell .threadListFooter > .miniIconButton:hover,
+main.appShell .threadListPanel.collapsed > .miniIconButton:hover {
+  background: color-mix(in srgb, var(--sl-ink) 7%, transparent) !important;
+  color: var(--sl-ink) !important;
+}
+
+.appShell .threadListPanel > .miniIconButton,
+.appShell .threadListPanel.collapsed > .miniIconButton {
+  color: var(--sl-ink-muted) !important;
+  padding: 6px 2px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  border-radius: var(--sl-radius-sm) !important;
+}
+.appShell .threadListPanel > .miniIconButton:hover,
+.appShell .threadListPanel.collapsed > .miniIconButton:hover {
+  background: color-mix(in srgb, var(--sl-ink) 7%, transparent) !important;
+  color: var(--sl-ink) !important;
+}
+
+/* 第三轮验证实测：components.css:26190/26200 的
+   main.appShell.theme-light .miniIconButton（0,3,1）!important #1f2937
+   与 hover 的 rgba(31,41,55,.08) !important，压过本文件此前的 (0,3,0)。
+   补上 main 后升到 (0,4,1) 才能赢。 */
+main.appShell.theme-light .miniIconButton,
+main.appShell.theme-light .miniIconButton:hover:not(:disabled) {
+  color: var(--sl-ink-muted) !important;
+}
+main.appShell.theme-light .miniIconButton:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sl-ink) 7%, transparent) !important;
+  color: var(--sl-ink) !important;
 }

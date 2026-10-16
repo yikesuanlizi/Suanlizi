@@ -601,3 +601,25 @@
     transition: none;
   }
 }
+
+/* ══════════════════════════════════════════════════════════════
+   级联补正 · 第三轮验证实测
+   用户/助手气泡被 components.css 的后代选择器压死：
+     .appShell .messageBlock.user > .message.user  (0,4,0) !important
+     .appShell .messageBlock.agent > .message.agent (0,4,0) !important
+   它们是后代选择器而非复合选择器，特异性高于本文件的 (0,3,0)。
+   此处按同一祖先链重写，把原型的圆角与底色抢回来。
+   — English: legacy used descendant selectors (one class more specific);
+     mirroring the ancestor chain is what actually restores the prototype.
+   ══════════════════════════════════════════════════════════════ */
+.appShell .messageBlock.user > .message.user {
+  background: var(--sl-azure-soft) !important;
+  border-radius: var(--sl-radius-lg) !important;
+}
+.appShell .messageBlock.agent > .message.agent {
+  background: transparent !important;
+  border-radius: var(--sl-radius-md) !important;
+}
+.appShell .messageBlock.agent > .messageAgentAvatar {
+  display: block !important;
+}

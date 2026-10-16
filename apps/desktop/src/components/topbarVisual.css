@@ -173,3 +173,28 @@
 .appShell .topbar .topbarMenu button.danger:hover {
   background: color-mix(in srgb, var(--sl-danger) 14%, transparent);
 }
+
+/* 第二轮验证实测：background 仍被
+   .appShell.theme-dark .topbar（0,3,0, !important, #17191c）压死；
+   浅色侧 main.appShell.theme-light 组（@media 内）同值 !important 也压过。
+   本文件的 var(--sl-panel) 在两套主题下都没生效，这里补齐。 */
+.appShell.theme-light .topbar {
+  background: var(--sl-panel) !important;
+}
+.appShell.theme-dark .topbar {
+  background: var(--sl-panel) !important;
+}
+
+/* 第三轮验证实测（此条为真问题）：
+   electron-shell 打在 <body>（App.tsx:102），Electron 里必然存在。
+   components.css:22984/22988 的
+   .electron-shell .appShell.theme-light/.dark :is(…, .topbar, …)
+   特异度 (0,4,0) 且 !important，高于此前的 (0,3,0)，
+   在桌面端会把顶栏背景压回 #ffffff / #1e1f22——浏览器里不出现，
+   因为 5178 没有 electron-shell。必须带上这条祖先链才能在真机生效。 */
+body.electron-shell .appShell.theme-light .topbar {
+  background: var(--sl-panel) !important;
+}
+body.electron-shell .appShell.theme-dark .topbar {
+  background: var(--sl-panel) !important;
+}
