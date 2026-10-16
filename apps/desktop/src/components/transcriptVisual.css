@@ -626,3 +626,17 @@
 .appShell .messageBlock.agent > .messageAgentAvatar {
   display: none !important;
 }
+
+/* ══════════════════════════════════════════════════════════════
+   实测修正（读页面计算样式得出，非推断）
+   页面实测 .transcript 背景 = rgb(247,247,245)，正是 --nx-chat-canvas:#f7f7f5，
+   而原型要求 --sl-canvas:#f7f8fa。原因是同特异性的旧规则
+   .appShell .workspace, .appShell .transcript { background: var(--nx-chat-canvas) }
+   靠源码顺序压过了本文件的 var(--sl-canvas)。
+   补上 .workspace 祖先链升到 (0,3,0) 才能赢。
+   ── English: measured, not inferred — the legacy rule shares specificity
+     and won on source order; matching its ancestor chain is the fix.
+   ══════════════════════════════════════════════════════════════ */
+.appShell .workspace .transcript {
+  background: var(--sl-canvas) !important;
+}

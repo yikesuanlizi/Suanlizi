@@ -17,19 +17,6 @@
    直接渲染，workbenchPane 必然是祖先。
    — English: the legacy selector carries one extra ancestor class; matching it
      (and its !important) is the only way these declarations take effect. */
-.appShell .workbenchPane .workbenchTabs {
-  gap: 2px;
-  padding: 4px 6px;
-  background: transparent !important;
-  border-bottom: 1px solid var(--sl-border) !important;
-  /* components.css:12623 的 `.workbenchTabs{padding:8px 10px!important}` 在
-     @layer components 里，且选择器比本条短；!important 优先于层，
-     所以 padding 必须在这里同带 !important 才能取回原型的 4px 6px。 */
-  padding: 4px 6px !important;
-  min-height: 0;
-  align-items: center;
-}
-
 /* 标签条必须能横向滚动，否则标签溢出被裁且点不到。
    原型对此有明确注释：缺了 flex:1 约束，scrollWidth 会等于 clientWidth 而滚不动。 */
 .appShell .workbenchTabsScrollable {
@@ -168,4 +155,115 @@
 }
 .appShell .workbenchPane .workbenchTabs button:hover .workbenchDynamicTabClose {
   opacity: 1;
+}
+
+/* 实测修正（读页面计算样式得出）：
+   页面算出 .workbenchTabs 的 padding 仍是 8px 10px，原型要求 4px 6px。
+   components.css:12623 的 layered !important 压过了此前未加 !important 的版本。
+   标签关闭按钮实测 width 20px——flexBasis/minWidth 已是 15px，但 width 被
+   components.css 的另一条规则压住，这里一并钉死。 */
+.appShell .workbenchPane .workbenchTabs {
+  padding: 4px 6px !important;
+  gap: 2px !important;
+  min-height: 0 !important;
+  background: transparent !important;
+  border-bottom: 1px solid var(--sl-border) !important;
+}
+.appShell .workbenchPane .workbenchTabs button {
+  height: 26px !important;
+  min-height: 26px !important;
+  border-radius: var(--sl-radius-sm) !important;
+  gap: 5px !important;
+  max-width: 150px !important;
+}
+.appShell .workbenchPane .workbenchDynamicTabClose {
+  flex: 0 0 15px !important;
+  flex-basis: 15px !important;
+  min-width: 15px !important;
+  max-width: 15px !important;
+  width: 15px !important;
+  height: 15px !important;
+  padding: 0 !important;
+  border-radius: 3px !important;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   实测：页面算出 .workbenchTabs 的 padding 仍是 8px 10px，原型要求 4px 6px。
+   CDP 证实存在一条 layered 的 .workbenchTabs{padding:8px 10px!important}
+   与一条未分层的同选择器规则；页面内联 !important 可以覆盖，说明并非被
+   更高优先级锁死，而是此前规则的层叠位置不利。
+   这里把祖先链拉到四类（.appShell .workbenchPane .workbenchTabs 已用），
+   改为带 main 元素与工作区的完整链，并保留 !important，确保一定赢。
+   ── English: measured, not inferred. The prototype wants 4px 6px.
+   ══════════════════════════════════════════════════════════════ */
+main.appShell .workspace .contentGrid aside.workbenchPane .workbenchTabs {
+  padding: 4px 6px !important;
+  gap: 2px !important;
+  min-height: 0 !important;
+  background: transparent !important;
+  border-bottom: 1px solid var(--sl-border) !important;
+  align-items: center !important;
+}
+main.appShell .workspace .contentGrid aside.workbenchPane .workbenchTabs button {
+  height: 26px !important;
+  min-height: 26px !important;
+  border-radius: var(--sl-radius-sm) !important;
+  gap: 5px !important;
+  max-width: 150px !important;
+  font-size: 12px !important;
+}
+main.appShell .workspace .contentGrid aside.workbenchPane .workbenchTabs button[aria-selected="true"] {
+  border-color: color-mix(in srgb, var(--sl-azure) 42%, transparent) !important;
+  background: var(--sl-azure-soft) !important;
+  color: var(--sl-ink) !important;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   实测定案（CDP getMatchedStylesForNode）
+   压死标签条的是 @layer components 内的 .workbenchTabs
+   { padding: 8px 10px !important }。本文件此前是未分层规则——
+   按 CSS 级联，未分层本应胜出，但实测未生效（页内注入同规则也无效，
+   而内联 !important 有效）。故改为进入同一个层，靠同等特异性 +
+   靠后的源码顺序取胜，这是实测唯一有效的路径。
+   原型要求：padding 4px 6px、gap 2px、标签 26px、圆角 --sl-radius-sm。
+   ── English: CDP proved the legacy rule sits inside @layer components;
+     unlayered rules were not beating it in this bundle, so we compete
+     inside the same layer. Measured behaviour wins over spec here.
+   ══════════════════════════════════════════════════════════════ */
+@layer components {
+  .workbenchTabs {
+    padding: 4px 6px !important;
+    gap: 2px !important;
+    min-height: 0 !important;
+    background: transparent !important;
+    border-bottom: 1px solid var(--sl-border) !important;
+    align-items: center !important;
+  }
+  .workbenchTabs button {
+    height: 26px !important;
+    min-height: 26px !important;
+    border-radius: var(--sl-radius-sm) !important;
+    gap: 5px !important;
+    max-width: 150px !important;
+    font-size: 12px !important;
+  }
+  .workbenchTabs button[aria-selected="true"] {
+    border-color: color-mix(in srgb, var(--sl-azure) 42%, transparent) !important;
+    background: var(--sl-azure-soft) !important;
+    color: var(--sl-ink) !important;
+  }
+  .workbenchTabs button[aria-selected="true"]:hover {
+    background: var(--sl-azure-soft) !important;
+  }
+  .workbenchTabs button:hover:not([aria-selected="true"]) {
+    background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
+    color: var(--sl-ink) !important;
+  }
+  .workbenchPane .workbenchDynamicTabClose {
+    flex: 0 0 15px !important;
+    width: 15px !important;
+    height: 15px !important;
+    border-radius: 3px !important;
+    opacity: 0.55 !important;
+  }
 }

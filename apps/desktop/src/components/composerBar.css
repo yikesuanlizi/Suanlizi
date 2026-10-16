@@ -1123,3 +1123,19 @@
   height: 32px;
   border-radius: var(--sl-radius-md);
 }
+
+/* 实测修正：页面算出 .composerInner 的 borderStyle=none、background 透明，
+   被 components.css:24138 的 .appShell .composerInner
+   { background: transparent; border: 0 }（同特异性、源码更早之外还有
+   .appShell * 这类兜底）压死。补 .appShell 祖先链升特异性后，
+   输入框才真正是原型那张卡片。 */
+.appShell .composerInner {
+  background: var(--sl-card) !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-lg) !important;
+  padding: 8px 8px 8px 12px !important;
+}
+.appShell .composerInner:focus-within {
+  border-color: var(--sl-azure) !important;
+  box-shadow: var(--sl-azure-focus) !important;
+}

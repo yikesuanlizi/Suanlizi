@@ -1122,3 +1122,14 @@ main.appShell.theme-light .miniIconButton:hover:not(:disabled) {
   background: color-mix(in srgb, var(--sl-ink) 7%, transparent) !important;
   color: var(--sl-ink) !important;
 }
+
+/* 实测修正：分组标题字号 10px/600 与原型一致，但漏了 letter-spacing:.05em
+   与 padding:10px 6px 5px。 */
+.appShell .threadModuleHeader {
+  padding: 10px 6px 5px !important;
+  letter-spacing: 0.05em;
+  color: var(--sl-ink-faint) !important;
+}
+.appShell .searchLauncher {
+  border-radius: var(--sl-radius-sm) !important;
+}
