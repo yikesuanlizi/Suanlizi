@@ -46,7 +46,7 @@
   display: grid;
   margin: 4px 0 0 10px;
   padding-top: 4px;
-  border-top: 1px solid var(--nx-control-border);
+  border-top: 1px solid var(--sl-border);
   gap: 4px;
 }
 
@@ -60,7 +60,7 @@
 .appShell .toolPayloadKey {
   padding-top: 3px;
   overflow: hidden;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 10px;
@@ -71,7 +71,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
   font-size: 11px;
   line-height: 1.55;
   white-space: pre-wrap;
@@ -110,7 +110,7 @@
   justify-content: flex-start;
   gap: 2px;
   min-width: 0;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
 }
 .appShell .workspaceFileLeading > svg:first-child:not(:only-child) {
   width: 11px;
@@ -132,7 +132,7 @@
 .appShell .workspaceFileIcon.spreadsheet { color: #4b9b73; }
 .appShell .workspaceFileIcon.archive { color: #9a7a52; }
 .appShell .workspaceFileIcon.office { color: #bd6e4b; }
-.appShell .workspaceFileIcon.generic { color: var(--nx-text-faint); }
+.appShell .workspaceFileIcon.generic { color: var(--sl-ink-faint); }
 .appShell .workspaceFileIcon.language-python { color: #3776ab; }
 .appShell .workspaceFileIcon.language-markdown { color: #3f4650; }
 .appShell .workspaceFileIcon.language-git { color: #f05032; }
@@ -230,14 +230,14 @@
   width: var(--turn-rail-line-width);
   height: 2px;
   border-radius: 1px;
-  background: color-mix(in srgb, var(--nx-text-muted) 62%, transparent);
+  background: color-mix(in srgb, var(--sl-ink-muted) 62%, transparent);
   opacity: .72;
   transition: width 150ms ease, opacity 150ms ease, background-color 150ms ease;
 }
 
 .appShell .turnRailMarker:hover .turnRailLine,
 .appShell .turnRailMarker.active .turnRailLine {
-  background: var(--nx-text-primary);
+  background: var(--sl-ink);
   opacity: 1;
 }
 
@@ -254,10 +254,10 @@
   gap: 4px;
   width: min(360px, calc(100vw - 96px));
   padding: 7px 9px;
-  border: 1px solid var(--nx-control-border);
+  border: 1px solid var(--sl-border);
   border-radius: 7px;
   background: var(--nx-surface-panel);
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
   opacity: 0;
   pointer-events: auto;
   transform: translate(-4px, -50%);
@@ -283,14 +283,14 @@
 }
 
 .appShell .turnRailTooltipLabel {
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
   font-size: 11px;
 }
 
 .appShell .turnRailTooltipText {
   min-width: 0;
   overflow: hidden;
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
   font-size: 12px;
   text-overflow: clip;
   white-space: nowrap;
@@ -2117,10 +2117,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     min-width: 34px;
     height: 34px;
     padding: 0;
-    border: 1px solid var(--nx-border);
+    border: 1px solid var(--sl-border);
     border-radius: 10px;
     background: var(--nx-card);
-    color: var(--nx-text);
+    color: var(--sl-ink);
   }
 
   .themeQuickButton svg {
@@ -2131,7 +2131,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .themeQuickButton:hover:not(:disabled) {
     border-color: var(--nx-accent);
     background: color-mix(in srgb, var(--nx-accent) 7%, var(--nx-card));
-    color: var(--nx-text);
+    color: var(--sl-ink);
   }
 
   .themeQuickButton:focus-visible {
@@ -2168,10 +2168,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     height: 30px;
     place-items: center;
     padding: 0;
-    border: 1px solid var(--nx-control-border);
+    border: 1px solid var(--sl-border);
     border-radius: 50%;
     background: var(--nx-surface-raised);
-    color: var(--nx-text-muted);
+    color: var(--sl-ink-muted);
     cursor: pointer;
     margin: 0 0 8px;
     transition: transform .15s ease, opacity .15s ease;
@@ -2517,7 +2517,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     grid-template-rows: auto minmax(0, 1fr);
     padding: 12px;
     background: var(--nx-panel, #ffffff);
-    color: var(--nx-text, #0f172a);
+    color: var(--sl-ink);
   }
 
   .agentStageWorkspaceHeader {
@@ -2544,7 +2544,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .agentStageWorkspaceColHeader {
     @apply flex items-center justify-between text-[11px] font-bold uppercase tracking-wide text-slate-500;
-    border-bottom: 1px solid var(--nx-border, #e2e8f0);
+    border-bottom: 1px solid var(--sl-border);
     padding-bottom: 4px;
   }
 
@@ -3663,7 +3663,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .conversationIdleCopy strong {
-    color: var(--nx-text, #1f2328);
+    color: var(--sl-ink);
     font-size: clamp(20px, 2.3vw, 30px);
     font-weight: 650;
     letter-spacing: .08em;
@@ -3671,7 +3671,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .conversationIdleTagline {
-    color: var(--nx-text, #1f2328);
+    color: var(--sl-ink);
     font-size: 13px;
     font-weight: 550;
     letter-spacing: .06em;
@@ -3681,7 +3681,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .conversationIdleHint {
     margin-top: 5px;
-    color: var(--nx-muted, #656d76);
+    color: var(--sl-ink-muted);
     font-size: 12px;
     letter-spacing: .04em;
     line-height: 1.5;
@@ -3694,13 +3694,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     gap: 10px;
     margin-top: 18px;
     padding: 6px 14px;
-    border: 1px solid color-mix(in srgb, var(--nx-text, #1f2328) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--sl-ink) 12%, transparent);
     border-radius: 999px;
-    background: color-mix(in srgb, var(--nx-text, #1f2328) 4%, transparent);
+    background: color-mix(in srgb, var(--sl-ink) 4%, transparent);
   }
 
   .conversationIdleAction {
-    color: var(--nx-muted, #656d76);
+    color: var(--sl-ink-muted);
     font-size: 11.5px;
     letter-spacing: .04em;
     white-space: nowrap;
@@ -3769,11 +3769,11 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     gap: 10px;
     margin: 4px 0 8px;
     padding: 12px 14px;
-    border: 1px solid var(--nx-control-border, #cbd5e1);
+    border: 1px solid var(--sl-border);
     border-left: 3px solid var(--nx-accent, #2563eb);
     border-radius: 10px;
     background: var(--nx-surface-raised, #fff);
-    color: var(--nx-text, #0f172a);
+    color: var(--sl-ink);
   }
 
   .opsTaskAnchorCard-blocked {
@@ -3829,7 +3829,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .opsTaskAnchorHeading span {
-    color: var(--nx-text-muted, #64748b);
+    color: var(--sl-ink-muted);
     font-size: 11px;
   }
 
@@ -3837,7 +3837,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     display: grid;
     gap: 4px;
     padding-left: 35px;
-    color: var(--nx-text-muted, #64748b);
+    color: var(--sl-ink-muted);
     font-size: 11px;
   }
 
@@ -3848,13 +3848,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .opsTaskAnchorBody b {
     flex: 0 0 auto;
-    color: var(--nx-text, #334155);
+    color: var(--sl-ink);
     font-weight: 650;
   }
 
   .opsTaskAnchorBody p {
     margin: 2px 0 0;
-    color: var(--nx-text, #334155);
+    color: var(--sl-ink);
     font-size: 12px;
   }
 
@@ -3889,9 +3889,9 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .opsTaskAnchorSecondary,
   .opsTaskAnchorCancel {
-    border: 1px solid var(--nx-control-border, #cbd5e1);
+    border: 1px solid var(--sl-border);
     background: transparent;
-    color: var(--nx-text, #334155);
+    color: var(--sl-ink);
   }
 
   .opsTaskAnchorActions button:hover:not(:disabled) {
@@ -4456,8 +4456,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     padding: 12px 4px 12px 0;
     flex: 1 1 auto;
     min-height: 0;
-    border-top: 1px solid var(--nx-border, #e2e8f0);
-    border-bottom: 1px solid var(--nx-border, #e2e8f0);
+    border-top: 1px solid var(--sl-border);
+    border-bottom: 1px solid var(--sl-border);
     margin-top: 4px;
     margin-bottom: 4px;
   }
@@ -4492,7 +4492,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     margin: 0;
     font-size: 15px;
     font-weight: 600;
-    color: var(--nx-text, #0f172a);
+    color: var(--sl-ink);
   }
 
   .settingsHelpSectionBody {
@@ -4503,7 +4503,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     margin: 0;
     font-size: 13px;
     line-height: 1.7;
-    color: var(--nx-muted, #64748b);
+    color: var(--sl-ink-muted);
   }
 
   .settingsHelpList {
@@ -4518,7 +4518,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .settingsHelpListItem {
     font-size: 13px;
     line-height: 1.7;
-    color: var(--nx-muted, #64748b);
+    color: var(--sl-ink-muted);
     padding-left: 14px;
     position: relative;
   }
@@ -4535,7 +4535,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .settingsHelpItemName {
-    color: var(--nx-text, #0f172a);
+    color: var(--sl-ink);
     font-weight: 500;
   }
 
@@ -4922,7 +4922,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .workModeUnavailableHint {
     max-width: 180px;
-    color: var(--nx-text-faint);
+    color: var(--sl-ink-faint);
     font-size: 10px;
     line-height: 1.3;
   }
@@ -8551,9 +8551,9 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .threadListPanel {
-    border-right: 1px solid var(--nx-border);
+    border-right: 1px solid var(--sl-border);
     background: var(--nx-sidebar);
-    color: var(--nx-text);
+    color: var(--sl-ink);
   }
 
   .threadListBrand,
@@ -8562,7 +8562,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .workspaceGroupSummary,
   .threadListItem {
     border-color: transparent;
-    color: var(--nx-text);
+    color: var(--sl-ink);
   }
 
   .threadListBrand .icon,
@@ -8575,7 +8575,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .threadListItem:hover,
   .threadListItem.active,
   .workspaceGroupSummary:hover {
-    border-color: var(--nx-border);
+    border-color: var(--sl-border);
     background: rgba(255, 255, 255, .78);
   }
 
@@ -8587,13 +8587,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .workspace {
     background: linear-gradient(180deg, var(--nx-panel) 0%, var(--nx-bg) 100%);
-    color: var(--nx-text);
+    color: var(--sl-ink);
   }
 
   .topbar {
-    border-bottom: 1px solid var(--nx-border);
+    border-bottom: 1px solid var(--sl-border);
     background: color-mix(in srgb, var(--nx-panel) 92%, transparent);
-    color: var(--nx-text);
+    color: var(--sl-ink);
     backdrop-filter: blur(12px);
   }
 
@@ -8604,9 +8604,9 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .textButton,
   .dropdownButton,
   .modelPresetSelect .dropdownButton {
-    border-color: var(--nx-border);
+    border-color: var(--sl-border);
     background: var(--nx-card);
-    color: var(--nx-text);
+    color: var(--sl-ink);
   }
 
   .topbar button:hover:not(:disabled),
@@ -8636,9 +8636,9 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .message,
   .eventCard,
   .toolCard {
-    border-color: var(--nx-border);
+    border-color: var(--sl-border);
     background: var(--nx-card);
-    color: var(--nx-text);
+    color: var(--sl-ink);
     box-shadow: none;
   }
 
@@ -8662,36 +8662,36 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .eventPane,
   .rightPane,
   .workflowSidePane {
-    border-left: 1px solid var(--nx-border);
+    border-left: 1px solid var(--sl-border);
     background: var(--nx-sidebar);
-    color: var(--nx-text);
+    color: var(--sl-ink);
   }
 
   .rightPaneTabs {
-    border-color: var(--nx-border);
+    border-color: var(--sl-border);
     background: var(--nx-soft);
   }
 
   .rightPaneTabs button {
-    color: var(--nx-muted);
+    color: var(--sl-ink-muted);
   }
 
   .rightPaneTabs button.active {
     background: var(--nx-panel);
-    color: var(--nx-text);
+    color: var(--sl-ink);
   }
 
   .workspaceFiles,
   .agentStage,
   .workflowPanel {
     background: transparent;
-    color: var(--nx-text);
+    color: var(--sl-ink);
   }
 
   .workspaceFilesHeader,
   .agentStageHeader,
   .workflowPanelHeader {
-    border-bottom: 1px solid var(--nx-border);
+    border-bottom: 1px solid var(--sl-border);
   }
 
   .workspaceFilesHeader p,
@@ -8699,7 +8699,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .workflowPanelHeader p,
   .composerMeta,
   .composerMeta small {
-    color: var(--nx-muted);
+    color: var(--sl-ink-muted);
   }
 
   .filePreviewCard,
@@ -8714,9 +8714,9 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .compactProviderCard,
   .pluginInnerSection,
   .mcpCard {
-    border: 1px solid var(--nx-border);
+    border: 1px solid var(--sl-border);
     background: var(--nx-card);
-    color: var(--nx-text);
+    color: var(--sl-ink);
     box-shadow: var(--nx-card-shadow);
   }
 
@@ -8789,7 +8789,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .agentStageAvatarInfo strong {
     display: block;
-    color: var(--nx-text);
+    color: var(--sl-ink);
     font-size: .92rem;
   }
 
@@ -8797,7 +8797,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    color: var(--nx-muted);
+    color: var(--sl-ink-muted);
     font-size: .76rem;
   }
 
@@ -8810,7 +8810,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .agentStageAvatarInfo p {
     margin: 4px 0 0;
-    color: var(--nx-muted);
+    color: var(--sl-ink-muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -9166,7 +9166,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     width: 40px;
     height: 40px;
     padding: 3px;
-    border: 1px solid var(--nx-border);
+    border: 1px solid var(--sl-border);
     border-radius: 10px;
     background: var(--nx-soft);
   }
@@ -9205,7 +9205,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .agentStageHint {
     margin-top: 12px;
-    color: var(--nx-muted);
+    color: var(--sl-ink-muted);
     font-size: 12px;
   }
 
@@ -9240,7 +9240,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     width: 40px;
     height: 40px;
     padding: 2px;
-    border: 1px solid var(--nx-border);
+    border: 1px solid var(--sl-border);
     border-radius: 10px;
     background: var(--nx-panel);
   }
@@ -9275,7 +9275,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     width: min(calc(100% - 80px), 880px);
     margin: 0 auto 24px;
     padding: 12px;
-    border: 1px solid var(--nx-border);
+    border: 1px solid var(--sl-border);
     border-radius: 16px;
     background: color-mix(in srgb, var(--nx-panel) 96%, transparent);
     box-shadow: var(--nx-shadow);
@@ -9319,7 +9319,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     padding: 10px 4px;
     border: 0;
     background: transparent;
-    color: var(--nx-text);
+    color: var(--sl-ink);
     resize: vertical;
   }
 
@@ -9329,7 +9329,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     padding: 4px 2px 2px;
     border: 0;
     background: transparent;
-    color: var(--nx-text);
+    color: var(--sl-ink);
     resize: vertical;
   }
 
@@ -9344,7 +9344,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     max-height: 220px;
     overflow: auto;
     padding: 4px;
-    border: 1px solid var(--nx-border);
+    border: 1px solid var(--sl-border);
     border-radius: 8px;
     background: var(--nx-surface);
   }
@@ -9359,7 +9359,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     border: 0;
     border-radius: 6px;
     background: transparent;
-    color: var(--nx-text);
+    color: var(--sl-ink);
     text-align: left;
   }
 
@@ -9368,11 +9368,11 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .fileMentionPalette button span { min-width: 0; display: grid; gap: 2px; }
   .fileMentionPalette button strong,
   .fileMentionPalette button small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .fileMentionPalette button small { color: var(--nx-muted); }
+  .fileMentionPalette button small { color: var(--sl-ink-muted); }
 
   .persistedAttachmentStrip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .persistedAttachmentStrip img { width: 72px; height: 72px; object-fit: cover; border-radius: 5px; border: 1px solid var(--nx-border); }
-  .persistedAttachmentStrip span { color: var(--nx-muted); font-size: 12px; }
+  .persistedAttachmentStrip img { width: 72px; height: 72px; object-fit: cover; border-radius: 5px; border: 1px solid var(--sl-border); }
+  .persistedAttachmentStrip span { color: var(--sl-ink-muted); font-size: 12px; }
 
   .composerBottom {
     display: flex;
@@ -9383,7 +9383,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     min-width: 0;
     margin-top: 8px;
     padding-top: 8px;
-    border-top: 1px solid var(--nx-border);
+    border-top: 1px solid var(--sl-border);
   }
 
   .composerBottom.workflowMode {
@@ -9420,16 +9420,16 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .workflowCanvasShell,
   .workflowGraph {
-    border-color: var(--nx-border);
+    border-color: var(--sl-border);
     background:
-      linear-gradient(var(--nx-border) 1px, transparent 1px),
-      linear-gradient(90deg, var(--nx-border) 1px, transparent 1px),
+      linear-gradient(var(--sl-border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--sl-border) 1px, transparent 1px),
       var(--nx-canvas);
     background-size: 28px 28px;
   }
 
   .workflowCanvasStage {
-    color: var(--nx-text);
+    color: var(--sl-ink);
     white-space: normal;
   }
 
@@ -9448,15 +9448,15 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .workflowNodeIndex,
   .agentStageBadge,
   .statusPill {
-    border-color: var(--nx-border);
+    border-color: var(--sl-border);
     background: var(--nx-soft);
-    color: var(--nx-muted);
+    color: var(--sl-ink-muted);
   }
 
   .workflowNodeBody {
-    border-color: var(--nx-border);
+    border-color: var(--sl-border);
     background: var(--nx-soft);
-    color: var(--nx-text);
+    color: var(--sl-ink);
   }
 
   .settingsLayer {
@@ -9466,27 +9466,27 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .settingsDrawer {
     width: min(1280px, calc(100vw - 40px));
-    border: 1px solid var(--nx-border);
+    border: 1px solid var(--sl-border);
     border-radius: 18px;
     background: var(--nx-panel);
-    color: var(--nx-text);
+    color: var(--sl-ink);
     box-shadow: var(--nx-shadow);
   }
 
   .settingsHeader {
-    border-bottom: 1px solid var(--nx-border);
+    border-bottom: 1px solid var(--sl-border);
     background: var(--nx-panel);
   }
 
   .settingsNav {
-    border-right: 1px solid var(--nx-border);
+    border-right: 1px solid var(--sl-border);
     background: var(--nx-sidebar);
   }
 
   .settingsNav button,
   .settingsNav a,
   .settingsDrawer .pluginTabs button {
-    color: var(--nx-muted);
+    color: var(--sl-ink-muted);
   }
 
   .settingsNav button:hover:not(:disabled),
@@ -9496,7 +9496,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .settingsDrawer .pluginTabs button:hover:not(:disabled),
   .settingsDrawer .pluginTabs button.active {
     background: var(--nx-panel);
-    color: var(--nx-text);
+    color: var(--sl-ink);
   }
 
   .settingsContent {
@@ -9512,9 +9512,9 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   input,
   textarea,
   select {
-    border-color: var(--nx-border);
+    border-color: var(--sl-border);
     background: var(--nx-panel);
-    color: var(--nx-text);
+    color: var(--sl-ink);
   }
 
   .settingsDrawer input:focus,
@@ -9911,7 +9911,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     align-items: center;
     justify-content: center;
     overflow: hidden;
-    border: 1px solid color-mix(in srgb, var(--nx-border) 88%, transparent);
+    border: 1px solid color-mix(in srgb, var(--sl-border) 88%, transparent);
     border-radius: 999px;
     background: var(--nx-panel);
   }
@@ -9947,7 +9947,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     gap: 14px;
     margin-top: 12px;
     padding: 14px;
-    border: 1px solid var(--nx-border);
+    border: 1px solid var(--sl-border);
     border-radius: 16px;
     background: color-mix(in srgb, var(--nx-panel) 92%, var(--nx-muted-surface));
   }
@@ -9966,12 +9966,12 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .avatarSettingsHeader strong {
-    color: var(--nx-text);
+    color: var(--sl-ink);
     font-size: 14px;
   }
 
   .avatarSettingsHeader span {
-    color: var(--nx-muted);
+    color: var(--sl-ink-muted);
     font-size: 12px;
     line-height: 1.45;
   }
@@ -9981,7 +9981,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     gap: 10px;
     align-items: center;
     padding: 8px 10px;
-    border: 1px solid var(--nx-border);
+    border: 1px solid var(--sl-border);
     border-radius: 14px;
     background: var(--nx-panel);
     white-space: nowrap;
@@ -10000,16 +10000,16 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     align-content: center;
     justify-items: center;
     padding: 10px;
-    border: 1px solid var(--nx-border);
+    border: 1px solid var(--sl-border);
     border-radius: 14px;
     background: var(--nx-panel);
-    color: var(--nx-text);
+    color: var(--sl-ink);
     cursor: pointer;
     transition: border-color .16s ease, background .16s ease, box-shadow .16s ease, transform .16s ease;
   }
 
   .userAvatarOption:hover {
-    border-color: color-mix(in srgb, var(--nx-blue) 45%, var(--nx-border));
+    border-color: color-mix(in srgb, var(--nx-blue) 45%, var(--sl-border));
     background: color-mix(in srgb, var(--nx-blue) 7%, var(--nx-panel));
     transform: translateY(-1px);
   }
@@ -10023,7 +10023,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .userAvatarOption span {
     font-size: 12px;
     font-weight: 700;
-    color: var(--nx-text);
+    color: var(--sl-ink);
   }
 
   .userAvatarUploadInput {
@@ -10634,10 +10634,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .rightPaneMemoryControl {
     margin: 0;
     padding: 8px 10px;
-    border: 1px solid var(--nx-border);
+    border: 1px solid var(--sl-border);
     border-radius: 8px;
     background: var(--nx-panel);
-    color: var(--nx-text);
+    color: var(--sl-ink);
   }
 
   .rightPaneMemoryControl .toggle {
@@ -10821,7 +10821,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  border: 1px solid var(--nx-border);
+  border: 1px solid var(--sl-border);
   border-radius: 10px;
   background: color-mix(in srgb, var(--nx-panel) 92%, transparent);
 }
@@ -10834,7 +10834,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   white-space: nowrap;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
-  color: var(--nx-text);
+  color: var(--sl-ink);
 }
 
 .toolItemActionButton {
@@ -10842,10 +10842,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   align-items: center;
   gap: 4px;
   padding: 4px 10px;
-  border: 1px solid var(--nx-border);
+  border: 1px solid var(--sl-border);
   border-radius: 8px;
   background: var(--nx-panel);
-  color: var(--nx-text);
+  color: var(--sl-ink);
   font-size: 12px;
   cursor: pointer;
   transition: background-color .12s ease, border-color .12s ease;
@@ -10853,7 +10853,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .toolItemActionButton:hover:not(:disabled) {
   background: color-mix(in srgb, var(--nx-accent, #6366f1) 14%, var(--nx-panel));
-  border-color: color-mix(in srgb, var(--nx-accent, #6366f1) 40%, var(--nx-border));
+  border-color: color-mix(in srgb, var(--nx-accent, #6366f1) 40%, var(--sl-border));
 }
 
 .toolItemActionButton:disabled {
@@ -10869,7 +10869,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .childActivityReasoning {
   margin: 6px 0;
   padding: 8px 12px;
-  border: 1px dashed var(--nx-border);
+  border: 1px dashed var(--sl-border);
   border-radius: 10px;
   background: color-mix(in srgb, var(--nx-panel) 80%, transparent);
 }
@@ -10880,7 +10880,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   gap: 6px;
   cursor: pointer;
   font-size: 12px;
-  color: var(--nx-muted);
+  color: var(--sl-ink-muted);
   list-style: none;
   user-select: none;
 }
@@ -10898,10 +10898,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .childActivityReasoningText {
   margin: 8px 0 0;
   padding-top: 8px;
-  border-top: 1px solid var(--nx-border);
+  border-top: 1px solid var(--sl-border);
   font-size: 13px;
   line-height: 1.6;
-  color: var(--nx-text);
+  color: var(--sl-ink);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -11090,8 +11090,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   padding: 12px 4px 12px 0;
   flex: 1 1 auto;
   min-height: 0;
-  border-top: 1px solid var(--nx-border, #e2e8f0);
-  border-bottom: 1px solid var(--nx-border, #e2e8f0);
+  border-top: 1px solid var(--sl-border);
+  border-bottom: 1px solid var(--sl-border);
   margin-top: 4px;
   margin-bottom: 4px;
 }
@@ -11126,7 +11126,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   margin: 0;
   font-size: 15px;
   font-weight: 600;
-  color: var(--nx-text, #0f172a);
+  color: var(--sl-ink);
 }
 
 .settingsHelpSectionBody {
@@ -11137,7 +11137,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   margin: 0;
   font-size: 13px;
   line-height: 1.7;
-  color: var(--nx-muted, #64748b);
+  color: var(--sl-ink-muted);
 }
 
 .settingsHelpList {
@@ -11152,7 +11152,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .settingsHelpListItem {
   font-size: 13px;
   line-height: 1.7;
-  color: var(--nx-muted, #64748b);
+  color: var(--sl-ink-muted);
   padding-left: 14px;
   position: relative;
 }
@@ -11169,7 +11169,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .settingsHelpItemName {
-  color: var(--nx-text, #0f172a);
+  color: var(--sl-ink);
   font-weight: 500;
 }
 /* ===== Task Runtime Monitor ===== */
@@ -11181,10 +11181,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--nx-border, #e2e8f0);
+  border: 1px solid var(--sl-border);
   border-radius: 8px;
   background: rgba(148, 163, 184, 0.08);
-  color: var(--nx-text, #0f172a);
+  color: var(--sl-ink);
 }
 
 .taskRuntimeBody {
@@ -11215,7 +11215,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .taskRuntimeHeader p {
   margin: 3px 0 0;
   font-size: 11px;
-  color: var(--nx-muted, #64748b);
+  color: var(--sl-ink-muted);
 }
 
 .taskRuntimeEmpty {
@@ -11223,7 +11223,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   padding: 8px 10px;
   border-radius: 8px;
   background: rgba(148, 163, 184, 0.1);
-  color: var(--nx-muted, #64748b);
+  color: var(--sl-ink-muted);
   font-size: 12px;
 }
 
@@ -11237,7 +11237,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   font-style: normal;
   font-weight: 700;
   background: rgba(148, 163, 184, 0.14);
-  color: var(--nx-muted, #64748b);
+  color: var(--sl-ink-muted);
 }
 
 .taskRuntimeStatus.running {
@@ -11279,7 +11279,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .taskRuntimeList > span {
   font-size: 11px;
   font-weight: 700;
-  color: var(--nx-muted, #64748b);
+  color: var(--sl-ink-muted);
 }
 
 .taskRuntimeChunkList,
@@ -11338,7 +11338,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   white-space: nowrap;
   font-size: 10px;
   font-style: normal;
-  color: var(--nx-muted, #64748b);
+  color: var(--sl-ink-muted);
 }
 
 .taskRuntimeItemList {
@@ -11379,7 +11379,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .taskRuntimeChunk em {
   font-size: 10px;
   font-style: normal;
-  color: var(--nx-muted, #64748b);
+  color: var(--sl-ink-muted);
 }
 
 .taskRuntimeGoal {
@@ -11419,7 +11419,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .taskRuntimeLoop p {
   flex-basis: 100%;
   margin: 0;
-  color: var(--nx-muted, #64748b);
+  color: var(--sl-ink-muted);
 }
 
 .taskRuntimeEvent {
@@ -11444,7 +11444,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .taskRuntimeEvent time {
   flex: 0 0 auto;
   font-size: 10px;
-  color: var(--nx-muted, #64748b);
+  color: var(--sl-ink-muted);
 }
 
 .taskRuntimeItem {
@@ -11466,7 +11466,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 11px;
-  color: var(--nx-muted, #64748b);
+  color: var(--sl-ink-muted);
 }
 
 .appShell.theme-dark .taskRuntimePanel,
@@ -11494,7 +11494,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     border-radius: 8px;
     border: 1px solid var(--border-subtle, #e2e8f0);
     background: var(--bg-elevated, #ffffff);
-    color: var(--nx-text, #0f172a);
+    color: var(--sl-ink);
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
@@ -11724,7 +11724,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .opsWorkbenchEmpty {
     @apply flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-center;
-    color: var(--nx-text-muted);
+    color: var(--sl-ink-muted);
   }
 
   .opsWorkbenchEmpty > svg {
@@ -11734,13 +11734,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .opsWorkbenchEmpty strong {
-    color: var(--nx-text-primary);
+    color: var(--sl-ink);
     font-size: 13px;
   }
 
   .opsWorkbenchEmpty span {
     max-width: 230px;
-    color: var(--nx-text-faint);
+    color: var(--sl-ink-faint);
     font-size: 11px;
     line-height: 1.5;
   }
@@ -11760,17 +11760,17 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     gap: 8px;
   }
 
-  .opsKnowledgeHeader h3 { margin: 3px 0 0; color: var(--nx-text-primary, inherit); font-size: 13px; }
-  .opsKnowledgeHeader p { margin: 4px 0 0; color: var(--nx-text-muted, #8d99a8); font-size: 10px; line-height: 1.4; }
-  .opsKnowledgeEyebrow { color: var(--nx-text-muted, #8d99a8); font-size: 9px; letter-spacing: .08em; }
+  .opsKnowledgeHeader h3 { margin: 3px 0 0; color: var(--sl-ink); font-size: 13px; }
+  .opsKnowledgeHeader p { margin: 4px 0 0; color: var(--sl-ink-muted); font-size: 10px; line-height: 1.4; }
+  .opsKnowledgeEyebrow { color: var(--sl-ink-muted); font-size: 9px; letter-spacing: .08em; }
   .opsKnowledgeCreate { display: grid; gap: 6px; }
-  .opsKnowledgeCreate label { display: grid; gap: 3px; color: var(--nx-text-muted, #8d99a8); font-size: 10px; }
-  .opsKnowledgeCreate input { min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--nx-border-subtle, rgba(127,145,166,.3)); border-radius: 5px; background: var(--nx-chat-field, transparent); color: var(--nx-text-primary, inherit); font: inherit; font-size: 10px; }
+  .opsKnowledgeCreate label { display: grid; gap: 3px; color: var(--sl-ink-muted); font-size: 10px; }
+  .opsKnowledgeCreate input { min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--nx-border-subtle, rgba(127,145,166,.3)); border-radius: 5px; background: var(--nx-chat-field, transparent); color: var(--sl-ink); font: inherit; font-size: 10px; }
   .opsKnowledgeCreate .solidButton { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 28px; font-size: 10px; }
   .opsKnowledgeCreate .solidButton svg { width: 12px; height: 12px; }
   .opsKnowledgeLocked { display: flex; align-items: center; gap: 6px; color: #d7ae63; font-size: 10px; }
   .opsKnowledgeLocked svg { width: 12px; height: 12px; flex: 0 0 auto; }
-  .opsKnowledgeNotice, .opsKnowledgeError, .opsKnowledgeEmpty, .opsKnowledgeSelected { margin: 0; color: var(--nx-text-muted, #8d99a8); font-size: 10px; line-height: 1.4; }
+  .opsKnowledgeNotice, .opsKnowledgeError, .opsKnowledgeEmpty, .opsKnowledgeSelected { margin: 0; color: var(--sl-ink-muted); font-size: 10px; line-height: 1.4; }
   .opsKnowledgeError { color: #d58d8d; }
   .opsKnowledgeList { display: grid; gap: 5px; max-height: 230px; overflow-y: auto; }
   .opsKnowledgeRow { display: grid; grid-template-columns: minmax(0, 1fr) 28px; align-items: center; gap: 4px; min-width: 0; padding: 7px 6px; border: 1px solid var(--nx-border-subtle, rgba(127,145,166,.2)); border-radius: 5px; }
@@ -11781,8 +11781,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .opsKnowledgeSelect > svg:last-child { width: 12px; height: 12px; flex: 0 0 auto; margin: 1px 0 0 auto; color: #69c39d; }
   .opsKnowledgeSelect span { display: grid; gap: 2px; min-width: 0; }
   .opsKnowledgeSelect strong, .opsKnowledgeSelect small, .opsKnowledgeSelect em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .opsKnowledgeSelect strong { color: var(--nx-text-primary, inherit); font-size: 10px; }
-  .opsKnowledgeSelect small, .opsKnowledgeSelect em { color: var(--nx-text-muted, #8d99a8); font-size: 9px; font-style: normal; }
+  .opsKnowledgeSelect strong { color: var(--sl-ink); font-size: 10px; }
+  .opsKnowledgeSelect small, .opsKnowledgeSelect em { color: var(--sl-ink-muted); font-size: 9px; font-style: normal; }
   .opsKnowledgeRow > .iconButton { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; }
   .opsKnowledgeRow > .iconButton svg { width: 13px; height: 13px; }
 
@@ -12383,17 +12383,19 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 @layer components {
-  /* 设置是全屏页面，不是居中悬浮对话框。 */
+  /* 设置抽屉是有边界的浮层卡片（原型 .ovlPanel），不是全屏页面：
+     1px --sl-border + 12px 圆角 + --sl-card 表面 + 浮层阴影 + 1180px 上限。
+     保留 grid 布局与满高，只是收进一个卡片里。 */
   .settingsDrawer {
     display: grid !important;
     grid-template-rows: 68px minmax(0, 1fr) !important;
-    width: 100vw !important;
-    height: 100vh !important;
+    width: min(1180px, calc(100vw - 32px)) !important;
     max-width: none !important;
     max-height: none !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
+    border: 1px solid var(--sl-border) !important;
+    border-radius: var(--sl-radius-lg) !important;
+    background: var(--sl-card) !important;
+    box-shadow: var(--sl-shadow-float) !important;
     padding: 0 !important;
     overflow: hidden !important;
   }
@@ -13605,18 +13607,18 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 /* Keep assistant Markdown emphasis readable; old message-level strong styling was too pale. */
 .message.agent .markdownMessageText :where(strong, b) {
-  color: var(--nx-text);
+  color: var(--sl-ink);
 }
 
 .message.agent .turnFileSummaryHeader :where(strong, span) {
-  color: var(--nx-text);
+  color: var(--sl-ink);
 }
 
 .message.agent .turnFileSummaryBadge,
 .message.agent .turnFileSummaryBadge.changed {
-  border: 1px solid var(--nx-border);
+  border: 1px solid var(--sl-border);
   background: var(--nx-soft);
-  color: var(--nx-text);
+  color: var(--sl-ink);
 }
 
 .message.agent .turnFileSummaryPath {
@@ -13625,7 +13627,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border: 0;
   background: transparent;
   padding: 0;
-  color: var(--nx-text);
+  color: var(--sl-ink);
   text-align: left;
   box-shadow: none;
 }
@@ -13633,7 +13635,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .message.agent .turnFileSummaryPath:hover:not(:disabled) {
   border: 0;
   background: transparent;
-  color: var(--nx-text);
+  color: var(--sl-ink);
   box-shadow: none;
 }
 
@@ -13647,7 +13649,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   display: block;
   min-width: 0;
   overflow: hidden;
-  color: var(--nx-text);
+  color: var(--sl-ink);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -14503,7 +14505,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border: 1px solid rgba(148, 163, 184, 0.36);
   border-radius: 18px;
   background: var(--nx-card, rgb(248 250 252));
-  color: var(--nx-text, #0f172a);
+  color: var(--sl-ink);
   box-shadow: 0 24px 72px rgba(15, 23, 42, 0.22);
   pointer-events: auto;
 }
@@ -14551,7 +14553,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border-radius: 999px;
   padding: 0 10px;
   background: rgba(148, 163, 184, 0.10);
-  color: var(--nx-muted, #64748b);
+  color: var(--sl-ink-muted);
   font-size: 12px;
   font-weight: 640;
 }
@@ -14584,7 +14586,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   align-items: center;
   gap: 7px;
   min-height: 30px;
-  color: var(--nx-muted, #64748b);
+  color: var(--sl-ink-muted);
   font-size: 12px;
   font-weight: 640;
   white-space: nowrap;
@@ -14671,7 +14673,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .traceTimeline__footer {
   border-top: 1px solid rgba(148, 163, 184, 0.22);
   border-bottom: 0;
-  color: var(--nx-muted, #64748b);
+  color: var(--sl-ink-muted);
   font-size: 12px;
 }
 
@@ -14747,7 +14749,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .runThreadGroup__count {
-  color: var(--nx-muted, #64748b);
+  color: var(--sl-ink-muted);
   font-size: 11px;
   font-weight: 700;
 }
@@ -14801,7 +14803,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   width: fit-content;
   border-radius: 999px;
   background: rgba(148, 163, 184, 0.14);
-  color: var(--nx-muted, #64748b);
+  color: var(--sl-ink-muted);
   padding: 2px 7px;
   font-size: 10px;
   font-weight: 760;
@@ -14815,7 +14817,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .inspectorField__label {
   min-width: 0;
   overflow: hidden;
-  color: var(--nx-muted, #64748b);
+  color: var(--sl-ink-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 11px;
@@ -14906,7 +14908,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border: 1px dashed rgba(148, 163, 184, 0.36);
   border-radius: 14px;
   background: rgba(148, 163, 184, 0.08);
-  color: var(--nx-muted, #64748b);
+  color: var(--sl-ink-muted);
   text-align: center;
   font-size: 13px;
 }
@@ -15710,7 +15712,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   overflow: hidden !important;
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
-  color: var(--nx-danger-text, var(--nx-text-muted)) !important;
+  color: var(--nx-danger-text, var(--sl-ink-muted)) !important;
 }
 
 /* Error evidence is persistent. This rule intentionally comes after legacy
@@ -15785,7 +15787,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   width: min(840px, 100%);
   min-height: 28px;
   margin: 2px 0 8px 52px;
-  color: var(--nx-chat-muted, var(--nx-text-faint));
+  color: var(--nx-chat-muted, var(--sl-ink-faint));
 }
 .appShell .turnPreparingIndicator {
   display: inline-flex;
@@ -15869,7 +15871,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   width: 32px;
   height: 2px;
   border-radius: 1px;
-  background: var(--nx-border);
+  background: var(--sl-border);
 }
 
 .appShell .composer .composerResizeHandle span::before,
@@ -15879,7 +15881,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   width: 32px;
   height: 2px;
   border-radius: 1px;
-  background: var(--nx-border);
+  background: var(--sl-border);
   content: '';
 }
 
@@ -15897,7 +15899,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   gap: 1px;
   max-height: min(300px, 38vh);
   padding: 5px;
-  border-color: var(--nx-control-border);
+  border-color: var(--sl-border);
   background: var(--nx-panel);
 }
 
@@ -15907,8 +15909,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   justify-content: space-between;
   min-height: 28px;
   padding: 0 5px 4px;
-  border-bottom: 1px solid var(--nx-border);
-  color: var(--nx-muted);
+  border-bottom: 1px solid var(--sl-border);
+  color: var(--sl-ink-muted);
   font-size: 11px;
   font-weight: 600;
 }
@@ -15929,10 +15931,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--nx-muted);
+  color: var(--sl-ink-muted);
 }
 
-.appShell .fileMentionPaletteHeader button:hover { background: var(--nx-hover); color: var(--nx-text); }
+.appShell .fileMentionPaletteHeader button:hover { background: var(--nx-hover); color: var(--sl-ink); }
 .appShell .fileMentionPaletteHeader button svg { width: 14px; height: 14px; transform: rotate(90deg); }
 
 .appShell .fileMentionPalette > [role="option"] {
@@ -15944,7 +15946,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   font-size: 13px;
 }
 
-.appShell .fileMentionPalette > [role="option"] > svg { width: 16px; height: 16px; color: var(--nx-muted); }
+.appShell .fileMentionPalette > [role="option"] > svg { width: 16px; height: 16px; color: var(--sl-ink-muted); }
 .appShell .fileMentionPalette > [role="option"] > svg:last-child { color: var(--nx-faint); }
 .appShell .fileMentionPalette > [role="option"] strong { font-size: 13px; font-weight: 600; line-height: 1.2; }
 .appShell .fileMentionPalette > [role="option"] small { font-size: 11px; line-height: 1.15; }
@@ -15963,10 +15965,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   max-width: 100%;
   gap: 5px;
   padding: 3px 7px;
-  border: 1px solid color-mix(in srgb, var(--nx-accent) 55%, var(--nx-control-border));
+  border: 1px solid color-mix(in srgb, var(--nx-accent) 55%, var(--sl-border));
   border-radius: 5px;
   background: color-mix(in srgb, var(--nx-accent) 10%, transparent);
-  color: var(--nx-text);
+  color: var(--sl-ink);
   font-size: 12px;
   line-height: 1.25;
 }
@@ -15984,10 +15986,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--nx-accent) 48%, var(--nx-control-border));
+  border: 1px solid color-mix(in srgb, var(--nx-accent) 48%, var(--sl-border));
   border-radius: 5px;
   background: color-mix(in srgb, var(--nx-accent) 9%, transparent);
-  color: var(--nx-text);
+  color: var(--sl-ink);
   font-size: 12px;
   line-height: 1.25;
 }
@@ -16028,7 +16030,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .composerTextFileButton small {
   flex: 0 0 auto;
-  color: var(--nx-muted);
+  color: var(--sl-ink-muted);
   font-size: 11px;
 }
 
@@ -16041,13 +16043,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border: 0;
   border-radius: 0 4px 4px 0;
   background: transparent;
-  color: var(--nx-muted);
+  color: var(--sl-ink-muted);
   cursor: pointer;
 }
 
 .appShell .composerTextFileRemove:hover {
   background: var(--nx-hover);
-  color: var(--nx-text);
+  color: var(--sl-ink);
 }
 
 .appShell .composerTextFileRemove svg {
@@ -16058,7 +16060,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .composerTextPreview {
   margin: 2px 0 4px;
-  border: 1px solid color-mix(in srgb, var(--nx-accent) 35%, var(--nx-control-border));
+  border: 1px solid color-mix(in srgb, var(--nx-accent) 35%, var(--sl-border));
   border-radius: 6px;
   background: var(--nx-surface-raised);
   overflow: hidden;
@@ -16071,13 +16073,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   gap: 8px;
   min-width: 0;
   padding: 5px 7px;
-  border-bottom: 1px solid var(--nx-border);
+  border-bottom: 1px solid var(--sl-border);
 }
 
 .appShell .composerTextPreviewHeader strong {
   min-width: 0;
   overflow: hidden;
-  color: var(--nx-text);
+  color: var(--sl-ink);
   font-size: 12px;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -16094,13 +16096,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--nx-muted);
+  color: var(--sl-ink-muted);
   cursor: pointer;
 }
 
 .appShell .composerTextPreviewHeader button:hover {
   background: var(--nx-hover);
-  color: var(--nx-text);
+  color: var(--sl-ink);
 }
 
 .appShell .composerTextPreviewHeader svg {
@@ -16123,8 +16125,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .commandFileToken svg { width: 13px; height: 13px; flex: 0 0 13px; color: var(--nx-accent); }
 .appShell .commandFileToken > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.appShell .commandFileToken button { display: grid; width: 16px; height: 16px; place-items: center; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--nx-muted); }
-.appShell .commandFileToken button:hover { background: var(--nx-hover); color: var(--nx-text); }
+.appShell .commandFileToken button { display: grid; width: 16px; height: 16px; place-items: center; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--sl-ink-muted); }
+.appShell .commandFileToken button:hover { background: var(--nx-hover); color: var(--sl-ink); }
 .appShell .commandFileToken button svg { width: 11px; height: 11px; flex-basis: 11px; color: currentColor; }
 
 .settingsLayer .settingsDrawer .settingsSectionHeaderChip.ok,
@@ -16211,7 +16213,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
 }
 
 .appShell .workspaceThreadCreateButton svg {
@@ -16223,71 +16225,71 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   margin: 4px 0;
   padding: 0 0 0 10px;
   border: 0;
-  border-left: 1px solid var(--nx-control-border);
+  border-left: 1px solid var(--sl-border);
   border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
-.appShell :is(.message.tool, .message.inlineTool) > summary { min-height: 22px; padding: 0; color: var(--nx-text-muted); font-size: 11px; }
-.appShell .message.tool .toolSummaryValue { color: var(--nx-text-muted) !important; font-weight: 500; }
-.appShell .message.tool .toolSummaryMeta { color: var(--nx-text-faint) !important; }
+.appShell :is(.message.tool, .message.inlineTool) > summary { min-height: 22px; padding: 0; color: var(--sl-ink-muted); font-size: 11px; }
+.appShell .message.tool .toolSummaryValue { color: var(--sl-ink-muted) !important; font-weight: 500; }
+.appShell .message.tool .toolSummaryMeta { color: var(--sl-ink-faint) !important; }
 .appShell .message.tool .toolSummaryStatus:not(.completed):not(.in_progress):not(.failed):not(.cancelled):not(.canceled) {
-  color: var(--nx-text-faint) !important;
+  color: var(--sl-ink-faint) !important;
 }
-.appShell .message.tool > pre { margin: 4px 0 0; padding: 7px 0 0; border: 0; border-top: 1px solid var(--nx-control-border); border-radius: 0; background: transparent; font-size: 11px; }
+.appShell .message.tool > pre { margin: 4px 0 0; padding: 7px 0 0; border: 0; border-top: 1px solid var(--sl-border); border-radius: 0; background: transparent; font-size: 11px; }
 
 .appShell .childActivityReasoning {
   margin: 4px 0;
   padding: 0 0 0 10px;
   border: 0;
-  border-left: 1px solid var(--nx-control-border);
+  border-left: 1px solid var(--sl-border);
   border-radius: 0;
   background: transparent;
 }
-.appShell .childActivityReasoning > summary { gap: 8px; min-height: 22px; font-size: 0; color: var(--nx-text-faint); }
+.appShell .childActivityReasoning > summary { gap: 8px; min-height: 22px; font-size: 0; color: var(--sl-ink-faint); }
 .appShell .childActivityReasoning > summary svg { display: none; }
 .appShell .childActivityReasoning > summary::before { content: 'THINK'; font-size: 10px; letter-spacing: .08em; }
-.appShell .childActivityReasoning > summary::after { width: 3px; height: 3px; border-radius: 50%; background: var(--nx-text-faint); box-shadow: 6px 0 var(--nx-text-faint), 12px 0 var(--nx-text-faint); content: ''; opacity: .45; animation: reasoningPulse 1.2s ease-in-out infinite; }
-.appShell .childActivityReasoningText { margin: 4px 0 0 10px; padding: 0; border: 0; font-size: 12px; line-height: 1.55; color: var(--nx-text-muted); }
+.appShell .childActivityReasoning > summary::after { width: 3px; height: 3px; border-radius: 50%; background: var(--sl-ink-faint); box-shadow: 6px 0 var(--sl-ink-faint), 12px 0 var(--sl-ink-faint); content: ''; opacity: .45; animation: reasoningPulse 1.2s ease-in-out infinite; }
+.appShell .childActivityReasoningText { margin: 4px 0 0 10px; padding: 0; border: 0; font-size: 12px; line-height: 1.55; color: var(--sl-ink-muted); }
 
-.appShell .internalItemDetails { margin: 5px 0; border: 0; border-left: 1px solid var(--nx-control-border); border-radius: 0; background: transparent; }
+.appShell .internalItemDetails { margin: 5px 0; border: 0; border-left: 1px solid var(--sl-border); border-radius: 0; background: transparent; }
 .appShell .internalItemDetails > summary { min-height: 22px; padding: 0 0 0 10px; font-size: 11px; }
-.appShell .internalItemDetails pre { margin: 4px 0 0 10px; padding: 7px 0 0; border: 0; border-top: 1px solid var(--nx-control-border); background: transparent; font-size: 11px; }
+.appShell .internalItemDetails pre { margin: 4px 0 0 10px; padding: 7px 0 0; border: 0; border-top: 1px solid var(--sl-border); background: transparent; font-size: 11px; }
 
 .appShell .workspaceThreadRow.active { box-shadow: none !important; }
 .appShell .threadListBrand .icon,
 .appShell .threadModuleHeader .icon,
 .appShell .threadModuleTitle .icon,
 .appShell .workspaceGroupMain .row-icon,
-.appShell .workspaceThreadMain .row-icon { color: var(--nx-text-faint) !important; }
+.appShell .workspaceThreadMain .row-icon { color: var(--sl-ink-faint) !important; }
 .settingsLayer .settingsDrawer .settingsNav :is(button, a).active { border-left: 0 !important; border-inline-start: 0 !important; box-shadow: 0 1px 1px rgba(20, 30, 46, .04), 0 0 0 1px var(--nx-settings-border, #dce2eb) inset !important; }
 .settingsLayer .settingsDrawer .settingsNav :is(button, a).active .settingsNavIcon { color: var(--nx-settings-muted, #718096) !important; }
 
 .appShell .toolBatchDetails {
   margin: 4px 0;
-  border-left: 1px solid var(--nx-control-border);
+  border-left: 1px solid var(--sl-border);
   background: transparent;
 }
-.appShell .toolBatchDetails > summary { display: flex; align-items: center; justify-content: flex-start; gap: 5px; min-height: 22px; padding: 0 8px 0 10px; color: var(--nx-text-faint); cursor: pointer; font-size: 11px; }
-.appShell .toolBatchIcon { display: grid; width: 15px; height: 15px; place-items: center; color: var(--nx-text-faint); }
+.appShell .toolBatchDetails > summary { display: flex; align-items: center; justify-content: flex-start; gap: 5px; min-height: 22px; padding: 0 8px 0 10px; color: var(--sl-ink-faint); cursor: pointer; font-size: 11px; }
+.appShell .toolBatchIcon { display: grid; width: 15px; height: 15px; place-items: center; color: var(--sl-ink-faint); }
 .appShell .toolBatchIcon svg { width: 14px; height: 14px; }
 .appShell .toolBatchDetails > summary::-webkit-details-marker { display: none; }
 .appShell .toolBatchDetails > summary::marker { content: ''; }
-.appShell .toolBatchChevron { display: grid; width: 14px; height: 14px; place-items: center; color: var(--nx-text-faint); transition: transform .16s ease; }
+.appShell .toolBatchChevron { display: grid; width: 14px; height: 14px; place-items: center; color: var(--sl-ink-faint); transition: transform .16s ease; }
 .appShell .toolBatchChevron svg { width: 14px; height: 14px; }
 .appShell .toolBatchDetails[open] .toolBatchChevron { transform: rotate(90deg); }
-.appShell .toolBatchStats { color: var(--nx-text-faint); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.appShell .toolBatchStats { color: var(--sl-ink-faint); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .appShell .toolBatchPeek { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1 1 auto; overflow: hidden; font-size: 11px; }
-.appShell .toolBatchPeek strong { flex: 0 0 auto; color: var(--nx-text-muted); font-weight: 600; }
-.appShell .toolBatchPeek span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--nx-text-faint); }
-.appShell .toolElapsed { color: var(--nx-text-faint); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.appShell .toolBatchPeek strong { flex: 0 0 auto; color: var(--sl-ink-muted); font-weight: 600; }
+.appShell .toolBatchPeek span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sl-ink-faint); }
+.appShell .toolElapsed { color: var(--sl-ink-faint); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .appShell .toolBatchItems { display: grid; gap: 2px; margin: 4px 0 0 10px; }
 
-.appShell .codeBlock { margin: 8px 0; overflow: hidden; border: 1px solid var(--nx-control-border); border-radius: 7px; background: var(--nx-surface-panel); box-shadow: none; }
-.appShell .codeBlock figcaption { height: 28px; border-bottom: 1px solid var(--nx-control-border); background: var(--nx-surface-overlay); padding: 0 9px; }
-.appShell .codeBlock figcaption span { color: var(--nx-text-faint); font-size: 10px; letter-spacing: .06em; }
-.appShell .codeCopyButton { color: var(--nx-text-faint); }
-.appShell .codeCopyButton:hover:not(:disabled) { background: var(--nx-surface-hover); color: var(--nx-text); }
+.appShell .codeBlock { margin: 8px 0; overflow: hidden; border: 1px solid var(--sl-border); border-radius: 7px; background: var(--nx-surface-panel); box-shadow: none; }
+.appShell .codeBlock figcaption { height: 28px; border-bottom: 1px solid var(--sl-border); background: var(--sl-panel); padding: 0 9px; }
+.appShell .codeBlock figcaption span { color: var(--sl-ink-faint); font-size: 10px; letter-spacing: .06em; }
+.appShell .codeCopyButton { color: var(--sl-ink-faint); }
+.appShell .codeCopyButton:hover:not(:disabled) { background: var(--nx-surface-hover); color: var(--sl-ink); }
 .appShell .codeBlock pre { max-height: 420px; margin: 0; border: 0; border-radius: 0; background: #f6f8fb; color: #273449; padding: 11px 12px; font-size: 12px; line-height: 1.55; }
 .appShell .codeBlock code { color: inherit; }
 
@@ -16303,21 +16305,21 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
 }
-.appShell .reasoningDetails > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 22px; padding: 0; color: var(--nx-text-faint); font-size: 0; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
+.appShell .reasoningDetails > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 22px; padding: 0; color: var(--sl-ink-faint); font-size: 0; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
 .appShell .reasoningDetails > summary::-webkit-details-marker { display: none; }
 .appShell .reasoningDetails > summary::before { content: 'THINKING'; font-size: 10px; }
-.appShell .reasoningDetails .reasoningElapsed { font-size: 10px; font-weight: 600; letter-spacing: .02em; text-transform: none; color: var(--nx-text-faint); font-variant-numeric: tabular-nums; }
+.appShell .reasoningDetails .reasoningElapsed { font-size: 10px; font-weight: 600; letter-spacing: .02em; text-transform: none; color: var(--sl-ink-faint); font-variant-numeric: tabular-nums; }
 .appShell .reasoningDetails > summary::after { width: 3px; height: 3px; border-radius: 50%; background: var(--nx-brand); box-shadow: 6px 0 var(--nx-brand), 12px 0 var(--nx-brand); content: ''; opacity: .35; animation: reasoningPulse 1.2s ease-in-out infinite; }
-.appShell .reasoningDetailsBody { margin: 4px 0 0 20px; padding: 0 0 0 10px; border-left: 1px solid var(--nx-control-border); color: var(--nx-text-muted); font-size: 12px; }
+.appShell .reasoningDetailsBody { margin: 4px 0 0 20px; padding: 0 0 0 10px; border-left: 1px solid var(--sl-border); color: var(--sl-ink-muted); font-size: 12px; }
 
 .appShell .reasoningDetails {
   margin: 5px 0;
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
 }
 .appShell .reasoningDetails > summary {
   display: inline-flex;
@@ -16325,7 +16327,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   gap: 8px;
   min-height: 22px;
   padding: 0;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
   font-size: 0;
   font-weight: 650;
   letter-spacing: .08em;
@@ -16346,8 +16348,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .reasoningDetailsBody {
   margin: 4px 0 0 20px;
   padding: 0 0 0 10px;
-  border-left: 1px solid var(--nx-control-border);
-  color: var(--nx-text-muted);
+  border-left: 1px solid var(--sl-border);
+  color: var(--sl-ink-muted);
   font-size: 12px;
   /* 思考输出固定比例高度，超出内部滚动，避免把气泡拉得巨长。
      — Chinese: cap the reasoning body height; content scrolls inside. */
@@ -16357,15 +16359,15 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .usage-strip { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.appShell .usage-item { display: grid; gap: 4px; min-width: 98px; padding: 7px 9px; border: 1px solid var(--nx-control-border); border-radius: 7px; background: var(--nx-surface-overlay); }
-.appShell .usage-item b { color: var(--nx-text-muted); font-size: 10px; font-weight: 600; white-space: nowrap; }
-.appShell .usage-item i { display: block; height: 4px; border-radius: 9px; overflow: hidden; background: var(--nx-control-border); }
+.appShell .usage-item { display: grid; gap: 4px; min-width: 98px; padding: 7px 9px; border: 1px solid var(--sl-border); border-radius: 7px; background: var(--sl-panel); }
+.appShell .usage-item b { color: var(--sl-ink-muted); font-size: 10px; font-weight: 600; white-space: nowrap; }
+.appShell .usage-item i { display: block; height: 4px; border-radius: 9px; overflow: hidden; background: var(--sl-border); }
 .appShell .usage-item i span { display: block; height: 100%; border-radius: inherit; background: #70a0fb; }
 .appShell .usage-item.cache i span { background: #d79d37; }
 .appShell .workspaceThreadMain { grid-template-columns: 18px minmax(0,1fr) auto 25px; gap: 6px; }
-.appShell .workspaceThreadMain > svg { width: 15px; height: 15px; color: var(--nx-text); flex: none; }
+.appShell .workspaceThreadMain > svg { width: 15px; height: 15px; color: var(--sl-ink); flex: none; }
 .appShell .workspaceThreadMain > .row-icon,
-.appShell .workspaceGroupMain > .row-icon { color: var(--nx-text-faint); }
+.appShell .workspaceGroupMain > .row-icon { color: var(--sl-ink-faint); }
 .appShell .workspaceThreadRow.active .row-icon { color: var(--nx-brand); }
 .appShell .iconSprite { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
 
@@ -16374,7 +16376,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
 }
 .appShell .reasoningDetails > summary {
   display: inline-flex;
@@ -16382,7 +16384,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   gap: 8px;
   min-height: 22px;
   padding: 0;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
   font-size: 0;
   font-weight: 650;
   letter-spacing: .08em;
@@ -16394,8 +16396,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 /* The expanded rail is deliberately text-led. The compact N is only the
    re-open control after the sidebar has been collapsed. */
 .appShell .sidebarBrandButton {
-  border: 1px solid var(--nx-control-border);
-  background: var(--nx-surface-overlay);
+  border: 1px solid var(--sl-border);
+  background: var(--sl-panel);
   color: var(--nx-brand);
   font-family: "Segoe UI Variable Display", "Aptos Display", "Segoe UI", sans-serif;
   font-size: 15px;
@@ -16415,8 +16417,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .reasoningDetailsBody {
   margin: 4px 0 0 20px;
   padding: 0 0 0 10px;
-  border-left: 1px solid var(--nx-control-border);
-  color: var(--nx-text-muted);
+  border-left: 1px solid var(--sl-border);
+  color: var(--sl-ink-muted);
   font-size: 12px;
   max-height: 180px;
   overflow-y: auto;
@@ -17197,7 +17199,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell:not(.theme-light) .settingsDrawer {
   background: var(--nx-surface-raised);
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell:not(.theme-light) {
@@ -17209,8 +17211,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell:not(.theme-light) .settingsCard,
 .appShell:not(.theme-light) .turnFileSummary {
   background: var(--nx-surface-panel);
-  border-color: var(--nx-control-border);
-  color: var(--nx-text-primary);
+  border-color: var(--sl-border);
+  color: var(--sl-ink);
 }
 
 .appShell:not(.theme-light) .settingsContent,
@@ -17222,26 +17224,26 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell:not(.theme-light) .dropdownMenu,
 .appShell:not(.theme-light) .settingsDrawer :is(input, select, textarea) {
   background: var(--nx-control-bg);
-  border-color: var(--nx-control-border);
-  color: var(--nx-text-primary);
+  border-color: var(--sl-border);
+  color: var(--sl-ink);
 }
 
 .appShell:not(.theme-light) .settingsDrawer :is(.whiteButton, .iconButton, .textButton),
 .appShell:not(.theme-light) .settingsDrawer .settingsNav :is(button, a) {
   background: var(--nx-surface-panel);
-  border-color: var(--nx-control-border);
-  color: var(--nx-text-primary);
+  border-color: var(--sl-border);
+  color: var(--sl-ink);
 }
 
 .appShell:not(.theme-light) .settingsDrawer .settingsNav :is(button, a).active,
 .appShell:not(.theme-light) .settingsDrawer .settingsNav :is(button, a):hover {
   background: var(--nx-accent-soft);
   border-color: var(--nx-accent);
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell:not(.theme-light) .settingsDrawer :is(.settingsMuted, .settingsCardHint, .dialogMessage) {
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell:not(.theme-light) .settingsDrawer .solidButton {
@@ -17253,63 +17255,63 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 /* Dark settings must outrank the late light-only compatibility rules above. */
 .appShell:not(.theme-light) .settingsDrawer {
   --settings-panel-bg: var(--nx-surface-raised);
-  --settings-panel-muted: var(--nx-surface-overlay);
+  --settings-panel-muted: var(--sl-panel);
   --settings-panel: var(--nx-surface-panel);
-  --settings-text: var(--nx-text-primary);
-  --settings-text-muted: var(--nx-text-muted);
-  --settings-border: var(--nx-control-border);
-  --settings-border-strong: var(--nx-control-border);
-  --settings-panel-line: var(--nx-control-border);
+  --settings-text: var(--sl-ink);
+  --settings-text-muted: var(--sl-ink-muted);
+  --settings-border: var(--sl-border);
+  --settings-border-strong: var(--sl-border);
+  --settings-panel-line: var(--sl-border);
 }
 
 .appShell:not(.theme-light) .settingsDrawer .settingsHeader,
 .appShell:not(.theme-light) .settingsDrawer .settingsBody,
 .appShell:not(.theme-light) .settingsDrawer .settingsContent {
   background: var(--nx-surface-raised) !important;
-  color: var(--nx-text-primary) !important;
+  color: var(--sl-ink) !important;
 }
 
 .appShell:not(.theme-light) .settingsDrawer .settingsNav {
-  background: var(--nx-surface-overlay) !important;
-  border-color: var(--nx-control-border) !important;
+  background: var(--sl-panel) !important;
+  border-color: var(--sl-border) !important;
 }
 
 .appShell:not(.theme-light) .settingsDrawer .settingsCard {
   background: transparent !important;
-  border-color: var(--nx-control-border) !important;
+  border-color: var(--sl-border) !important;
 }
 
 .appShell:not(.theme-light) .settingsDrawer :is(input, select, textarea, .dropdownButton) {
   background: var(--nx-control-bg) !important;
-  border-color: var(--nx-control-border) !important;
-  color: var(--nx-text-primary) !important;
+  border-color: var(--sl-border) !important;
+  color: var(--sl-ink) !important;
   box-shadow: none !important;
 }
 
 .appShell:not(.theme-light) .settingsDrawer :is(.settingsHeader .iconButton, .whiteButton, .iconButton, .textButton) {
   background: var(--nx-surface-panel) !important;
-  border-color: var(--nx-control-border) !important;
-  color: var(--nx-text-primary) !important;
+  border-color: var(--sl-border) !important;
+  color: var(--sl-ink) !important;
 }
 
 .appShell:not(.theme-light) .settingsDrawer .settingsNav :is(button, a) {
   background: transparent !important;
   border-color: transparent !important;
-  color: var(--nx-text-muted) !important;
+  color: var(--sl-ink-muted) !important;
 }
 
 .appShell:not(.theme-light) .settingsDrawer .settingsNav :is(button, a).active,
 .appShell:not(.theme-light) .settingsDrawer .settingsNav :is(button, a):hover {
   background: var(--nx-accent-soft) !important;
   border-color: var(--nx-accent) !important;
-  color: var(--nx-text-primary) !important;
+  color: var(--sl-ink) !important;
 }
 
 .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsHeader .iconButton,
 .appShell:not(.theme-light) .settingsLayer .settingsDrawer :is(.whiteButton, .iconButton, .textButton, .outlineButton, .btn, .miniIconButton, .dropdownOptionAction) {
   background: var(--nx-surface-panel) !important;
-  border-color: var(--nx-control-border) !important;
-  color: var(--nx-text-primary) !important;
+  border-color: var(--sl-border) !important;
+  color: var(--sl-ink) !important;
   box-shadow: none !important;
 }
 
@@ -17317,7 +17319,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsNav :is(button, a):hover {
   background: var(--nx-accent-soft) !important;
   border-color: var(--nx-accent) !important;
-  color: var(--nx-text-primary) !important;
+  color: var(--sl-ink) !important;
   box-shadow: inset 3px 0 0 var(--nx-accent) !important;
 }
 
@@ -17325,30 +17327,30 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell:not(.theme-light) .settingsLayer .settingsDrawer .presetHeader :is(h3, h4),
 .appShell:not(.theme-light) .settingsDrawer .settingsCardHeader h3,
 .appShell:not(.theme-light) .settingsLayer .settingsDrawer :is(.providerCard, .presetItem, .remoteBotCard, .skillItem, .weixinBotHeader) strong {
-  color: var(--nx-text-primary) !important;
+  color: var(--sl-ink) !important;
 }
 
 .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsCard label,
 .appShell:not(.theme-light) .settingsDrawer .settingLabel,
 .appShell:not(.theme-light) .settingsLayer .settingsDrawer :is(.presetHeader span, .settingsInfoBlock, .emptyHint, .botNotice, .providerCard span, .presetItem span, .remoteBotCard span, .remoteBotCard small, .skillItem span, .weixinBotHeader span) {
-  color: var(--nx-text-muted) !important;
+  color: var(--sl-ink-muted) !important;
 }
 
 .appShell:not(.theme-light) .settingsLayer .settingsDrawer :is(.avatarSettingsPanel, .weixinBotPanel, .dingtalkBotPanel, .memoryAdvancedPanel.expanded, .settingsInfoBlock) {
   background: var(--nx-surface-panel) !important;
-  border-color: var(--nx-control-border) !important;
+  border-color: var(--sl-border) !important;
   box-shadow: none !important;
 }
 
 .appShell:not(.theme-light) .settingsLayer .settingsDrawer :is(.presetItem, .remoteBotCard, .providerCard, .skillItem) {
   background: var(--nx-surface-panel) !important;
-  border-color: var(--nx-control-border) !important;
+  border-color: var(--sl-border) !important;
 }
 
 .appShell:not(.theme-light) .settingsLayer .settingsDrawer :is(.memoryAdvancedToggle, .providerKeyCard .modelKeyStatusLine, .settingsConfirmPanel) {
   background: var(--nx-surface-panel) !important;
-  border-color: var(--nx-control-border) !important;
-  color: var(--nx-text-primary) !important;
+  border-color: var(--sl-border) !important;
+  color: var(--sl-ink) !important;
   box-shadow: none !important;
 }
 
@@ -17356,8 +17358,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsHeader .iconButton,
   .appShell:not(.theme-light) .settingsLayer .settingsDrawer :is(.whiteButton, .iconButton, .textButton, .outlineButton, .btn, .miniIconButton, .dropdownOptionAction) {
     background: var(--nx-surface-panel) !important;
-    border-color: var(--nx-control-border) !important;
-    color: var(--nx-text-primary) !important;
+    border-color: var(--sl-border) !important;
+    color: var(--sl-ink) !important;
     box-shadow: none !important;
   }
 
@@ -17365,7 +17367,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsNav :is(button, a):hover {
     background: var(--nx-accent-soft) !important;
     border-color: var(--nx-accent) !important;
-    color: var(--nx-text-primary) !important;
+    color: var(--sl-ink) !important;
     box-shadow: inset 3px 0 0 var(--nx-accent) !important;
   }
 
@@ -17373,26 +17375,26 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .appShell:not(.theme-light) .settingsLayer .settingsDrawer .presetHeader :is(h3, h4),
   .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsCardHeader h3,
   .appShell:not(.theme-light) .settingsLayer .settingsDrawer :is(.providerCard, .presetItem, .remoteBotCard, .skillItem, .weixinBotHeader) strong {
-    color: var(--nx-text-primary) !important;
+    color: var(--sl-ink) !important;
   }
 
   .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsCard label,
   .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingLabel,
   .appShell:not(.theme-light) .settingsLayer .settingsDrawer :is(.presetHeader span, .settingsInfoBlock, .emptyHint, .botNotice, .providerCard span, .presetItem span, .remoteBotCard span, .remoteBotCard small, .skillItem span, .weixinBotHeader span) {
-    color: var(--nx-text-muted) !important;
+    color: var(--sl-ink-muted) !important;
   }
 
   .appShell:not(.theme-light) .settingsLayer .settingsDrawer :is(.avatarSettingsPanel, .weixinBotPanel, .dingtalkBotPanel, .memoryAdvancedPanel.expanded, .settingsInfoBlock, .presetItem, .remoteBotCard, .providerCard, .skillItem, .memoryAdvancedToggle, .providerKeyCard .modelKeyStatusLine, .settingsConfirmPanel) {
     background: var(--nx-surface-panel) !important;
-    border-color: var(--nx-control-border) !important;
-    color: var(--nx-text-primary) !important;
+    border-color: var(--sl-border) !important;
+    color: var(--sl-ink) !important;
     box-shadow: none !important;
   }
 
   .appShell:not(.theme-light) .settingsLayer .settingsDrawer .providerKeyCard .modelKeyStatusLine {
     background: var(--nx-surface-panel) !important;
-    border-color: var(--nx-control-border) !important;
-    color: var(--nx-text-primary) !important;
+    border-color: var(--sl-border) !important;
+    color: var(--sl-ink) !important;
   }
 }
 
@@ -17424,7 +17426,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     flex-direction: column;
     min-width: 168px;
     padding: 4px;
-    border: 1px solid var(--nx-border);
+    border: 1px solid var(--sl-border);
     border-radius: 10px;
     background: var(--nx-surface-raised);
     box-shadow: var(--nx-shadow-menu, 0 8px 24px rgba(15, 23, 42, .14));
@@ -17439,14 +17441,14 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     border: 0;
     border-radius: 7px;
     background: transparent;
-    color: var(--nx-chat-ink);
+    color: var(--sl-ink);
     font-size: 12.5px;
     text-align: left;
     cursor: pointer;
   }
 
   .appShell .topbar .topbarMenu button:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--nx-chat-ink) 6%, transparent);
+    background: color-mix(in srgb, var(--sl-ink) 6%, transparent);
   }
 
   .appShell .topbar .topbarMenu button:disabled {
@@ -17471,13 +17473,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .appShell .topbar .panelButton.active {
     border-color: var(--nx-accent);
     background: var(--nx-accent-soft);
-    color: var(--nx-text-primary);
+    color: var(--sl-ink);
   }
 
   .appShell .threadListHeader {
     height: 56px;
     padding-inline: 12px;
-    border-color: var(--nx-control-border);
+    border-color: var(--sl-border);
   }
 
   .appShell .threadListBrand strong {
@@ -17505,7 +17507,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .appShell .threadListFooter {
     padding: 8px;
-    border-color: var(--nx-control-border);
+    border-color: var(--sl-border);
   }
 
   .appShell .settingsButton {
@@ -17517,21 +17519,21 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .appShell:not(.theme-light) .threadListPanel :is(.workspaceThreadRow:hover, .workspaceThreadRow.active, .workspaceGroupHeader:hover) {
     background: var(--nx-accent-soft);
-    border-color: color-mix(in srgb, var(--nx-control-border) 86%, var(--nx-accent));
+    border-color: color-mix(in srgb, var(--sl-border) 86%, var(--nx-accent));
   }
 }
 
 @layer components {
   /* Conversation surfaces preserve the existing stream and avatar structure. */
   .appShell .messageBlock.agent .message.agent {
-    border-color: var(--nx-control-border);
+    border-color: var(--sl-border);
     background: var(--nx-surface-panel);
-    color: var(--nx-text-primary);
+    color: var(--sl-ink);
     border-radius: 12px;
   }
 
   .appShell .messageBlock.user .message.user {
-    border-color: color-mix(in srgb, var(--nx-accent) 72%, var(--nx-control-border));
+    border-color: color-mix(in srgb, var(--nx-accent) 72%, var(--sl-border));
     background: var(--nx-accent);
     color: var(--nx-surface-canvas);
     border-radius: 12px;
@@ -17543,43 +17545,43 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .appShell .messageActions,
   .appShell .messageTimestamp {
-    color: var(--nx-text-muted);
+    color: var(--sl-ink-muted);
   }
 
   .appShell .messageActionButton {
     width: 26px;
     height: 26px;
     border-radius: 7px;
-    color: var(--nx-text-muted);
+    color: var(--sl-ink-muted);
   }
 
   .appShell .messageActionButton:hover:not(:disabled) {
-    border-color: var(--nx-control-border);
-    background: var(--nx-surface-overlay);
-    color: var(--nx-text-primary);
+    border-color: var(--sl-border);
+    background: var(--sl-panel);
+    color: var(--sl-ink);
     box-shadow: none;
   }
 
   .appShell .turnFileSummary {
-    border-color: var(--nx-control-border);
-    background: var(--nx-surface-overlay);
+    border-color: var(--sl-border);
+    background: var(--sl-panel);
     border-radius: 10px;
   }
 
   .appShell .turnFileSummaryHeader :is(strong, span),
   .appShell .turnFileSummaryRow code,
   .appShell .turnFileSummaryPath {
-    color: var(--nx-text-primary);
+    color: var(--sl-ink);
   }
 
   .appShell .turnFileSummaryRow {
-    border: 1px solid color-mix(in srgb, var(--nx-control-border) 82%, transparent);
+    border: 1px solid color-mix(in srgb, var(--sl-border) 82%, transparent);
     background: var(--nx-surface-panel);
     border-radius: 7px;
   }
 
   .appShell .commandInputRow {
-    border-color: var(--nx-control-border);
+    border-color: var(--sl-border);
     background: var(--nx-control-bg);
     border-radius: 12px;
   }
@@ -17590,7 +17592,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .appShell .commandInputRow textarea {
-    color: var(--nx-text-primary);
+    color: var(--sl-ink);
   }
 
   .appShell .sendButton {
@@ -17605,9 +17607,9 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .appShell .sendButton.busy {
-    border-color: color-mix(in srgb, #e78d97 56%, var(--nx-control-border));
-    background: var(--nx-surface-overlay);
-    color: var(--nx-text-primary);
+    border-color: color-mix(in srgb, #e78d97 56%, var(--sl-border));
+    background: var(--sl-panel);
+    color: var(--sl-ink);
     border-radius: 10px;
   }
 
@@ -17619,7 +17621,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .appShell .sendButton.planningButton {
     border-color: var(--nx-accent);
     background: var(--nx-accent-soft);
-    color: var(--nx-text-primary);
+    color: var(--sl-ink);
   }
 }
 
@@ -17639,14 +17641,14 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   min-width: 0;
   min-height: 28px;
   padding: 2px 8px;
-  border: 1px solid var(--nx-control-border);
+  border: 1px solid var(--sl-border);
   border-radius: 8px;
-  background: var(--nx-surface-overlay);
-  color: var(--nx-text-primary);
+  background: var(--sl-panel);
+  color: var(--sl-ink);
 }
 
 .appShell .turnAgentLiveRow {
-  border-color: color-mix(in srgb, #22c55e 32%, var(--nx-control-border));
+  border-color: color-mix(in srgb, #22c55e 32%, var(--sl-border));
 }
 
 .appShell .turnAgentChip {
@@ -17655,7 +17657,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .turnAgentChip.failed {
-  border-color: color-mix(in srgb, #ef4444 36%, var(--nx-control-border));
+  border-color: color-mix(in srgb, #ef4444 36%, var(--sl-border));
 }
 
 .appShell .turnAgentStatusDot {
@@ -17674,7 +17676,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -17689,7 +17691,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   flex: 0 0 auto;
   font-size: 12px;
   font-weight: 600;
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .turnAgentAction {
@@ -17699,7 +17701,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 11px;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .turnAgentFailedBadge {
@@ -17723,7 +17725,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: var(--nx-text-faint);
+  background: var(--sl-ink-faint);
   animation: reasoningPulse 1.2s ease-in-out infinite;
 }
 
@@ -17735,11 +17737,11 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .commandExecBlock {
   margin: 4px 0;
   padding: 6px 0 6px 10px;
-  border-left: 1px solid var(--nx-control-border);
+  border-left: 1px solid var(--sl-border);
 }
 
 .appShell .commandExecBlock.failed {
-  border-left-color: color-mix(in srgb, #ef4444 55%, var(--nx-control-border));
+  border-left-color: color-mix(in srgb, #ef4444 55%, var(--sl-border));
 }
 
 .appShell .commandExecHead {
@@ -17757,7 +17759,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   white-space: nowrap;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .commandExecBlock .toolSummaryError {
@@ -17778,7 +17780,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   align-items: center;
   gap: 8px;
   min-height: 20px;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
   font-size: 11px;
   cursor: pointer;
   list-style: none;
@@ -17801,11 +17803,11 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   margin: 4px 0 0;
   padding: 7px 0 0;
   border: 0;
-  border-top: 1px solid var(--nx-control-border);
+  border-top: 1px solid var(--sl-border);
   background: transparent;
   font-size: 11px;
   line-height: 1.55;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   max-height: 320px;
@@ -17814,7 +17816,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .commandExecPending {
   margin: 4px 0 0;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
   font-size: 11px;
 }
 
@@ -17828,13 +17830,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .turnAgentRemoteTrail {
   margin: 3px 0 0;
   padding: 0 0 0 10px;
-  border-left: 1px solid var(--nx-control-border);
+  border-left: 1px solid var(--sl-border);
   font-size: 11px;
 }
 
 .appShell .turnAgentRemoteTrail > summary {
   min-height: 20px;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
   cursor: pointer;
 }
 
@@ -17848,13 +17850,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .turnAgentRemoteTrailState {
   flex: 0 0 auto;
   font-weight: 600;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .turnAgentRemoteTrailTime {
   flex: 0 0 auto;
   font-variant-numeric: tabular-nums;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
 }
 
 .appShell .turnAgentRemoteTrailText {
@@ -17862,7 +17864,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 /* ─── 右侧智能体详情视图（AgentConversationView）─── */
@@ -17890,9 +17892,9 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   gap: 8px;
   flex: 0 0 auto;
   padding: 8px 10px;
-  border: 1px solid var(--nx-control-border);
+  border: 1px solid var(--sl-border);
   border-radius: 10px;
-  background: var(--nx-surface-overlay);
+  background: var(--sl-panel);
 }
 
 .appShell .agentDetailBack {
@@ -17902,18 +17904,18 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   flex: 0 0 auto;
   height: 24px;
   padding: 0 8px;
-  border: 1px solid var(--nx-control-border);
+  border: 1px solid var(--sl-border);
   border-radius: 7px;
   background: transparent;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
   font-size: 11px;
   cursor: pointer;
 }
 
 .appShell .agentDetailBack:hover {
-  border-color: color-mix(in srgb, var(--nx-brand) 58%, var(--nx-control-border));
+  border-color: color-mix(in srgb, var(--nx-brand) 58%, var(--sl-border));
   background: var(--nx-brand-soft);
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .agentDetailTitle {
@@ -17929,7 +17931,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .agentDetailNameWrap {
@@ -17947,7 +17949,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 10px;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
 }
 
 .appShell .agentDetailTitle .agentStatusDot {
@@ -17972,8 +17974,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   padding: 1px 7px;
   border-radius: 999px;
   background: var(--nx-surface-panel);
-  border: 1px solid var(--nx-control-border);
-  color: var(--nx-text-muted);
+  border: 1px solid var(--sl-border);
+  color: var(--sl-ink-muted);
   font-size: 10px;
   font-weight: 600;
 }
@@ -17985,12 +17987,12 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   flex: 0 0 auto;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .agentDetailInstruction {
   flex: 0 0 auto;
-  border: 1px solid var(--nx-control-border);
+  border: 1px solid var(--sl-border);
   border-radius: 10px;
   background: var(--nx-surface-panel);
   overflow: hidden;
@@ -18014,7 +18016,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   font-weight: 600;
   letter-spacing: .08em;
   text-transform: uppercase;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
 }
 
 .appShell .agentDetailInstructionSummary {
@@ -18024,14 +18026,14 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 11px;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .agentDetailInstructionChevron {
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
   transition: transform .15s ease;
 }
 
@@ -18042,9 +18044,9 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .agentDetailInstruction blockquote {
   margin: 0;
   padding: 8px 12px 10px;
-  border-top: 1px solid var(--nx-control-border);
+  border-top: 1px solid var(--sl-border);
   border-left: 0;
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
   font-size: 12px;
   line-height: 1.55;
   white-space: pre-wrap;
@@ -18075,12 +18077,12 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .agentDetailTimelineEmpty p {
   margin: 0;
   font-size: 12px;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .agentDetailTimelineEmpty span {
   font-size: 11px;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
 }
 
 .appShell .agentDetailFooter {
@@ -18089,15 +18091,15 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   gap: 12px;
   flex: 0 0 auto;
   padding: 7px 10px;
-  border: 1px solid var(--nx-control-border);
+  border: 1px solid var(--sl-border);
   border-radius: 10px;
-  background: var(--nx-surface-overlay);
-  color: var(--nx-text-muted);
+  background: var(--sl-panel);
+  color: var(--sl-ink-muted);
   font-size: 11px;
 }
 
 .appShell .agentDetailFooter strong {
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
   font-variant-numeric: tabular-nums;
 }
 
@@ -18137,7 +18139,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   flex: 0 0 auto;
   height: 42%;
   min-height: 220px;
-  border-top: 1px solid var(--nx-control-border);
+  border-top: 1px solid var(--sl-border);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -18157,13 +18159,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   gap: 8px;
   flex: 0 0 auto;
   padding: 6px 10px;
-  border-bottom: 1px solid var(--nx-control-border);
+  border-bottom: 1px solid var(--sl-border);
 }
 
 .appShell .commandTerminalHeader strong {
   flex: 1 1 auto;
   font-size: 12px;
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .commandTerminalRunning {
@@ -18182,14 +18184,14 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
   font-size: 14px;
   cursor: pointer;
 }
 
 .appShell .commandTerminalClose:hover {
-  background: var(--nx-surface-overlay);
-  color: var(--nx-text-primary);
+  background: var(--sl-panel);
+  color: var(--sl-ink);
 }
 
 .appShell .commandTerminalTabs {
@@ -18198,7 +18200,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   flex: 0 0 auto;
   overflow-x: auto;
   padding: 5px 8px;
-  border-bottom: 1px solid var(--nx-control-border);
+  border-bottom: 1px solid var(--sl-border);
 }
 
 .appShell .commandTerminalTab {
@@ -18209,18 +18211,18 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   max-width: 200px;
   height: 22px;
   padding: 0 8px;
-  border: 1px solid var(--nx-control-border);
+  border: 1px solid var(--sl-border);
   border-radius: 6px;
   background: transparent;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
   font-size: 10px;
   cursor: pointer;
 }
 
 .appShell .commandTerminalTab.active {
-  border-color: color-mix(in srgb, var(--nx-brand) 58%, var(--nx-control-border));
+  border-color: color-mix(in srgb, var(--nx-brand) 58%, var(--sl-border));
   background: var(--nx-brand-soft);
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .commandTerminalTabDot {
@@ -18249,7 +18251,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   font-family: "Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace;
   font-size: 12px;
   line-height: 1.5;
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .commandTerminalCmdLine {
@@ -18262,21 +18264,21 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .commandTerminalCmdLine code {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .commandTerminalOutput {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .commandTerminalCursor {
   display: inline-block;
   width: 7px;
   height: 13px;
-  background: var(--nx-text-primary);
+  background: var(--sl-ink);
   animation: commandTerminalBlink 1s steps(1) infinite;
 }
 
@@ -18300,13 +18302,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .commandTerminalEmpty p {
   margin: 0;
   font-size: 12px;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .commandTerminalEmpty span {
   max-width: 260px;
   font-size: 11px;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
 }
 
 .appShell .commandExecPreviewBtn {
@@ -18316,18 +18318,18 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   flex: 0 0 auto;
   height: 20px;
   padding: 0 6px;
-  border: 1px solid var(--nx-control-border);
+  border: 1px solid var(--sl-border);
   border-radius: 6px;
   background: transparent;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
   font-size: 10px;
   cursor: pointer;
 }
 
 .appShell .commandExecPreviewBtn:hover {
-  border-color: color-mix(in srgb, var(--nx-brand) 58%, var(--nx-control-border));
+  border-color: color-mix(in srgb, var(--nx-brand) 58%, var(--sl-border));
   background: var(--nx-brand-soft);
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .commandExecPreviewBtn svg {
@@ -18336,14 +18338,14 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .messageBlock.agent .message.agent {
-  border-color: var(--nx-control-border);
+  border-color: var(--sl-border);
   background: var(--nx-surface-panel);
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
   border-radius: 12px;
 }
 
 .appShell .messageBlock.user .message.user {
-  border-color: color-mix(in srgb, var(--nx-brand) 72%, var(--nx-control-border));
+  border-color: color-mix(in srgb, var(--nx-brand) 72%, var(--sl-border));
   background: var(--nx-brand);
   color: var(--nx-surface-canvas);
   border-radius: 12px;
@@ -18354,43 +18356,43 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell :is(.messageActions, .messageTimestamp) {
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .messageActionButton {
   width: 26px;
   height: 26px;
   border-radius: 7px;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .messageActionButton:hover:not(:disabled) {
-  border-color: var(--nx-control-border);
-  background: var(--nx-surface-overlay);
-  color: var(--nx-text-primary);
+  border-color: var(--sl-border);
+  background: var(--sl-panel);
+  color: var(--sl-ink);
   box-shadow: none;
 }
 
 .appShell .turnFileSummary {
-  border-color: var(--nx-control-border);
-  background: var(--nx-surface-overlay);
+  border-color: var(--sl-border);
+  background: var(--sl-panel);
   border-radius: 10px;
 }
 
 .appShell .turnFileSummaryHeader :is(strong, span),
 .appShell .turnFileSummaryRow code,
 .appShell .turnFileSummaryPath {
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .turnFileSummaryRow {
-  border: 1px solid color-mix(in srgb, var(--nx-control-border) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sl-border) 82%, transparent);
   background: var(--nx-surface-panel);
   border-radius: 7px;
 }
 
 .appShell .commandInputRow {
-  border-color: var(--nx-control-border);
+  border-color: var(--sl-border);
   background: var(--nx-control-bg);
   border-radius: 12px;
 }
@@ -18401,7 +18403,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .commandInputRow textarea {
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .sendButton {
@@ -18416,9 +18418,9 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .sendButton.busy {
-  border-color: color-mix(in srgb, #e78d97 56%, var(--nx-control-border));
-  background: var(--nx-surface-overlay);
-  color: var(--nx-text-primary);
+  border-color: color-mix(in srgb, #e78d97 56%, var(--sl-border));
+  background: var(--sl-panel);
+  color: var(--sl-ink);
   border-radius: 10px;
 }
 
@@ -18430,44 +18432,44 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .sendButton.planningButton {
   border-color: var(--nx-brand);
   background: var(--nx-brand-soft);
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 /* Suanlizi workbench surface contract */
 .appShell .workbenchPane {
   background: var(--nx-surface-raised);
-  color: var(--nx-text-primary);
-  border-left-color: var(--nx-control-border);
+  color: var(--sl-ink);
+  border-left-color: var(--sl-border);
 }
 
 .appShell .workbenchTabs {
-  background: var(--nx-surface-overlay);
-  border-bottom-color: var(--nx-control-border);
+  background: var(--sl-panel);
+  border-bottom-color: var(--sl-border);
 }
 
 .appShell .workbenchTabs button {
   min-height: 34px;
   border-color: transparent;
   background: transparent;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
   border-radius: 8px;
 }
 
 .appShell .workbenchTabs button:hover:not(:disabled) {
   background: var(--nx-surface-panel);
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .workbenchTabs button.active {
-  border-color: color-mix(in srgb, var(--nx-brand) 58%, var(--nx-control-border));
+  border-color: color-mix(in srgb, var(--nx-brand) 58%, var(--sl-border));
   background: var(--nx-brand-soft);
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
   box-shadow: none;
 }
 
 .appShell .liveActivityHud,
 .appShell .workbenchAgentTreeWrap {
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .liveActivityIdle,
@@ -18475,9 +18477,9 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .liveActivityMetric,
 .appShell .liveActivityError,
 .appShell .liveActivityCheckpoint {
-  border-color: var(--nx-control-border);
-  background: var(--nx-surface-overlay);
-  color: var(--nx-text-primary);
+  border-color: var(--sl-border);
+  background: var(--sl-panel);
+  color: var(--sl-ink);
 }
 
 .appShell .liveActivityMetricLabel,
@@ -18485,33 +18487,33 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .liveActivityPhaseText span,
 .appShell .liveActivityIdle span,
 .appShell .liveActivityEventDetail {
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .liveActivityEvent {
   border-color: transparent;
   background: transparent;
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
   border-radius: 8px;
 }
 
 .appShell .liveActivityEvent:hover:not(:disabled) {
-  border-color: var(--nx-control-border);
-  background: var(--nx-surface-overlay);
+  border-color: var(--sl-border);
+  background: var(--sl-panel);
 }
 
 .appShell .liveActivityEventAgent,
 .appShell .liveActivityEventResource {
-  border-color: color-mix(in srgb, var(--nx-control-border) 88%, transparent);
+  border-color: color-mix(in srgb, var(--sl-border) 88%, transparent);
   background: var(--nx-surface-panel);
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .agentStageAvatarCard,
 .appShell .agentStageCard {
-  border-color: var(--nx-control-border);
+  border-color: var(--sl-border);
   background: var(--nx-surface-panel);
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .agentStageAvatarCard {
@@ -18526,35 +18528,35 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .agentStage :is(h2, h3, strong),
 .appShell .agentStageAvatarInfo strong,
 .appShell .agentStageCard strong {
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .agentStage :is(p, time, .agentStageRole) {
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .agentStageInfoButton {
-  border-color: var(--nx-control-border);
-  background: var(--nx-surface-overlay);
-  color: var(--nx-text-primary);
+  border-color: var(--sl-border);
+  background: var(--sl-panel);
+  color: var(--sl-ink);
   box-shadow: none;
 }
 
 .appShell .workbenchFooter {
-  border-top-color: var(--nx-control-border);
-  background: var(--nx-surface-overlay);
+  border-top-color: var(--sl-border);
+  background: var(--sl-panel);
 }
 
 /* The old event-pane skin is more specific; keep the workbench on the shared surface scale. */
 .appShell .workbenchPane {
   background: var(--nx-surface-raised) !important;
-  color: var(--nx-text-primary) !important;
-  border-left-color: var(--nx-control-border) !important;
+  color: var(--sl-ink) !important;
+  border-left-color: var(--sl-border) !important;
 }
 
 .appShell .workbenchPane .workbenchTabs {
-  background: var(--nx-surface-overlay) !important;
-  border-bottom-color: var(--nx-control-border) !important;
+  background: var(--sl-panel) !important;
+  border-bottom-color: var(--sl-border) !important;
 }
 
 /* Compact right panes use icons while keeping accessible names in the DOM. */
@@ -18606,9 +18608,9 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .workbenchPane .workbenchTabs button.active {
-  border-color: color-mix(in srgb, var(--nx-brand) 58%, var(--nx-control-border)) !important;
+  border-color: color-mix(in srgb, var(--nx-brand) 58%, var(--sl-border)) !important;
   background: var(--nx-brand-soft) !important;
-  color: var(--nx-text-primary) !important;
+  color: var(--sl-ink) !important;
 }
 
 /* Suanlizi settings shell surface contract */
@@ -19074,9 +19076,12 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
-  background: #244e8e;
+  /* 品牌标记 = plum（--sl-plum），不是 azure。三色分工：plum 只做品牌标记、
+     azure 只做交互语义、表面一律中性灰。原先这里硬编码 #244e8e（azure），
+     且深色主题另有一条规则改成 #30353b（中性灰），同一个品牌标记两套颜色。 */
+  background: var(--sl-plum);
   border-radius: 7px;
-  box-shadow: 0 3px 8px rgba(28, 75, 142, .25);
+  box-shadow: none;
 }
 
 .settingsLayer .settingsDrawer .settingsBrandName {
@@ -20849,9 +20854,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   font-size: 12px !important;
   line-height: 1 !important;
   font-weight: 700 !important;
-  background: #244e8e !important;
+  /* plum = 品牌标记。原为硬编码 #244e8e（azure），且挂着一圈 azure 辉光。 */
+  background: var(--sl-plum) !important;
   border-radius: 7px !important;
-  box-shadow: 0 3px 8px rgba(28, 75, 142, .25) !important;
+  box-shadow: none !important;
   flex: 0 0 auto !important;
 }
 
@@ -21260,9 +21266,11 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border-bottom-color: #2a3345 !important;
 }
 
+/* 深色主题下的品牌标记仍 plum：--sl-plum 在深色下自动变浅
+   （浅色 #6b3f86 / 深色 #a882c4），白字对比度都足够，不需要另写死颜色。 */
 .settingsLayer.theme-dark .settingsDrawer .settingsBrandMark {
-  background: #315473 !important;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, .32) !important;
+  background: var(--sl-plum) !important;
+  box-shadow: none !important;
 }
 
 .settingsLayer.theme-dark .settingsDrawer .settingsBrandName {
@@ -21868,7 +21876,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .topbar,
 .appShell .eventPane,
 .appShell .workbenchPane {
-  border-color: var(--nx-control-border);
+  border-color: var(--sl-border);
 }
 
 .appShell .conversationPane,
@@ -21881,28 +21889,28 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .rail {
   gap: 4px;
   padding: 10px 8px;
-  border-color: var(--nx-control-border);
+  border-color: var(--sl-border);
   background: var(--nx-surface-raised);
 }
 
 .appShell .brandMark,
 .appShell .sidebarBrandButton {
-  border-color: color-mix(in srgb, var(--nx-brand) 34%, var(--nx-control-border));
+  border-color: color-mix(in srgb, var(--nx-brand) 34%, var(--sl-border));
   background: var(--nx-brand-soft);
   color: var(--nx-brand);
 }
 
 .appShell .threadListHeader {
   height: 56px;
-  border-color: var(--nx-control-border);
+  border-color: var(--sl-border);
 }
 
 .appShell .conversationSearch {
   height: 34px;
-  border-color: var(--nx-control-border);
+  border-color: var(--sl-border);
   border-radius: 7px;
-  background: var(--nx-surface-overlay);
-  color: var(--nx-text-muted);
+  background: var(--sl-panel);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .workspaceGroupHeader,
@@ -21914,13 +21922,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .workspaceGroupMain span,
 .appShell .workspaceThreadMain .workspaceThreadTitle,
 .appShell .threadListBrand strong {
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .workspaceGroupMain small,
 .appShell .workspaceThreadMain small,
 .appShell .settingsButton {
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .workspaceThreadRow {
@@ -21932,12 +21940,12 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .workspaceThreadRow:hover,
 .appShell .workspaceGroupHeader:hover,
 .appShell .settingsButton:hover:not(:disabled) {
-  background: var(--nx-surface-overlay);
-  color: var(--nx-text-primary);
+  background: var(--sl-panel);
+  color: var(--sl-ink);
 }
 
 .appShell .workspaceThreadRow.active {
-  border-color: color-mix(in srgb, var(--nx-brand) 28%, var(--nx-control-border));
+  border-color: color-mix(in srgb, var(--nx-brand) 28%, var(--sl-border));
   background: var(--nx-brand-soft);
 }
 
@@ -21958,21 +21966,21 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .conversationTitle strong {
   font-size: 14px;
   font-weight: 650;
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .conversationTitle span {
   font-size: 11px;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
 }
 
 .appShell .tokenUsageBar {
   width: 188px;
   gap: 4px;
   padding: 6px 8px;
-  border-color: var(--nx-control-border);
+  border-color: var(--sl-border);
   border-radius: 7px;
-  background: var(--nx-surface-overlay);
+  background: var(--sl-panel);
   box-shadow: none;
 }
 
@@ -21983,7 +21991,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .tokenUsageBarTrack {
   height: 4px;
-  background: var(--nx-control-border);
+  background: var(--sl-border);
   box-shadow: none;
 }
 
@@ -21995,15 +22003,15 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   width: 34px;
   min-width: 34px;
   height: 34px;
-  border-color: var(--nx-control-border);
+  border-color: var(--sl-border);
   border-radius: 8px;
   background: var(--nx-surface-raised);
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .topbar :is(.iconButton, .themeQuickButton):hover:not(:disabled),
 .appShell .topbar .panelButton.active {
-  border-color: color-mix(in srgb, var(--nx-brand) 45%, var(--nx-control-border));
+  border-color: color-mix(in srgb, var(--nx-brand) 45%, var(--sl-border));
   background: var(--nx-brand-soft);
   color: var(--nx-brand);
 }
@@ -22014,16 +22022,16 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .messageBlock.agent .message.agent {
-  border-color: var(--nx-control-border);
+  border-color: var(--sl-border);
   border-radius: 12px;
   background: var(--nx-surface-raised);
 }
 
 .appShell .messageBlock.user .message.user {
-  border-color: color-mix(in srgb, var(--nx-brand) 28%, var(--nx-control-border));
+  border-color: color-mix(in srgb, var(--nx-brand) 28%, var(--sl-border));
   border-radius: 12px;
   background: var(--nx-brand-soft);
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .composer,
@@ -22031,7 +22039,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   width: min(calc(100% - 48px), 920px);
   margin: 0 auto;
   padding: 9px;
-  border-color: var(--nx-control-border);
+  border-color: var(--sl-border);
   border-radius: 12px 12px 0 0;
   background: var(--nx-surface-raised);
   backdrop-filter: none;
@@ -22048,13 +22056,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   padding: 8px 10px;
   border-color: transparent;
   border-radius: 8px;
-  background: var(--nx-surface-overlay);
+  background: var(--sl-panel);
   box-shadow: none;
 }
 
 .appShell .commandInputRow:focus-within,
 .appShell.theme-light .commandInputRow:focus-within {
-  border-color: color-mix(in srgb, var(--nx-brand) 52%, var(--nx-control-border));
+  border-color: color-mix(in srgb, var(--nx-brand) 52%, var(--sl-border));
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-brand) 12%, transparent);
 }
 
@@ -22158,10 +22166,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .composerActions .fileButton,
 .appShell .weixinBindingButton {
   height: 26px;
-  border-color: var(--nx-control-border);
+  border-color: var(--sl-border);
   border-radius: 6px;
   background: var(--nx-surface-raised);
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
   font-size: 10px;
 }
 
@@ -22171,7 +22179,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   gap: 4px;
   height: 26px;
   padding: 0 6px;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
   font-size: 10px;
   line-height: 1;
   white-space: nowrap;
@@ -22183,7 +22191,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .composerBottom .modeIndicatorOps {
-  color: var(--nx-text);
+  color: var(--sl-ink);
 }
 
 .appShell .rightPaneDivider {
@@ -22210,7 +22218,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   min-height: 55px;
   gap: 4px;
   padding: 0 10px;
-  border-bottom-color: var(--nx-control-border) !important;
+  border-bottom-color: var(--sl-border) !important;
   background: var(--nx-surface-raised) !important;
 }
 
@@ -22221,14 +22229,14 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   padding: 0 9px;
   border: 1px solid transparent;
   border-radius: 7px;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
   font-size: 12px;
 }
 
 .appShell .workbenchPane .workbenchTabs button.active {
-  border-color: var(--nx-control-border) !important;
-  background: var(--nx-surface-overlay) !important;
-  color: var(--nx-text-primary) !important;
+  border-color: var(--sl-border) !important;
+  background: var(--sl-panel) !important;
+  color: var(--sl-ink) !important;
 }
 
 .appShell .liveActivityHud {
@@ -22239,7 +22247,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .liveActivityHeader {
   min-height: 30px;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--nx-control-border);
+  border-bottom: 1px solid var(--sl-border);
 }
 
 .appShell .liveActivityStatus {
@@ -22260,21 +22268,21 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .liveActivityIdle p {
   font-size: 12px;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .liveActivityIdle span {
   font-size: 11px;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
 }
 
 .appShell .liveActivityPhase,
 .appShell .liveActivityMetric,
 .appShell .liveActivityCheckpoint,
 .appShell .liveActivityError {
-  border-color: var(--nx-control-border);
+  border-color: var(--sl-border);
   border-radius: 7px;
-  background: var(--nx-surface-overlay);
+  background: var(--sl-panel);
 }
 
 .appShell .liveActivityRecent {
@@ -22287,7 +22295,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .liveActivityRecent h4 {
   margin: 0 0 6px;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
   font-size: 11px;
   font-weight: 650;
   letter-spacing: 0;
@@ -22295,13 +22303,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .liveActivityEvent {
   padding: 9px 4px;
-  border-bottom: 1px solid var(--nx-control-border);
+  border-bottom: 1px solid var(--sl-border);
   border-radius: 0;
 }
 
 .appShell .liveActivityEvent:hover:not(:disabled) {
-  border-color: var(--nx-control-border);
-  background: var(--nx-surface-overlay);
+  border-color: var(--sl-border);
+  background: var(--sl-panel);
 }
 
 .appShell .workbenchAgents {
@@ -22312,9 +22320,9 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .agentStageAvatarCard,
 .appShell .agentStageCard,
 .appShell .agentInspector {
-  border-color: var(--nx-control-border);
+  border-color: var(--sl-border);
   border-radius: 10px;
-  background: var(--nx-surface-overlay);
+  background: var(--sl-panel);
   box-shadow: none;
 }
 
@@ -22458,10 +22466,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .internalItemDetails {
   margin: 8px 0;
-  border: 1px solid var(--nx-control-border);
+  border: 1px solid var(--sl-border);
   border-radius: 8px;
-  background: var(--nx-surface-overlay);
-  color: var(--nx-text-muted);
+  background: var(--sl-panel);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .internalItemDetails > summary {
@@ -22471,7 +22479,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   min-height: 34px;
   padding: 0 10px;
   cursor: pointer;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
   font-size: 12px;
   font-weight: 600;
 }
@@ -22506,13 +22514,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell :is(.agentStageAvatarCard, .agentStageCard)[data-selected="true"] {
   outline: 0;
   outline-offset: 0;
-  border-color: var(--nx-control-border);
+  border-color: var(--sl-border);
   background: var(--nx-surface-panel);
   box-shadow: none;
 }
 
 .appShell .agentStageCard.running {
-  border-color: var(--nx-control-border);
+  border-color: var(--sl-border);
   background: var(--nx-surface-panel);
   box-shadow: none;
 }
@@ -22633,14 +22641,14 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   flex: 0 0 auto;
   min-width: 0;
   height: 31px;
-  border: 1px solid var(--nx-control-border);
+  border: 1px solid var(--sl-border);
   border-radius: 6px;
   background: var(--nx-surface-raised);
 }
 
 .appShell .workbenchDynamicTab.active {
-  border-color: color-mix(in srgb, var(--nx-brand) 40%, var(--nx-control-border));
-  background: var(--nx-surface-overlay);
+  border-color: color-mix(in srgb, var(--nx-brand) 40%, var(--sl-border));
+  background: var(--sl-panel);
 }
 
 .appShell .workbenchPane .workbenchDynamicTab > button:first-child {
@@ -22666,7 +22674,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .workbenchPane .workbenchDynamicTabClose svg {
@@ -22677,7 +22685,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .workbenchPane .workbenchDynamicTabClose:hover {
   background: var(--nx-surface-hover);
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 
@@ -22738,7 +22746,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .browserToolbarButton:hover:not(:disabled) {
   background: var(--nx-control-hover, rgba(128, 128, 128, 0.12));
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .browserToolbarButton:disabled {
@@ -22751,7 +22759,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   align-items: center;
   gap: 4px;
   padding: 4px 8px;
-  border-bottom: 1px solid var(--nx-control-border);
+  border-bottom: 1px solid var(--sl-border);
   overflow-x: auto;
   flex: 0 0 auto;
 }
@@ -22774,7 +22782,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .browserTab.active {
   background: var(--nx-control-active, rgba(128, 128, 128, 0.15));
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .browserTabTitle {
@@ -22831,7 +22839,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   min-height: 52px;
   gap: 12px;
   padding: 0 14px;
-  border-bottom: 1px solid var(--nx-control-border);
+  border-bottom: 1px solid var(--sl-border);
 }
 
 .appShell .browserToolbarControls {
@@ -22850,13 +22858,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   place-items: center;
   border-radius: 5px;
   background: transparent;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .browserToolbarControls button:hover:not(:disabled),
 .appShell .browserPanelError button:hover {
-  background: var(--nx-surface-overlay);
-  color: var(--nx-text-primary);
+  background: var(--sl-panel);
+  color: var(--sl-ink);
 }
 
 .appShell .browserToolbarControls button:disabled {
@@ -22873,11 +22881,11 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   min-width: 0;
   height: 34px;
   padding: 0 12px;
-  border: 1px solid var(--nx-control-border);
+  border: 1px solid var(--sl-border);
   border-radius: 7px;
   outline: none;
-  background: var(--nx-surface-overlay);
-  color: var(--nx-text-primary);
+  background: var(--sl-panel);
+  color: var(--sl-ink);
   font: inherit;
 }
 
@@ -22911,7 +22919,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   display: grid;
   justify-items: center;
   gap: 10px;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell .browserEmptyState .icon {
@@ -22921,7 +22929,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 .appShell .browserEmptyState strong {
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
   font-size: 15px;
   font-weight: 600;
 }
@@ -22939,7 +22947,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   align-items: flex-start;
   gap: 8px;
   padding: 8px 8px 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--nx-danger) 45%, var(--nx-control-border));
+  border: 1px solid color-mix(in srgb, var(--nx-danger) 45%, var(--sl-border));
   border-radius: 6px;
   background: var(--nx-surface-raised);
   color: var(--nx-danger);
@@ -23033,8 +23041,8 @@ html[data-suanlizi-theme='dark'] body.electron-shell #root {
   box-shadow: 6px 0 var(--nx-brand), 12px 0 var(--nx-brand);
 }
 .appShell .childActivityReasoning > summary::after {
-  background: var(--nx-text-faint);
-  box-shadow: 6px 0 var(--nx-text-faint), 12px 0 var(--nx-text-faint);
+  background: var(--sl-ink-faint);
+  box-shadow: 6px 0 var(--sl-ink-faint), 12px 0 var(--sl-ink-faint);
 }
 
 /* Keep the chat name legible in the narrower sidebar. Secondary controls
@@ -23076,7 +23084,7 @@ html[data-suanlizi-theme='dark'] body.electron-shell #root {
   flex: 0 0 auto;
   max-width: 66px;
   overflow: hidden;
-  color: var(--nx-text-faint);
+  color: var(--sl-ink-faint);
   font-size: 10.5px;
   line-height: 1;
   text-overflow: ellipsis;
@@ -24070,7 +24078,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
-  color: var(--nx-chat-ink);
+  color: var(--sl-ink);
 }
 
 .appShell .messageBlock.user > .message.user {
@@ -24156,7 +24164,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 
 .appShell .composer textarea,
 .appShell .commandInputRow textarea {
-  color: var(--nx-chat-ink);
+  color: var(--sl-ink);
 }
 
 .appShell .composerBottom {
@@ -24178,7 +24186,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 .appShell .composerBottom :is(.dropdownButton, .fileButton, .assistantButton):hover:not(:disabled) {
   border-color: transparent;
   background: var(--nx-chat-field);
-  color: var(--nx-chat-ink);
+  color: var(--sl-ink);
 }
 
 .appShell .sendButton {
@@ -24234,16 +24242,16 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 }
 
 .appShell.theme-dark :is(.conversationPane, .threadListPanel, .topbar, .eventPane, .workbenchPane, .workbenchContent, .workbenchPanel, .browserWorkbench, .terminalPanel, .workspaceFiles, .workspaceFileTreePane, .workspacePreviewPane, .workspacePreview) {
-  border-color: var(--nx-control-border) !important;
+  border-color: var(--sl-border) !important;
   background: var(--nx-surface-raised) !important;
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 
 .appShell.theme-dark .composer,
 .appShell.theme-dark .commandInputRow {
   background: var(--nx-chat-paper) !important;
-  border-color: var(--nx-control-border) !important;
+  border-color: var(--sl-border) !important;
 }
 
 .appShell.theme-dark .commandInputRow {
@@ -24254,13 +24262,13 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 .appShell.theme-dark :is(.topbar .iconButton, .topbar .themeQuickButton, .panelButton, .dropdownButton, .fileButton) {
   border-color: transparent !important;
   background: transparent !important;
-  color: var(--nx-text-muted) !important;
+  color: var(--sl-ink-muted) !important;
 }
 
 .appShell.theme-dark :is(.topbar .iconButton, .topbar .themeQuickButton, .panelButton, .dropdownButton, .fileButton):hover:not(:disabled) {
   border-color: transparent !important;
   background: var(--nx-chat-field) !important;
-  color: var(--nx-text-primary) !important;
+  color: var(--sl-ink) !important;
 }
 
 .appShell :is(.message.error, .assistantTurnError, .childActivityError) {
@@ -24274,7 +24282,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   border: 1px solid var(--nx-chat-line) !important;
   border-radius: 12px !important;
   background: var(--nx-chat-field) !important;
-  color: var(--nx-chat-ink) !important;
+  color: var(--sl-ink) !important;
   box-shadow: none !important;
   font-size: 12px;
   line-height: 1.55;
@@ -24304,7 +24312,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   border: 1px solid var(--nx-chat-line) !important;
   border-radius: 14px;
   background: var(--nx-chat-paper) !important;
-  color: var(--nx-chat-ink) !important;
+  color: var(--sl-ink) !important;
   box-shadow: var(--nx-shadow-menu) !important;
   font-size: 12px;
   font-weight: 550;
@@ -24495,13 +24503,17 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   box-shadow: none !important;
 }
 
-.appShell.theme-dark .settingsLayer :is(.settingsBrandMark, .settingsNavIcon, .settingsPageHeaderEyebrow, .settingsNav button.active .settingsNavIcon) {
+.appShell.theme-dark .settingsLayer :is(.settingsNavIcon, .settingsPageHeaderEyebrow, .settingsNav button.active .settingsNavIcon) {
   color: #b7bec6 !important;
 }
 
+/* 品牌标记上的文字必须是白/近白：plum 底上灰字（#b7bec6）对比度仅 1.68:1。
+   .settingsBrandMark 已从上面的 :is() 选择器里摘出来，避免深色被压成灰。 */
 .appShell.theme-dark .settingsLayer .settingsBrandMark {
-  background: #30353b !important;
-  border-color: #454b53 !important;
+  color: #ffffff !important;
+  background: var(--sl-plum) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
 }
 
 .appShell.theme-dark .settingsLayer .settingsNotice,
@@ -25173,7 +25185,7 @@ main.appShell.theme-dark .commandChip {
 
 main.appShell.theme-light .commandInputRow.active {
   border-color: transparent !important;
-  background: var(--nx-surface-overlay) !important;
+  background: var(--sl-panel) !important;
   box-shadow: none !important;
 }
 
@@ -25185,16 +25197,16 @@ main.appShell.theme-light .commandChip {
 .opsClaim{display:grid;grid-template-columns:14px minmax(0,1fr);gap:6px;margin-top:6px;font-size:10px}.opsClaim>span{color:#69c39d}.opsClaim-contradicted>span{color:#d27f7f}.opsClaim-unverified>span{color:#d7ae63}.opsClaim p{margin:0;line-height:1.4}.opsClaim small{color:var(--text-muted,#8d99a8)}.opsInspectorFooter{display:flex;align-items:center;gap:5px;margin-top:10px}.opsInspectorFooter button{color:var(--text-muted,#8d99a8)}.opsInspectorFooter button:last-of-type{margin-left:auto}.opsInspectorFooter button:disabled{opacity:.5;cursor:not-allowed}.opsInspectorEventCount{margin-left:auto;color:var(--text-muted,#8d99a8);font-size:9px}
 
 /* Ops knowledge scope is a compact composer control with an anchored popover. */
-.knowledgeManagerLayer{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;background:rgba(10,14,20,.28)}.knowledgeManagerDialog{width:min(560px,calc(100vw - 28px));max-height:min(760px,calc(100vh - 40px));overflow:auto;background:var(--nx-surface-overlay,#fff);color:var(--nx-text-primary,#111827);border:1px solid var(--nx-border-subtle,rgba(127,145,166,.32));box-shadow:0 20px 60px rgba(0,0,0,.22)}.knowledgeManagerDialog>header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid var(--nx-border-subtle,rgba(127,145,166,.2));font-size:13px}.knowledgeManagerDialog>header .iconButton{display:grid;place-items:center;width:26px;height:26px;padding:0}.theme-dark .knowledgeManagerDialog{background:#17191e;color:#e8ebf0}
-.opsReceiptAudit{display:grid;gap:5px;margin:8px 12px;padding:7px 0;border-top:1px solid var(--nx-border-subtle,rgba(127,145,166,.2))}.opsReceiptAudit .opsSectionHeading{display:flex;align-items:center;gap:5px}.opsReceiptAudit .opsSectionHeading small,.opsReceiptAudit>small{color:var(--nx-text-muted,#7d8794);font-size:8px}.opsReceiptAudit>div:last-child{display:grid;gap:4px}.opsReceiptAudit article{display:grid;gap:1px;padding:4px 0;border-left:2px solid color-mix(in srgb,var(--nx-brand,#6aa7ff) 45%,transparent);padding-left:6px}.opsReceiptAudit article strong{font-size:9px}.opsReceiptAudit article small{color:var(--nx-text-muted,#7d8794);font-size:8px}.opsReceiptAudit article p{margin:0;color:var(--nx-text-secondary,inherit);font-size:9px;line-height:1.35}
+.knowledgeManagerLayer{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;background:rgba(10,14,20,.28)}.knowledgeManagerDialog{width:min(560px,calc(100vw - 28px));max-height:min(760px,calc(100vh - 40px));overflow:auto;background:var(--sl-panel);color:var(--sl-ink);border:1px solid var(--nx-border-subtle,rgba(127,145,166,.32));box-shadow:0 20px 60px rgba(0,0,0,.22)}.knowledgeManagerDialog>header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid var(--nx-border-subtle,rgba(127,145,166,.2));font-size:13px}.knowledgeManagerDialog>header .iconButton{display:grid;place-items:center;width:26px;height:26px;padding:0}.theme-dark .knowledgeManagerDialog{background:#17191e;color:#e8ebf0}
+.opsReceiptAudit{display:grid;gap:5px;margin:8px 12px;padding:7px 0;border-top:1px solid var(--nx-border-subtle,rgba(127,145,166,.2))}.opsReceiptAudit .opsSectionHeading{display:flex;align-items:center;gap:5px}.opsReceiptAudit .opsSectionHeading small,.opsReceiptAudit>small{color:var(--sl-ink-muted);font-size:8px}.opsReceiptAudit>div:last-child{display:grid;gap:4px}.opsReceiptAudit article{display:grid;gap:1px;padding:4px 0;border-left:2px solid color-mix(in srgb,var(--nx-brand,#6aa7ff) 45%,transparent);padding-left:6px}.opsReceiptAudit article strong{font-size:9px}.opsReceiptAudit article small{color:var(--sl-ink-muted);font-size:8px}.opsReceiptAudit article p{margin:0;color:var(--nx-text-secondary,inherit);font-size:9px;line-height:1.35}
 .opsKnowledgeStatus{position:relative}
-.opsKnowledgeSourcePicker{display:grid;grid-template-columns:minmax(0,1fr) 26px;gap:4px}.opsKnowledgeSourcePicker .iconButton{display:grid;place-items:center;width:26px;height:27px;padding:0}.opsKnowledgeStatusRow{grid-template-columns:minmax(0,1fr) auto}.opsKnowledgeStatusSelect input{width:100%;min-width:0;height:20px;padding:0 4px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));background:transparent;color:inherit;font:inherit}.opsKnowledgeRowActions{display:flex;align-items:center;gap:1px}.opsKnowledgeRowActions .iconButton{display:grid;place-items:center;width:23px;height:23px;padding:0}.opsKnowledgeRowActions .iconButton svg{width:12px;height:12px}.opsKnowledgeVerify{display:grid;gap:5px;margin-top:8px}.opsKnowledgeVerify>div{display:grid;grid-template-columns:minmax(0,1fr) 26px;gap:4px}.opsKnowledgeVerify input{height:26px;min-width:0;padding:0 7px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));background:transparent;color:inherit;font:inherit;font-size:10px}.opsKnowledgeVerify>div .iconButton{display:grid;place-items:center;width:26px;height:26px;padding:0}.opsKnowledgeVerify>button{display:grid;gap:2px;min-width:0;padding:5px;border:0;border-left:2px solid color-mix(in srgb,var(--nx-brand,#6aa7ff) 48%,transparent);background:transparent;color:inherit;text-align:left}.opsKnowledgeVerify button strong,.opsKnowledgeVerify button small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.opsKnowledgeVerify button strong{font-size:9px}.opsKnowledgeVerify button small{color:var(--nx-text-muted,#7d8794);font-size:9px}.opsKnowledgePages{display:grid;gap:2px;margin:4px 0 0 21px;padding:3px 0 3px 7px;border-left:1px solid var(--nx-border-subtle,rgba(127,145,166,.25))}.opsKnowledgePages button{display:flex;align-items:flex-start;gap:5px;min-width:0;padding:3px;border:0;background:transparent;color:inherit;text-align:left}.opsKnowledgePages button svg{width:11px;height:11px;flex:0 0 auto;color:var(--nx-brand,#6aa7ff)}.opsKnowledgePages span{display:grid;gap:1px;min-width:0;font-size:9px}.opsKnowledgePages small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--nx-text-muted,#7d8794);font-size:8px}.opsKnowledgePagePreview{position:absolute;z-index:4;inset:12px;background:var(--nx-surface-overlay,#fff);border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));padding:8px;overflow:auto}.opsKnowledgePagePreview>div{display:flex;align-items:center;justify-content:space-between;gap:5px}.opsKnowledgePagePreview pre{margin:8px 0 0;white-space:pre-wrap;font:inherit;font-size:10px;line-height:1.45}
+.opsKnowledgeSourcePicker{display:grid;grid-template-columns:minmax(0,1fr) 26px;gap:4px}.opsKnowledgeSourcePicker .iconButton{display:grid;place-items:center;width:26px;height:27px;padding:0}.opsKnowledgeStatusRow{grid-template-columns:minmax(0,1fr) auto}.opsKnowledgeStatusSelect input{width:100%;min-width:0;height:20px;padding:0 4px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));background:transparent;color:inherit;font:inherit}.opsKnowledgeRowActions{display:flex;align-items:center;gap:1px}.opsKnowledgeRowActions .iconButton{display:grid;place-items:center;width:23px;height:23px;padding:0}.opsKnowledgeRowActions .iconButton svg{width:12px;height:12px}.opsKnowledgeVerify{display:grid;gap:5px;margin-top:8px}.opsKnowledgeVerify>div{display:grid;grid-template-columns:minmax(0,1fr) 26px;gap:4px}.opsKnowledgeVerify input{height:26px;min-width:0;padding:0 7px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));background:transparent;color:inherit;font:inherit;font-size:10px}.opsKnowledgeVerify>div .iconButton{display:grid;place-items:center;width:26px;height:26px;padding:0}.opsKnowledgeVerify>button{display:grid;gap:2px;min-width:0;padding:5px;border:0;border-left:2px solid color-mix(in srgb,var(--nx-brand,#6aa7ff) 48%,transparent);background:transparent;color:inherit;text-align:left}.opsKnowledgeVerify button strong,.opsKnowledgeVerify button small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.opsKnowledgeVerify button strong{font-size:9px}.opsKnowledgeVerify button small{color:var(--sl-ink-muted);font-size:9px}.opsKnowledgePages{display:grid;gap:2px;margin:4px 0 0 21px;padding:3px 0 3px 7px;border-left:1px solid var(--nx-border-subtle,rgba(127,145,166,.25))}.opsKnowledgePages button{display:flex;align-items:flex-start;gap:5px;min-width:0;padding:3px;border:0;background:transparent;color:inherit;text-align:left}.opsKnowledgePages button svg{width:11px;height:11px;flex:0 0 auto;color:var(--nx-brand,#6aa7ff)}.opsKnowledgePages span{display:grid;gap:1px;min-width:0;font-size:9px}.opsKnowledgePages small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sl-ink-muted);font-size:8px}.opsKnowledgePagePreview{position:absolute;z-index:4;inset:12px;background:var(--sl-panel);border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));padding:8px;overflow:auto}.opsKnowledgePagePreview>div{display:flex;align-items:center;justify-content:space-between;gap:5px}.opsKnowledgePagePreview pre{margin:8px 0 0;white-space:pre-wrap;font:inherit;font-size:10px;line-height:1.45}
 .opsKnowledgeSourcePicker{display:grid;grid-template-columns:minmax(0,1fr) 26px;gap:4px}.opsKnowledgeSourcePicker .iconButton{display:grid;place-items:center;width:26px;height:27px;padding:0}.opsKnowledgeStatusRow{grid-template-columns:minmax(0,1fr) auto}.opsKnowledgeStatusSelect input{width:100%;min-width:0;height:20px;padding:0 4px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));background:transparent;color:inherit;font:inherit}.opsKnowledgeRowActions{display:flex;align-items:center;gap:1px}.opsKnowledgeRowActions .iconButton{display:grid;place-items:center;width:23px;height:23px;padding:0}.opsKnowledgeRowActions .iconButton svg{width:12px;height:12px}
-.knowledgeScopePicker{position:relative;flex:0 0 auto;min-width:0}.knowledgeScopeButton{display:inline-flex;align-items:center;gap:5px;height:26px;max-width:190px;padding:0 7px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));border-radius:5px;background:var(--nx-chat-field,transparent);color:var(--nx-text-secondary,inherit);font:inherit;font-size:10px;cursor:pointer}.knowledgeScopeButton:disabled{opacity:.5;cursor:not-allowed}.knowledgeScopeButton.selected{color:var(--nx-text-primary,inherit);border-color:color-mix(in srgb,var(--nx-brand,#6aa7ff) 52%,transparent)}.knowledgeScopeButton>svg:first-child{width:12px;height:12px;flex:0 0 auto;color:var(--nx-brand,#6aa7ff)}.knowledgeScopeButton>svg:last-child{width:10px;height:10px;flex:0 0 auto}.knowledgeScopeButton>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knowledgeScopePopover{position:absolute;right:0;bottom:calc(100% + 7px);z-index:310;width:min(340px,calc(100vw - 24px));padding:10px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.34));border-radius:7px;background:var(--nx-surface-overlay,#fff);color:var(--nx-text-primary,#111827);box-shadow:0 12px 30px rgba(0,0,0,.18)}.theme-dark .knowledgeScopePopover{background:#171a20;color:#e7ebf1;border-color:rgba(255,255,255,.14)}.knowledgeScopeHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--nx-border-subtle,rgba(127,145,166,.2))}.knowledgeScopeHeader strong,.knowledgeScopeHeader small{display:block}.knowledgeScopeHeader strong{font-size:11px}.knowledgeScopeHeader small{margin-top:3px;max-width:270px;color:var(--nx-text-muted,#7d8794);font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knowledgeScopeHeader>button,.knowledgeScopeSync{display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:4px;background:transparent;color:inherit;cursor:pointer}.knowledgeScopeHeader>button:hover,.knowledgeScopeSync:hover{background:color-mix(in srgb,currentColor 9%,transparent)}.knowledgeScopeHint,.knowledgeScopeError{margin:8px 0 0;font-size:10px}.knowledgeScopeError{color:#b45e63}.knowledgeScopeEmpty{display:grid;justify-items:center;gap:7px;padding:14px 8px;text-align:center;color:var(--nx-text-muted,#7d8794);font-size:10px}.knowledgeScopeEmpty>svg{width:20px;height:20px;color:var(--nx-brand,#6aa7ff)}.knowledgeScopeEmpty button,.knowledgeScopeClear{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 8px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));border-radius:4px;background:transparent;color:inherit;font:inherit;font-size:10px;cursor:pointer}.knowledgeScopeList{display:grid;gap:4px;margin-top:8px}.knowledgeScopeOption{display:grid;grid-template-columns:minmax(0,1fr) 24px;align-items:center;gap:4px}.knowledgeScopeOption>button:first-child{display:flex;align-items:center;gap:7px;min-width:0;padding:6px;border:0;border-radius:5px;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}.knowledgeScopeOption>button:first-child:hover,.knowledgeScopeOption.selected>button:first-child{background:color-mix(in srgb,var(--nx-brand,#6aa7ff) 10%,transparent)}.knowledgeScopeOption>button:first-child:disabled{opacity:.55;cursor:not-allowed}.knowledgeScopeOption>button:first-child>svg:first-child{width:14px;height:14px;flex:0 0 auto;color:var(--nx-brand,#6aa7ff)}.knowledgeScopeOption>button:first-child>svg:last-child{width:11px;height:11px;margin-left:auto;color:#4eaa83}.knowledgeScopeOption span{display:grid;gap:2px;min-width:0}.knowledgeScopeOption strong,.knowledgeScopeOption small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knowledgeScopeOption strong{font-size:10px}.knowledgeScopeOption small{color:var(--nx-text-muted,#7d8794);font-size:9px}.knowledgeScopeClear{margin-top:8px;width:100%;justify-content:center;color:var(--nx-text-muted,#7d8794)}
+.knowledgeScopePicker{position:relative;flex:0 0 auto;min-width:0}.knowledgeScopeButton{display:inline-flex;align-items:center;gap:5px;height:26px;max-width:190px;padding:0 7px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));border-radius:5px;background:var(--nx-chat-field,transparent);color:var(--nx-text-secondary,inherit);font:inherit;font-size:10px;cursor:pointer}.knowledgeScopeButton:disabled{opacity:.5;cursor:not-allowed}.knowledgeScopeButton.selected{color:var(--sl-ink);border-color:color-mix(in srgb,var(--nx-brand,#6aa7ff) 52%,transparent)}.knowledgeScopeButton>svg:first-child{width:12px;height:12px;flex:0 0 auto;color:var(--nx-brand,#6aa7ff)}.knowledgeScopeButton>svg:last-child{width:10px;height:10px;flex:0 0 auto}.knowledgeScopeButton>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knowledgeScopePopover{position:absolute;right:0;bottom:calc(100% + 7px);z-index:310;width:min(340px,calc(100vw - 24px));padding:10px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.34));border-radius:7px;background:var(--sl-panel);color:var(--sl-ink);box-shadow:0 12px 30px rgba(0,0,0,.18)}.theme-dark .knowledgeScopePopover{background:#171a20;color:#e7ebf1;border-color:rgba(255,255,255,.14)}.knowledgeScopeHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--nx-border-subtle,rgba(127,145,166,.2))}.knowledgeScopeHeader strong,.knowledgeScopeHeader small{display:block}.knowledgeScopeHeader strong{font-size:11px}.knowledgeScopeHeader small{margin-top:3px;max-width:270px;color:var(--sl-ink-muted);font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knowledgeScopeHeader>button,.knowledgeScopeSync{display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:4px;background:transparent;color:inherit;cursor:pointer}.knowledgeScopeHeader>button:hover,.knowledgeScopeSync:hover{background:color-mix(in srgb,currentColor 9%,transparent)}.knowledgeScopeHint,.knowledgeScopeError{margin:8px 0 0;font-size:10px}.knowledgeScopeError{color:#b45e63}.knowledgeScopeEmpty{display:grid;justify-items:center;gap:7px;padding:14px 8px;text-align:center;color:var(--sl-ink-muted);font-size:10px}.knowledgeScopeEmpty>svg{width:20px;height:20px;color:var(--nx-brand,#6aa7ff)}.knowledgeScopeEmpty button,.knowledgeScopeClear{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 8px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));border-radius:4px;background:transparent;color:inherit;font:inherit;font-size:10px;cursor:pointer}.knowledgeScopeList{display:grid;gap:4px;margin-top:8px}.knowledgeScopeOption{display:grid;grid-template-columns:minmax(0,1fr) 24px;align-items:center;gap:4px}.knowledgeScopeOption>button:first-child{display:flex;align-items:center;gap:7px;min-width:0;padding:6px;border:0;border-radius:5px;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}.knowledgeScopeOption>button:first-child:hover,.knowledgeScopeOption.selected>button:first-child{background:color-mix(in srgb,var(--nx-brand,#6aa7ff) 10%,transparent)}.knowledgeScopeOption>button:first-child:disabled{opacity:.55;cursor:not-allowed}.knowledgeScopeOption>button:first-child>svg:first-child{width:14px;height:14px;flex:0 0 auto;color:var(--nx-brand,#6aa7ff)}.knowledgeScopeOption>button:first-child>svg:last-child{width:11px;height:11px;margin-left:auto;color:#4eaa83}.knowledgeScopeOption span{display:grid;gap:2px;min-width:0}.knowledgeScopeOption strong,.knowledgeScopeOption small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knowledgeScopeOption strong{font-size:10px}.knowledgeScopeOption small{color:var(--sl-ink-muted);font-size:9px}.knowledgeScopeClear{margin-top:8px;width:100%;justify-content:center;color:var(--sl-ink-muted)}
 
-.knowledgeBaseToolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:10px 0;border-bottom:1px solid var(--nx-border-subtle,rgba(127,145,166,.24))}.knowledgeBasePath{display:flex;align-items:center;gap:7px;min-width:0;color:var(--nx-text-muted,#7d8794);font-size:11px}.knowledgeBasePath svg{width:14px;height:14px;flex:0 0 auto;color:var(--nx-brand,#6aa7ff)}.knowledgeBasePath span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knowledgeBaseToolbar .solidButton{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto}.knowledgeBaseToolbar .solidButton svg{width:12px;height:12px}.knowledgeBaseEmpty{display:grid;justify-items:center;gap:8px;padding:34px 16px;color:var(--nx-text-muted,#7d8794);text-align:center}.knowledgeBaseEmpty svg{width:26px;height:26px;color:var(--nx-brand,#6aa7ff)}.knowledgeBaseEmpty strong{color:var(--nx-text-primary,inherit);font-size:13px}.knowledgeBaseEmpty span{font-size:11px}.knowledgeBaseList{display:grid;gap:5px}.knowledgeBaseRow{display:grid;grid-template-columns:18px minmax(0,1fr) 28px;align-items:center;gap:9px;padding:10px 8px;border-left:2px solid color-mix(in srgb,var(--nx-brand,#6aa7ff) 60%,transparent);background:color-mix(in srgb,var(--nx-brand,#6aa7ff) 5%,transparent)}.knowledgeBaseRow>svg{width:15px;height:15px;color:var(--nx-brand,#6aa7ff)}.knowledgeBaseRowCopy{display:grid;gap:3px;min-width:0}.knowledgeBaseRowCopy strong,.knowledgeBaseRowCopy span,.knowledgeBaseRowCopy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knowledgeBaseRowCopy strong{font-size:11px}.knowledgeBaseRowCopy span,.knowledgeBaseRowCopy small{font-size:9px;color:var(--nx-text-muted,#7d8794)}.knowledgeBaseRowCopy small{color:#4eaa83}.knowledgeBaseRow .iconButton{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;background:transparent;color:inherit}.knowledgeBaseRow .iconButton svg{width:13px;height:13px}
-.opsKnowledgeStatus{margin:10px 12px 14px;padding:10px 0;border-bottom:1px solid var(--nx-border-subtle,rgba(127,145,166,.22))}.opsKnowledgeStatusHeader{display:flex;align-items:center;justify-content:space-between;gap:8px}.opsKnowledgeStatusTitle{display:flex;align-items:center;gap:7px;color:var(--nx-text-primary,#111827);font-size:12px}.opsKnowledgeStatusTitle svg{width:15px;height:15px;color:var(--nx-brand,#6aa7ff)}.opsKnowledgeStatusHeader .iconButton{display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;background:transparent;color:var(--nx-text-muted,#7d8794)}.opsKnowledgeStatusHeader .iconButton svg{width:13px;height:13px}.opsKnowledgeStatusAction{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:26px;padding:0 8px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.32));border-radius:4px;background:transparent;color:var(--nx-text-secondary,inherit);font:inherit;font-size:10px;cursor:pointer}.opsKnowledgeStatusAction:hover{border-color:color-mix(in srgb,var(--nx-brand,#6aa7ff) 60%,transparent);color:var(--nx-text-primary,inherit)}.opsKnowledgeStatusAction svg{width:12px;height:12px}.opsKnowledgeCreateForm{display:grid;gap:6px;margin-top:8px}.opsKnowledgeCreateForm label{display:grid;gap:3px;color:var(--nx-text-muted,#7d8794);font-size:9px}.opsKnowledgeCreateForm input{height:27px;min-width:0;padding:0 7px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));border-radius:4px;background:var(--nx-chat-field,transparent);color:var(--nx-text-primary,inherit);font:inherit;font-size:10px}.opsKnowledgeStatusList{display:grid;gap:5px;max-height:220px;margin-top:8px;overflow:auto}.opsKnowledgeStatusRow{display:grid;grid-template-columns:minmax(0,1fr) 26px;align-items:center;gap:4px;padding:6px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.2));border-radius:5px}.opsKnowledgeStatusRow.selected{border-color:color-mix(in srgb,var(--nx-brand,#6aa7ff) 60%,transparent);background:color-mix(in srgb,var(--nx-brand,#6aa7ff) 8%,transparent)}.opsKnowledgeStatusSelect{display:flex;align-items:flex-start;gap:7px;min-width:0;padding:0;border:0;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}.opsKnowledgeStatusSelect:disabled{opacity:.55;cursor:not-allowed}.opsKnowledgeStatusSelect>svg:first-child{width:14px;height:14px;flex:0 0 auto;color:var(--nx-brand,#6aa7ff)}.opsKnowledgeStatusSelect>svg:last-child{width:12px;height:12px;flex:0 0 auto;margin-left:auto;color:#4eaa83}.opsKnowledgeStatusSelect span{display:grid;gap:2px;min-width:0}.opsKnowledgeStatusSelect strong,.opsKnowledgeStatusSelect small,.opsKnowledgeStatusSelect em{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.opsKnowledgeStatusSelect strong{font-size:10px}.opsKnowledgeStatusSelect small,.opsKnowledgeStatusSelect em{color:var(--nx-text-muted,#7d8794);font-size:9px;font-style:normal}.opsKnowledgeStatusRow>.iconButton{display:grid;place-items:center;width:24px;height:24px;padding:0}.opsKnowledgeStatusRow>.iconButton svg{width:12px;height:12px}.opsKnowledgeStatusNotice,.opsKnowledgeStatusSelected{margin:7px 0 0;color:var(--nx-text-muted,#7d8794);font-size:9px}.opsKnowledgeStatusEmpty{display:grid;gap:8px;margin-top:8px;color:var(--nx-text-muted,#7d8794);font-size:10px}.opsKnowledgeStatusError{margin:7px 0 0;color:#b45e63;font-size:10px}
-.opsKnowledgePendingToggle{display:flex!important;align-items:center;gap:5px!important;cursor:pointer}.opsKnowledgePendingToggle input{width:13px!important;height:13px!important;margin:0;padding:0}.opsKnowledgeCompileJob{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 6px;margin:4px 0 0 21px;padding:4px 0 1px 7px;border-left:1px solid var(--nx-border-subtle,rgba(127,145,166,.25));font-size:9px}.opsKnowledgeCompileMeta{display:flex;gap:7px;min-width:0;color:var(--nx-text-muted,#7d8794)}.opsKnowledgeCompileMeta span:first-child{color:var(--nx-text-primary,#111827)}.opsKnowledgeCompileFile{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--nx-text-muted,#7d8794);font-size:8px}.opsKnowledgeCompileError{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b45e63;font-size:8px}.opsKnowledgeCompileActions{display:flex;align-items:center;gap:1px;grid-row:1/4;grid-column:2}.opsKnowledgeCompileActions .iconButton{display:grid;place-items:center;width:21px;height:21px;padding:0}.opsKnowledgeCompileActions svg{width:11px;height:11px}
+.knowledgeBaseToolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:10px 0;border-bottom:1px solid var(--nx-border-subtle,rgba(127,145,166,.24))}.knowledgeBasePath{display:flex;align-items:center;gap:7px;min-width:0;color:var(--sl-ink-muted);font-size:11px}.knowledgeBasePath svg{width:14px;height:14px;flex:0 0 auto;color:var(--nx-brand,#6aa7ff)}.knowledgeBasePath span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knowledgeBaseToolbar .solidButton{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto}.knowledgeBaseToolbar .solidButton svg{width:12px;height:12px}.knowledgeBaseEmpty{display:grid;justify-items:center;gap:8px;padding:34px 16px;color:var(--sl-ink-muted);text-align:center}.knowledgeBaseEmpty svg{width:26px;height:26px;color:var(--nx-brand,#6aa7ff)}.knowledgeBaseEmpty strong{color:var(--sl-ink);font-size:13px}.knowledgeBaseEmpty span{font-size:11px}.knowledgeBaseList{display:grid;gap:5px}.knowledgeBaseRow{display:grid;grid-template-columns:18px minmax(0,1fr) 28px;align-items:center;gap:9px;padding:10px 8px;border-left:2px solid color-mix(in srgb,var(--nx-brand,#6aa7ff) 60%,transparent);background:color-mix(in srgb,var(--nx-brand,#6aa7ff) 5%,transparent)}.knowledgeBaseRow>svg{width:15px;height:15px;color:var(--nx-brand,#6aa7ff)}.knowledgeBaseRowCopy{display:grid;gap:3px;min-width:0}.knowledgeBaseRowCopy strong,.knowledgeBaseRowCopy span,.knowledgeBaseRowCopy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.knowledgeBaseRowCopy strong{font-size:11px}.knowledgeBaseRowCopy span,.knowledgeBaseRowCopy small{font-size:9px;color:var(--sl-ink-muted)}.knowledgeBaseRowCopy small{color:#4eaa83}.knowledgeBaseRow .iconButton{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;background:transparent;color:inherit}.knowledgeBaseRow .iconButton svg{width:13px;height:13px}
+.opsKnowledgeStatus{margin:10px 12px 14px;padding:10px 0;border-bottom:1px solid var(--nx-border-subtle,rgba(127,145,166,.22))}.opsKnowledgeStatusHeader{display:flex;align-items:center;justify-content:space-between;gap:8px}.opsKnowledgeStatusTitle{display:flex;align-items:center;gap:7px;color:var(--sl-ink);font-size:12px}.opsKnowledgeStatusTitle svg{width:15px;height:15px;color:var(--nx-brand,#6aa7ff)}.opsKnowledgeStatusHeader .iconButton{display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;background:transparent;color:var(--sl-ink-muted)}.opsKnowledgeStatusHeader .iconButton svg{width:13px;height:13px}.opsKnowledgeStatusAction{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:26px;padding:0 8px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.32));border-radius:4px;background:transparent;color:var(--nx-text-secondary,inherit);font:inherit;font-size:10px;cursor:pointer}.opsKnowledgeStatusAction:hover{border-color:color-mix(in srgb,var(--nx-brand,#6aa7ff) 60%,transparent);color:var(--sl-ink)}.opsKnowledgeStatusAction svg{width:12px;height:12px}.opsKnowledgeCreateForm{display:grid;gap:6px;margin-top:8px}.opsKnowledgeCreateForm label{display:grid;gap:3px;color:var(--sl-ink-muted);font-size:9px}.opsKnowledgeCreateForm input{height:27px;min-width:0;padding:0 7px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.3));border-radius:4px;background:var(--nx-chat-field,transparent);color:var(--sl-ink);font:inherit;font-size:10px}.opsKnowledgeStatusList{display:grid;gap:5px;max-height:220px;margin-top:8px;overflow:auto}.opsKnowledgeStatusRow{display:grid;grid-template-columns:minmax(0,1fr) 26px;align-items:center;gap:4px;padding:6px;border:1px solid var(--nx-border-subtle,rgba(127,145,166,.2));border-radius:5px}.opsKnowledgeStatusRow.selected{border-color:color-mix(in srgb,var(--nx-brand,#6aa7ff) 60%,transparent);background:color-mix(in srgb,var(--nx-brand,#6aa7ff) 8%,transparent)}.opsKnowledgeStatusSelect{display:flex;align-items:flex-start;gap:7px;min-width:0;padding:0;border:0;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}.opsKnowledgeStatusSelect:disabled{opacity:.55;cursor:not-allowed}.opsKnowledgeStatusSelect>svg:first-child{width:14px;height:14px;flex:0 0 auto;color:var(--nx-brand,#6aa7ff)}.opsKnowledgeStatusSelect>svg:last-child{width:12px;height:12px;flex:0 0 auto;margin-left:auto;color:#4eaa83}.opsKnowledgeStatusSelect span{display:grid;gap:2px;min-width:0}.opsKnowledgeStatusSelect strong,.opsKnowledgeStatusSelect small,.opsKnowledgeStatusSelect em{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.opsKnowledgeStatusSelect strong{font-size:10px}.opsKnowledgeStatusSelect small,.opsKnowledgeStatusSelect em{color:var(--sl-ink-muted);font-size:9px;font-style:normal}.opsKnowledgeStatusRow>.iconButton{display:grid;place-items:center;width:24px;height:24px;padding:0}.opsKnowledgeStatusRow>.iconButton svg{width:12px;height:12px}.opsKnowledgeStatusNotice,.opsKnowledgeStatusSelected{margin:7px 0 0;color:var(--sl-ink-muted);font-size:9px}.opsKnowledgeStatusEmpty{display:grid;gap:8px;margin-top:8px;color:var(--sl-ink-muted);font-size:10px}.opsKnowledgeStatusError{margin:7px 0 0;color:#b45e63;font-size:10px}
+.opsKnowledgePendingToggle{display:flex!important;align-items:center;gap:5px!important;cursor:pointer}.opsKnowledgePendingToggle input{width:13px!important;height:13px!important;margin:0;padding:0}.opsKnowledgeCompileJob{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 6px;margin:4px 0 0 21px;padding:4px 0 1px 7px;border-left:1px solid var(--nx-border-subtle,rgba(127,145,166,.25));font-size:9px}.opsKnowledgeCompileMeta{display:flex;gap:7px;min-width:0;color:var(--sl-ink-muted)}.opsKnowledgeCompileMeta span:first-child{color:var(--sl-ink)}.opsKnowledgeCompileFile{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sl-ink-muted);font-size:8px}.opsKnowledgeCompileError{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b45e63;font-size:8px}.opsKnowledgeCompileActions{display:flex;align-items:center;gap:1px;grid-row:1/4;grid-column:2}.opsKnowledgeCompileActions .iconButton{display:grid;place-items:center;width:21px;height:21px;padding:0}.opsKnowledgeCompileActions svg{width:11px;height:11px}
 .apiUnavailableNotice {
   position: fixed;
   top: 10px;
@@ -25478,7 +25490,7 @@ main.appShell.theme-light .commandChip {
   border-radius: 6px !important;
   background: transparent !important;
   box-shadow: none !important;
-  color: var(--nx-text-muted, #64748b) !important;
+  color: var(--sl-ink-muted) !important;
   font-size: 11px !important;
   font-weight: 650 !important;
   line-height: 1 !important;
@@ -25571,16 +25583,16 @@ main.appShell.theme-light .commandChip {
 .appShell .reasoningDetails,
 .appShell .reasoningDetails > summary,
 .appShell .reasoningDetails .reasoningElapsed {
-  color: var(--nx-chat-ink) !important;
+  color: var(--sl-ink) !important;
 }
 .appShell .toolBatchDetails {
-  border-left-color: color-mix(in srgb, var(--nx-chat-ink) 28%, transparent) !important;
+  border-left-color: color-mix(in srgb, var(--sl-ink) 28%, transparent) !important;
 }
 .appShell .reasoningDetailsBody,
 .appShell .message.tool > pre,
 .appShell .message.inlineTool > pre,
 .appShell .internalItemDetails pre {
-  color: var(--nx-chat-ink) !important;
+  color: var(--sl-ink) !important;
 }
 /* Plan / Goal / Ops 是只读入口状态；Dynamic Workflow 属于思考程度第四档。 */
 .appShell .composerBottom .modeIndicator {
@@ -26017,7 +26029,7 @@ main.appShell.theme-light .commandChip {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
   font: inherit;
   line-height: inherit;
   cursor: pointer;
@@ -26025,7 +26037,7 @@ main.appShell.theme-light .commandChip {
 
 .appShell :is(.message.error, .assistantTurnError, .childActivityError) .errorNoticeToggle:hover,
 .appShell :is(.message.error, .assistantTurnError, .childActivityError) .errorNoticeToggle:focus-visible {
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell :is(.message.error, .assistantTurnError, .childActivityError) .errorNoticeRaw {
@@ -26036,8 +26048,8 @@ main.appShell.theme-light .commandChip {
   overflow: auto;
   border: 1px solid var(--nx-chat-line);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--nx-chat-ink) 3%, transparent);
-  color: var(--nx-chat-ink);
+  background: color-mix(in srgb, var(--sl-ink) 3%, transparent);
+  color: var(--sl-ink);
   font-size: 11px;
   line-height: 1.45;
   white-space: pre-wrap;
@@ -26107,7 +26119,7 @@ main.appShell.theme-light .commandChip {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
   font-size: 10px;
   font-weight: 650;
   line-height: 1;
@@ -26118,8 +26130,8 @@ main.appShell.theme-light .commandChip {
 .appShell .liveActivityEventJump:focus-visible,
 .appShell .liveActivityEventDetailToggle:hover,
 .appShell .liveActivityEventDetailToggle:focus-visible {
-  background: var(--nx-surface-overlay);
-  color: var(--nx-text-primary);
+  background: var(--sl-panel);
+  color: var(--sl-ink);
 }
 
 .appShell .liveActivityEventRaw {
@@ -26128,10 +26140,10 @@ main.appShell.theme-light .commandChip {
   margin: 4px 0 0;
   padding: 8px;
   overflow: auto;
-  border: 1px solid var(--nx-control-border);
+  border: 1px solid var(--sl-border);
   border-radius: 8px;
   background: var(--nx-surface-panel);
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
   font-size: 11px;
   line-height: 1.45;
   white-space: pre-wrap;
@@ -26234,7 +26246,7 @@ main.appShell.theme-light .miniIconButton svg {
   min-width: 0;
   max-width: min(72ch, 56vw);
   overflow: hidden;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
   font-size: 11px;
   font-weight: 450;
   letter-spacing: normal;
@@ -26258,11 +26270,11 @@ main.appShell.theme-light .miniIconButton svg {
   width: 232px;
   margin: 0;
   padding: 12px 14px 14px;
-  border: 1px solid color-mix(in srgb, var(--nx-chat-ink) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sl-ink) 14%, transparent);
   border-radius: 16px;
   background: var(--nx-surface-raised);
   box-shadow: var(--nx-shadow-menu);
-  color: var(--nx-chat-ink);
+  color: var(--sl-ink);
 }
 
 .appShell .thinkingEffortLabel {
@@ -26296,8 +26308,8 @@ main.appShell.theme-light .miniIconButton svg {
   inset: 0;
   overflow: hidden;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--nx-chat-ink) 10%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-chat-ink) 10%, transparent);
+  background: color-mix(in srgb, var(--sl-ink) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sl-ink) 10%, transparent);
 }
 
 .appShell .thinkingEffortFill {
@@ -26385,7 +26397,7 @@ main.appShell.theme-light .miniIconButton svg {
   position: relative;
   margin-top: 6px;
   padding: 7px 30px 7px 10px;
-  border: 1px solid var(--nx-border);
+  border: 1px solid var(--sl-border);
   border-radius: 10px;
   background: color-mix(in srgb, var(--nx-surface-raised) 88%, transparent);
 }
@@ -26403,7 +26415,7 @@ main.appShell.theme-light .miniIconButton svg {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--nx-chat-ink);
+  color: var(--sl-ink);
   font-size: 15px;
   line-height: 1;
   opacity: .5;
@@ -26411,7 +26423,7 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell .composer .usageClose:hover {
-  background: color-mix(in srgb, var(--nx-chat-ink) 8%, transparent);
+  background: color-mix(in srgb, var(--sl-ink) 8%, transparent);
   opacity: .9;
 }
 
@@ -26419,7 +26431,7 @@ main.appShell.theme-light .miniIconButton svg {
 .appShell .idleAnimationPanel {
   margin-top: 14px;
   padding: 12px 14px;
-  border: 1px solid var(--nx-border);
+  border: 1px solid var(--sl-border);
   border-radius: 12px;
   background: color-mix(in srgb, var(--nx-surface-raised) 70%, transparent);
 }
@@ -26450,7 +26462,7 @@ main.appShell.theme-light .miniIconButton svg {
 .appShell .idleAnimationText small {
   font-size: 11.5px;
   line-height: 1.5;
-  color: var(--nx-chat-ink);
+  color: var(--sl-ink);
   opacity: .62;
 }
 
@@ -26467,9 +26479,9 @@ main.appShell.theme-light .miniIconButton svg {
   justify-content: space-between;
   gap: 14px;
   padding: 5px 11px;
-  border: 1px solid var(--nx-border);
+  border: 1px solid var(--sl-border);
   border-radius: 9px;
-  background: color-mix(in srgb, var(--nx-chat-ink) 5%, transparent);
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent);
   font-size: 12px;
   cursor: pointer;
 }
@@ -26535,7 +26547,7 @@ main.appShell.theme-light .miniIconButton svg {
 .appShell .composer .usage-strip {
   margin: 6px 0 0;
   padding: 4px 0 0;
-  border-top: 1px solid color-mix(in srgb, var(--nx-chat-ink) 8%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--sl-ink) 8%, transparent);
   font-size: 10px;
   gap: 10px;
 }
@@ -26561,12 +26573,12 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--nx-chat-ink) 18%, transparent);
+  background: color-mix(in srgb, var(--sl-ink) 18%, transparent);
   border-radius: 3px;
 }
 
 .appShell ::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--nx-chat-ink) 32%, transparent);
+  background: color-mix(in srgb, var(--sl-ink) 32%, transparent);
 }
 
 /* --- 全局过渡动画 --- */
@@ -26603,7 +26615,7 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell .modelThinkingCapsule:hover {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-chat-ink) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sl-ink) 14%, transparent);
 }
 
 .appShell .modelThinkingSelect.isOpen .modelThinkingCapsule {
@@ -26619,7 +26631,7 @@ main.appShell.theme-light .miniIconButton svg {
   border-radius: 8px;
   font-size: 12.5px;
   font-weight: 450;
-  color: var(--nx-chat-ink);
+  color: var(--sl-ink);
   white-space: nowrap;
   user-select: none;
   cursor: pointer;
@@ -26646,7 +26658,7 @@ main.appShell.theme-light .miniIconButton svg {
   width: 1px;
   height: 14px;
   margin: 0 2px;
-  background: color-mix(in srgb, var(--nx-chat-ink) 10%, transparent);
+  background: color-mix(in srgb, var(--sl-ink) 10%, transparent);
 }
 
 .appShell .modelThinkingEffort {
@@ -26658,7 +26670,7 @@ main.appShell.theme-light .miniIconButton svg {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--nx-chat-ink);
+  color: var(--sl-ink);
   /* 原先 12px/500 在小控件里显得又细又挤，这里加重一号并给足字重。 */
   font-size: 12.5px;
   font-weight: 560;
@@ -26714,19 +26726,19 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell.theme-dark .modelThinkingCapsule:hover {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-chat-ink) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sl-ink) 22%, transparent);
 }
 
 .appShell.theme-dark .modelThinkingModel {
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell.theme-dark .modelThinkingModel svg {
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell.theme-dark .modelThinkingEffort {
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell.theme-dark .modelThinkingEffort:hover {
@@ -26734,17 +26746,17 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell.theme-dark .modelThinkingEffort svg {
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 .appShell.theme-dark .modelThinkingDivider {
-  background: color-mix(in srgb, var(--nx-chat-ink) 18%, transparent);
+  background: color-mix(in srgb, var(--sl-ink) 18%, transparent);
 }
 
 /* --- 思考程度面板深色模式 --- */
 .appShell.theme-dark .thinkingEffortPanel {
   background: var(--nx-surface-raised);
-  border-color: color-mix(in srgb, var(--nx-chat-ink) 18%, transparent);
+  border-color: color-mix(in srgb, var(--sl-ink) 18%, transparent);
   box-shadow: var(--nx-shadow-menu);
 }
 
@@ -26753,8 +26765,8 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell.theme-dark .thinkingEffortRail {
-  background: color-mix(in srgb, var(--nx-chat-ink) 14%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-chat-ink) 14%, transparent);
+  background: color-mix(in srgb, var(--sl-ink) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sl-ink) 14%, transparent);
 }
 
 .appShell.theme-dark .thinkingEffortFill {
@@ -26793,7 +26805,7 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell .workbenchTabs button:hover:not(:disabled):not(.active) {
-  background: color-mix(in srgb, var(--nx-text) 4%, transparent);
+  background: color-mix(in srgb, var(--sl-ink) 4%, transparent);
 }
 
 .appShell .workbenchTabs button.active {
@@ -26855,7 +26867,7 @@ main.appShell.theme-light .miniIconButton svg {
 
 .appShell .message pre {
   background: var(--nx-soft);
-  border: 1px solid var(--nx-border);
+  border: 1px solid var(--sl-border);
   padding: 12px 14px;
 }
 
@@ -26903,7 +26915,7 @@ main.appShell.theme-light .miniIconButton svg {
   content: "";
   width: 40px;
   height: 1px;
-  background: var(--nx-border);
+  background: var(--sl-border);
 }
 
 /* --- 4. 全局滚动条 6px --- */
@@ -26924,17 +26936,17 @@ main.appShell.theme-light .miniIconButton svg {
 
 .appShell *:hover::-webkit-scrollbar-thumb,
 .appShell ::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--nx-text) 18%, transparent);
+  background: color-mix(in srgb, var(--sl-ink) 18%, transparent);
 }
 
 /* transcript 滚动条更明显 */
 .appShell .transcript::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--nx-text) 12%, transparent);
+  background: color-mix(in srgb, var(--sl-ink) 12%, transparent);
 }
 
 .appShell .transcript:hover::-webkit-scrollbar-thumb,
 .appShell .transcript::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--nx-text) 25%, transparent);
+  background: color-mix(in srgb, var(--sl-ink) 25%, transparent);
 }
 
 /* --- 5. 输入框聚焦效果 --- */
@@ -26965,7 +26977,7 @@ main.appShell.theme-light .miniIconButton svg {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--nx-chat-ink) 22%, transparent);
+  background: color-mix(in srgb, var(--sl-ink) 22%, transparent);
   transform: translateX(-50%);
   transition: background-color 0.15s ease, transform 0.15s ease;
 }
@@ -26976,7 +26988,7 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell.theme-dark .thinkingEffortTick {
-  background: color-mix(in srgb, var(--nx-chat-ink) 28%, transparent);
+  background: color-mix(in srgb, var(--sl-ink) 28%, transparent);
 }
 
 .appShell.theme-dark .thinkingEffortTick.active {
@@ -27001,12 +27013,12 @@ main.appShell.theme-light .miniIconButton svg {
   border-radius: 0;
   font-size: 12px;
   font-weight: 500;
-  color: var(--nx-chat-ink);
+  color: var(--sl-ink);
   white-space: nowrap;
   transition: background-color 0.15s ease;
 }
 .appShell .modelThinkingSelect .modelThinkingModelDropdown .dropdownButton:hover {
-  background: color-mix(in srgb, var(--nx-chat-ink) 6%, transparent);
+  background: color-mix(in srgb, var(--sl-ink) 6%, transparent);
   border: none;
   box-shadow: none;
 }
@@ -27079,7 +27091,7 @@ main.appShell.theme-light .miniIconButton svg {
   height: 22px;
   transform: translateY(-50%);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--nx-chat-ink) 10%, transparent);
+  background: color-mix(in srgb, var(--sl-ink) 10%, transparent);
   overflow: hidden;
 }
 .appShell .thinkingEffortFill {
@@ -27112,7 +27124,7 @@ main.appShell.theme-light .miniIconButton svg {
   border-radius: 50%;
   background: #fff;
   border: none;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28), 0 0 0 1px color-mix(in srgb, var(--nx-chat-ink) 8%, transparent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28), 0 0 0 1px color-mix(in srgb, var(--sl-ink) 8%, transparent);
   transition: left 0.08s linear;
 }
 .appShell .thinkingEffortTrack.isDragging .thinkingEffortThumb {
@@ -27204,7 +27216,7 @@ html, body, #root {
   align-items: flex-start;
   gap: 6px;
   padding: 12px;
-  border: 1px solid var(--nx-control-border);
+  border: 1px solid var(--sl-border);
   border-radius: 10px;
   background: transparent;
   cursor: pointer;
@@ -27215,8 +27227,8 @@ html, body, #root {
 }
 
 .appShell .workbenchNewTabItem:hover {
-  background: color-mix(in srgb, var(--nx-chat-ink) 5%, transparent);
-  border-color: color-mix(in srgb, var(--nx-accent) 40%, var(--nx-control-border));
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent);
+  border-color: color-mix(in srgb, var(--nx-accent) 40%, var(--sl-border));
 }
 
 .appShell .workbenchNewTabItemIcon {
@@ -27226,8 +27238,8 @@ html, body, #root {
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--nx-chat-ink) 5%, transparent);
-  color: var(--nx-text-primary);
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent);
+  color: var(--sl-ink);
   transition: background 0.12s ease, color 0.12s ease;
 }
 
@@ -27246,13 +27258,13 @@ html, body, #root {
   font-size: 13px;
   font-weight: 500;
   line-height: 1.3;
-  color: var(--nx-text-primary);
+  color: var(--sl-ink);
 }
 
 .appShell .workbenchNewTabItemDesc {
   font-size: 11px;
   line-height: 1.4;
-  color: var(--nx-text-muted);
+  color: var(--sl-ink-muted);
 }
 
 /* ===== 强制修复：overlay/sheet 浮层必须显示（覆盖一切媒体查询） ===== */

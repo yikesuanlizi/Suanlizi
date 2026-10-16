@@ -24,17 +24,6 @@
     background: rgb(15 23 42 / 0.38) !important;
   }
 
-  /* ── 抽屉面板：原型 .ovlPanel 的卡片 ──
-     实测原值 border-radius:0、border:0、shadow:none，整块被压成
-     无框满屏层。原型要求 1px --sl-border + 12px + --sl-shadow-float。 */
-  .settingsLayer .settingsDrawer {
-    border: 1px solid var(--sl-border) !important;
-    border-radius: var(--sl-radius-lg) !important;
-    background: var(--sl-card) !important;
-    box-shadow: var(--sl-shadow-float) !important;
-    width: min(1180px, calc(100vw - 32px)) !important;
-  }
-
   /* ── 应用对话框 ──
      实测 border:0、圆角 9.75px、阴影是双层 tailwind 阴影。 */
   .appDialog {
@@ -52,32 +41,5 @@
     border-radius: var(--sl-radius-lg) !important;
     background: var(--sl-panel) !important;
     box-shadow: 0 16px 48px color-mix(in srgb, var(--sl-ink) 26%, transparent) !important;
-  }
-}
-
-@layer components {
-  /* ── 设置面板品牌标记：plum，不是 azure ──
-     实测 .settingsBrandMark 浅色与深色都是 rgb(36,78,142)（#244e8e 硬编码，
-     components.css:19077 / :20852），且 components.css:24502 在深色主题下
-     又把它改成 #30353b（中性灰）——同一个品牌标记出现蓝、灰两种颜色。
-     本项目的规则是 plum 只做品牌标记、azure 只做交互语义
-     （见 trackCVisual.css 中同名的 settingsBrandMark 规则本就写的是
-     var(--sl-plum)，只是被这两条旧规则压住）。
-     原型 .setSaveBtn / 品牌标识均为 plum。 */
-  .settingsLayer .settingsDrawer .settingsBrandMark,
-  .settingsLayer.theme-light .settingsDrawer .settingsBrandMark,
-  .settingsLayer.theme-dark .settingsDrawer .settingsBrandMark,
-  .appShell.theme-dark .settingsLayer .settingsBrandMark,
-  .appShell.theme-light .settingsLayer .settingsBrandMark {
-    background: var(--sl-plum) !important;
-    border-color: transparent !important;
-    /* 实测（真实主题切换后的深色）：文字被
-       components.css 的 .appShell.theme-dark .settingsLayer :is(.settingsBrandMark,...)
-       color:#b7bec6 !important 压成灰，灰字压 plum 底对比度仅 1.68:1，几乎不可读。
-       品牌标记上的文字必须是白/近白才能在两套主题下都清晰。 */
-    color: #fff !important;
-    /* 实测：box-shadow: rgba(28,75,142,.25) 0 3px 8px —— plum 标记上挂了一圈
-       硬编码 azure 辉光，两套主题都有。既违反「不要辉光」，也违反三色分工。 */
-    box-shadow: none !important;
   }
 }
