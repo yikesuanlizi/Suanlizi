@@ -149,6 +149,7 @@
   border-radius: 10px;
   background: color-mix(in srgb, var(--nx-chat-ink, #333) 4%, transparent);
 }
+
 }
 
   /* ── 壳层：左栏 236px + 主区 1fr ───────────────────────────
