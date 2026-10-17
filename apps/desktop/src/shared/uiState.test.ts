@@ -35,6 +35,6 @@ describe('useRightPaneSizing', () => {
     expect(widths).toContain('terminal: 700');
     expect(widths).toContain('browser: 640');
     expect(widths).toContain('files: 620');
-    expect(widths).toContain('activity: 316');
+    expect(widths).toContain('activity: 300');
   });
 });

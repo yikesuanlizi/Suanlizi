@@ -16,8 +16,8 @@ export const RIGHT_PANE_WIDE_FACTOR = 2.5;
  *  — English: each tab declares a compact width; the pane adopts the widest
  *  requirement among the tabs currently open. */
 export const RIGHT_PANE_TAB_WIDTH: Record<'activity' | 'agents' | 'files' | 'browser' | 'terminal', number> = {
-  activity: 316,
-  agents: 316,
+  activity: 300,
+  agents: 300,
   files: 620,
   browser: 640,
   terminal: 700,
