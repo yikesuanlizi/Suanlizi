@@ -21086,7 +21086,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .settingsLayer.theme-light .settingsDrawer .settingsField input:focus,
 .settingsLayer.theme-light .settingsDrawer .settingsField select:focus {
   border-color: var(--sl-azure) !important;
-  box-shadow: 0 0 0 3px var(--sl-azure-soft)) !important;
+  box-shadow: 0 0 0 3px var(--sl-azure-soft) !important;
 }
 
 /* Buttons (page-actions area) */
@@ -21525,7 +21525,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .settingsLayer .settingsDrawer .pluginRowCardInput:focus {
   border-color: var(--sl-azure) !important;
-  box-shadow: 0 0 0 3px var(--sl-azure-soft)) !important;
+  box-shadow: 0 0 0 3px var(--sl-azure-soft) !important;
 }
 
 /* --- 6. Compact Option（cluster内的开关行） --- */
