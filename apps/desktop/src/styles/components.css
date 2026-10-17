@@ -2157,8 +2157,17 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
        .msgScroll>.turn:last-child{margin-bottom:112px}
      底部 28px + ::after 24px + 末条 112px 是给输入框留的呼吸空间，
      少了这三样消息会压在输入框下面。 */
+  /* 中文注释：原型 new-ui.html:448 的 .transcript 是 display:block——
+     内部的消息滚动容器 .msgScroll 才是 absolute:inset:0 铺满整块的
+     （new-ui.html:451）。这里原本是 display:flex + flex-direction:column，
+     于是空态组件 .conversationIdleAnimation 作为 flex 子项被压成
+     一行高、靠右显示（实测内容挤在 x530-876 的右下角），
+     而原型是整块 957x904 居中。改回 display:block，让 absolute 的
+     空态与滚动容器都能铺满。
+     — Chinese: prototype uses display:block; flex-column squeezed the idle
+     state into the bottom-right corner. */
   .transcript {
-    @apply flex h-full flex-col gap-2.5 overflow-x-hidden px-5 py-4;
+    @apply block h-full overflow-x-hidden;
     grid-column: 1;
     grid-row: 1;
     position: relative;
