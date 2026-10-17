@@ -449,28 +449,62 @@ export function WorkspaceWorkbench({
             key={tabId}
           >
             <div className="workbenchNewTabPage">
-              <div className="workbenchNewTabGrid">
-                {([
-                  { id: 'activity' as const, icon: 'pulse' as const, label: zh ? '活动' : 'Activity', desc: zh ? '运行轨迹与实时事件' : 'Run timeline and live events' },
-                  { id: 'agents' as const, icon: 'agentGroup' as const, label: zh ? '智能体' : 'Agents', desc: zh ? '子智能体状态与对话' : 'Sub-agent status and chats' },
-                  { id: 'browser' as const, icon: 'browser' as const, label: zh ? '浏览器' : 'Browser', desc: zh ? '内置浏览器与页面操作' : 'Built-in browser and pages' },
-                  { id: 'files' as const, icon: 'folderOpen' as const, label: zh ? '文件' : 'Files', desc: zh ? '工作区文件与预览' : 'Workspace files and preview' },
-                  { id: 'terminal' as const, icon: 'terminal' as const, label: zh ? '终端' : 'Terminal', desc: zh ? '在工作区打开终端' : 'Open a terminal in workspace' },
-                ]).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className="workbenchNewTabItem"
-                    onClick={() => onOpenUtilityTab(item.id)}
-                  >
-                    <span className="workbenchNewTabItemIcon">
-                      <Icon name={item.icon} />
-                    </span>
-                    <span className="workbenchNewTabItemLabel">{item.label}</span>
-                    <span className="workbenchNewTabItemDesc">{item.desc}</span>
-                  </button>
-                ))}
+              {/* 中文注释：原型 .ntAddr（new-ui.html:826-830）顶部地址/搜索栏。
+                  — Chinese: mirrors prototype .ntAddr address/search bar. */}
+              <div className="ntAddr">
+                <Icon name="search" />
+                <span>{zh ? '搜索或输入网址' : 'Search or enter address'}</span>
               </div>
+              <section className="ntSec">
+                <h3>{zh ? '工具' : 'Tools'}</h3>
+                <div className="workbenchNewTabGrid">
+                  {([
+                    { id: 'activity' as const, icon: 'pulse' as const, label: zh ? '活动' : 'Activity', desc: zh ? '运行轨迹与实时事件' : 'Run timeline and live events' },
+                    { id: 'agents' as const, icon: 'agentGroup' as const, label: zh ? '智能体' : 'Agents', desc: zh ? '子智能体状态与对话' : 'Sub-agent status and chats' },
+                    { id: 'browser' as const, icon: 'browser' as const, label: zh ? '浏览器' : 'Browser', desc: zh ? '内置浏览器与页面操作' : 'Built-in browser and pages' },
+                    { id: 'files' as const, icon: 'folderOpen' as const, label: zh ? '文件' : 'Files', desc: zh ? '工作区文件与预览' : 'Workspace files and preview' },
+                    { id: 'terminal' as const, icon: 'terminal' as const, label: zh ? '终端' : 'Terminal', desc: zh ? '在工作区打开终端' : 'Open a terminal in workspace' },
+                  ]).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className="workbenchNewTabItem"
+                      onClick={() => onOpenUtilityTab(item.id)}
+                    >
+                      <span className="workbenchNewTabItemIcon">
+                        <Icon name={item.icon} />
+                      </span>
+                      <span className="workbenchNewTabItemLabel">{item.label}</span>
+                      <span className="workbenchNewTabItemDesc">{item.desc}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+              {/* 中文注释：原型 .ntRec 推荐区（new-ui.html:2754-2769），四个图标卡
+                  对应本项目已有的 活动/智能体/浏览器/文件 入口，不新增业务功能。
+                  — Chinese: prototype .ntRec recommendation grid, mapped onto
+                  existing activity/agents/browser/files entries. */}
+              <section className="ntSec">
+                <h3>{zh ? '推荐' : 'Recommended'}</h3>
+                <div className="ntRec">
+                  {([
+                    { id: 'activity' as const, glyph: '⌘', variant: 'ntRecIco--azure', name: zh ? '运行活动' : 'Activity' },
+                    { id: 'agents' as const, glyph: '◎', variant: 'ntRecIco--plain', name: zh ? '智能体' : 'Agents' },
+                    { id: 'browser' as const, glyph: '⬡', variant: 'ntRecIco--plum', name: zh ? '内置浏览器' : 'Built-in browser' },
+                    { id: 'files' as const, glyph: '⌘', variant: 'ntRecIco--azure', name: zh ? '工作区文件' : 'Workspace files' },
+                  ]).map((item) => (
+                    <button
+                      key={`rec-${item.id}`}
+                      type="button"
+                      className="ntRecCard"
+                      onClick={() => onOpenUtilityTab(item.id)}
+                    >
+                      <span className={`ntRecIco ${item.variant}`}>{item.glyph}</span>
+                      <span className="ntRecName">{item.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
             </div>
           </div>
         ))}

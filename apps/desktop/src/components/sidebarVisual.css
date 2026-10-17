@@ -597,7 +597,9 @@
 .appShell .threadListFooter > .miniIconButton {
   width: 30px !important;
   height: 30px !important;
-  justify-self: center;
+  /* 原型 new-ui.html:421 的 .iconBtn 未设 justify-self，grid 子项默认 start，
+     实测 x=82.33 / 156.66（= 单元格左边缘），不是居中。 */
+  justify-self: start;
 }
 .appShell .threadListFooter > .miniIconButton svg {
   stroke: currentColor;

@@ -285,6 +285,44 @@ body.electron-shell .appShell.theme-dark .topbar {
     stroke-width: 1.4 !important;
   }
 
+  /* T1 窗口控制按钮：照搬原型 .winCtrl（new-ui.html:427-432）。
+     原型 .winCtrl 位于 .actions 内；项目把按钮组渲染在 .actions 之外，
+     选择器同值即可，几何一致。按钮 30x30 / gap 2px / margin-left 6px，
+     svg 13x13、stroke-width 1.4（原型全局 new-ui.html:50）。 */
+  .appShell .topbar .winCtrl {
+    display: flex;
+    gap: 2px !important;
+    margin-left: 6px !important;
+    flex-shrink: 0;
+  }
+  .appShell .topbar .winCtrl button {
+    display: grid;
+    place-items: center;
+    width: 30px !important;
+    height: 30px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: var(--sl-radius-sm) !important;
+    background: transparent !important;
+    color: var(--sl-ink-muted) !important;
+    font-size: inherit;
+    transition: background-color var(--sl-motion-fast) var(--sl-ease),
+      color var(--sl-motion-fast) var(--sl-ease);
+  }
+  .appShell .topbar .winCtrl button:hover {
+    background: color-mix(in srgb, var(--sl-ink) 7%, transparent) !important;
+    color: var(--sl-ink) !important;
+  }
+  .appShell .topbar .winCtrl button.close:hover {
+    background: color-mix(in srgb, var(--sl-danger) 18%, transparent) !important;
+    color: var(--sl-danger) !important;
+  }
+  .appShell .topbar .winCtrl svg {
+    width: 13px !important;
+    height: 13px !important;
+    stroke-width: 1.4 !important;
+  }
+
   /* ── 结构缺口（只能靠 CSS 收口）─────────────────────────────
      原型 .actions 内是：监控 / 右栏切换(.iconBtn.on) / 更多操作(三点)
      / .winCtrl(4 个窗口按钮，gap:2px，margin-left:6px，svg 13x13)。

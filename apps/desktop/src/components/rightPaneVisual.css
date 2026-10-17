@@ -387,3 +387,111 @@ main.appShell .workspace .contentGrid aside.workbenchPane .workbenchTabs button[
 .appShell .workbenchNewTabItem .workbenchNewTabItemDesc {
   font-size: 10px;
 }
+
+/* 中文注释：T4 新标签页补 DOM —— 原型 .ntAddr / .ntSec h3 / .ntRec 全套，
+   取值逐条照搬 new-ui.html:826-830 / 831 / 848-865。
+   — Chinese: fills in the prototype address bar, section headings and
+   recommendation grid that the new tab page was missing. */
+.appShell .ntAddr {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--sl-border);
+  border-radius: 19px;
+  background: var(--sl-card);
+  color: var(--sl-ink-faint);
+  font-size: 12.5px;
+  cursor: text;
+}
+
+.appShell .ntAddr svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+}
+
+.appShell .ntSec h3 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: normal;
+  color: var(--sl-ink);
+}
+
+.appShell .ntRec {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.appShell .ntRecCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding: 16px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sl-ink);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.appShell .ntRecCard:hover {
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent);
+}
+
+.appShell .ntRecIco {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  font-size: 17px;
+  line-height: 1;
+}
+
+.appShell .ntRecIco--azure {
+  background: #2f6bd8;
+  color: #fff;
+}
+
+.appShell .ntRecIco--plum {
+  background: var(--sl-plum);
+  color: #fff;
+}
+
+.appShell .ntRecIco--plain {
+  background: none;
+  color: var(--sl-ink-faint);
+  font-size: 24px;
+}
+
+.appShell .ntRecName {
+  max-width: 100%;
+  font-size: 11.5px;
+  color: var(--sl-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.appShell .ntRecCard:hover .ntRecName {
+  color: var(--sl-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appShell .ntRecCard {
+    transition: none;
+  }
+}

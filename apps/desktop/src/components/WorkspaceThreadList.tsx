@@ -43,6 +43,8 @@ export function WorkspaceThreadList({
   onSearchQueryChange,
   onSelectThread,
   onToggleSidebar,
+  onToggleTheme,
+  themeShortcutTitle,
 }: {
   activeThreadId: string;
   busy: boolean;
@@ -66,7 +68,11 @@ export function WorkspaceThreadList({
   onSearchQueryChange(query: string): void;
   onSelectThread(threadId: string): void;
   onToggleSidebar(): void;
+  /* 主题按钮复用顶栏同一回调与 title 格式；缺省时按钮仍渲染，只是不切换。 */
+  onToggleTheme?(): void;
+  themeShortcutTitle?: string;
 }) {
+  const sidebarThemeTitle = themeShortcutTitle ?? (locale === 'zh' ? '主题：浅色，点击切换' : 'Theme: Light. Click to switch');
   const [searchOpen, setSearchOpen] = useState(false);
   const [plainCollapsed, setPlainCollapsed] = useState(false);
   const [projectsCollapsed, setProjectsCollapsed] = useState(false);
@@ -237,14 +243,29 @@ export function WorkspaceThreadList({
           <SidebarIcon className="icon" name="gear" />
           <span>{t(locale, 'settings')}</span>
         </button>
+        {/* 原型 new-ui.html:1975 主题月牙：复用顶栏同一主题回调与同一 title 格式。 */}
         <button
           className="miniIconButton"
           type="button"
-          title={t(locale, 'collapseSidebar')}
-          aria-label={t(locale, 'collapseSidebar')}
+          title={sidebarThemeTitle}
+          aria-label={sidebarThemeTitle}
+          onClick={onToggleTheme ?? undefined}
+        >
+          <Icon className="icon" name="moon" />
+        </button>
+        {/* 原型 new-ui.html:1979 关闭侧栏：图标是「面板 + 左侧竖线」，项目图标集
+            没有对应项（panel 是 16x16 另一套图形），照搬原型 SVG path。 */}
+        <button
+          className="miniIconButton"
+          type="button"
+          title={locale === 'zh' ? '关闭侧栏' : 'Close sidebar'}
+          aria-label={locale === 'zh' ? '关闭侧栏' : 'Close sidebar'}
           onClick={onToggleSidebar}
         >
-          <Icon className="icon" name="chevron" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M9 4v16" />
+          </svg>
         </button>
       </footer>
     </section>

@@ -2193,6 +2193,8 @@ export function App() {
           onRenameThread={renameConversation}
           onSearchQueryChange={setThreadFilter} onSelectThread={(id) => { selectThreadFromSidebar(id); setSidebarOpen(false); }}
           onToggleSidebar={() => setSidebarCollapsed((value) => !value)}
+          onToggleTheme={() => setConfig((current) => ({ ...current, themeMode: nextThemeMode(current.themeMode) }))}
+          themeShortcutTitle={themeShortcutTitle}
         />
       </aside>
       <section
@@ -2211,6 +2213,14 @@ export function App() {
             {hasActiveThread ? <span>{status}</span> : null}
           </div>
           <div className="actions">
+            <button
+              className={monitorButtonActive ? 'iconButton panelButton monitorToggleButton active' : 'iconButton panelButton monitorToggleButton'}
+              onClick={openUnifiedMonitor}
+              title={config.locale === 'zh' ? '监控' : 'Monitor'}
+              aria-label={config.locale === 'zh' ? '监控' : 'Monitor'}
+            >
+              <Icon name="pulse" />
+            </button>
             {/* 移动端菜单按钮，窄屏显示 — Chinese: mobile menu button, narrow-only */}
             <button type="button" className="iconButton mobileMenuButton" onClick={() => setSidebarOpen((value) => !value)} title={config.locale === 'zh' ? '菜单' : 'Menu'} aria-label={config.locale === 'zh' ? '菜单' : 'Menu'} aria-expanded={sidebarOpen}><Icon name="menu" /></button>
             <button
