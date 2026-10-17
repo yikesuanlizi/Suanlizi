@@ -3063,8 +3063,18 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     to { transform: translateX(16px); }
   }
 
+  /* 原型 new-ui.html:480-483 的 .userMsg / .agentMsg。
+     用户气泡 = 淡蓝底 + 1px 30% azure 边框 + 8px 圆角；助手正文 = 无边框纯文本。
+     .message 是两类消息共用的底层盒，先按用户气泡落，助手正文在下方单独收口。 */
   .message {
-    @apply max-w-4xl shrink-0 overflow-hidden break-words whitespace-pre-wrap rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm leading-6 text-slate-800 shadow-none;
+    @apply max-w-4xl shrink-0 overflow-hidden break-words whitespace-pre-wrap;
+    padding: 8px 12px;
+    border: 1px solid color-mix(in srgb, var(--sl-azure) 30%, transparent);
+    border-radius: var(--sl-radius-md);
+    background: var(--sl-azure-soft);
+    color: var(--sl-ink);
+    font-size: 13px;
+    line-height: 1.65;
     overflow-wrap: anywhere;
     word-break: break-word;
   }
@@ -9256,29 +9266,39 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
   }
 
+  /* 原型 new-ui.html:483 的 .agentMsg：无边框、无底色纯文本，max-width 88%。
+     原型把 agent 身份放在 .agentTurnRail 头部（头像 + 名称 + 工具/tok 摘要），
+     正文本身不加头像列。 */
   .messageBlock.agent {
-    display: grid;
-    grid-template-columns: 40px minmax(0, 1fr);
-    column-gap: 12px;
-    align-items: start;
+    display: block;
     width: 100%;
   }
 
+  .messageBlock.agent > .message.agent {
+    max-width: 88%;
+    padding: 6px 2px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--sl-ink);
+    font-size: 13px;
+    line-height: 1.75;
+  }
+
   .messageBlock.agent > .messageAgentAvatar {
-    grid-column: 1;
-    grid-row: 1;
+    display: none;
   }
 
   .messageAgentAvatar {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 40px;
-    height: 40px;
-    padding: 2px;
-    border: 1px solid var(--sl-border);
-    border-radius: 10px;
-    background: var(--nx-panel);
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: var(--sl-plum-soft);
   }
 
   .messageAgentAvatar.working {
@@ -9293,9 +9313,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .messageBlock.agent > .message.agent {
-    grid-column: 2;
     width: 100%;
-    border-radius: 16px 16px 16px 4px;
   }
 
   .messageBlock.agent > .messageActions {
@@ -9905,27 +9923,21 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     font-weight: 700;
   }
 
+  /* 原型 .userMsg：单块右对齐气泡，max-width 74%，无头像列。 */
   .messageBlock.user {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 38px;
-    column-gap: 10px;
-    align-items: start;
-    justify-items: end;
-    width: min(760px, 92%);
-    max-width: min(760px, 92%);
+    display: block;
+    width: auto;
+    max-width: 74%;
     margin-left: auto;
   }
 
   .messageBlock.user > .message.user {
-    grid-column: 1;
-    justify-self: end;
-    max-width: min(680px, 100%);
-    border-radius: 16px 16px 4px 16px;
+    max-width: 100%;
+    border-radius: var(--sl-radius-md);
   }
 
   .messageBlock.user > .messageUserAvatar {
-    grid-column: 2;
-    grid-row: 1;
+    display: none;
   }
 
   .messageBlock.user > .messageActions {
@@ -15756,13 +15768,23 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   min-width: 0;
 }
 
-/* Reclaim the user bubble width from the global max-width:100% !important reset.
-   Reserve 44px on the right (38px avatar + 10px gap already in the grid column,
-   plus scroller padding) so the avatar column never reaches the scroller edge. */
+/* 原型 .userMsg 只有 max-width:74%，靠 margin-left:auto 右对齐，没有预留头像列。
+   用户气泡不再有 .messageUserAvatar 栅格列，所以这里不需要为它让出 44px。 */
 .appShell .transcript .messageBlock.user {
-  width: min(760px, 92%) !important;
-  max-width: min(760px, 92%) !important;
-  margin-right: 44px !important;
+  width: auto !important;
+  max-width: 74% !important;
+  margin-left: auto !important;
+  margin-right: 0 !important;
+}
+
+/* 全局重置里的 max-width:100% !important 会盖掉原型 .userMsg/.agentMsg 的
+   74% / 88% 上限（new-ui.html:480,483），这里把两处宽度上限收回来。 */
+.appShell .transcript .messageBlock.user > .message.user,
+.appShell .transcript .messageBlock.user {
+  max-width: 100% !important;
+}
+.appShell .transcript .messageBlock.agent > .message.agent {
+  max-width: 88% !important;
 }
 
 .appShell .transcriptEndSentinel {
