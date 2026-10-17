@@ -2203,9 +2203,6 @@ export function App() {
           showRightPane ? '' : 'rightPaneHidden',
           isWorkflowView ? 'workflowSplit' : '',
         ].filter(Boolean).join(' ')}
-        style={{
-          gridTemplateColumns: rightPaneGridTemplateColumns,
-        }}
       >
         <header className="topbar">
           <div className="conversationTitle">
@@ -2246,10 +2243,31 @@ export function App() {
           </div>
           <WindowControls />
         </header>
-        <div className="contentGrid">
+        {/* 中文注释：原型的三列（minmax(0,1fr) 7px var(--rp,300px)，new-ui.html:435）
+            挂在 .workspace 内部的 .grid 上，而不是 .workspace 本身。
+            之前这里把 rightPaneGridTemplateColumns 内联给了 .workspace，
+            于是 .workspace 变成三列、其子元素 .contentGrid 又按三列排一次，
+            两套三列互相打架——会话区被压到 650px、右栏内的卡片反叠到
+            会话区上方。现改为挂在 .contentGrid 上，与原型层级一致。
+            — Chinese: the three-column template belongs on .contentGrid, not .workspace. */}
+        <div className="contentGrid" style={{ gridTemplateColumns: rightPaneGridTemplateColumns }}>
           <section className="transcript" ref={transcriptRef}>
-            {!hasActiveThread ? (
-              <ConversationIdleAnimation showLeaf={config.idleAnimationLeaf !== false} showPetal={config.idleAnimationPetal === true} theme={shortcutThemeMode === 'light' ? 'light' : 'dark'} />
+            {/* 中文注释：原型的空态只有一种——落叶 canvas + 像素李子 + 文案
+                （new-ui.html:466-470 的 .idle/.idleCopy/.idleBrand/.idleTag/.idleHint/
+                .idleActions），对应 new-ui.html:2148-2167 渲染出的那一块。
+                现状原先把「无线程」和「有线程但无消息」分成两套空态，后者只显示
+                一行 .empty 文字，于是同一个位置在不同状态下长相完全不同。
+                这里统一走原型那一种。
+
+                currentOpsTaskAnchor 卡片保留：它是任务锚点的业务功能，
+                叠在空态之上，不属于空态视觉。
+                — Chinese: unify the empty state to the prototype's single idle
+                view; the previous text-only branch made it look different. */}
+            {!hasActiveThread || (items.length === 0 && preparingTurn?.threadId !== threadId) ? (
+              <>
+                <ConversationIdleAnimation showLeaf={config.idleAnimationLeaf !== false} showPetal={config.idleAnimationPetal === true} theme={shortcutThemeMode === 'light' ? 'light' : 'dark'} />
+                {hasActiveThread && currentOpsTaskAnchor ? <OpsTaskAnchorCard locale={config.locale} task={currentOpsTaskAnchor} busy={opsTaskAnchorBusy} onAction={handleOpsTaskAction} /> : null}
+              </>
             ) : items.length === 0 && preparingTurn?.threadId !== threadId ? (
               <>
                 <div className="empty">{workspaceView === 'workflow'

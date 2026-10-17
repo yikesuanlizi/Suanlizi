@@ -1961,8 +1961,20 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     100% { transform: scale(.9); opacity: .55; }
   }
 
+  /* 中文注释：这里原本是 grid-cols-[minmax(0,1fr)_320px]——那是「右栏直接挂在
+     .workspace 下」的旧两列布局残留。右栏实际渲染在 .contentGrid 内部
+     （.eventPane 是 .contentGrid 的子元素），.workspace 真正的子元素只有
+     三个：.topbar / .contentGrid / .composer。两套三列互相打架，导致
+     .contentGrid 被压到 957px、右栏内的卡片反叠到会话区上面。
+
+     原型 new-ui.html 的层级是：.app（两列：侧栏 + 主区）
+       → .workspace（单列三行：.topbar / .grid / .composer）
+         → .grid（三列：minmax(0,1fr) 7px var(--rp,300px)）
+     此处照搬：.workspace 收回单列，三列交给 .contentGrid。
+     — Chinese: .workspace is single-column; the three-column grid lives in
+     .contentGrid, matching the prototype's nesting. */
   .workspace {
-    @apply grid h-full min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_320px] grid-rows-[auto_minmax(0,1fr)_auto_auto] overflow-hidden bg-slate-50;
+    @apply grid h-full min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-slate-50;
   }
 
   .workspace.rightPaneHidden {
@@ -2095,9 +2107,32 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-azure) 16%, transparent);
   }
 
+  /* 中文注释：原先这里先声明 grid-cols-[minmax(0,1fr)_320px]，下一行又写
+     display:contents 把自身从布局流里抹掉——两行自相矛盾，结果是
+     .transcript 与 .workbenchPane 直接落进 .workspace 的单列 grid，
+     右栏只能靠 position:relative 浮在主聊天区上面，主区被压成 236px。
+     这就是整页看起来「哪儿都不对」的结构性根因。
+
+     原型 new-ui.html:435 是真正的三列 grid：
+       .grid{display:grid;
+         grid-template-columns:minmax(0,1fr) 7px var(--rp,300px);
+         grid-template-rows:minmax(0,1fr);min-height:0;overflow:hidden}
+       .grid.noRp{grid-template-columns:minmax(0,1fr) 0 0}
+
+     此处照搬：去掉 display:contents，恢复 grid 身份，第二列 7px 是拖拽
+     分隔条（第三列宽度由 uiState 的 useRightPaneSizing 驱动，实测 300px，
+     与原型 var(--rp,300px) 一致）。
+     — Chinese: removed the contradictory display:contents that collapsed
+     this grid; mirrors the prototype's three-column main-area grid. */
   .contentGrid {
-    @apply grid h-full min-h-0 overflow-hidden grid-cols-[minmax(0,1fr)_320px];
-    display: contents;
+    @apply grid h-full min-h-0 overflow-hidden;
+    grid-template-columns: minmax(0, 1fr) 7px var(--rp, 300px);
+    grid-template-rows: minmax(0, 1fr);
+    --rp: 300px;
+  }
+
+  .contentGrid.noRp {
+    grid-template-columns: minmax(0, 1fr) 0 0;
   }
 
   .transcript,
@@ -2105,17 +2140,31 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     @apply min-h-0 overflow-auto;
   }
 
+  /* 原型 new-ui.html:448-453：
+       .transcript{position:relative;display:block;min-height:0;
+         overflow:hidden;background:var(--sl-canvas);padding:0}
+       .msgScroll{position:absolute;inset:0;overflow-y:auto;min-height:0;
+         padding:16px 20px 28px;scroll-behavior:smooth}
+       .msgScroll::after{content:"";display:block;height:24px}
+       .msgScroll>.turn:last-child{margin-bottom:112px}
+     底部 28px + ::after 24px + 末条 112px 是给输入框留的呼吸空间，
+     少了这三样消息会压在输入框下面。 */
   .transcript {
     @apply flex h-full flex-col gap-2.5 overflow-x-hidden px-5 py-4;
     grid-column: 1;
-    grid-row: 2;
+    grid-row: 1;
     position: relative;
+  }
+
+  .transcript > .turn:last-child,
+  .transcript > *:last-child > .turn:last-child {
+    margin-bottom: 112px;
   }
 
   .returnToBottomButton {
     position: relative;
     grid-column: 1;
-    grid-row: 3;
+    grid-row: 1;
     justify-self: center;
     align-self: end;
     z-index: 10;
@@ -2161,10 +2210,16 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     @apply h-full min-h-0;
   }
 
+  /* 中文注释：原来是 grid-row:2 / -1，配合的 .transcript 也是 grid-row:2，
+     即「对话区原本是两行网格（消息 + 附加行）」。原型 new-ui.html:435 的
+     .grid 只有一行 grid-template-rows:minmax(0,1fr)，三列平铺：
+     transcript 占第 1 列、7px 分隔条第 2 列、右栏第 3 列，
+     行号统一是 1。此处照搬。
+     — Chinese: the prototype's main-area grid has a single row; align to row 1. */
   .eventPane {
     @apply grid min-w-0 self-stretch overflow-hidden border-l border-slate-200 bg-white px-4 py-3 shadow-none;
     grid-column: 3;
-    grid-row: 2 / -1;
+    grid-row: 1;
     grid-template-rows: auto minmax(0, 1fr);
     gap: 10px;
   }
@@ -2172,7 +2227,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .rightPaneDivider {
     @apply h-full w-[7px] cursor-col-resize border-0 bg-transparent p-0 shadow-none;
     grid-column: 2;
-    grid-row: 2 / -1;
+    grid-row: 1;
   }
 
   .rightPaneDivider:hover,
@@ -5344,8 +5399,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     color: #9aa4b2;
   }
 
+  /* 中文注释：暗色主题的 .workspace 里又硬编码了一次旧的两列右栏布局
+     （minmax(0,1fr) 348px），因为它在 cascade 里排在后面，覆盖掉了上面
+     已收回单列的 .workspace 规则。右栏现在渲染在 .contentGrid 内部，
+     .workspace 只该是单列三行。 — Chinese: dark-theme .workspace also pinned
+     the legacy two-column layout; the pane lives in .contentGrid now. */
   .workspace {
-    grid-template-columns: minmax(0, 1fr) 348px;
+    grid-template-columns: minmax(0, 1fr);
     background:
       linear-gradient(180deg, #191b1d 0%, #111315 60%, #0d0f11 100%);
     color: #e6e8eb;
