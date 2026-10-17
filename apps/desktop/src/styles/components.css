@@ -685,53 +685,28 @@
   /* 浅色设置导航提高对比，但保持无蓝色、无粗边。 */
   main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button:hover:not(:disabled), a:hover:not(:disabled)) {
     border-color: transparent !important;
-    background: #eef1f4 !important;
-    color: #34404c !important;
   }
 
   main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, a.active) {
     border-color: transparent !important;
-    background: #e1e5ea !important;
-    color: #1f2933 !important;
-  }
-
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, a.active) .settingsNavIcon {
-    color: #1f2933 !important;
   }
 }
 
 main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button:hover:not(:disabled), a:hover:not(:disabled)) {
   --nx-settings-panel: #eef1f4 !important;
   --final-ui-hover: #eef1f4 !important;
-  border: 1px solid transparent !important;
-  background: #eef1f4 !important;
-  background-image: none !important;
-  color: #34404c !important;
-  box-shadow: none !important;
 }
 
 main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, a.active) {
   --nx-settings-panel: #e1e5ea !important;
   --nx-settings-brand-soft: #e1e5ea !important;
   --final-ui-hover: #e1e5ea !important;
-  border: 1px solid transparent !important;
-  background: #e1e5ea !important;
-  background-image: none !important;
-  color: #1f2933 !important;
-  box-shadow: none !important;
-}
-
-
-main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, a.active) .settingsNavIcon {
-  color: #1f2933 !important;
 }
 
 /* 监控左侧运行列表使用单侧状态线，避免每一项都成为独立卡片。 */
 
 /* Remove the remaining legacy blue states from nested workbench content and
    monitor details. Keep semantic success/error colors intact. */
-@layer components {
-}
 
 /* Absolute EOF guard for settings key rows; overrides historical unlayered one-column rules. */
 .settingsLayer .settingsDrawer .settingsSaveBar {
@@ -768,14 +743,12 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   display: grid !important;
   grid-template-columns: minmax(160px, .34fr) minmax(190px, .42fr) minmax(150px, .24fr) !important;
   gap: 10px !important;
-  align-items: end !important;
 }
 
 .settingsLayer .settingsDrawer .providerKeyCard .modelKeyLayout.savedMode {
   display: grid !important;
   grid-template-columns: minmax(220px, .42fr) minmax(0, .58fr) !important;
   gap: 10px !important;
-  align-items: end !important;
 }
 
 .settingsLayer .settingsDrawer .providerKeyCard .modelKeyLayout.envMode > label,
@@ -791,23 +764,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   grid-column: 1 / -1 !important;
 }
 
-.settingsLayer .settingsDrawer .settingsConfirmLayer {
-  z-index: 1000 !important;
-}
-
-.settingsLayer .settingsDrawer .settingsConfirmPanel {
-  pointer-events: auto !important;
-}
-
 /* Removal confirmations must own the viewport, including when opened from the right workbench. */
-.settingsConfirmLayer {
-  position: fixed !important;
-  inset: 0 !important;
-  z-index: 1400 !important;
-}
-
-@layer components {
-}
 
 /* System sampling summary in the monitor header. Hidden entirely when sampling is off. */
 .systemMonitorWidget {
@@ -1041,7 +998,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 .settingsLayer.theme-dark .settingsDrawer .accessPolicyScopeTabs button.active {
   background: #30343a !important;
-  color: #f2f4f6 !important;
 }
 .settingsLayer .settingsDrawer .accessModeBlock {
   padding-top: 12px !important;
@@ -6605,9 +6561,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     color: #aab4c3;
   }
 
-  @media (prefers-color-scheme: dark) {
-  }
-
   .compactBots {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -6984,9 +6937,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .appShell.theme-light .dropdownOption.active {
     color: #0f172a;
-  }
-
-  @media (prefers-color-scheme: light) {
   }
 
   @keyframes agent-light-sweep {
@@ -8289,9 +8239,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     background: #111318;
     color: #d8dee8;
   }
-
-  @media (prefers-color-scheme: dark) {
-  }
 }
 
 @layer utilities {
@@ -8541,9 +8488,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     --nx-card-shadow: 0 10px 28px rgba(0, 0, 0, .28);
     --bg-elevated: #25262a;
     --border-subtle: #383a40;
-  }
-
-  @media (prefers-color-scheme: dark) {
   }
 
   .conversationPane {
@@ -10915,18 +10859,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 
 
-@media (max-width: 640px) {
-}
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -12157,10 +12089,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     animation: none;
   }
 
-  .agentTreeNode[aria-selected="true"] .agentStatusDot,
-  .agentTreeNode.selected .agentStatusDot {
-  }
-
   @keyframes agentStatusPulse {
     0%, 100% { opacity: 1; transform: scale(1); }
     50% { opacity: 0.7; transform: scale(1.15); }
@@ -13211,7 +13139,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 @layer components {
   .settingsLayer .settingsDrawer {
     position: relative !important;
-    grid-template-rows: 62px minmax(0, 1fr) !important;
     overflow: hidden !important;
   }
 
@@ -15678,34 +15605,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 /* Tool rows stay on one compact line: status marker, name/details, duration. */
-.appShell :is(.message.tool, .message.inlineTool) > summary.toolSummary {
-  display: flex !important;
-  flex-wrap: nowrap !important;
-  align-items: center !important;
-  justify-content: flex-start !important;
-  min-width: 0 !important;
-  gap: 6px !important;
-  white-space: nowrap !important;
-}
-.appShell :is(.message.tool, .message.inlineTool) > summary.toolSummary .toolSummaryMain {
-  display: inline-flex !important;
-  min-width: 0 !important;
-  flex: 1 1 auto !important;
-  overflow: hidden !important;
-  align-items: baseline !important;
-}
-.appShell :is(.message.tool, .message.inlineTool) > summary.toolSummary .toolSummaryName,
-.appShell :is(.message.tool, .message.inlineTool) > summary.toolSummary .toolSummaryValue,
-.appShell :is(.message.tool, .message.inlineTool) > summary.toolSummary .toolSummaryMeta {
-  min-width: 0 !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-  white-space: nowrap !important;
-}
-.appShell :is(.message.tool, .message.inlineTool) > summary.toolSummary .toolElapsed {
-  flex: 0 0 auto !important;
-  white-space: nowrap !important;
-}
 .appShell :is(.message.tool, .message.inlineTool) > summary.toolSummary .toolSummaryError {
   flex: 0 1 42% !important;
   min-width: 0 !important;
@@ -18556,7 +18455,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .workbenchPane .workbenchTabs {
   background: var(--sl-panel) !important;
-  border-bottom-color: var(--sl-border) !important;
 }
 
 /* Compact right panes use icons while keeping accessible names in the DOM. */
@@ -18610,7 +18508,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .workbenchPane .workbenchTabs button.active {
   border-color: color-mix(in srgb, var(--sl-azure) 58%, var(--sl-border)) !important;
   background: var(--sl-azure-soft) !important;
-  color: var(--sl-ink) !important;
 }
 
 /* Suanlizi settings shell surface contract */
@@ -23286,7 +23183,6 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   --nx-brand-soft: #2a2e33;
   --bg-elevated: #1d2024;
   --border-subtle: #30353b;
-  background: #101214 !important;
   color: #eceff2;
 }
 
@@ -23581,12 +23477,10 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   }
 
   .settingsLayer .settingsDrawer .settingsToggleList {
-    margin: 0 !important;
     padding-inline: 18px !important;
   }
 
   .settingsLayer .settingsDrawer .settingsToggleRow {
-    min-block-size: 54px !important;
     padding: 13px 0 !important;
     gap: 14px !important;
   }
@@ -23770,9 +23664,6 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   --terminal-muted: #9ea4ad;
   --terminal-error: #ff8d8d;
 }
-
-@media (prefers-color-scheme: dark) {
-}
 .workspaceFileContextMenu {
   position: fixed;
   z-index: 10000;
@@ -23915,7 +23806,6 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   align-items: flex-end !important;
   gap: 8px !important;
   width: min(100%, 520px) !important;
-  min-width: 0 !important;
 }
 
 .settingsLayer .settingsDrawer .modelBaseUrlRow > .settingsField,
@@ -24767,7 +24657,6 @@ main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.solidBut
   main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .scopeApplyActions {
     margin-top: 10px !important;
     padding-top: 10px !important;
-    border-top: 0 !important;
     background: transparent !important;
     background-image: none !important;
   }
@@ -24966,7 +24855,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     .settingsHelpSectionBody
   ) {
     scrollbar-width: thin !important;
-    scrollbar-color: transparent transparent !important;
   }
 
   .settingsLayer .settingsDrawer :is(
@@ -25363,8 +25251,6 @@ main.appShell.theme-light .commandChip {
 }
 
 /* 监控设置最终收口：移除残留卡片边框，整行点击仍保持可用。 */
-@layer components {
-}
 
 /* 采样摘要只保留信息本身，不再显示灰色卡片描边。 */
 .systemMonitorWidget {
