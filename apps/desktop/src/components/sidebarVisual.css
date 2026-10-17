@@ -601,6 +601,12 @@
      实测 x=82.33 / 156.66（= 单元格左边缘），不是居中。 */
   justify-self: start;
 }
+/* 原型 new-ui.html:403 .sideFoot button:hover{background:var(--sl-azure-soft);color:var(--sl-azure)} */
+.appShell .threadListFooter > .miniIconButton:hover {
+  background: var(--sl-azure-soft);
+  color: var(--sl-azure);
+}
+
 .appShell .threadListFooter > .miniIconButton svg {
   stroke: currentColor;
 }
@@ -1327,4 +1333,27 @@ main.appShell.theme-light .miniIconButton:hover:not(:disabled) {
     width: 13px !important;
     height: 13px !important;
   }
+}
+
+/* 中文注释：sidebarVisual.css 末尾有一条
+   main.appShell .threadListFooter > .miniIconButton{...border:1px solid transparent!important}
+   （CDP 确认它是最终生效的规则），把侧栏底部两枚图标按钮框住了一圈透明边框。
+   原型 new-ui.html:401-403 的 .sideFoot button 不设边框，
+   hover 是 background:var(--sl-azure-soft) + color:var(--sl-azure)。
+   此处用同等 !important 权重按原型收口。
+   — Chinese: a later !important rule re-added a transparent border the
+   prototype does not have; overridden to match. */
+main.appShell .threadListFooter > .miniIconButton,
+main.appShell .threadListFooter > .settingsButton {
+  border: 0 !important;
+  background: transparent;
+  color: var(--sl-ink-muted);
+  transition: background-color var(--sl-motion-fast) var(--sl-ease),
+              color var(--sl-motion-fast) var(--sl-ease);
+}
+
+main.appShell .threadListFooter > .miniIconButton:hover,
+main.appShell .threadListFooter > .settingsButton:hover {
+  background: var(--sl-azure-soft);
+  color: var(--sl-azure);
 }
