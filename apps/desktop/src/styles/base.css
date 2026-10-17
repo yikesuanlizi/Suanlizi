@@ -1,4 +1,20 @@
-/* P3：基础层 reset/滚动条/布局骨架（从 styles.css @layer base 抽出）。 */
+/* P3：基础层 reset/滚动条/布局骨架（从 styles.css /* 中文注释：Tailwind 4 中，被 @import 的 CSS 文件若要使用 @apply，必须先
+   用 @reference 引入一次主题，否则 m-0、h-5 这类工具类无法解析，
+   整个文件静默失效。缺这一行时本文件编译报错、不产出任何规则。
+   — Chinese: Tailwind 4 needs @reference in imported files that use @apply. */
+@reference "tailwindcss";
+
+@layer base 抽出）。 */
+/* 中文注释：原型 new-ui.html:43 有 html,body{height:100%}。缺这一条时
+   main.appShell 的 height:100% 无处参照，页面被内容撑到内容总高
+   （实测 2370px），输入框浮在页面中间、下方留一大片空白。
+   — Chinese: prototype has html,body{height:100%}; without it the shell
+   height:100% has nothing to resolve against. */
+html,
+body {
+  height: 100%;
+}
+
 @layer base {
   :root {
     color-scheme: light;
