@@ -273,7 +273,11 @@ main.appShell .workspace .contentGrid aside.workbenchPane .workbenchTabs button[
     min-height: 15px !important;
     max-height: 15px !important;
     padding: 0 !important;
+    display: grid !important;
+    place-items: center !important;
+    gap: 0 !important;
     border-radius: 3px !important;
+    color: var(--sl-ink-faint) !important;
     opacity: 0.55 !important;
   }
 
@@ -304,4 +308,82 @@ main.appShell .workspace .contentGrid aside.workbenchPane .workbenchTabs button[
     height: 10px !important;
     flex: 0 0 10px !important;
   }
+
+  /* ══════════════════════════════════════════════════════════════
+     M9 标签条对齐原型 new-ui.html:683-716（实测差异清单）：
+     - .tabRow(683) position:relative（现状 static，::after 渐隐无法定位）
+       scrollbar-width:auto（现状被全局 thin 覆盖）
+       行高 35px = 标签 26 + padding 8 + 1px 边框：现状 40px，
+       因为 .workbenchDynamicTab(components.css:22536) height:31px。
+     - .tabScroller(688) gap 2px：现状 .workbenchUtilityTabs gap 3px。
+     - .tab(697) border 1px solid transparent + 背景透明；
+       现状 wrapper 带 var(--sl-border) 实线 + raised 表面。
+       原型 X 按钮在标签内部，文字到 X 间距 5px、X 到右边缘 9px
+       （.tab padding 0 9px + gap 5px）。
+     - .tabAdd(714) 26×26、radius --sl-radius-sm、color --sl-ink-faint；
+       现状 31px 宽、--sl-ink-muted，且 .workbenchUtilityActions
+       多出 4px 左边距（原型靠 tabRow 的 2px gap）。
+     - 窄宽收成纯图标（原型 new-ui.html:717 的 1320px 断点）。
+   ══════════════════════════════════════════════════════════════ */
+  .workbenchTabs {
+    position: relative !important;
+    scrollbar-width: auto !important;
+  }
+  .workbenchTabs .workbenchUtilityTabs {
+    gap: 2px !important;
+  }
+  .workbenchTabs .workbenchDynamicTab {
+    height: 26px !important;
+    align-items: center !important;
+    gap: 5px !important;
+    padding-right: 9px !important;
+    border: 1px solid transparent !important;
+    background: transparent !important;
+  }
+  .workbenchTabs .workbenchDynamicTab.active {
+    border-color: color-mix(in srgb, var(--sl-azure) 42%, transparent) !important;
+    background: var(--sl-azure-soft) !important;
+  }
+  .workbenchTabs .workbenchUtilityActions {
+    gap: 2px !important;
+    margin-left: 0 !important;
+  }
+  .workbenchTabs .workbenchUtilityActions > button {
+    width: 26px !important;
+    min-width: 26px !important;
+    height: 26px !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    border-radius: var(--sl-radius-sm) !important;
+    color: var(--sl-ink-faint) !important;
+  }
+  .workbenchTabs .workbenchUtilityActions > button:hover:not(:disabled) {
+    background: var(--sl-azure-soft) !important;
+    color: var(--sl-azure) !important;
+  }
+  .workbenchTabs .workbenchUtilityActions > button > svg {
+    width: 14px !important;
+    height: 14px !important;
+    flex: 0 0 14px !important;
+  }
+
+  /* 窄宽自动收成纯图标（原型 new-ui.html:717） */
+  @media (max-width: 1320px) {
+    .workbenchTabs .workbenchDynamicTab > button:first-child {
+      max-width: 30px !important;
+      padding: 0 6px !important;
+    }
+    .workbenchTabs .workbenchDynamicTab > button:first-child > span:not(.workbenchTabBadge) {
+      display: none !important;
+    }
+  }
+}
+
+/* 中文注释：新标签页 .workbenchNewTabItemDesc 承担原型 .ntCard kbd（new-ui.html:845-847）
+   的角色。trackCVisual.css 后加载且同为 0,2,0 权重（其 font-size:10.5px 会覆盖
+   components.css），此处用更高权重复位到原型取值 10px。
+   — Chinese: Desc span stands in for the prototype kbd; this restores the
+   prototype 10px size that trackCVisual.css would otherwise override. */
+.appShell .workbenchNewTabItem .workbenchNewTabItemDesc {
+  font-size: 10px;
 }

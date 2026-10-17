@@ -21970,11 +21970,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   font-size: 13px;
 }
 
+/* 原型 new-ui.html:562-563：.send 无边框，圆角 --sl-radius-md(8px)，
+   底色 --sl-plum（已由后面的 .appShell .sendButton 覆盖生效）。 */
 .appShell .sendButton {
   width: 32px;
   height: 32px;
-  border-color: var(--sl-azure);
-  border-radius: 9px;
+  border: 0;
+  border-radius: 8px;
   background: var(--sl-azure);
 }
 
@@ -27079,78 +27081,111 @@ html, body, #root {
   overflow-y: auto;
 }
 
+/* 中文注释：对齐原型 new-ui.html:819-823 的 .newtab —— 顶部对齐，不居中。
+   — Chinese: mirrors prototype .newtab — top-aligned content, no centering. */
 .appShell .workbenchNewTabPage {
   display: flex;
   flex: 1;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 24px 16px;
+  align-items: stretch;
+  justify-content: flex-start;
+  align-content: start;
+  gap: 22px;
+  padding: 20px 18px 28px;
 }
 
+/* 中文注释：原型 .ntGrid（new-ui.html:833）两列等宽、间距 8px，无最大宽度限制。
+   — Chinese: prototype .ntGrid — two equal columns, 8px gap, no max width. */
 .appShell .workbenchNewTabGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  max-width: 360px;
+  max-width: none;
 }
 
+/* 中文注释：原型 .ntCard（new-ui.html:834-838）横向行布局、单行截断。
+   — Chinese: prototype .ntCard — horizontal row layout with single-line ellipsis. */
 .appShell .workbenchNewTabItem {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 12px;
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 12px;
   border: 1px solid var(--sl-border);
-  border-radius: 10px;
-  background: transparent;
+  border-radius: 9px;
+  background: var(--sl-card);
+  color: var(--sl-ink);
   cursor: pointer;
   text-align: left;
   height: auto;
   min-height: auto;
-  transition: background 0.12s ease, border-color 0.12s ease;
+  transition: border-color var(--sl-motion-fast) var(--sl-ease),
+    background-color var(--sl-motion-fast) var(--sl-ease);
 }
 
+/* 中文注释：原型 .ntCard:hover（new-ui.html:839-840）。
+   — Chinese: prototype .ntCard:hover — azure border plus soft azure fill. */
 .appShell .workbenchNewTabItem:hover {
-  background: color-mix(in srgb, var(--sl-ink) 5%, transparent);
-  border-color: color-mix(in srgb, var(--sl-azure) 40%, var(--sl-border));
+  border-color: var(--sl-azure);
+  background: var(--sl-azure-soft);
 }
 
+/* 中文注释：原型 .ntCard svg（new-ui.html:841-842）16px 固定、ink-muted。
+   — Chinese: prototype .ntCard svg — fixed 16px, ink-muted. */
 .appShell .workbenchNewTabItemIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--sl-ink) 5%, transparent);
-  color: var(--sl-ink);
-  transition: background 0.12s ease, color 0.12s ease;
+  display: block;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  border-radius: 0;
+  background: none;
+  color: var(--sl-ink-muted);
+  transition: color var(--sl-motion-fast) var(--sl-ease);
 }
 
 .appShell .workbenchNewTabItem:hover .workbenchNewTabItemIcon {
-  background: color-mix(in srgb, var(--sl-azure) 14%, transparent);
+  background: none;
   color: var(--sl-azure);
 }
 
 .appShell .workbenchNewTabItemIcon svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
   color: inherit;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
 }
 
+/* 中文注释：原型 .ntCard span（new-ui.html:844）12.5px、单行省略。
+   — Chinese: prototype .ntCard span — 12.5px, single-line ellipsis. */
 .appShell .workbenchNewTabItemLabel {
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.3;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: normal;
   color: var(--sl-ink);
 }
 
+/* 中文注释：原型 .ntCard kbd（new-ui.html:845-847）靠右自动留白。
+   现有 .workbenchNewTabItemDesc 承担同一位置的角色，按原型 kbd 外观取值。
+   — Chinese: the existing Desc span occupies the prototype kbd slot; styled to match it. */
 .appShell .workbenchNewTabItemDesc {
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--sl-ink-muted);
+  margin-left: auto;
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border: 1px solid var(--sl-border);
+  border-radius: 4px;
+  background: var(--sl-panel);
+  color: var(--sl-ink-faint);
+  font: inherit;
+  font-size: 10px;
+  line-height: normal;
 }
 
 /* ===== 强制修复：overlay/sheet 浮层必须显示（覆盖一切媒体查询） ===== */
@@ -27159,4 +27194,76 @@ html, body, #root {
 .eventPane.workbench-overlay,
 .eventPane.workbench-sheet {
   display: flex !important;
+}
+
+/* M8 输入区-发送按钮：照搬原型 new-ui.html:562-573 (.send) */
+@layer components {
+.appShell .sendButton {
+  width: 32px !important;
+  height: 32px !important;
+  border: 0 !important;
+  border-radius: var(--sl-radius-md) !important;
+  background: var(--sl-plum) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+  filter: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  transition:
+    filter var(--sl-motion-fast) var(--sl-ease),
+    transform var(--sl-motion-fast) var(--sl-ease) !important;
+}
+
+.appShell.theme-dark .sendButton {
+  color: #1a1620 !important;
+}
+
+.appShell .sendButton svg {
+  width: 15px !important;
+  height: 15px !important;
+  stroke-width: 1.4 !important;
+}
+
+/* 原型 .send:focus-visible —— new-ui.html:571 */
+.appShell .sendButton:focus-visible {
+  outline: none !important;
+  box-shadow: var(--sl-azure-focus) !important;
+}
+
+.appShell .sendButton:disabled {
+  filter: none !important;
+  opacity: 1 !important;
+  cursor: not-allowed !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.appShell .sendButton:hover:not(:disabled) {
+  transform: none !important;
+  filter: brightness(1.08) !important;
+  box-shadow: none !important;
+  background: var(--sl-plum) !important;
+}
+
+/* 25250 的收口规则 main.appShell :is(...):hover:not(:disabled) 特异性 (0,4,1)，
+   必须比它更高才能让原型 .send:active 的 scale(.94) 生效 */
+main.appShell footer.composer .sendButton:active:not(:disabled) {
+  transform: scale(0.94) !important;
+  box-shadow: none !important;
+}
+
+/* 原型 .send 无 busy/planning 变体，一律保持 plum 圆角方钮 */
+main.appShell .sendButton.busy,
+main.appShell .sendButton.planningButton {
+  border: 0 !important;
+  border-radius: var(--sl-radius-md) !important;
+  background: var(--sl-plum) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+
+main.appShell.theme-dark .sendButton.busy,
+main.appShell.theme-dark .sendButton.planningButton {
+  color: #1a1620 !important;
+}
 }

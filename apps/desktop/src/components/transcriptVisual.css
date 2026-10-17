@@ -27,9 +27,7 @@
    应用里滚动容器是 Virtuoso 的 [data-virtuoso-scroller]，
    内边距由 .transcript 提供，等价。 */
 .appShell .transcript [data-virtuoso-scroller] {
-  /* 28px→40px：加上应用自己的 .transcriptEndSentinel(72px) 恰好凑出原型
-     .msgScroll>.turn:last-child{margin-bottom:112px} 的底部呼吸空间。 */
-  padding: 16px 20px 40px;
+  padding: 16px 20px 28px;
   scrollbar-width: thin;
 }
 .appShell .transcript [data-virtuoso-scroller]::-webkit-scrollbar {
@@ -45,7 +43,10 @@
 
 /* 原型 .turn{margin-bottom:14px} */
 .appShell .messageBlock {
-  margin-bottom: 14px;
+  margin-top: 0 !important;
+  margin-right: 0;
+  margin-bottom: 14px !important;
+  margin-left: 0;
 }
 
 /* ─── 用户消息：右对齐淡蓝气泡 ──────────────────────────────── */
@@ -53,9 +54,12 @@
      border:1px solid color-mix(azure 30%);border-radius:--sl-radius-md;
      background:var(--sl-azure-soft);color:var(--sl-ink);font-size:13px;line-height:1.65} */
 .appShell .transcript .messageBlock.user {
-  /* 原型 .userMsg{max-width:74%}；右侧 44px 留给应用自有的用户头像列。 */
+  /* 原型 .userMsg{max-width:74%;margin-left:auto}。右侧 44px 留给
+     应用自有的用户头像列（.messageUserAvatar 38px + 10px gap）。 */
+  width: auto !important;
   max-width: 74% !important;
   margin-left: auto;
+  margin-right: 44px !important;
   justify-items: end;
 }
 .appShell .message.user {
@@ -79,8 +83,9 @@
 /* ─── 助手消息：左对齐，无气泡底色 ─────────────────────────── */
 /* 原型 .agentMsg{padding:6px 2px;color:var(--sl-ink);font-size:13px;line-height:1.75;max-width:88%} */
 .appShell .messageBlock.agent {
-  max-width: 88%;
+  max-width: 88% !important;
   justify-items: start;
+  gap: 0 !important;
 }
 .appShell .message.agent,
 .appShell .assistantTurnBubble {
@@ -515,7 +520,9 @@
 .appShell .conversationIdleAnimationCanvas {
   display: block;
   width: 100%;
-  height: 100%;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
   cursor: grab;
 }
 /* 原型 .idleCopy{position:absolute;inset:0;display:flex;flex-direction:column;
@@ -559,6 +566,7 @@
 .appShell .conversationIdleTagline {
   margin: 0;
   font-size: 13px;
+  font-weight: 400;
   color: var(--sl-ink-muted);
   letter-spacing: .04em;
 }
@@ -575,14 +583,25 @@
   align-items: center;
   gap: 10px;
   margin-top: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   font-size: 11px;
   color: var(--sl-ink-faint);
+}
+.appShell .conversationIdleAction {
+  color: var(--sl-ink-faint);
+  font-size: 11px;
+  letter-spacing: normal;
 }
 /* 原型 .idleActions .div{width:1px;height:10px;background:var(--sl-border-strong)} */
 .appShell .conversationIdleDivider {
   width: 1px;
   height: 10px;
+  border-radius: 0;
   background: var(--sl-border-strong);
+  opacity: 1;
 }
 
 /* 无线程但已选中（items 为空）时的提示行 */
@@ -613,12 +632,17 @@
      mirroring the ancestor chain is what actually restores the prototype.
    ══════════════════════════════════════════════════════════════ */
 .appShell .messageBlock.user > .message.user {
+  padding: 8px 12px !important;
+  border: 1px solid color-mix(in srgb, var(--sl-azure) 30%, transparent) !important;
+  border-radius: var(--sl-radius-md) !important;
   background: var(--sl-azure-soft) !important;
-  border-radius: var(--sl-radius-lg) !important;
+  color: var(--sl-ink) !important;
 }
 .appShell .messageBlock.agent > .message.agent {
+  padding: 6px 2px !important;
+  border-radius: 0 !important;
   background: transparent !important;
-  border-radius: var(--sl-radius-md) !important;
+  color: var(--sl-ink) !important;
 }
 /* 头像是历史折叠标记 bug 的产物，components.css:26166 已把智能体网格改成
    单列并刻意隐藏头像。强行 display:block 会让 40px 头像落进单列、

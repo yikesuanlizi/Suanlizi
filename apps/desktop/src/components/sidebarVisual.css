@@ -82,13 +82,18 @@
   flex: 0 0 auto;
 }
 
+/* 原型 .brandText 是块容器，.brandText strong 是 inline：
+   标题只占内容宽（53.42px）而不是撑满一列；
+   line-height:normal 让标题行盒 17px、副标题 14px，与原型一致。 */
 .appShell .sidebarBrandText {
   min-width: 0;
-  display: grid;
-  gap: 1px;
+  display: block;
+  line-height: normal;
 }
 
 .appShell .sidebarBrandText strong {
+  display: inline;
+  line-height: normal;
   font-size: 13.5px;
   font-weight: 650;
   letter-spacing: .01em;
@@ -97,8 +102,10 @@
 }
 
 .appShell .sidebarBrandText span {
+  display: block;
   margin-top: 1px;
   font-size: 10.5px;
+  line-height: normal;
   color: var(--sl-ink-faint);
   white-space: nowrap;
   overflow: hidden;
@@ -536,7 +543,10 @@
 .appShell .threadListFooter {
   grid-row: 3;
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  /* 原型 new-ui.html:400 是 repeat(3,1fr)：三列 70.33px。第三个按钮
+     （主题月牙）需要改 WorkspaceThreadList.tsx 才能补上，这里仍按原型
+     取三列，使前两格的宽度与位置与原型逐像素一致。 */
+  grid-template-columns: repeat(3, 1fr);
   gap: 4px;
   width: 100%;
   min-width: 0;
@@ -559,6 +569,9 @@
   color: var(--sl-ink-muted);
   font: inherit;
   font-size: 10px;
+  /* 原型按钮实测高 43px：15(svg)+3(gap)+13(label)+12(padding)。
+     仓库默认 line-height 15px 会把按钮撑到 45px，这里按 10px/1.3 收成 13px。 */
+  line-height: 1.3;
   cursor: pointer;
   transition:
     background-color var(--sl-motion-fast) var(--sl-ease),
@@ -576,6 +589,18 @@
   height: 15px;
   flex: 0 0 15px;
   stroke-width: 1.5;
+  stroke: currentColor;
+}
+
+/* 原型 .iconBtn（new-ui.html:419-426）：30x30，svg 15px。仓库旧规则没钉
+   尺寸，padding 6px 2px 把折叠按钮压成 22.75px，这里照原型钉死。 */
+.appShell .threadListFooter > .miniIconButton {
+  width: 30px !important;
+  height: 30px !important;
+  justify-self: center;
+}
+.appShell .threadListFooter > .miniIconButton svg {
+  stroke: currentColor;
 }
 
 .appShell .miniIconButton {
@@ -1090,6 +1115,12 @@ main.appShell .threadListPanel.collapsed > .miniIconButton {
   background: transparent !important;
   border-radius: var(--sl-radius-sm) !important;
 }
+/* 折叠按钮的 svg 实测仍是深灰 rgb(31,41,55)，说明有分层 !important 覆盖了
+   普通层规则；升到 main.appShell + !important 才压得住。 */
+main.appShell .threadListFooter > .miniIconButton svg {
+  stroke: currentColor !important;
+}
+
 main.appShell .threadListFooter > .miniIconButton:hover,
 main.appShell .threadListPanel.collapsed > .miniIconButton:hover {
   background: color-mix(in srgb, var(--sl-ink) 7%, transparent) !important;
@@ -1147,6 +1178,20 @@ main.appShell.theme-light .miniIconButton:hover:not(:disabled) {
       页面注入实验确认三条均可被同层 !important 反制。
    ── English: measured; see topbarVisual.css for the layer-order proof. ════════ */
 @layer components {
+  /* 实测：components.css 的 `.appShell .searchLauncher{width:100%;min-height:40px}`
+     把搜索按钮撑到 40px，header 因此变 64px（原型 .brandSearch 是 28×28，
+     brand 行高 60px，new-ui.html:130 / 1772）。同层 !important 反制。 */
+  .appShell .searchLauncher {
+    width: 28px !important;
+    min-height: 28px !important;
+    max-width: none !important;
+    flex: 0 0 auto !important;
+    margin-left: auto !important;
+  }
+  .appShell .workspaceThreadsHeader > .searchLauncher {
+    flex: 0 0 auto;
+    width: 28px;
+  }
   .appShell .workspaceThreadRow {
     min-height: 29px !important;
     border-radius: 0 var(--sl-radius-sm) var(--sl-radius-sm) 0 !important;
@@ -1159,5 +1204,125 @@ main.appShell.theme-light .miniIconButton:hover:not(:disabled) {
     overflow-y: auto !important;
     min-height: 0 !important;
     padding: 0 6px 8px !important;
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     实测第五轮 · M2 左侧栏分组与会话列表：逐条对齐 new-ui.html:324-395。
+
+     全部写成同层 !important，才能压过 components.css 里未分层的
+     !important（分层 > 未分层，本仓库实测）。
+
+     4) 列表左内缩算成 13px（threadListScroll 6px + workspaceGroupList 7px），
+        原型 .scroll 只有一层 6px（new-ui.html:324）→ groupList 归零，
+        分组宽度由 209 回到 223。
+     5) 分组标题两枚图标算成 --sl-ink-faint，原型 .groupToggle svg 是
+        --sl-ink-muted（new-ui.html:346）。
+     6) 分组右上角 + 的圆角算成 6px，原型 .groupAction 是 4px（new-ui.html:370），
+        且 components.css:26084 的 main.appShell.theme-light 把 color 钉成 #1f2937，
+        原型是 --sl-ink-faint（new-ui.html:370）。
+     7) 项目分组头被钉上 min-height:30px / padding-inline:5px / margin-inline:4px，
+        原型 .wsGroup 只有 padding:8px 6px 4px（new-ui.html:337），行高由内容撑开。
+     8) 工作区分组体算成 margin-left:22px，原型 .grpBody 无缩进（new-ui.html:351）。
+     9) 对话行算成 margin:1px 4px + grid-template-columns 定宽，原型 .thread 是
+        margin 无、grid-template-columns:1fr auto（new-ui.html:375-377）。
+     10) 时间戳在非 hover 下被 components.css:23026 用 display:none 整段藏掉，
+        原型只有 hover 时 opacity:0（new-ui.html:363）。
+     ── English: M2 sidebar group/list replication; values verbatim from
+        new-ui.html:324-395, promoted to @layer components to win the
+        cascade over unlayered !important in components.css. ═══════════ */
+  .appShell .workspaceGroupList {
+    padding: 0 !important;
+  }
+  .appShell :is(.threadModuleHeader, .threadModuleTitle) {
+    min-height: 0 !important;
+    padding: 10px 6px 5px !important;
+  }
+  .appShell .threadModuleToggle {
+    gap: 6px !important;
+    letter-spacing: normal !important;
+    line-height: normal !important;
+  }
+  .appShell .threadModuleToggle .icon,
+  .appShell .threadModuleToggle svg {
+    color: var(--sl-ink-muted) !important;
+  }
+  .appShell .threadModuleToggle span {
+    font-size: 11px !important;
+    letter-spacing: .02em !important;
+  }
+  .appShell .threadModuleAction,
+  .appShell .threadModuleHeader > button:not(.threadModuleToggle),
+  .appShell .workspaceGroupActions button {
+    height: 20px !important;
+    border-radius: 4px !important;
+    color: var(--sl-ink-faint) !important;
+  }
+  /* 原型里 .wsGroup 只包住分组头那一行（new-ui.html:1948-1952），
+     其下的 .grpBody 是它的兄弟而不是子元素，所以左右 6px 只作用在
+     分组头上，会话行仍占满 223px。组件把两者放进同一个 article，
+     只能把内边距下移到分组头，才能得到同一套几何。 */
+  .appShell .workspaceGroup {
+    margin: 5px 0 10px !important;
+    padding: 8px 0 4px !important;
+  }
+  .appShell .workspaceGroupHeader {
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 6px !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .appShell .workspaceGroupMain {
+    min-height: 0 !important;
+    padding: 0 !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .appShell .workspaceGroupMain .row-icon,
+  .appShell .workspaceGroupMain .icon,
+  .appShell .workspaceGroupMain svg {
+    color: var(--sl-ink-muted) !important;
+  }
+  .appShell .workspaceThreadRows {
+    margin: 1px 0 0 !important;
+  }
+  /* 原型 .thread 是 div，.t 与 .meta 直接坐在 grid 里由 gap 分开
+     （new-ui.html:375-377、1961）。组件多一层 .workspaceThreadMain，
+     若保留行级 gap，空的第二列会白白吃掉 8px，标题就比原型窄 8px；
+     行级 gap 归零、8px 留在 .workspaceThreadMain 内，视觉逐像素一致。 */
+  .appShell .workspaceThreadRow {
+    grid-template-columns: 1fr auto !important;
+    gap: 0 !important;
+    margin: 0 !important;
+  }
+  .appShell .workspaceThreadMain {
+    gap: 8px !important;
+    padding-right: 0 !important;
+  }
+  .appShell .workspaceThreadTitle {
+    /* 原型 .thread .t 是纯 ellipsis 截断（new-ui.html:392），不带渐隐遮罩。 */
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+    text-overflow: ellipsis !important;
+  }
+  .appShell .workspaceThreadTimestamp {
+    display: block !important;
+    max-width: none !important;
+    color: var(--sl-ink-faint) !important;
+    font-size: 10px !important;
+    line-height: normal !important;
+    text-overflow: clip !important;
+  }
+  .appShell .workspaceThreadActions {
+    background: var(--sl-panel);
+  }
+  .appShell .workspaceThreadActions button {
+    background: var(--sl-panel) !important;
+    color: var(--sl-ink-muted) !important;
+  }
+  .appShell .threadModuleAction .icon,
+  .appShell .threadModuleAction svg,
+  .appShell .threadModuleHeader > button:not(.threadModuleToggle) svg,
+  .appShell .workspaceGroupActions button svg {
+    width: 13px !important;
+    height: 13px !important;
   }
 }

@@ -1084,6 +1084,15 @@
    ══════════════════════════════════════════════════════════════ */
 
 .composerInner {
+  /* 原型 new-ui.html:555-557 */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 8px;
+  /* 原型盒高 = 2(border) + 16(padding) + 32(.send) = 50px；
+     现状 .sendButton 是 .composerInner 的兄弟节点而非其 grid item，
+     盒内只剩 textarea(29px)，故显式钉住原型高度。 */
+  min-height: 50px;
   border: 1px solid var(--sl-border);
   border-radius: var(--sl-radius-lg);
   background: var(--sl-card);
@@ -1112,6 +1121,38 @@
 .composerInner textarea::placeholder,
 .composerMain textarea::placeholder {
   color: var(--sl-ink-faint);
+}
+
+/* ════════ M6 输入框本体：逐点对齐 new-ui.html:555-561 ════════
+   原型只有一个盒子 .composerBox（grid: 1fr auto / align-items:end /
+   gap:8px / padding:8px 8px 8px 12px / 1px --sl-border /
+   --sl-radius-lg / --sl-card），textarea 是它的直接 grid item。
+   现状多了一层 .commandInputRow 面板（--sl-panel 底、8px 圆角、
+   min-height:50px、padding:8px 10px），造成双层嵌套表面且把盒子
+   撑到 66px；这里把它降为纯布局容器（无边框/无底色/无内边距），
+   让 .composerInner 自身成为唯一的输入面。 */
+.appShell .composerInner > .commandInputRow,
+.appShell .composerInner > .commandInputRow:focus-within,
+.appShell.theme-light .composerInner > .commandInputRow,
+.appShell.theme-light .composerInner > .commandInputRow:focus-within {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 原型 textarea（new-ui.html:559-560）：
+   min-height:20px; padding:4px 0; font-size:13px; line-height:1.6 */
+.appShell .composerMain textarea,
+.appShell .composer textarea,
+.appShell .composerInner textarea,
+.appShell .commandInputRow textarea {
+  min-height: 20px;
+  padding: 4px 0;
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 /* 发送按钮：原型 32×32、圆角 --sl-radius-md */
@@ -1161,4 +1202,178 @@
     background: var(--sl-canvas) !important;
     border-top: 1px solid var(--sl-border) !important;
   }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   M7 输入区工具条：逐点复刻原型 new-ui.html 的 .composerTools
+   （原型 :579-588 chip；:250-270 modePill；:207-246 effSlider）。
+   原型工具条顺序为 模式胶囊 → 权限芯片 → 模型芯片 → 思考滑轨，
+   全部 26px 高、1px 描边、--sl-card 白底；现状把它们压成无边框灰字、
+   权限被钉成橙色、并且多出一个重复的「Medium」副胶囊。
+
+   实测压制方（本仓库的 Tailwind v4 bundle）：
+   - `@layer base` 的 `button{border-radius:var(--radius-lg)}` 与
+     `*{border:0 solid;padding:0}` 反而压过 `@layer components`，
+     所以本块刻意不分层、逐条 !important 落定；
+   - 权限橙色来自 components.css 的 `color:#f97316 !important`；
+   - .modelThinkingEffort/.modelThinkingDivider 被未分层规则复活，
+     造成第二个「Medium」。 */
+
+/* ── 工具条容器 ── 原型 new-ui.html:579-580 */
+.appShell .composerBottom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  row-gap: 6px;
+  flex-wrap: wrap;
+  min-height: 26px;
+  margin-top: 8px;
+  padding-left: 2px;
+  border-top: 0;
+}
+
+/* ── 模式胶囊 ── 原型 new-ui.html:250-260 */
+.appShell .composerBottom .modePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 9px 0 8px;
+  font-size: 11.5px;
+  border: 1px solid var(--sl-border);
+  border-radius: 999px;
+  background: var(--sl-card);
+  color: var(--sl-ink);
+}
+
+/* ── 权限芯片（原型 .chip：26px、--sl-radius-sm、--sl-card、11px） ── */
+
+.appShell .composerBottom .permissionSelect.chip--perm {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.appShell .composerBottom .permissionSelect.chip--perm > .dropdownButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11px;
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-sm);
+  background: var(--sl-card);
+  color: var(--sl-ok);
+  box-shadow: none;
+  grid-template-columns: none;
+}
+
+/* 「完全自主」用 --sl-ok（原型 new-ui.html:611），不用 tone-warning 的橙 */
+.appShell .composerActions .permissionSelect .dropdownButton.tone-warning,
+.appShell .composerActions .permissionSelect .dropdownButton.tone-warning .dropdownSelectedValue > span:not(.dropdownIcon),
+.appShell .composerActions .permissionSelect .dropdownButton.tone-warning .dropdownIcon svg,
+.appShell .composerActions .permissionSelect .dropdownOption.tone-warning,
+.appShell .composerActions .permissionSelect .dropdownOption.tone-warning .dropdownOptionLabel > span:not(.dropdownIcon),
+.appShell .composerActions .permissionSelect .dropdownOption.tone-warning .dropdownOptionLabel svg {
+  color: var(--sl-ok) !important;
+}
+
+.appShell .composerBottom .permissionSelect.chip--perm:hover:not(:disabled) > .dropdownButton {
+  border-color: var(--sl-azure);
+  background: var(--sl-card);
+  color: var(--sl-azure);
+}
+
+.appShell .composerBottom .permissionSelect.chip--perm .dropdownIcon,
+.appShell .composerBottom .permissionSelect.chip--perm .dropdownIcon svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* ── 模型芯片 ── 原型 new-ui.html:584（.chip--model） ── */
+.appShell .composerBottom .modelThinkingSelect {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.appShell .composerBottom .modelThinkingCapsule {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11px;
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-sm);
+  background: var(--sl-card);
+  color: var(--sl-ink-muted);
+  box-shadow: none;
+  overflow: visible;
+}
+
+.appShell .composerBottom .modelThinkingCapsule:hover {
+  border-color: var(--sl-azure);
+  background: var(--sl-card);
+  color: var(--sl-azure);
+  box-shadow: none;
+}
+
+/* 原型工具条里没有第二个下拉：模型与思考程度是两个独立控件 */
+.appShell .composerBottom .modelThinkingDivider,
+.appShell .composerBottom .modelThinkingEffort {
+  display: none;
+}
+
+.appShell .composerBottom .modelThinkingCapsule .dropdownButton,
+.appShell .composerBottom .modelThinkingCapsule .dropdownButton:hover {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0;
+  font-size: 11px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.appShell .composerBottom .modelThinkingCapsule .dropdownSelectedValue {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.appShell .composerBottom .modelThinkingCapsule .dropdownIcon,
+.appShell .composerBottom .modelThinkingCapsule .dropdownIcon .modelBrandIcon,
+.appShell .composerBottom .modelThinkingCapsule .dropdownIcon svg,
+.appShell .composerBottom .modelThinkingCapsule > .dropdownButton > svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+}
+
+.appShell .composerBottom .modelThinkingCapsule > .dropdownButton > svg {
+  color: var(--sl-ink-muted);
+}
+
+/* ── 思考滑轨 ── 原型 new-ui.html:207-246 ── */
+.appShell .composerBottom .effSlider {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--sl-border);
+  border-radius: 999px;
+  background: var(--sl-card);
 }

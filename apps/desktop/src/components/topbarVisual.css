@@ -50,7 +50,8 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  flex: 0 0 auto;
+  /* 原型 .actions 无 flex 声明（new-ui.html:421）→ 浏览器默认 0 1 auto */
+  flex: 0 1 auto;
 }
 
 .appShell .topbar .iconButton,
@@ -229,6 +230,74 @@ body.electron-shell .appShell.theme-dark .topbar {
 }
 
 /* ══════════════════════════════════════════════════════════════
+   M5 顶栏图标按钮组 —— 对齐 new-ui.html:419-428 + 1996-2007。
+   只搬原型取值，不加原型没有的装饰。全部实测依据见注释。
+
+   ── English: measured parity block for the topbar icon button group;
+     values copied verbatim from the prototype. ══════════════════════ */
+@layer components {
+  /* 原型 .actions{display:flex;align-items:center;gap:4px}（new-ui.html:419）
+     现状被 components.css:21896 `.appShell .actions{gap:7px}` 改成 7px。 */
+  .appShell .topbar .actions {
+    gap: 4px !important;
+  }
+
+  /* 原型 .iconBtn 默认态：1px solid transparent + muted ink
+     （new-ui.html:424-425）。现状被 components.css:8544 的
+     `.topbar button{border-color:var(--sl-border)}` 命中。 */
+  .appShell .topbar .actions :is(.iconButton, .themeQuickButton),
+  .appShell .topbar .topbarMenuWrap > .iconButton {
+    border: 1px solid transparent !important;
+    background: transparent !important;
+    color: var(--sl-ink-muted) !important;
+  }
+
+  /* 原型 .iconBtn:hover 只改 background/color，border 保持 transparent
+     （new-ui.html:426）；现状 hover 规则把 border-color 一起改掉。 */
+  .appShell .topbar .actions :is(.iconButton, .themeQuickButton):hover:not(:disabled),
+  .appShell .topbar .topbarMenuWrap > .iconButton:hover:not(:disabled) {
+    border-color: transparent !important;
+    background: var(--sl-azure-soft) !important;
+    color: var(--sl-azure) !important;
+  }
+
+  /* 原型 .iconBtn.on（new-ui.html:427）。现状右侧栏按钮的 class 是
+     `.active`（App.tsx），故按 .active 命中。 */
+  .appShell .topbar .actions .panelButton.active,
+  .appShell .topbar .actions .iconButton.active {
+    border-color: color-mix(in srgb, var(--sl-azure) 42%, transparent) !important;
+    background: var(--sl-azure-soft) !important;
+    color: var(--sl-azure) !important;
+  }
+
+  /* 原型 .iconBtn:focus-visible（new-ui.html:428） */
+  .appShell .topbar .actions :is(.iconButton, .themeQuickButton):focus-visible,
+  .appShell .topbar .topbarMenuWrap > .iconButton:focus-visible {
+    outline: none !important;
+    box-shadow: var(--sl-azure-focus) !important;
+  }
+
+  /* 原型 svg 全局 stroke-width:1.4（new-ui.html:50）；.iconBtn svg 15x15 */
+  .appShell .topbar .actions svg,
+  .appShell .topbar .actions button svg {
+    width: 15px !important;
+    height: 15px !important;
+    stroke-width: 1.4 !important;
+  }
+
+  /* ── 结构缺口（只能靠 CSS 收口）─────────────────────────────
+     原型 .actions 内是：监控 / 右栏切换(.iconBtn.on) / 更多操作(三点)
+     / .winCtrl(4 个窗口按钮，gap:2px，margin-left:6px，svg 13x13)。
+     现状 .tsx 渲染：菜单 / 主题 / 更多操作 / 右栏切换，窗口按钮组在
+     .actions 之外且用文本字符 ─ □ ✕。
+     主题快捷按钮原型没有 —— 隐藏，回收一个按钮位。 */
+  .appShell .topbar .actions .themeQuickButton {
+    display: none !important;
+  }
+}
+
+
+/* ══════════════════════════════════════════════════════════════
    实测修复：顶栏「更多操作」菜单完全点不到（用户可见回归）
    实测 菜单 @1420,1006 180x130，视口 1600x1000；首个菜单项 @1425,1011，
    elementsFromPoint 命中层数 = 0 —— 整张菜单在视口之外。
@@ -255,4 +324,61 @@ body.electron-shell .appShell.theme-dark .topbar {
     bottom: auto !important;
     z-index: 120 !important;
   }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   M4 顶栏 · 对照原型 new-ui.html:415-433 逐条补齐
+   · :416 convTitle{display:grid;gap:1px} —— 原型确为 1px 间隔，
+     与本文件既有值一致，块高差 3.8px 全部来自下面的 line-height。
+   · :417 strong 无 line-height 声明 → normal（≈16px）；
+     现状继承 Tailwind 1.5 → 19.5px，两行合计被撑高 7px。
+   · :421 .actions 无 flex 声明 → 0 1 auto（已在上方改）。
+   · :429 .iconBtn svg 只有尺寸，stroke-width 走 :50 全局 1.4；
+     现状 base.css:126 给的是 1.3。
+   · :430 .iconBtn:hover / :431 .iconBtn.on / :432 focus-visible
+     原型是 azure-soft + azure；现状 hover 用 ink 7% + ink。
+   ══════════════════════════════════════════════════════════════ */
+
+/* 标题与状态行：两行都用原型的 line-height normal */
+.appShell .topbar .conversationTitle strong,
+.appShell .topbar .conversationTitle span {
+  line-height: normal;
+}
+/* 原型后段的覆盖规则 new-ui.html:1783-1787 才是最终值：
+   align-items:baseline、gap:8px（不是 415 行初版的 1px）、
+   strong 限宽 min(46ch,52vw)、span 不换行且不参与压缩。 */
+.appShell .topbar .conversationTitle {
+  align-items: baseline;
+  gap: 8px;
+}
+.appShell .topbar .conversationTitle strong {
+  max-width: min(46ch, 52vw);
+}
+.appShell .topbar .conversationTitle span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* 顶栏图标描边 1.4，与原型全局 svg 一致 */
+.appShell .topbar svg {
+  stroke-width: 1.4;
+}
+
+/* hover / 激活态 / 焦点态照搬原型 .iconBtn（azure-soft + azure） */
+.appShell .topbar .iconButton:hover,
+.appShell .topbar .actions button:hover {
+  background: var(--sl-azure-soft);
+  color: var(--sl-azure);
+}
+.appShell .topbar .iconButton.active,
+.appShell .topbar .iconButton.on,
+.appShell .topbar .rightPaneToggleButton.active {
+  border-color: color-mix(in srgb, var(--sl-azure) 42%, transparent);
+  background: var(--sl-azure-soft);
+  color: var(--sl-azure);
+}
+.appShell .topbar .iconButton:focus-visible,
+.appShell .topbar .actions button:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
 }
