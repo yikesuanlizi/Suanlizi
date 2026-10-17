@@ -312,6 +312,16 @@ export function SettingsShell({
       <button className="scrim" aria-label={t(locale, 'cancel')} onClick={handleCancel} type="button" />
       <aside
         className={`settingsDrawer theme-${visualThemeMode}`}
+        style={{
+          width: 'min(1080px, calc(100vw - 48px)) !important',
+          height: 'min(680px, calc(100vh - 48px)) !important',
+          minWidth: '0 !important',
+          minHeight: '0 !important',
+          maxWidth: 'none !important',
+          maxHeight: 'none !important',
+          borderRadius: '14px !important',
+          boxShadow: 'rgba(15, 23, 42, 0.14) 0 20px 56px 0 !important',
+        }}
         role="dialog"
         aria-modal="true"
         aria-label={t(locale, 'settings')}

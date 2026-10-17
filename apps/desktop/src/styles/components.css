@@ -12409,11 +12409,11 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .settingsDrawer {
     display: grid !important;
     grid-template-rows: 68px minmax(0, 1fr) !important;
-    width: min(1180px, calc(100vw - 32px)) !important;
+    width: min(1080px, calc(100vw - 48px)) !important;
     max-width: none !important;
     max-height: none !important;
     border: 1px solid var(--sl-border) !important;
-    border-radius: var(--sl-radius-lg) !important;
+    border-radius: 14px !important;
     background: var(--sl-card) !important;
     box-shadow: var(--sl-shadow-float) !important;
     padding: 0 !important;
@@ -12421,8 +12421,9 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .settingsLayer {
-    display: block !important;
-    padding: 0 !important;
+    display: grid !important;
+    place-items: center !important;
+    padding: 24px !important;
   }
 
   .settingsLayer > .scrim {
@@ -19028,10 +19029,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 /* Drawer frame */
 .settingsLayer .settingsDrawer {
-  width: min(1180px, calc(100vw - 56px));
-  height: min(790px, calc(100vh - 56px));
-  min-height: 620px;
-  border-radius: 18px;
+  width: min(1080px, calc(100vw - 48px));
+  height: min(680px, calc(100vh - 48px));
+  min-height: 0;
+  border-radius: 14px;
   border: 1px solid var(--nx-settings-border-strong, #c6d0de);
   box-shadow: var(--nx-shadow-menu);
 }
@@ -20830,7 +20831,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   min-height: 0 !important;
   border-radius: 14px !important;
   border: 1px solid var(--nx-settings-border-strong, #c6d0de) !important;
-  box-shadow: var(--nx-shadow-menu) !important;
+  box-shadow: rgba(15, 23, 42, 0.14) 0 20px 56px 0 !important;
   position: relative !important;
   inset: auto !important;
   transform: none !important;
