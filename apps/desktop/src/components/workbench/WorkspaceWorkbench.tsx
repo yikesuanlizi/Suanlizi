@@ -459,7 +459,11 @@ export function WorkspaceWorkbench({
                 <h3>{zh ? '工具' : 'Tools'}</h3>
                 <div className="workbenchNewTabGrid">
                   {([
-                    { id: 'activity' as const, icon: 'pulse' as const, label: zh ? '活动' : 'Activity', desc: zh ? '运行轨迹与实时事件' : 'Run timeline and live events' },
+                    // 中文注释：文案照搬原型 new-ui.html:2741（该卡 data-open="activity"，
+                  // 但作者写的是「变更」）。标签条 new-ui.html:2017 对同一面板写的是「活动」，
+                  // 原型本身即如此不一致，此处照搬不擅自统一。
+                  // — Chinese: label copied from the prototype; it says 变更 here but 活动 on the tab strip.
+                  { id: 'activity' as const, icon: 'pulse' as const, label: zh ? '变更' : 'Changes', desc: zh ? '运行轨迹与实时事件' : 'Run timeline and live events' },
                     { id: 'agents' as const, icon: 'agentGroup' as const, label: zh ? '智能体' : 'Agents', desc: zh ? '子智能体状态与对话' : 'Sub-agent status and chats' },
                     { id: 'browser' as const, icon: 'browser' as const, label: zh ? '浏览器' : 'Browser', desc: zh ? '内置浏览器与页面操作' : 'Built-in browser and pages' },
                     { id: 'files' as const, icon: 'folderOpen' as const, label: zh ? '文件' : 'Files', desc: zh ? '工作区文件与预览' : 'Workspace files and preview' },

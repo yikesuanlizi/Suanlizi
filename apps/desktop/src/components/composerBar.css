@@ -1232,6 +1232,95 @@
   border-top: 0;
 }
 
+/* ── 工具条摊平为原型的单一扁平流 ──────────────────────────
+   原型 new-ui.html:2573 的 .composerTools 是**一个** flex 容器，
+   七个控件按固定顺序平铺：
+     modePill(对话) → modeInd → chip--perm → chip--model →
+     effSlider → chip(添加文件) → chip(远程助手) → chip(命令 /)
+   同一容器 .composerTools 的 CSS 在 new-ui.html:577：
+     display:flex;align-items:center;gap:6px;margin-top:8px;
+     padding-left:2px;flex-wrap:wrap;row-gap:6px
+   原型注释（new-ui.html:576-578）明确写着：
+     「flex-wrap + 不收缩 + 不换行，三者缺一就会出现「对话」竖排、
+      「完全自主」断成两行的破碎排版。」
+
+   现状的 JSX 把工具条拆成 .composerLeft（远程/文件）与
+   .composerActions（模式/权限/模型/思考）两区，且 .composerActions 带
+   justify-content:flex-end + margin-left:auto（components.css:4744/3901），
+   于是文件与远程助手被顶到最左、其余靠右——与原型顺序相反，
+   这正是工具条看起来「乱」的根因。
+
+   这里不改 JSX 结构，只用 order 把两个分区摊平到原型顺序：
+     对话 1 → 权限 2 → 模型 3 → 思考 4 → 文件 5 → 远程 6
+   并让两个分区各自参与同一个 flex 流（flex:0 0 auto 防止被压缩）。 */
+.appShell .composerBottom .composerLeft,
+.appShell .composerBottom .composerActions {
+  display: contents;
+}
+
+.appShell .composerBottom .modePillWrap { order: 1; }
+.appShell .composerBottom .modeInd { order: 2; }
+.appShell .composerBottom .permissionSelect { order: 3; }
+.appShell .composerBottom .modelThinkingSelect { order: 4; }
+.appShell .composerBottom .effSlider { order: 5; }
+.appShell .composerBottom .fileButton { order: 6; }
+.appShell .composerBottom .remoteAssistantPicker { order: 7; }
+/* 命令在原型里是最后一枚（new-ui.html:2599） */
+.appShell .composerBottom .commandChip { order: 8; }
+
+/* 模型芯片实测 radius=0（无圆角），原型 .chip 有 1px 边框 +
+   var(--sl-radius-sm) 圆角（new-ui.html:580-583）。 */
+.appShell .composerBottom .modelThinkingSelect button {
+  border-radius: var(--sl-radius-sm);
+}
+
+/* 原型 .chip svg 是 12x12（new-ui.html:586）；现状 fileButton 的
+   svg 实测 18px（components.css 的 .fileButton @apply w-7 h-7）。 */
+.appShell .composerBottom .fileButton svg,
+.appShell .composerBottom .remoteAssistantPicker svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* 「添加文件」「远程助手」「命令」三枚按原型 .chip 呈现
+   （new-ui.html:580-586）：inline-flex、26px 高、padding 0 9px、
+   flex:0 0 auto、不换行、1px --sl-border 边框、--sl-radius-sm 圆角、
+   --sl-card 底、11px 字号、图标 12px。原型注释强调 flex:0 0 auto 与
+   white-space:nowrap 是防止文字断行成两行的关键。 */
+.appShell .composerBottom .fileButton.chip,
+.appShell .composerBottom .remoteAssistantPicker button,
+.appShell .composerBottom .commandChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-sm);
+  background: var(--sl-card);
+  color: var(--sl-ink-muted);
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color var(--sl-motion-fast) var(--sl-ease),
+              color var(--sl-motion-fast) var(--sl-ease);
+}
+
+.appShell .composerBottom .fileButton.chip:hover,
+.appShell .composerBottom .remoteAssistantPicker button:hover,
+.appShell .composerBottom .commandChip:hover {
+  border-color: var(--sl-azure);
+  color: var(--sl-azure);
+}
+
+.appShell .composerBottom .fileButton.chip:focus-visible,
+.appShell .composerBottom .remoteAssistantPicker button:focus-visible,
+.appShell .composerBottom .commandChip:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+}
+
 /* ── 模式胶囊 ── 原型 new-ui.html:250-260 */
 .appShell .composerBottom .modePill {
   display: inline-flex;

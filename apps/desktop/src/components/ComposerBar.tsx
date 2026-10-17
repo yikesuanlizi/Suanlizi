@@ -615,6 +615,9 @@ export const ComposerBar = memo(function ComposerBar({
               ) : (
                 <span className="remoteBindingRobot" aria-hidden="true"><Icon name="assistant" /></span>
               )}
+              {/* 中文注释：原型 new-ui.html:2597 的 chip 带「远程助手」文字标签。
+                  — Chinese: prototype chip carries a text label. */}
+              <span className="remoteBindingLabel">{config.locale === 'zh' ? '远程助手' : 'Remote'}</span>
             </button>
             {assistantMenuOpen ? (
               <div className="remoteAssistantMenu" role="menu" aria-label={config.locale === 'zh' ? '选择远程助手' : 'Select remote assistant'}>
@@ -635,8 +638,23 @@ export const ComposerBar = memo(function ComposerBar({
               </div>
             ) : null}
           </div>
-          <button className="fileButton" type="button" title={t(config.locale, 'attachFile')} aria-label={t(config.locale, 'attachFile')} onClick={() => void openAttachmentPicker()}>
+          {/* 中文注释：原型是 .chip 形态——图标 + 「添加文件」文字标签
+              （new-ui.html:2595），不是 23px 纯图标按钮。照搬其结构。
+              — Chinese: prototype renders this as a labelled chip, not a bare icon button. */}
+          <button className="fileButton chip" type="button" title={t(config.locale, 'attachFile')} aria-label={t(config.locale, 'attachFile')} onClick={() => void openAttachmentPicker()}>
             <Icon name="plus" />
+            <span>{config.locale === 'zh' ? '添加文件' : 'Attach file'}</span>
+          </button>
+          {/* 命令入口：原型 new-ui.html:2599 的 chip，文案是一个斜杠。 */}
+          <button className="commandChip chip" type="button"
+            title={config.locale === 'zh' ? '命令' : 'Command'}
+            aria-label={config.locale === 'zh' ? '命令' : 'Command'}
+            onClick={() => {
+              const ta = document.querySelector<HTMLTextAreaElement>('.composerInner textarea, .composerBox textarea');
+              ta?.focus();
+            }}
+          >
+            <span>/</span>
           </button>
           <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} hidden />
           </div>
