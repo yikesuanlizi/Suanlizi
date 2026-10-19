@@ -1,13 +1,22 @@
-// 设置面板：工具/插件中心页（recommended / mcp / skills / web 四个 tab）
-import React, { useState } from 'react';
+// 设置面板：插件中心。对齐原型 new-ui.html:4370-4386 ——
+// 一个「Skills 根目录」分组 + 推荐 / MCP / Skills / 联网工具四个 .setGroup，
+// 每个分组内是 .setList / .setItem 条目行（原型没有内层 tab 栏，全部平铺在滚动区）。
+import React from 'react';
+import { SettingsPageHeader } from './SettingsPageHeader.js';
 import type { Locale, RunConfig } from '../../config/config.js';
-import type { ApiKeyState, McpConfig, McpServerStatus, ProviderEntry, SkillEntry, WebProviderPublicConfig } from '../../shared/types.js';
+import type { McpConfig, McpServerStatus, SkillEntry, WebProviderPublicConfig } from '../../shared/types.js';
 import { t } from '../../shared/i18n.js';
-import { Icon } from '../Icon.js';
 import { recommendedPluginCatalog, type RecommendedMcp, type RecommendedSkill } from '../../features/settings/pluginCatalog.js';
 import { localizedSkillDescription } from '../../features/settings/skillDescriptions.js';
-import { pluginNavIcon, recommendedCardVisual, skillCardVisual, webToolCardVisual } from './shared.js';
-import { SettingsPageHeader } from './SettingsPageHeader.js';
+import {
+  SetActions,
+  SetGhostButton,
+  SetGroup,
+  SetIconButton,
+  SetNote,
+  SetSegment,
+  SetTextRow,
+} from './SetPrimitives.js';
 
 export interface ToolsPageProps {
   locale: Locale;
@@ -45,14 +54,23 @@ function text(locale: Locale, zh: string, en: string): string {
   return locale === 'zh' ? zh : en;
 }
 
-type PluginTab = 'recommended' | 'mcp' | 'skills' | 'web';
-
 function isMcpOnline(status: McpServerStatus | undefined): boolean {
   return status?.status === 'running';
 }
 
 function countTools(mcpStatus: McpServerStatus | undefined): number {
   return mcpStatus?.tools?.length ?? 0;
+}
+
+/** 状态标签：原型 setTag 的 on / off / wait / info 四态。 */
+function StateTag(props: { label: string; kind?: 'on' | 'off' | 'wait' | 'info' }) {
+  const { label, kind } = props;
+  return (
+    <span className={['setTag', kind ? 'setTag--' + kind : ''].filter(Boolean).join(' ')}>
+      <i aria-hidden="true" />
+      {label}
+    </span>
+  );
 }
 
 export function ToolsPage({
@@ -78,52 +96,10 @@ export function ToolsPage({
   handleFirecrawlToggle,
   pluginNotice,
 }: ToolsPageProps) {
-  const [activeTab, setActiveTab] = useState<'recommended' | 'mcp' | 'skills' | 'web'>('recommended');
-  const [search, setSearch] = useState('');
-
   const firecrawlMasked = webProviderState?.firecrawl.masked ?? '';
   const firecrawlHasPreview = /[.•·]/.test(firecrawlMasked);
   const firecrawlConfigured = Boolean(webProviderState?.firecrawl.configured && firecrawlHasPreview);
   const firecrawlEnabled = config.webProvider === 'firecrawl';
-
-  const query = search.trim().toLowerCase();
-  const filteredRecommended = recommendedPluginCatalog.filter((item) => {
-    if (!query) return true;
-    return [
-      item.name,
-      item.titleZh,
-      item.titleEn,
-      item.descriptionZh,
-      item.descriptionEn,
-      item.type,
-    ].some((value) => value.toLowerCase().includes(query));
-  });
-  const filteredMcps = mcps.filter((item) => {
-    if (!query) return true;
-    return [item.name, item.command, item.args].some((value) => value.toLowerCase().includes(query));
-  });
-  const filteredSkills = skillsList.filter((skill) => {
-    if (!query) return true;
-    return [
-      skill.name,
-      localizedSkillDescription(skill, locale),
-      skill.sourcePath ?? '',
-    ].some((value) => value.toLowerCase().includes(query));
-  });
-
-  const onlineMcpCount = filteredMcps.filter((mcp) => {
-    const status = mcpStatuses.find((s) => s.id === mcp.id);
-    return isMcpOnline(status);
-  }).length;
-
-  const tabs = [
-    { id: 'recommended' as const, label: text(locale, '推荐', 'Recommended'), count: filteredRecommended.length, total: recommendedPluginCatalog.length },
-    { id: 'mcp' as const, label: 'MCP', count: filteredMcps.length, total: mcps.length },
-    { id: 'skills' as const, label: t(locale, 'skills'), count: filteredSkills.length, total: skillsList.length },
-    { id: 'web' as const, label: text(locale, '联网工具', 'Web tools'), count: 2, total: 2 },
-  ];
-
-  const activeTabItem = tabs.find((tab) => tab.id === activeTab) ?? tabs[0];
 
   function handleToggleMcpEnabled(id: string) {
     setMcps((current) => current.map((item) => (
@@ -135,323 +111,247 @@ export function ToolsPage({
     setMcps((current) => current.filter((item) => item.id !== id));
   }
 
-  function renderEmpty() {
-    return <p className="pluginCatalogEmpty">{text(locale, '暂无内容', 'No items')}</p>;
-  }
-
   return (
-    <section className="settingsSection pluginCatalogShell" id="settings-plugins">
+    <section className="setMain" id="settings-plugins">
       <SettingsPageHeader
-        eyebrow={text(locale, '扩展', 'Extensions')}
-        title={locale === 'zh' ? '插件中心' : 'Plugins'}
-        actions={[
-          {
-            label: t(locale, 'refresh'),
-            onClick: () => {
-              void refreshMcpStatus('full');
-              void refreshSkills({ forceReload: true });
-            },
-          },
-          {
-            label: t(locale, 'addMcp'),
-            primary: true,
-            onClick: openAddMcpPanel,
-          },
-        ]}
+        title={text(locale, '插件中心', '插件中心')}
+        hint={text(locale, '推荐 · MCP · Skills · 联网工具', '推荐 · MCP · Skills · 联网工具')}
       />
-
-      <div className="settingsSectionBlock pluginCatalogBlock">
-        <div className="pluginCatalogToolbar">
-          <div className="pluginCatalogTabs" role="tablist" aria-label={text(locale, '插件分类', 'Categories')}>
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                className={activeTab === tab.id ? 'active' : ''}
-                onClick={() => setActiveTab(tab.id)}
-              >
-                <Icon name={pluginNavIcon(tab.id)} />
-                {tab.label}
-                <span className="pluginCatalogTabCount">{tab.count}</span>
-              </button>
-            ))}
-          </div>
-          <input
-            className="pluginSearchField"
-            placeholder={text(locale, '搜索插件、MCP 或 Skill', 'Search plugins, MCP or Skill')}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
+      <div className="setMainScroll">
+        <SetGroup
+          title={text(locale, 'Skills 根目录', 'Skills root')}
+          iconPath="M4 6h16M6 10h12M6 14h12"
+        >
+          <SetTextRow
+            label={text(locale, 'Skills 根目录', 'Skills root')}
+            value={skillsRootDraft}
+            onChange={setSkillsRootDraft}
           />
-        </div>
+          <SetActions>
+            <SetGhostButton
+              label={t(locale, 'saveSkillsRoot')}
+              onClick={saveSkillsRoot}
+              disabled={skillsRootDraft === config.skillsRoot}
+            />
+            <SetGhostButton
+              label={t(locale, 'refresh')}
+              onClick={() => void refreshSkills({ forceReload: true })}
+            />
+          </SetActions>
+        </SetGroup>
 
-        {pluginNotice ? <p className="settingsNotice">{pluginNotice}</p> : null}
+        {pluginNotice ? <SetNote>{pluginNotice}</SetNote> : null}
 
-        <div className="pluginCatalogPane">
-          {activeTab === 'recommended' && (
-            <div className="pluginCatalogSubpane" role="tabpanel">
-              <div className="pluginCatalogSummary">
-                <span>{text(locale, '按本机可用能力推荐，不会自动修改配置。', 'Recommended by local capabilities, will not auto-modify config.')}</span>
-                <span>
-                  <b>{filteredRecommended.length}</b> {text(locale, '个可安装扩展', 'installable extensions')}
-                </span>
-              </div>
-              {filteredRecommended.length === 0 ? renderEmpty() : (
-                <div className="pluginGrid">
-                  {filteredRecommended.map((item) => {
-                    const installed = item.type === 'skill'
-                      ? skillsList.some((skill) => skill.name === item.name)
-                      : mcps.some((mcp) => mcp.name === item.name);
-                    const visual = recommendedCardVisual(item);
-                    return (
-                      <article className="pluginCard" key={item.id}>
-                        <div className="pluginCardHead">
-                          <span className="pluginCardIcon" style={{ background: visual.bg }}>
-                            <Icon name={visual.icon} />
-                          </span>
-                          <b>{locale === 'zh' ? item.titleZh : item.titleEn}</b>
-                        </div>
-                        <p>{locale === 'zh' ? item.descriptionZh : item.descriptionEn}</p>
-                        <div className="pluginCardFooter">
-                          <div className="pluginCardMeta">
-                            <span className="pluginTag">{item.type === 'skill' ? 'Skill' : 'MCP'}</span>
-                            <span>{item.type === 'skill' ? text(locale, '本地', 'Local') : text(locale, '远程', 'Remote')}</span>
-                          </div>
-                          {installed ? (
-                            <button className="settingsPageHeaderAction ghost" disabled type="button">
-                              {text(locale, '已添加', 'Added')}
-                            </button>
-                          ) : item.type === 'skill' ? (
-                            <button
-                              className="settingsPageHeaderAction primary"
-                              type="button"
-                              onClick={() => void installRecommendedSkill(item)}
-                            >
-                              {text(locale, '安装', 'Install')}
-                            </button>
-                          ) : (
-                            <button
-                              className="settingsPageHeaderAction primary"
-                              type="button"
-                              onClick={() => addRecommendedMcp(item)}
-                            >
-                              {text(locale, '添加', 'Add')}
-                            </button>
-                          )}
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {activeTab === 'mcp' && (
-            <div className="pluginCatalogSubpane" role="tabpanel">
-              <div className="pluginCatalogSummary">
-                <span>{text(locale, '所有 MCP 的状态、命令、工具数量与启用开关都在这里。', 'All MCP status, commands, tool counts and enable switches.')}</span>
-                <span>
-                  <b>{onlineMcpCount} / {filteredMcps.length}</b> {text(locale, '在线', 'online')}
-                </span>
-              </div>
-              {filteredMcps.length === 0 ? renderEmpty() : (
-                <div className="pluginGrid">
-                  {filteredMcps.map((mcp) => {
-                    const status = mcpStatuses.find((s) => s.id === mcp.id);
-                    const toolCount = countTools(status);
-                    const isOnline = isMcpOnline(status);
-                    return (
-                      <article className="pluginCard" key={mcp.id}>
-                        <div className="pluginCardHead">
-                          <span className="pluginCardIcon">
-                            <Icon name="panel" />
-                          </span>
-                          <b>{mcp.name}</b>
-                        </div>
-                        <p><code>{mcp.command} {mcp.args}</code></p>
-                        <div className="pluginCardFooter">
-                          <div className="pluginCardMeta">
-                            {isOnline ? (
-                              <span className="pluginTag ok">{toolCount} {text(locale, '个工具', 'tools')}</span>
-                            ) : (
-                              <span className="pluginTag">{text(locale, '已暂停', 'Paused')}</span>
-                            )}
-                          </div>
-                          <div className="pluginCardActions">
-                            <label className={`settingsToggleTrack mini ${mcp.enabled ? 'on' : ''}`} title={mcp.enabled ? text(locale, '已启用', 'Enabled') : text(locale, '已禁用', 'Disabled')}>
-                              <input
-                                type="checkbox"
-                                checked={mcp.enabled}
-                                onChange={() => handleToggleMcpEnabled(mcp.id)}
-                              />
-                              <span className="settingsToggleThumb" />
-                            </label>
-                            <button className="settingsPageHeaderAction ghost" type="button" onClick={() => openEditMcpPanel(mcp)}>
-                              {t(locale, 'edit')}
-                            </button>
-                            <button className="textButton danger" type="button" onClick={() => handleDeleteMcp(mcp.id)}>
-                              <Icon name="trash" />
-                            </button>
-                          </div>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {activeTab === 'skills' && (
-            <div className="pluginCatalogSubpane" role="tabpanel">
-              <div className="pluginRowCard">
-                <div className="pluginRowCardText">
-                  <strong>{t(locale, 'skillsRoot')}</strong>
-                  <span>{text(locale, '扫描并加载工作区中可用的技能定义。', 'Scan and load available skill definitions in the workspace.')}</span>
-                </div>
-                <div className="pluginRowCardActions">
-                  <input
-                    className="pluginRowCardInput"
-                    value={skillsRootDraft}
-                    onChange={(event) => setSkillsRootDraft(event.target.value)}
-                  />
-                  <button
-                    className="settingsPageHeaderAction primary"
-                    type="button"
-                    onClick={saveSkillsRoot}
-                    disabled={skillsRootDraft === config.skillsRoot}
-                  >
-                    {t(locale, 'saveSkillsRoot')}
-                  </button>
-                </div>
-              </div>
-              {filteredSkills.length === 0 ? (
-                <p className="pluginCatalogEmpty">{t(locale, 'noSkills')}</p>
-              ) : (
-                <div className="pluginGrid">
-                  {filteredSkills.map((skill) => {
-                    const visual = skillCardVisual(skill.name);
-                    return (
-                      <article className="pluginCard" key={skill.sourcePath || skill.name}>
-                        <div className="pluginCardHead">
-                          <span className="pluginCardIcon" style={{ background: visual.bg }}>
-                            <Icon name={visual.icon} />
-                          </span>
-                          <b>{skill.name}</b>
-                        </div>
-                        <p>{localizedSkillDescription(skill, locale)}</p>
-                        <div className="pluginCardFooter">
-                          <div className="pluginCardMeta">
-                            <span className="pluginTag">Skill</span>
-                            <span>{text(locale, '本地', 'Local')}</span>
-                          </div>
-                          <button
-                            className="settingsPageHeaderAction ghost danger"
-                            type="button"
-                            aria-label={t(locale, 'remove')}
-                            onClick={() => void deleteSkill(skill.name)}
-                          >
-                            {t(locale, 'remove')}
-                          </button>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {activeTab === 'web' && (
-            <div className="pluginCatalogSubpane" role="tabpanel">
-              <div className="pluginCatalogSummary">
-                <span>{text(locale, '网页读取方式按任务选择，密钥状态不展示明文。', 'Choose web reading method per task; key status is masked.')}</span>
-                <span>
-                  <b>{firecrawlConfigured ? 1 : 0}</b> {text(locale, '个已配置', 'configured')}
-                </span>
-              </div>
-              <div className="remoteColumns">
-                <div className="cluster">
-                  <div className="clusterHeader">
-                    <div>
-                      <h3>{text(locale, '本地读取', 'Local fetch')}</h3>
-                    </div>
-                    {!firecrawlEnabled ? <span className="settingsSectionHeaderChip">{text(locale, '默认', 'Default')}</span> : null}
-                  </div>
-                  <div className="clusterBody">
-                    <div className="compactOption">
-                      <div>
-                        <strong>{text(locale, '在简单页面优先使用', 'Prefer on simple pages')}</strong>
-                        <p>{text(locale, '将页面正文转为可读取文本。', 'Convert page body to readable text.')}</p>
-                      </div>
-                      <label className={`settingsToggleTrack mini ${!firecrawlEnabled ? 'on' : ''}`}>
-                        <input
-                          type="checkbox"
-                          checked={!firecrawlEnabled}
-                          onChange={() => void handleFirecrawlToggle(false)}
-                        />
-                        <span className="settingsToggleThumb" />
-                      </label>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="cluster">
-                  <div className="clusterHeader">
-                    <div>
-                      <h3>Firecrawl</h3>
-                    </div>
-                    {firecrawlConfigured ? (
-                      <span className="settingsSectionHeaderChip">{text(locale, '密钥已配置', 'Key configured')}</span>
+        <SetGroup
+          title={text(locale, '推荐', 'Recommended')}
+          meta={String(recommendedPluginCatalog.length)}
+          iconPath="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2"
+        >
+          <div className="setList">
+            {recommendedPluginCatalog.map((item) => {
+              const installed = item.type === 'skill'
+                ? skillsList.some((skill) => skill.name === item.name)
+                : mcps.some((mcp) => mcp.name === item.name);
+              const name = locale === 'zh' ? item.titleZh : item.titleEn;
+              const description = locale === 'zh' ? item.descriptionZh : item.descriptionEn;
+              return (
+                <div className="setItem" key={item.id}>
+                  <span className="setItemN">
+                    <span>
+                      <b>{name}</b>
+                      <span className="setItemMeta">{description}</span>
+                    </span>
+                  </span>
+                  <span className="setItemActs">
+                    <StateTag
+                      label={item.type === 'skill' ? 'Skill' : 'MCP'}
+                      kind="info"
+                    />
+                    {installed ? (
+                      <StateTag label={text(locale, '已添加', 'Added')} kind="on" />
+                    ) : item.type === 'skill' ? (
+                      <SetGhostButton
+                        label={text(locale, '安装', 'Install')}
+                        onClick={() => void installRecommendedSkill(item)}
+                      />
                     ) : (
-                      <span className="settingsSectionHeaderChip">{text(locale, '缺少密钥', 'Missing key')}</span>
+                      <SetGhostButton
+                        label={text(locale, '添加', 'Add')}
+                        onClick={() => addRecommendedMcp(item)}
+                      />
                     )}
-                  </div>
-                  <div className="clusterBody">
-                    <div className="compactOption">
-                      <div>
-                        <strong>{text(locale, '遇到动态页面时使用', 'Use on dynamic pages')}</strong>
-                        <p>{text(locale, '通过专用 API 读取渲染后的内容。', 'Read rendered content via dedicated API.')}</p>
-                      </div>
-                      <label className={`settingsToggleTrack mini ${firecrawlEnabled ? 'on' : ''}`}>
-                        <input
-                          type="checkbox"
-                          checked={firecrawlEnabled}
-                          onChange={(event) => void handleFirecrawlToggle(event.target.checked)}
-                        />
-                        <span className="settingsToggleThumb" />
-                      </label>
-                    </div>
-                    <div className="clusterActionRow">
-                      <button
-                        className="settingsPageHeaderAction ghost"
-                        type="button"
-                        onClick={() => {
-                          setConfig((current) => ({ ...current, webProviderKeySource: 'config' }));
-                          setFirecrawlDialogOpen(true);
-                        }}
-                      >
-                        {firecrawlConfigured ? text(locale, '管理密钥', 'Manage key') : text(locale, '填写密钥', 'Enter key')}
-                      </button>
-                      <button
-                        className="settingsPageHeaderAction ghost"
-                        type="button"
-                        onClick={() => void refreshMcpStatus('light')}
-                      >
-                        {text(locale, '测试连接', 'Test connection')}
-                      </button>
-                    </div>
-                  </div>
+                  </span>
                 </div>
-              </div>
+              );
+            })}
+          </div>
+        </SetGroup>
+
+        <SetGroup
+          title="MCP"
+          meta={String(mcps.length)}
+          iconPath="M4 6h16M6 10h12M6 14h12"
+        >
+          {mcps.length === 0 ? (
+            <SetNote>{text(locale, '暂无 MCP 服务器', 'No MCP servers')}</SetNote>
+          ) : (
+            <div className="setList">
+              {mcps.map((mcp) => {
+                const status = mcpStatuses.find((item) => item.id === mcp.id);
+                const isOnline = isMcpOnline(status);
+                const toolCount = countTools(status);
+                return (
+                  <div className="setItem" key={mcp.id}>
+                    <span className="setItemN">
+                      <span>
+                        <b>{mcp.name}</b>
+                        <span className="setItemMeta">{mcp.command} {mcp.args}</span>
+                      </span>
+                    </span>
+                    <span className="setItemActs">
+                      <StateTag
+                        label={isOnline
+                          ? text(locale, '在线', 'Online')
+                          : mcp.enabled
+                            ? text(locale, '已启用', 'Enabled')
+                            : text(locale, '已禁用', 'Disabled')}
+                        kind={isOnline ? 'on' : mcp.enabled ? 'wait' : 'off'}
+                      />
+                      <span className="setRowNote">{toolCount} {text(locale, '个工具', 'tools')}</span>
+                      <SetSegment
+                        value={mcp.enabled ? 'on' : 'off'}
+                        ariaLabel={text(locale, '启用', 'Enable')}
+                        options={[
+                          { value: 'on', label: '开' },
+                          { value: 'off', label: '关' },
+                        ]}
+                        onChange={() => handleToggleMcpEnabled(mcp.id)}
+                      />
+                      <SetGhostButton
+                        label={t(locale, 'edit')}
+                        onClick={() => openEditMcpPanel(mcp)}
+                      />
+                      <SetIconButton
+                        label={t(locale, 'remove')}
+                        path="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"
+                        onClick={() => handleDeleteMcp(mcp.id)}
+                      />
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           )}
-        </div>
+          <SetActions>
+            <SetGhostButton label={t(locale, 'addMcp')} onClick={openAddMcpPanel} />
+            <SetGhostButton
+              label={t(locale, 'refresh')}
+              onClick={() => void refreshMcpStatus('full')}
+            />
+          </SetActions>
+        </SetGroup>
+
+        <SetGroup
+          title={t(locale, 'skills')}
+          meta={String(skillsList.length)}
+          iconPath="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2"
+        >
+          {skillsList.length === 0 ? (
+            <SetNote>{t(locale, 'noSkills')}</SetNote>
+          ) : (
+            <div className="setList">
+              {skillsList.map((skill) => (
+                <div className="setItem" key={skill.sourcePath || skill.name}>
+                  <span className="setItemN">
+                    <span>
+                      <b>{skill.name}</b>
+                      <span className="setItemMeta">{localizedSkillDescription(skill, locale)}</span>
+                    </span>
+                  </span>
+                  <span className="setItemActs">
+                    <StateTag label="Skill" kind="info" />
+                    <SetIconButton
+                      label={t(locale, 'remove')}
+                      path="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"
+                      onClick={() => void deleteSkill(skill.name)}
+                    />
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </SetGroup>
+
+        <SetGroup
+          title={text(locale, '联网工具', 'Web tools')}
+          meta="2"
+          iconPath="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20Z"
+        >
+          <div className="setList">
+            <div className="setItem">
+              <span className="setItemN">
+                <span>
+                  <b>{text(locale, '本地读取', 'Local fetch')}</b>
+                  <span className="setItemMeta">{text(locale, '在简单页面优先使用，将页面正文转为可读取文本', 'Prefer on simple pages; convert the body to readable text')}</span>
+                </span>
+              </span>
+              <span className="setItemActs">
+                <StateTag
+                  label={firecrawlEnabled ? text(locale, '未选用', 'Inactive') : text(locale, '使用中', 'In use')}
+                  kind={firecrawlEnabled ? 'off' : 'on'}
+                />
+                <SetSegment
+                  value={firecrawlEnabled ? 'off' : 'on'}
+                  ariaLabel={text(locale, '本地读取', 'Local fetch')}
+                  options={[
+                    { value: 'on', label: '开' },
+                    { value: 'off', label: '关' },
+                  ]}
+                  onChange={(next) => {
+                    if (next === 'on') void handleFirecrawlToggle(false);
+                  }}
+                />
+              </span>
+            </div>
+            <div className="setItem">
+              <span className="setItemN">
+                <span>
+                  <b>Firecrawl</b>
+                  <span className="setItemMeta">{text(locale, '遇到动态页面时使用，通过专用 API 读取渲染后的内容', 'Use on dynamic pages; read rendered content via a dedicated API')}</span>
+                </span>
+              </span>
+              <span className="setItemActs">
+                <StateTag
+                  label={firecrawlConfigured
+                    ? text(locale, '密钥已配置', 'Key configured')
+                    : text(locale, '缺少密钥', 'Missing key')}
+                  kind={firecrawlConfigured ? 'on' : 'off'}
+                />
+                <SetSegment
+                  value={firecrawlEnabled ? 'on' : 'off'}
+                  ariaLabel="Firecrawl"
+                  options={[
+                    { value: 'on', label: '开' },
+                    { value: 'off', label: '关' },
+                  ]}
+                  onChange={(next) => void handleFirecrawlToggle(next === 'on')}
+                />
+                <SetGhostButton
+                  label={firecrawlConfigured ? text(locale, '管理密钥', 'Manage key') : text(locale, '填写密钥', 'Enter key')}
+                  onClick={() => {
+                    setConfig((current) => ({ ...current, webProviderKeySource: 'config' }));
+                    setFirecrawlDialogOpen(true);
+                  }}
+                />
+                <SetGhostButton
+                  label={text(locale, '测试连接', 'Test connection')}
+                  onClick={() => void refreshMcpStatus('light')}
+                />
+              </span>
+            </div>
+          </div>
+        </SetGroup>
       </div>
     </section>
   );
 }
-
-// 抑制未使用类型告警（保留以便后续 P2.3 接线）
-export type { RecommendedMcp, RecommendedSkill, ApiKeyState, ProviderEntry };

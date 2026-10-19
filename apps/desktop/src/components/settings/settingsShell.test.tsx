@@ -142,7 +142,10 @@ describe('desktop P2.2 i18n + CSS 主题色守卫', () => {
   });
 
   it('desktop styles.css 使用保存状态主题色，并移除外露作用域样式', () => {
-    const css = readFileSync(join(here, '..', '..', 'styles.css'), 'utf-8');
+    // styles.css 只做 @import 汇总，实际规则在 styles/components.css —— 两处一起读，
+    // 否则拆文件后守卫会误报「规则丢了」。
+    const css = readFileSync(join(here, '..', '..', 'styles.css'), 'utf-8')
+      + readFileSync(join(here, '..', '..', 'styles', 'components.css'), 'utf-8');
     expect(css).not.toContain('.settingsScopeBar');
     expect(css).not.toContain('.settingsScopeButtons');
     expect(css).not.toContain('.scopeButton');
@@ -216,7 +219,8 @@ describe('desktop SettingsShell · P2.4 a11y 对话框语义与焦点管理', ()
   });
 
   it('sr-only CSS 类保留，解释型 modelSaveHint 横幅已移除', () => {
-    const css = readFileSync(join(here, '..', '..', 'styles.css'), 'utf-8');
+    const css = readFileSync(join(here, '..', '..', 'styles.css'), 'utf-8')
+      + readFileSync(join(here, '..', '..', 'styles', 'components.css'), 'utf-8');
     // sr-only：视觉隐藏但读屏可读
     expect(css).toMatch(/\.sr-only\s*\{[^}]*position:\s*absolute[^}]*clip:\s*rect\(0,\s*0,\s*0,\s*0\)[^}]*\}/);
     expect(css).not.toContain('.modelSaveHint');

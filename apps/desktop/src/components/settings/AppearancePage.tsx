@@ -1,9 +1,10 @@
 // 设置面板：外观页（主题、语言、界面布局、用户头像、空闲背景动画）
 import React from 'react';
+import { SettingsPageHeader } from './SettingsPageHeader.js';
 import type { Locale, RunConfig, ThemeMode } from '../../config/config.js';
 import { t } from '../../shared/i18n.js';
 import { CUSTOM_USER_AVATAR_ID, DEFAULT_USER_AVATAR_ID, USER_AVATAR_OPTIONS, UserAvatar } from '../UserAvatar.js';
-import { SettingsPageHeader } from './SettingsPageHeader.js';
+import { SetGroup, SetSegmentRow, SetSwitchRow } from './SetPrimitives.js';
 
 export interface AppearancePageProps {
   locale: Locale;
@@ -30,6 +31,10 @@ const FONT_SIZE_OPTIONS: { value: 'small' | 'normal' | 'large'; label: string }[
   { value: 'normal', label: '标准' },
   { value: 'large', label: '大' },
 ];
+
+function text(locale: Locale, zh: string, en: string): string {
+  return locale === 'zh' ? zh : en;
+}
 
 export function AppearancePage({ locale, config, setConfig, markDirty, dirtyFields }: AppearancePageProps) {
   function selectUserAvatar(userAvatarId: RunConfig['userAvatarId']) {
@@ -74,120 +79,107 @@ export function AppearancePage({ locale, config, setConfig, markDirty, dirtyFiel
   const themeLabel = THEME_OPTIONS.find((option) => option.value === config.themeMode)?.label
     ?? (locale === 'zh' ? '跟随系统' : 'System');
 
-  const seg = (key: string, items: { value: string; label: string }[], current: string, onPick: (value: string) => void) => (
-    <div className="setSeg" role="group">
-      {items.map((item) => (
-        <button
-          className={['setSegItem', current === item.value ? 'active' : ''].filter(Boolean).join(' ')}
-          key={item.value}
-          type="button"
-          aria-pressed={current === item.value}
-          onClick={() => onPick(item.value)}
-        >{locale === 'zh' ? item.label : item.label}</button>
-      ))}
-    </div>
-  );
-
   return (
-    <section className="settingsSection appearancePanel" id="settings-appearance">
-      <SettingsPageHeader title={locale === 'zh' ? '外观' : 'Appearance'} />
-
-      <div className="settingsCards appearanceGroups">
-        <div className="appearanceGroup">
-          <div className="setGroupTitle">
-            <strong>{locale === 'zh' ? '主题与语言' : 'Theme & language'}</strong>
-          </div>
-          <div className="setRow">
-            <span className="setRowLabel">
-              <span>{locale === 'zh' ? '主题' : 'Theme'}</span>
-              <small>{locale === 'zh' ? `当前：${themeLabel}` : `Current: ${themeLabel}`}</small>
-            </span>
-            {seg('themeMode', THEME_OPTIONS, config.themeMode, (value) => {
+    <section className="setMain" id="settings-appearance">
+      <SettingsPageHeader
+        title={text(locale, '外观', '外观')}
+        hint={text(locale, '主题 · 语言 · 布局 · 头像', '主题 · 语言 · 布局 · 头像')}
+      />
+      <div className="setMainScroll">
+        <SetGroup
+          title={locale === 'zh' ? '主题与语言' : 'Theme and language'}
+          iconPath="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"
+        >
+          <SetSegmentRow
+            label={locale === 'zh' ? '主题' : 'Theme'}
+            sub={locale === 'zh' ? `当前：${themeLabel}` : `Current: ${themeLabel}`}
+            value={config.themeMode}
+            options={THEME_OPTIONS}
+            onChange={(value) => {
               setConfig((current) => ({ ...current, themeMode: value as ThemeMode }));
               markDirty('themeMode', true);
-            })}
-          </div>
-          <div className="setRow">
-            <span className="setRowLabel">
-              <span>{t(locale, 'language')}</span>
-            </span>
-            {seg('locale', [{ value: 'zh', label: '中文' }, { value: 'en', label: 'English' }], config.locale, (value) => {
+            }}
+          />
+          <SetSegmentRow
+            label={t(locale, 'language')}
+            value={config.locale}
+            options={[{ value: 'zh', label: '中文' }, { value: 'en', label: 'English' }]}
+            onChange={(value) => {
               setConfig((current) => ({ ...current, locale: value as Locale }));
               markDirty('locale', true);
-            })}
-          </div>
-        </div>
+            }}
+          />
+        </SetGroup>
 
-        <div className="appearanceGroup">
-          <div className="setGroupTitle">
-            <strong>{locale === 'zh' ? '界面布局' : 'Layout'}</strong>
-          </div>
-          <div className="setRow">
-            <span className="setRowLabel">
-              <span>{locale === 'zh' ? '界面密度' : 'Density'}</span>
-              <small>{locale === 'zh' ? '行距与内距' : 'Row and panel spacing'}</small>
-            </span>
-            {seg('density', DENSITY_OPTIONS, density, (value) => {
+        <SetGroup
+          title={locale === 'zh' ? '界面布局' : 'Layout'}
+          iconPath="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"
+        >
+          <SetSegmentRow
+            label={locale === 'zh' ? '界面密度' : 'Density'}
+            sub={locale === 'zh' ? '行距与内距' : 'Row and panel spacing'}
+            value={density}
+            options={DENSITY_OPTIONS}
+            onChange={(value) => {
               setConfig((current) => ({ ...current, density: value as 'compact' | 'comfortable' }));
               markDirty('density', true);
-            })}
-          </div>
-          <div className="setRow">
-            <span className="setRowLabel">
-              <span>{locale === 'zh' ? '字体大小' : 'Font size'}</span>
-            </span>
-            {seg('fontScale', FONT_SIZE_OPTIONS, fontScale, (value) => {
+            }}
+          />
+          <SetSegmentRow
+            label={locale === 'zh' ? '字体大小' : 'Font size'}
+            value={fontScale}
+            options={FONT_SIZE_OPTIONS}
+            onChange={(value) => {
               setConfig((current) => ({ ...current, fontScale: value as 'small' | 'normal' | 'large' }));
               markDirty('fontScale', true);
-            })}
-          </div>
-        </div>
+            }}
+          />
+        </SetGroup>
 
-        <div className="appearanceGroup">
-          <div className="setGroupTitle">
-            <strong>{locale === 'zh' ? '用户头像' : 'User avatar'}</strong>
-          </div>
+        <SetGroup
+          title={locale === 'zh' ? '用户头像' : 'User avatar'}
+          iconPath="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0"
+        >
           <div className="setRow">
             <span className="setRowLabel">
               <span>{locale === 'zh' ? '头像' : 'Avatar'}</span>
-              <small>{locale === 'zh' ? '默认取系统账号首字' : 'Defaults to your account initial'}</small>
+              <span className="setRowSub">{locale === 'zh' ? '默认取系统账号首字' : 'Defaults to your account initial'}</span>
             </span>
-            <div className="setRowCtl">
+            <span className="setRowCtl">
               <UserAvatar avatarId={config.userAvatarId} customDataUrl={config.customUserAvatarDataUrl} size="sm" />
-              <label className="setGhostBtn">
+              <label className="setGhost">
                 <input className="userAvatarUploadInput" accept="image/*" type="file" onChange={handleUserAvatarUpload} />
                 {locale === 'zh' ? '上传自定义' : 'Upload'}
               </label>
-              <button className="setGhostBtn" type="button" onClick={resetUserAvatar}>
+              <button className="setGhost" type="button" onClick={resetUserAvatar}>
                 {locale === 'zh' ? '恢复默认头像' : 'Reset'}
               </button>
-            </div>
+            </span>
           </div>
-        </div>
+        </SetGroup>
 
-        <div className={['appearanceGroup', idleDirty].filter(Boolean).join(' ')}>
-          <div className="setGroupTitle">
-            <strong>{locale === 'zh' ? '空闲背景动画' : 'Idle background animation'}</strong>
-          </div>
-          <div className="setRow">
-            <span className="setRowLabel">
-              <span>{locale === 'zh' ? '落叶' : 'Falling leaves'}</span>
-            </span>
-            {seg('leaf', [{ value: 'off', label: '关' }, { value: 'on', label: '开' }], config.idleAnimationLeaf !== false ? 'on' : 'off', (value) => {
-              setConfig((current) => ({ ...current, idleAnimationLeaf: value === 'on' }));
+        <SetGroup
+          title={locale === 'zh' ? '空闲背景动画' : 'Idle background animation'}
+          iconPath="M12 3v18M5 8l14 8M19 8 5 16"
+          className={idleDirty}
+        >
+          <SetSwitchRow
+            label={locale === 'zh' ? '落叶' : 'Falling leaves'}
+            on={config.idleAnimationLeaf !== false}
+            onChange={(next) => {
+              setConfig((current) => ({ ...current, idleAnimationLeaf: next }));
               markDirty('idleAnimationLeaf', true);
-            })}
-          </div>
-          <div className="setRow">
-            <span className="setRowLabel">
-              <span>{locale === 'zh' ? '花瓣' : 'Falling petals'}</span>
-            </span>
-            {seg('petal', [{ value: 'off', label: '关' }, { value: 'on', label: '开' }], config.idleAnimationPetal === true ? 'on' : 'off', (value) => {
-              setConfig((current) => ({ ...current, idleAnimationPetal: value === 'on' }));
+            }}
+          />
+          <SetSwitchRow
+            label={locale === 'zh' ? '花瓣' : 'Falling petals'}
+            on={config.idleAnimationPetal === true}
+            onChange={(next) => {
+              setConfig((current) => ({ ...current, idleAnimationPetal: next }));
               markDirty('idleAnimationPetal', true);
-            })}
-          </div>
-        </div>
+            }}
+          />
+        </SetGroup>
       </div>
     </section>
   );

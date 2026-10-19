@@ -18,8 +18,7 @@ body {
 @layer base {
   :root {
     color-scheme: light;
-    font-family:
-      "Microsoft YaHei UI", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: var(--nx-font-ui);
     background: var(--sl-canvas);
     color: var(--sl-ink);
     /* 原型正文基准 13px —— 端口照搬，不是建议值。
@@ -28,6 +27,12 @@ body {
        — English: the font-size tiers need this to actually consume
          --nx-font-root, otherwise the setting does nothing. */
     font-size: var(--nx-font-root, 13px);
+    /* 实测（canvas 像素墨量 + advance width，20px 中文串）：
+       在 msyh / msyhbd / msyhl 三套字面之间，400/500/600/650/700
+       渲染结果完全一致，Chromium 也不做粗体合成。因此关掉合成
+       不会让界面变重，保持 none 与原型默认行为差异可忽略。
+       — English: measured, not assumed — the three installed faces render
+         identically at every weight, so synthesis changes nothing here. */
     font-synthesis: none;
     text-rendering: optimizeLegibility;
   }

@@ -271,7 +271,6 @@ export function SettingsShell({
   const themeToggleLabel = visualThemeMode === 'dark'
     ? (locale === 'zh' ? '切换浅色' : 'Switch to light')
     : (locale === 'zh' ? '切换深色' : 'Switch to dark');
-  const railLabel = locale === 'zh' ? '配置工作台' : 'Workbench';
 
   // 左导航分组：按 SETTINGS_TAB_GROUPS 归组，保持 settingsTabs 的原始顺序。
   // 未登记的 id 落到首个出现的分组（没有则落到 agents），保证新增分区不会被丢弃。
@@ -330,10 +329,13 @@ export function SettingsShell({
         onKeyDown={handleKeyDown}
       >
         <header className="settingsHeader settingsTopbar">
-          <div className="settingsBrand">
-            <span className="settingsBrandMark" aria-hidden="true">S</span>
-            <span className="settingsBrandName">Suanlizi</span>
-            <span className="settingsBrandSub">{t(locale, 'settings')}</span>
+          {/* 原型 new-ui.html:2096 的 .setTopId：只有两行文字（Suanlizi / 设置），
+              没有左侧 plum 色块 logo —— 那是侧栏顶部的 .setRailHead。
+              — English: the header identity is text-only in the prototype;
+                  the plum mark lives at the top of the left rail instead. */}
+          <div className="settingsTopId">
+            <b>Suanlizi</b>
+            <span>{t(locale, 'settings')}</span>
           </div>
           <div className="settingsTopActions">
             {/* 保存态：未改动 / 已改动 / 已保存。语义色只用于状态本身。 */}
@@ -356,9 +358,13 @@ export function SettingsShell({
               {saveLabel ?? (locale === 'zh' ? '保存全部' : 'Save all')}
             </button>
             <span className="settingsHeadDiv" aria-hidden="true" />
+            {/* 原型 .setTopTools 右侧两个 28x28 图标钮：主题切换 + 关闭。
+                只用 settingsTopIcon 一个类：旧类名（settingsThemeToggle /
+                settingsCloseButton）被 components.css 用 (0,4,0)+!important 钉死
+                34x34/r10，会把原型规格压掉。 */}
             {onToggleTheme ? (
               <button
-                className="iconButton settingsThemeToggle"
+                className="iconButton settingsTopIcon"
                 title={themeToggleLabel}
                 aria-label={themeToggleLabel}
                 onClick={onToggleTheme}
@@ -368,7 +374,7 @@ export function SettingsShell({
               </button>
             ) : null}
             <button
-              className="iconButton settingsCloseButton"
+              className="iconButton settingsTopIcon"
               title={closeLabel}
               aria-label={closeLabel}
               onClick={handleCancel}
@@ -381,7 +387,14 @@ export function SettingsShell({
 
         <div className="settingsBody">
           <aside className="settingsRail">
-            <div className="settingsRailLabel">{railLabel}</div>
+            {/* 原型 new-ui.html:2118 的 .setRailHead：plum 标记 + 「设置」标题。
+                原来这里是自加的英文小标题「配置工作台」，原型没有。 */}
+            <div className="settingsRailHead">
+              <span className="settingsRailMark" aria-hidden="true">
+                <Icon name="settingsSliders" />
+              </span>
+              <b>{t(locale, 'settings')}</b>
+            </div>
             <nav className="settingsNav" aria-label={t(locale, 'settings')}>
               {railGroups.map((group) => (
                 <div key={group.id} className="settingsNavGroupBlock">
@@ -404,7 +417,7 @@ export function SettingsShell({
               ))}
             </nav>
             <div className="settingsRailFoot">
-              <button type="button" onClick={handleCancel} title={closeLabel}>
+              <button className="settingsRailClose" type="button" onClick={handleCancel} title={closeLabel}>
                 <Icon name="x" />
                 {locale === 'zh' ? '关闭' : 'Close'}
               </button>

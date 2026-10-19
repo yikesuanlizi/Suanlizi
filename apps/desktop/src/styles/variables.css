@@ -89,3 +89,23 @@
     --nx-shadow-focus: var(--sl-azure-focus);
   }
 }
+
+/* ── 字体 token 层 ───────────────────────────────────────────────
+   原型 new-ui.html:44-48 的收敛策略：字体族只在 :root 声明一次
+   （base.css），字重只用 4 档 400/500/600/650，正文基准 13px。
+   本机实测：advance width 与像素墨量在 msyh / msyhbd / msyhl
+   三套字面之间对 400/500/600/650/700 完全无差异，所以此前散落的
+   520 / 560 / 680 / 720 / 780 这类取值不是"更细腻"，只是噪声。
+   这里只把字体族收敛成 token，字重刻度与字号刻度暂不改数值 ——
+   等有实测差异再调。
+   — English: one font stack per role; the previous 21 weight values all
+     render identically on this machine, so changing them changes nothing. */
+@layer base {
+  :root {
+    /* 界面字体。与原型 body 完全同款（第一个字面本机未安装，
+       会落到 Segoe UI / system-ui，这一点与原型一致）。 */
+    --nx-font-ui: "Microsoft YaHei UI", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    /* 等宽：仅用于代码、ID、路径、时间戳。 */
+    --nx-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+}

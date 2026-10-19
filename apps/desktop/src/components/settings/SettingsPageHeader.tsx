@@ -1,4 +1,6 @@
-// 设置面板页面标题：eyebrow + 标题 + 右上角操作按钮
+// 设置面板页面标题：对齐原型 new-ui.html:1635-1638 的 .setMainHead
+// —— 只有 h2 + 右侧 hint，eyebrow / description / actions 这三样原型没有，
+// 调用方传了也不渲染（keep the props so page call sites stay untouched）。
 import React from 'react';
 
 export interface SettingsPageHeaderAction {
@@ -15,40 +17,18 @@ export interface SettingsPageHeaderAction {
 export interface SettingsPageHeaderProps {
   eyebrow?: string;
   title: string;
+  /** 原型的 .setMainHint：右对齐的一行灰字（每个分区各自的 hint 文案）。 */
+  hint?: string;
+  /** 兼容旧调用：原型把操作按钮放在分组卡片的 .setActions 里，不在标题行。 */
   description?: string;
   actions?: SettingsPageHeaderAction[];
 }
 
-export function SettingsPageHeader({ eyebrow, title, description, actions }: SettingsPageHeaderProps) {
+export function SettingsPageHeader({ title, hint }: SettingsPageHeaderProps) {
   return (
-    <header className="settingsPageHeader">
-      <div className="settingsPageHeaderTitles">
-        {eyebrow ? <span className="settingsPageHeaderEyebrow">{eyebrow}</span> : null}
-        <h2 className="settingsPageHeaderTitle">{title}</h2>
-        {description ? <p className="settingsPageHeaderDesc">{description}</p> : null}
-      </div>
-      {actions && actions.length > 0 ? (
-        <div className="settingsPageHeaderActions">
-          {actions.map((action, index) => (
-            <button
-              key={index}
-              type="button"
-              className={[
-                'settingsPageHeaderAction',
-                action.primary ? 'primary' : 'ghost',
-                action.danger ? 'danger' : '',
-                action.icon ? 'iconOnly' : '',
-              ].filter(Boolean).join(' ')}
-              title={action.title ?? action.label}
-              aria-label={action.label}
-              disabled={action.disabled}
-              onClick={action.onClick}
-            >
-              {action.icon ?? action.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
+    <header className="setMainHead">
+      <h2>{title}</h2>
+      {hint ? <span className="setMainHint">{hint}</span> : null}
     </header>
   );
 }

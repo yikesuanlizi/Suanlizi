@@ -62,13 +62,13 @@ function render(){
 }
 
 describe('ModelsPage flat list', () => {
-  it('shows all preset rows at once with brand icons and per-row edit/delete icons', () => {
+  it('shows all preset rows at once in the prototype provider list and per-row delete icons', () => {
     const html = render();
     // 不再有下拉选择器
     expect(html).not.toContain('modelPresetSelect');
     // 同厂商两个模型，所有五行均渲染
-    expect((html.match(/class="modelPresetRow( |")/g) ?? []).length).toBe(5);
-    expect((html.match(/class="modelProviderGroup"/g) ?? []).length).toBe(4);
+    expect((html.match(/class="provM( |")/g) ?? []).length).toBe(5);
+    expect((html.match(/class="prov( |")/g) ?? []).length).toBe(4);
     expect(html).toContain('为忆AI添加模型');
     expect(html).toContain('删除厂商 忆AI');
     // 原型 .provM 是纯文字可点选（整行点开右侧表单），没有常驻的「修改」按钮 ——
@@ -77,22 +77,22 @@ describe('ModelsPage flat list', () => {
     expect((html.match(/title="删除"/g) ?? []).length).toBe(5);
     // 模型行整行可点选打开右侧表单（5 个），厂商行也可点选切换厂商（4 个）
     expect((html.match(/role="button"/g) ?? []).length).toBe(9);
-    // 品牌图标
-    expect(html).toContain('brand-deepseek');
-    expect(html).toContain('brand-nvidia');
-    expect(html).toContain('brand-giteeai');
+    // 原型左侧厂商列表不画品牌图标（new-ui.html:4232-4239 只有 provN / provC / provM）
+    expect(html).not.toContain('modelPresetRowIcon');
+    expect(html).not.toContain('modelPresetRow');
+    expect((html.match(/class="provN"/g) ?? []).length).toBe(4);
     // 自定义厂商优先尝试其 API 站点图标，绝不推断模型品牌。
     expect(html).not.toContain('https://api.zxcbug.com/favicon.ico');
     expect(html).not.toContain('modelBrandBadge');
     // 新建 / 上下文参考按原型排在 .setActions 操作栏（.setIcon 那一排）
     expect(html).toContain('新建模型配置');
     expect(html).toContain('编辑上下文参考');
-    expect(html).toContain('modelActionIcon');
+    expect(html).toContain('setIcon');
     // 编辑表单是**常驻右栏**（原型 new-ui.html 的 .setSplit / .setSplitR），
     // 不再是点开才出现的模态弹层 —— 断言常驻分栏而不是「默认不渲染」。
-    expect(html).toContain('modelSplit');
-    expect(html).toContain('modelSplitL');
-    expect(html).toContain('modelSplitR');
+    expect(html).toContain('setSplit');
+    expect(html).toContain('setSplitL');
+    expect(html).toContain('setSplitR');
     expect(html).not.toContain('modelEditorLayer');
     expect(html).not.toContain('默认模型');
     expect(html).toContain('modelProviderSelect');

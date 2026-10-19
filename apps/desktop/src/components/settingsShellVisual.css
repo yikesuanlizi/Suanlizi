@@ -1,0 +1,811 @@
+/* 设置弹层外壳：顶栏标题块 + 左栏头部 —— 对齐原型 new-ui.html:1575-1631
+   独立成文件并在 styles.css 最后导入：本文件里的同名类有多代旧规则（含
+   @layer 内带 !important 的），只有「未分层 + !important + 最后导入」
+   才能稳定压住；放在 components.css 末尾则会被后面的 @layer 规则反超。
+   — English: separate file imported last, unlayered, so it outranks the
+     layered legacy rules for the same class names. */
+.settingsLayer .settingsDrawer .settingsTopId {
+  display: grid !important;
+  gap: 1px !important;
+  min-width: 0 !important;
+  margin-right: auto !important;
+}
+.settingsLayer .settingsDrawer .settingsTopId b {
+  font-size: 13px !important;
+  font-weight: 650 !important;
+  letter-spacing: .01em !important;
+  line-height: 1.25 !important;
+  color: var(--nx-settings-text, #172033) !important;
+}
+.settingsLayer .settingsDrawer .settingsTopId span {
+  font-size: 11px !important;
+  line-height: 1.25 !important;
+  color: var(--nx-settings-text-faint, #8a97ab) !important;
+}
+
+.settingsLayer .settingsDrawer .settingsHeadDiv {
+  height: 16px !important;
+  align-self: center !important;
+}
+
+/* .setRailHead：plum 标记（17x22）+ 「设置」12/650，pad 4px 6px 12px */
+.settingsLayer .settingsDrawer .settingsRailHead {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  padding: 4px 6px 12px !important;
+  min-height: 0 !important;
+}
+.settingsLayer .settingsDrawer .settingsRailMark {
+  display: grid !important;
+  place-items: center !important;
+  width: 17px !important;
+  height: 22px !important;
+  flex: 0 0 17px !important;
+  border-radius: 4px !important;
+  color: #fff !important;
+  background: var(--sl-plum) !important;
+}
+.settingsLayer .settingsDrawer .settingsRailMark svg {
+  width: 11px !important;
+  height: 11px !important;
+}
+.settingsLayer .settingsDrawer .settingsRailHead b {
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  line-height: 1.25 !important;
+  letter-spacing: normal !important;
+  color: var(--nx-settings-text, #172033) !important;
+}
+/* 旧的小标题类已从 DOM 移除，这里显式归零，防止别处复用时带出 uppercase。 */
+.settingsLayer .settingsDrawer .settingsRailLabel {
+  display: none !important;
+}
+
+/* .setRailFoot 关闭钮：原型是整行文字钮（179x30，图标 + 「关闭」，左对齐） */
+.settingsLayer .settingsDrawer .settingsRailClose {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  height: 30px !important;
+  padding: 0 9px !important;
+  border: 1px solid transparent !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: transparent !important;
+  color: var(--nx-settings-text-muted, #526078) !important;
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  letter-spacing: normal !important;
+  text-transform: none !important;
+  justify-content: flex-start !important;
+  cursor: pointer !important;
+  transition: background-color 120ms var(--sl-ease), color 120ms var(--sl-ease);
+}
+.settingsLayer .settingsDrawer .settingsRailClose svg {
+  width: 14px !important;
+  height: 14px !important;
+  flex: 0 0 14px !important;
+}
+.settingsLayer .settingsDrawer .settingsRailClose:hover {
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
+  color: var(--sl-ink) !important;
+}
+
+
+/* 顶栏两个图标钮（主题 / 关闭）：原型 .setTopIcon 28x28 / r6 / svg 15
+   （new-ui.html:1583-1585）。类名换掉 settingsThemeToggle / settingsCloseButton，
+   因为旧类名在 components.css 里被 (0,4,0)+!important 钉在 34x34/r10。
+   — English: a fresh class name sidesteps the legacy !important rules. */
+/* 组件同时挂了 .iconButton，而 components.css 里
+   `.settingsLayer .settingsDrawer .settingsHeader .iconButton` 是 (0,4,0)+!important
+   （34x34/r10），权重比本页的 (0,3,0) 高 —— 所以这里必须写成同等或更高权重。
+   :is() 合成后为 (0,5,0)，稳压旧规则。 */
+/* :is() 里的选择器只按「最具体的那条」计权重，不会把 .settingsHeader .iconButton
+   的两个类都算进来 —— 整条规则实际只有 (0,3,0)，压不住 components.css:13362 的
+   (0,4,0)+!important。这里只能老老实实写出同等权重的长选择器。 */
+.settingsLayer .settingsDrawer .settingsTopIcon,
+.settingsLayer .settingsDrawer .settingsHeader .settingsTopIcon,
+.settingsLayer .settingsDrawer .settingsHeader .iconButton.settingsTopIcon {
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  border-radius: var(--sl-radius-sm) !important;
+  font-size: 13px !important;
+  display: grid !important;
+  place-items: center !important;
+  align-self: center !important;
+  flex: 0 0 28px !important;
+}
+.settingsLayer .settingsDrawer .settingsTopIcon svg,
+.settingsLayer .settingsDrawer .settingsHeader .iconButton.settingsTopIcon svg {
+  width: 15px !important;
+  height: 15px !important;
+}
+
+/* ============================================================================
+   设置页内容原语（.setGroup / .setRow / .setField / .setSeg …）
+   数值逐条抄自原型 new-ui.html:1633-1840，只读 --sl-* token，不硬编码颜色。
+   之前各页用的是 settingsCard / settingsField / settingsFormGrid（标签在上、
+   控件在下），与原型「标签左 · 控件右」的两列行布局完全不同 —— 这一层就是收口点。
+   — English: prototype-faithful content primitives, copied 1:1 from the
+     prototype's rules so every settings page shares one row layout.
+   ============================================================================ */
+.settingsLayer .settingsDrawer .setGroup {
+  margin: 0 !important;
+  padding: 13px 16px 11px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-md) !important;
+  background: var(--sl-card) !important;
+}
+.settingsLayer .settingsDrawer .setGroupTitle {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  margin: 0 0 10px !important;
+  padding: 0 0 8px !important;
+  border-bottom: 1px solid var(--sl-border) !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  line-height: 1.4 !important;
+  letter-spacing: .02em !important;
+  color: var(--sl-ink) !important;
+  text-transform: none !important;
+}
+.settingsLayer .settingsDrawer .setGroupTitle svg {
+  width: 13px !important;
+  height: 13px !important;
+  color: var(--sl-ink-faint) !important;
+}
+.settingsLayer .settingsDrawer .setGroupTitle em {
+  margin-left: auto !important;
+  font-style: normal !important;
+  font-size: 10.5px !important;
+  font-weight: 500 !important;
+  color: var(--sl-ink-faint) !important;
+}
+
+.settingsLayer .settingsDrawer .setRow {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) !important;
+  align-items: center !important;
+  gap: 16px !important;
+  padding: 8px 0 !important;
+  border-bottom: 0 !important;
+}
+.settingsLayer .settingsDrawer .setRowLabel {
+  display: block !important;
+  min-width: 0 !important;
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  line-height: 1.5 !important;
+  color: var(--sl-ink) !important;
+  overflow-wrap: anywhere !important;
+}
+.settingsLayer .settingsDrawer .setRowSub {
+  display: block !important;
+  margin-top: 2px !important;
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  line-height: 1.5 !important;
+  color: var(--sl-ink-faint) !important;
+}
+.settingsLayer .settingsDrawer .setRowCtl {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+}
+.settingsLayer .settingsDrawer .setRowStack {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 8px !important;
+  padding: 10px 0 !important;
+}
+.settingsLayer .settingsDrawer .setRowStack .setRowCtl {
+  justify-content: flex-start !important;
+}
+
+.settingsLayer .settingsDrawer .setField {
+  width: 230px !important;
+  max-width: 100% !important;
+  height: 30px !important;
+  padding: 0 9px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: var(--sl-canvas) !important;
+  color: var(--sl-ink) !important;
+  font: inherit !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+  box-shadow: none !important;
+}
+.settingsLayer .settingsDrawer .setField:focus-visible {
+  border-color: var(--sl-azure) !important;
+  box-shadow: var(--sl-azure-focus) !important;
+  outline: none !important;
+}
+.settingsLayer .settingsDrawer .setField--n {
+  width: 118px !important;
+  text-align: right !important;
+  font-family: ui-monospace, Menlo, Consolas, monospace !important;
+}
+.settingsLayer .settingsDrawer .setField--w {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.settingsLayer .settingsDrawer .setField--sel {
+  cursor: pointer !important;
+}
+.settingsLayer .settingsDrawer select.setField {
+  color-scheme: light dark !important;
+}
+.settingsLayer .settingsDrawer .setField--secret {
+  font-family: ui-monospace, Menlo, Consolas, monospace !important;
+  letter-spacing: .06em !important;
+}
+
+.settingsLayer .settingsDrawer .setSeg {
+  display: inline-flex !important;
+  padding: 2px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: var(--sl-canvas) !important;
+}
+.settingsLayer .settingsDrawer .setSeg button,
+.settingsLayer .settingsDrawer .setSegItem {
+  padding: 3px 11px !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  color: var(--sl-ink-muted) !important;
+  font: inherit !important;
+  font-size: 11.5px !important;
+  line-height: 1.5 !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  transition: background-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease) !important;
+}
+.settingsLayer .settingsDrawer .setSeg button:hover {
+  color: var(--sl-ink) !important;
+}
+.settingsLayer .settingsDrawer .setSeg button[aria-pressed="true"],
+.settingsLayer .settingsDrawer .setSegItem.active {
+  background: var(--sl-plum-soft) !important;
+  color: var(--sl-plum) !important;
+  box-shadow: none !important;
+}
+.settingsLayer .settingsDrawer .setSeg--2 button {
+  min-width: 38px !important;
+  text-align: center !important;
+}
+.settingsLayer .settingsDrawer .setSeg--3 button {
+  min-width: 52px !important;
+  text-align: center !important;
+}
+
+.settingsLayer .settingsDrawer .setUnit {
+  font-size: 11px !important;
+  color: var(--sl-ink-muted) !important;
+  white-space: nowrap !important;
+}
+.settingsLayer .settingsDrawer .setNote {
+  margin: 8px 0 0 !important;
+  font-size: 11px !important;
+  line-height: 1.5 !important;
+  color: var(--sl-ink-faint) !important;
+}
+.settingsLayer .settingsDrawer .setSubHead {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin: 16px 0 2px !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  color: var(--sl-ink) !important;
+}
+.settingsLayer .settingsDrawer .setSubHead:first-child {
+  margin-top: 2px !important;
+}
+.settingsLayer .settingsDrawer .setSubHead em {
+  margin-left: auto !important;
+  font-style: normal !important;
+  font-size: 10.5px !important;
+  font-weight: 500 !important;
+  color: var(--sl-ink-faint) !important;
+}
+
+.settingsLayer .settingsDrawer .setGhost,
+.settingsLayer .settingsDrawer .setGhostBtn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 26px !important;
+  padding: 0 11px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: var(--sl-card) !important;
+  color: var(--sl-ink) !important;
+  font: inherit !important;
+  font-size: 11.5px !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  transition: border-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease) !important;
+}
+.settingsLayer .settingsDrawer .setGhost:hover,
+.settingsLayer .settingsDrawer .setGhostBtn:hover {
+  border-color: var(--sl-azure) !important;
+  color: var(--sl-azure) !important;
+}
+.settingsLayer .settingsDrawer .setGhost:focus-visible,
+.settingsLayer .settingsDrawer .setGhostBtn:focus-visible {
+  outline: none !important;
+  box-shadow: var(--sl-azure-focus) !important;
+}
+.settingsLayer .settingsDrawer .setGhost:disabled {
+  opacity: .45 !important;
+  cursor: not-allowed !important;
+}
+.settingsLayer .settingsDrawer .setIcon {
+  display: grid !important;
+  place-items: center !important;
+  width: 26px !important;
+  height: 26px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: var(--sl-card) !important;
+  color: var(--sl-ink-muted) !important;
+  cursor: pointer !important;
+}
+.settingsLayer .settingsDrawer .setIcon:hover {
+  border-color: var(--sl-azure) !important;
+  color: var(--sl-azure) !important;
+}
+.settingsLayer .settingsDrawer .setIcon svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+.settingsLayer .settingsDrawer .setActions {
+  display: flex !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  margin-top: 2px !important;
+  padding-top: 2px !important;
+}
+
+.settingsLayer .settingsDrawer .setItem {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 9px 11px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: var(--sl-card) !important;
+  font-size: 11.5px !important;
+  color: var(--sl-ink) !important;
+}
+.settingsLayer .settingsDrawer .setItem .dim {
+  color: var(--sl-ink-faint) !important;
+  font-size: 10.5px !important;
+}
+
+.settingsLayer .settingsDrawer .setTag {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 21px !important;
+  padding: 0 8px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: 999px !important;
+  background: var(--sl-canvas) !important;
+  font-size: 10.5px !important;
+  color: var(--sl-ink-muted) !important;
+  white-space: nowrap !important;
+}
+.settingsLayer .settingsDrawer .setTag i {
+  width: 5px !important;
+  height: 5px !important;
+  flex: 0 0 5px !important;
+  border-radius: 50% !important;
+  background: var(--sl-ink-faint) !important;
+}
+.settingsLayer .settingsDrawer .setTag--on {
+  border-color: color-mix(in srgb, var(--sl-ok) 40%, transparent) !important;
+  background: color-mix(in srgb, var(--sl-ok) 10%, transparent) !important;
+  color: var(--sl-ok) !important;
+}
+.settingsLayer .settingsDrawer .setTag--on i {
+  background: var(--sl-ok) !important;
+}
+.settingsLayer .settingsDrawer .setTag--wait {
+  border-color: color-mix(in srgb, var(--sl-warn) 40%, transparent) !important;
+  background: color-mix(in srgb, var(--sl-warn) 10%, transparent) !important;
+  color: var(--sl-warn) !important;
+}
+.settingsLayer .settingsDrawer .setTag--wait i {
+  background: var(--sl-warn) !important;
+}
+.settingsLayer .settingsDrawer .setTag--off {
+  border-color: color-mix(in srgb, var(--sl-danger) 36%, transparent) !important;
+  color: var(--sl-danger) !important;
+}
+.settingsLayer .settingsDrawer .setTag--info {
+  border-color: color-mix(in srgb, var(--sl-azure) 40%, transparent) !important;
+  color: var(--sl-azure) !important;
+}
+
+/* 权限页：五类操作的允许 / 拒绝双列（原型 new-ui.html:1519-1536） */
+.settingsLayer .settingsDrawer .permCat {
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-md) !important;
+  background: var(--sl-card) !important;
+  overflow: hidden !important;
+}
+.settingsLayer .settingsDrawer .permCat + .permCat {
+  margin-top: 8px !important;
+}
+.settingsLayer .settingsDrawer .permCols {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+}
+.settingsLayer .settingsDrawer .permCol {
+  padding: 9px 12px 11px !important;
+}
+.settingsLayer .settingsDrawer .permCol + .permCol {
+  border-left: 1px solid var(--sl-border) !important;
+}
+.settingsLayer .settingsDrawer .permCol h4 {
+  margin: 0 0 7px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  color: var(--sl-ink-faint) !important;
+}
+.settingsLayer .settingsDrawer .permItem {
+  display: block !important;
+  width: 100% !important;
+  padding: 4px 7px !important;
+  margin-bottom: 3px !important;
+  border: 0 !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: color-mix(in srgb, var(--sl-ok) 12%, transparent) !important;
+  color: var(--sl-ink) !important;
+  font-family: ui-monospace, Menlo, Consolas, monospace !important;
+  font-size: 11px !important;
+  text-align: left !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+}
+.settingsLayer .settingsDrawer .permItem:hover {
+  box-shadow: 0 0 0 2px var(--sl-azure-soft) !important;
+  transform: translateX(2px) !important;
+}
+.settingsLayer .settingsDrawer .permItem--no {
+  background: color-mix(in srgb, var(--sl-danger) 12%, transparent) !important;
+}
+
+/* 模型页：左厂商列表 + 右编辑表单（原型 new-ui.html:1483-1505 / 1722-1725） */
+.settingsLayer .settingsDrawer .setSplit {
+  display: grid !important;
+  grid-template-columns: 232px minmax(0, 1fr) !important;
+  align-items: start !important;
+  overflow: visible !important;
+}
+.settingsLayer .settingsDrawer .setSplitL {
+  border-right: 1px solid var(--sl-border) !important;
+  padding: 2px 14px 2px 0 !important;
+  overflow: visible !important;
+}
+.settingsLayer .settingsDrawer .setSplitR {
+  min-width: 0 !important;
+  padding: 0 0 0 18px !important;
+  overflow: visible !important;
+}
+.settingsLayer .settingsDrawer .setSplitR .setGroup {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+.settingsLayer .settingsDrawer .provList {
+  display: grid !important;
+  gap: 1px !important;
+}
+.settingsLayer .settingsDrawer .prov {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 7px 9px !important;
+  border: 1px solid transparent !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: transparent !important;
+  color: inherit !important;
+  font: inherit !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+.settingsLayer .settingsDrawer .prov:hover {
+  background: color-mix(in srgb, var(--sl-ink) 4%, transparent) !important;
+}
+.settingsLayer .settingsDrawer .prov--on {
+  border-color: color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+  background: var(--sl-plum-soft) !important;
+}
+.settingsLayer .settingsDrawer .provN {
+  min-width: 0 !important;
+  font-size: 12px !important;
+  color: var(--sl-ink) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+.settingsLayer .settingsDrawer .provC {
+  font-size: 10.5px !important;
+  color: var(--sl-ink-faint) !important;
+  font-family: ui-monospace, Menlo, Consolas, monospace !important;
+}
+.settingsLayer .settingsDrawer .provM {
+  grid-column: 1 / -1 !important;
+  padding: 3px 0 1px 10px !important;
+  margin-left: 4px !important;
+  border-left: 1px solid var(--sl-border) !important;
+  font-size: 11px !important;
+  color: var(--sl-ink-muted) !important;
+  cursor: pointer !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+.settingsLayer .settingsDrawer .provM:hover {
+  color: var(--sl-azure) !important;
+  background: var(--sl-azure-soft) !important;
+}
+.settingsLayer .settingsDrawer .provM em {
+  margin-left: 6px !important;
+  padding: 0 5px !important;
+  border: 1px solid color-mix(in srgb, var(--sl-azure) 34%, transparent) !important;
+  border-radius: 999px !important;
+  font-style: normal !important;
+  font-size: 9.5px !important;
+  color: var(--sl-azure-strong) !important;
+  vertical-align: 1px !important;
+}
+
+/* 内容区滚动：原型 .setMainScroll 是 18px 22px 28px + gap 18px 的 grid */
+.settingsLayer .settingsDrawer .setMainScroll {
+  display: grid !important;
+  gap: 18px !important;
+  align-content: start !important;
+  padding: 18px 22px 28px !important;
+}
+
+/* 原型的 .setField 是 30px 高、.setSeg 是 27px 高；Tailwind 的 preflight 把
+   box-sizing 设成 content-box，34 = 30 内容 + 4 边框，行高会跟着一起虚胖。
+   这里显式收成 border-box。 */
+.settingsLayer .settingsDrawer :is(
+  .setGroup,
+  .setRow,
+  .setRowLabel,
+  .setRowCtl,
+  .setField,
+  .setSeg,
+  .setSeg button,
+  .setSegItem,
+  .setGhost,
+  .setGhostBtn,
+  .setIcon,
+  .setItem,
+  .setTag,
+  .setSubHead,
+  .setActions
+) {
+  box-sizing: border-box !important;
+}
+/* 分段控件：原型 .setSeg 总高 27 = pad2*2 + 边框2 + 按钮21 */
+.settingsLayer .settingsDrawer .setSeg {
+  height: 27px !important;
+  align-items: center !important;
+}
+.settingsLayer .settingsDrawer .setSeg button,
+.settingsLayer .settingsDrawer .setSegItem {
+  height: 21px !important;
+  line-height: 15px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* 原型 .setField 是 30px 高，但 components.css 有
+   `.settingsDrawer input, ... { min-height:34px !important }`，把本页的 height:30 顶掉。
+   原语自带 min-height 才能真的落到 30px。 */
+.settingsLayer .settingsDrawer .setField {
+  min-height: 30px !important;
+}
+
+/* 原型 setRow 右侧的只读值（new-ui.html 的 .setRowNote / setFieldNote 同款）：
+   11px 等宽灰字，右对齐。 */
+.settingsLayer .settingsDrawer .setRowNote {
+  font-size: 11px !important;
+  color: var(--sl-ink-muted) !important;
+  font-family: ui-monospace, Menlo, Consolas, monospace !important;
+  white-space: nowrap !important;
+  text-align: right !important;
+}
+
+/* 列表条目：setList / setItemN / setItemMeta / setItemActs / setItemDel
+   （原型 new-ui.html:1460-1474 / 1689-1698） */
+.settingsLayer .settingsDrawer .setList {
+  display: grid !important;
+  gap: 7px !important;
+  margin: 8px 0 4px !important;
+}
+.settingsLayer .settingsDrawer .setItemN {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+}
+.settingsLayer .settingsDrawer .setItemN > span {
+  min-width: 0 !important;
+}
+.settingsLayer .settingsDrawer .setItemN b {
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: var(--sl-ink) !important;
+}
+.settingsLayer .settingsDrawer .setItemMeta {
+  display: block !important;
+  margin-top: 2px !important;
+  font-size: 11px !important;
+  color: var(--sl-ink-faint) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+.settingsLayer .settingsDrawer .setItemActs {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+.settingsLayer .settingsDrawer .setItemDel {
+  display: grid !important;
+  place-items: center !important;
+  flex: 0 0 20px !important;
+  width: 20px !important;
+  height: 20px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: transparent !important;
+  color: var(--sl-ink-faint) !important;
+  cursor: pointer !important;
+}
+.settingsLayer .settingsDrawer .setItemDel:hover {
+  background: color-mix(in srgb, var(--sl-danger) 16%, transparent) !important;
+  color: var(--sl-danger) !important;
+}
+.settingsLayer .settingsDrawer .setItemDel svg {
+  width: 12px !important;
+  height: 12px !important;
+}
+
+/* 最近记忆条目（原型 new-ui.html:1706-1712） */
+.settingsLayer .settingsDrawer .memList {
+  display: grid !important;
+  gap: 6px !important;
+  margin: 8px 0 4px !important;
+}
+.settingsLayer .settingsDrawer .memRow {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 8px 11px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: var(--sl-canvas) !important;
+}
+.settingsLayer .settingsDrawer .memRow p {
+  margin: 0 !important;
+  font-size: 12px !important;
+  line-height: 1.5 !important;
+  color: var(--sl-ink) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+.settingsLayer .settingsDrawer .memRow time {
+  font-size: 10.5px !important;
+  color: var(--sl-ink-faint) !important;
+  white-space: nowrap !important;
+}
+.settingsLayer .settingsDrawer .memMeta {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+}
+
+/* 插件分类头（原型 new-ui.html:1715-1719） */
+.settingsLayer .settingsDrawer .plugCat {
+  margin-bottom: 6px !important;
+}
+.settingsLayer .settingsDrawer .plugCat:last-child {
+  margin-bottom: 0 !important;
+}
+
+/* 模型页左列：厂商行上的操作按钮组（原型 prov 行只有名称+计数，
+   现状额外保留了「添加模型 / 设置厂商图标 / 删除厂商」入口）。 */
+.settingsLayer .settingsDrawer .prov {
+  grid-template-columns: minmax(0, 1fr) auto auto !important;
+}
+.settingsLayer .settingsDrawer .provActions {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+}
+.settingsLayer .settingsDrawer .provActions .miniIconButton {
+  display: inline-grid !important;
+  place-items: center !important;
+  width: 22px !important;
+  height: 22px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: transparent !important;
+  color: var(--sl-ink-faint) !important;
+  cursor: pointer !important;
+}
+.settingsLayer .settingsDrawer .provActions .miniIconButton:hover {
+  background: color-mix(in srgb, var(--sl-ink) 6%, transparent) !important;
+  color: var(--sl-ink) !important;
+}
+.settingsLayer .settingsDrawer .provM .miniIconButton {
+  display: inline-grid !important;
+  place-items: center !important;
+  width: 18px !important;
+  height: 18px !important;
+  margin-left: 4px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: inherit !important;
+  opacity: 0.55 !important;
+  cursor: pointer !important;
+  vertical-align: -3px !important;
+}
+.settingsLayer .settingsDrawer .provM .miniIconButton:hover {
+  opacity: 1 !important;
+}
+
+/* 内容区标题行：原型 new-ui.html:1635-1638 —— h2 15px/650，右侧 hint 11px 灰字 */
+.settingsLayer .settingsDrawer .setMainHead {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 14px 22px 12px !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+.settingsLayer .settingsDrawer .setMainHead h2 {
+  margin: 0 !important;
+  font-size: 15px !important;
+  font-weight: 650 !important;
+  line-height: 1.4 !important;
+  letter-spacing: normal !important;
+  color: var(--sl-ink) !important;
+  text-transform: none !important;
+}
+.settingsLayer .settingsDrawer .setMainHint {
+  margin-left: auto !important;
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  line-height: 1.4 !important;
+  color: var(--sl-ink-faint) !important;
+  white-space: nowrap !important;
+}

@@ -1,8 +1,14 @@
-// 设置面板：监控策略。运行时参数位于 RuntimePage。
+// 设置面板：监控。对齐原型 new-ui.html:4355-4368 —— 两个 .setGroup
+// （监控面板 / 性能阈值保护），开关用 .setSeg 两档段控件，不是 iOS 滑动开关。
 import React from 'react';
-import type { Locale, RunConfig } from '../../config/config.js';
 import { SettingsPageHeader } from './SettingsPageHeader.js';
-import { SectionHeader } from './SectionHeader.js';
+import type { Locale, RunConfig } from '../../config/config.js';
+import {
+  SetGroup,
+  SetNote,
+  SetNumberRow,
+  SetSwitchRow,
+} from './SetPrimitives.js';
 
 export interface MonitorPageProps {
   locale: Locale;
@@ -23,33 +29,6 @@ export type MonitorSettingsPatch = Partial<Pick<RunConfig,
 
 function text(locale: Locale, zh: string, en: string): string {
   return locale === 'zh' ? zh : en;
-}
-
-function ToggleRow({
-  checked,
-  disabled,
-  onChange,
-  label,
-  help,
-}: {
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (checked: boolean) => void;
-  label: string;
-  help: string;
-}) {
-  return (
-    <label className={`settingsToggleRow ${disabled ? 'disabled' : ''}`}>
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-label={label} />
-      <div className="settingsToggleContent">
-        <strong>{label}</strong>
-        <span className="settingsHelpBadge" title={help} aria-label={help} onClick={(event) => event.preventDefault()}>?</span>
-      </div>
-      <span className={`settingsToggleTrack${checked ? ' on' : ''}`} aria-hidden="true">
-        <span className="settingsToggleThumb" />
-      </span>
-    </label>
-  );
 }
 
 const thresholdLabels = {
@@ -73,55 +52,98 @@ export function MonitorPage({ locale, config, setConfig, markDirty, onSave }: Mo
     }
   }
 
+  const sampling = config.systemMonitorSamplingEnabled === true;
+
   return (
-    <section className="settingsSection" id="settings-monitor">
+    <section className="setMain" id="settings-monitor">
       <SettingsPageHeader
-        eyebrow={text(locale, '运行时', 'Runtime')}
-        title={text(locale, '监控', 'Monitor')}
+        title={text(locale, '监控', '监控')}
+        hint={text(locale, '面板 · 采样 · 阈值保护', '面板 · 采样 · 阈值保护')}
       />
-
-      <div className="settingsSectionBlock">
-        <SectionHeader title={text(locale, '监控策略', 'Monitoring policy')} help={text(locale, '控制监控入口与后台采样行为。', 'Controls the monitor entry and background sampling.')} />
-        <div className="settingsToggleList">
-          <ToggleRow
-            checked={config.monitorPanelVisible !== false}
-            onChange={(checked) => updateField('monitorPanelVisible', checked)}
+      <div className="setMainScroll">
+        <SetGroup
+          title={text(locale, '监控面板', 'Monitor panel')}
+          iconPath="M3 12h4l3-8 4 16 3-8h4"
+        >
+          <SetSwitchRow
             label={text(locale, '监控面板显示', 'Monitor panel')}
-            help={text(locale, '显示或隐藏顶部监控入口。', 'Show or hide the monitor entry.')}
+            on={config.monitorPanelVisible !== false}
+            onChange={(next) => updateField('monitorPanelVisible', next)}
           />
-          <ToggleRow
-            checked={config.systemMonitorSamplingEnabled === true}
-            onChange={(checked) => updateField('systemMonitorSamplingEnabled', checked)}
+          <SetSwitchRow
             label={text(locale, '系统性能采样', 'System performance sampling')}
-            help={text(locale, '在后台定时读取 CPU、内存和磁盘状态。', 'Periodically reads CPU, memory, and disk usage in the runtime.')}
+            sub={text(locale, '顶栏挂件显示 CPU 与内存', 'Shows CPU and memory in the top bar')}
+            on={sampling}
+            onChange={(next) => updateField('systemMonitorSamplingEnabled', next)}
           />
-          <ToggleRow
-            checked={config.systemMonitorLogRecordingEnabled === true}
-            onChange={(checked) => updateField('systemMonitorLogRecordingEnabled', checked)}
+          <SetSwitchRow
             label={text(locale, '运行日志记录', 'Runtime log recording')}
-            help={text(locale, '记录系统监控通知；普通运行轨迹始终单独记录。', 'Records system monitor notices; normal run traces are recorded separately.')}
+            on={config.systemMonitorLogRecordingEnabled === true}
+            onChange={(next) => updateField('systemMonitorLogRecordingEnabled', next)}
           />
-          <ToggleRow
-            checked={config.systemMonitorGuardEnabled === true}
-            disabled={!config.systemMonitorSamplingEnabled}
-            onChange={(checked) => updateField('systemMonitorGuardEnabled', checked)}
+          <SetSwitchRow
             label={text(locale, '性能阈值保护', 'Performance threshold guard')}
-            help={text(locale, '超过阈值时降低并发或限制高风险操作。', 'Reduces concurrency or restricts risky actions above thresholds.')}
+            on={config.systemMonitorGuardEnabled === true}
+            onChange={(next) => updateField('systemMonitorGuardEnabled', next)}
           />
-        </div>
-      </div>
+          {sampling ? (
+            <SetNote>{text(locale, '后台每 2 秒采样一次 CPU 与内存。', 'CPU and memory are sampled every 2 seconds in the background.')}</SetNote>
+          ) : null}
+        </SetGroup>
 
-      <div className="settingsSectionBlock">
-        <SectionHeader title={text(locale, '阈值', 'Thresholds')} help={text(locale, '仅在性能阈值保护开启时生效。', 'Used only when threshold protection is enabled.')} />
-        <div className="settingsFormGrid three">
-          {(['cpuLight', 'cpuModerate', 'cpuSevere', 'memLight', 'memModerate', 'memSevere'] as const).map((field) => (
-            <label className="settingsField" key={field}>
-              <span className="settingsFieldLabel">{text(locale, thresholdLabels[field][0], thresholdLabels[field][1])}</span>
-              <div className="settingsInputWithSuffix"><input type="number" min={1} max={100} value={config.systemMonitorThresholds[field]} onChange={(e) => updateField('systemMonitorThresholds', { ...config.systemMonitorThresholds, [field]: Number(e.target.value) })} /><span className="settingsInputSuffix">%</span></div>
-            </label>
-          ))}
-        </div>
-        <div className="settingsThresholdActions"><button type="button" className="solidButton settingsThresholdSave" onClick={() => onSave?.()}>{text(locale, '保存监控设置', 'Save monitor settings')}</button></div>
+        <SetGroup
+          title={text(locale, '性能阈值保护', 'Performance thresholds')}
+          iconPath="M12 3v18M5 8l14 8M19 8 5 16"
+        >
+          <SetNumberRow
+            label={text(locale, thresholdLabels.cpuLight[0], thresholdLabels.cpuLight[1])}
+            unit="%"
+            min={1}
+            max={100}
+            value={config.systemMonitorThresholds.cpuLight}
+            onChange={(v) => updateField('systemMonitorThresholds', { ...config.systemMonitorThresholds, cpuLight: Number(v) })}
+          />
+          <SetNumberRow
+            label={text(locale, thresholdLabels.cpuSevere[0], thresholdLabels.cpuSevere[1])}
+            unit="%"
+            min={1}
+            max={100}
+            value={config.systemMonitorThresholds.cpuSevere}
+            onChange={(v) => updateField('systemMonitorThresholds', { ...config.systemMonitorThresholds, cpuSevere: Number(v) })}
+          />
+          <SetNumberRow
+            label={text(locale, thresholdLabels.cpuModerate[0], thresholdLabels.cpuModerate[1])}
+            unit="%"
+            min={1}
+            max={100}
+            value={config.systemMonitorThresholds.cpuModerate}
+            onChange={(v) => updateField('systemMonitorThresholds', { ...config.systemMonitorThresholds, cpuModerate: Number(v) })}
+          />
+          <SetNumberRow
+            label={text(locale, thresholdLabels.memLight[0], thresholdLabels.memLight[1])}
+            unit="%"
+            min={1}
+            max={100}
+            value={config.systemMonitorThresholds.memLight}
+            onChange={(v) => updateField('systemMonitorThresholds', { ...config.systemMonitorThresholds, memLight: Number(v) })}
+          />
+          <SetNumberRow
+            label={text(locale, thresholdLabels.memSevere[0], thresholdLabels.memSevere[1])}
+            unit="%"
+            min={1}
+            max={100}
+            value={config.systemMonitorThresholds.memSevere}
+            onChange={(v) => updateField('systemMonitorThresholds', { ...config.systemMonitorThresholds, memSevere: Number(v) })}
+          />
+          <SetNumberRow
+            label={text(locale, thresholdLabels.memModerate[0], thresholdLabels.memModerate[1])}
+            unit="%"
+            min={1}
+            max={100}
+            value={config.systemMonitorThresholds.memModerate}
+            onChange={(v) => updateField('systemMonitorThresholds', { ...config.systemMonitorThresholds, memModerate: Number(v) })}
+          />
+        </SetGroup>
       </div>
     </section>
   );

@@ -125,8 +125,12 @@ describe('设置外壳顶栏 · 保存态与保存全部', () => {
     const html = renderShell();
     expect(html).toContain('settingsSaveAll');
     expect(html).toContain('保存全部');
-    expect(html).toContain('settingsThemeToggle');
-    expect(html).toContain('settingsCloseButton');
+    // 原型 new-ui.html:2109-2114 的两个图标钮都是 .setTopIcon；
+    // desktop 侧沿用 settingsTopIcon 一个类，旧的 settingsThemeToggle /
+    // settingsCloseButton 被 components.css 的 !important 钉在 34x34/r10，故已移除。
+    expect(html).toContain('settingsTopIcon');
+    expect(html).not.toContain('settingsThemeToggle');
+    expect(html).not.toContain('settingsCloseButton');
     expect(html).toContain('settingsHeadDiv');
   });
 });

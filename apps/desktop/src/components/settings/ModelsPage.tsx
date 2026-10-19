@@ -15,6 +15,7 @@ import { fetchProviderModels } from '../../api/providerModelsClient.js';
 import { mergeModelSuggestions } from '../../features/settings/modelSuggestions.js';
 import { ModelContextReferencesPanel } from './ModelContextReferencesPanel.js';
 import { SettingsPageHeader } from './SettingsPageHeader.js';
+import { SetNote, SetRow } from './SetPrimitives.js';
 import { SectionHeader } from './SectionHeader.js';
 import { modelPresetDisplayName, modelPresetMatchesRunConfig, normalizeModelConfigDraftForSettings, providerDropdownOptions, type ModelConfigDraft, type ModelPresetSaveResult } from './shared.js';
 
@@ -416,142 +417,128 @@ export function ModelsPage({
   }
 
   return (
-    <section className="settingsSection modelSettingsPanel" id="settings-models">
-      {/* 原型把「新建 / 上下文参考」放在 .setActions 操作栏（.setIcon 那一排），
-          页头右侧只留标题，所以这里不再重复放 actions。 */}
-      <SettingsPageHeader title={locale === 'zh' ? '模型' : 'Model'} />
-
-
-      {/* 操作栏按原型 new-ui.html 的 .setActions 排布：
-          一个 70x26 的 ghost 主操作在最左，其后 gap 8px 排一排 26x26 图标按钮
-          （最后一个 setIcon--pri 用品牌色）。原型是 justify-content:flex-start（左对齐）。 */}
-      <div className="modelEditorActions">
-        <button className="modelActionGhost" type="button" onClick={() => void submitPanel()} disabled={busyAction}>
+    <section className="setMain" id="settings-models">
+      <SettingsPageHeader
+        title={locale === 'zh' ? '模型' : 'Model'}
+        hint={locale === 'zh' ? '厂商 · 模型 · 上下文' : 'Providers · models · context'}
+      />
+      <div className="setMainScroll">
+      {/* 原型 new-ui.html:4231-4252：操作栏是 .setActions（左对齐），下面左厂商列表 / 右编辑表单两栏。 */}
+      <div className="setActions">
+        <button className="setGhost" type="button" onClick={() => void submitPanel()} disabled={busyAction}>
           <Icon name="check" />
           <span>{isCreating ? (locale === 'zh' ? '创建' : 'Create') : (locale === 'zh' ? '保存修改' : 'Save changes')}</span>
         </button>
-        <button className="modelActionIcon" type="button" onClick={() => setReferenceEditorOpen(true)} disabled={busyAction}
+        <button className="setIcon" type="button" onClick={() => setReferenceEditorOpen(true)} disabled={busyAction}
                 title={locale === 'zh' ? '编辑上下文参考' : 'Edit context references'}
                 aria-label={locale === 'zh' ? '编辑上下文参考' : 'Edit context references'}>
           <Icon name="fileText" />
         </button>
-        <button className="modelActionIcon" type="button" onClick={() => beginCreate()} disabled={busyAction}
+        <button className="setIcon" type="button" onClick={() => beginCreate()} disabled={busyAction}
                 title={locale === 'zh' ? '新建模型配置' : 'New model configuration'}
                 aria-label={locale === 'zh' ? '新建模型配置' : 'New model configuration'}>
           <Icon name="plus" />
         </button>
         {matchedCurrentPreset && !isCreating ? (
-          <button className="modelActionIcon" type="button" disabled={busyAction || deletingPresetId === matchedCurrentPreset.id}
+          <button className="setIcon" type="button" disabled={busyAction || deletingPresetId === matchedCurrentPreset.id}
                   onClick={() => setPendingDeletePreset(matchedCurrentPreset)}
                   title={locale === 'zh' ? '删除此模型' : 'Delete this model'}
                   aria-label={locale === 'zh' ? '删除 ' + (matchedCurrentPreset.config.model ?? '') : 'Delete ' + (matchedCurrentPreset.config.model ?? '')}>
             <Icon name="trash" />
           </button>
         ) : null}
-        <button className="modelActionIcon modelActionIcon--pri" type="button" onClick={() => closePanel()} disabled={busyAction}
+        <button className="setIcon setIcon--pri" type="button" onClick={() => closePanel()} disabled={busyAction}
                 title={locale === 'zh' ? '取消' : 'Cancel'}
                 aria-label={locale === 'zh' ? '取消' : 'Cancel'}>
           <Icon name="x" />
         </button>
       </div>
 
-      <div className="modelSplit">
-        <div className="modelSplitL">
-          <div className="settingsSectionBlock modelPresetSection">
-            <div className="modelPresetList">
-          {modelPresets.length === 0 ? (
-            <p className="modelPresetEmpty">{locale === 'zh' ? '暂无模型，点击右上角加号新建。' : 'No models yet. Use the plus icon to add one.'}</p>
-          ) : groupedPresets.map(({ providerId, presets }) => {
+      <div className="setSplit">
+        <div className="setSplitL">
+          <div className="provList">
+            {modelPresets.length === 0 ? (
+              <p className="setNote">{locale === 'zh' ? '暂无模型，点击上方加号新建。' : 'No models yet. Use the plus button to add one.'}</p>
+            ) : groupedPresets.map(({ providerId, presets }) => {
             const provider = providers.find((item) => item.id === providerId);
+            const selected = editingPresetId
+              ? presets.some((preset) => preset.id === editingPresetId)
+              : modelConfigDraft.provider.trim() === providerId;
             return (
-              <div className="modelProviderGroup" key={providerId}>
-                <div className={['modelProviderRow',
-                  (editingPresetId
-                    ? presets.some((preset) => preset.id === editingPresetId)
-                    : modelConfigDraft.provider.trim() === providerId) ? 'active' : '',
-                ].filter(Boolean).join(' ')}
-                  role="button" tabIndex={0}
-                  onClick={() => beginCreate(providerId)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); beginCreate(providerId); }
-                  }}
-                  aria-label={(provider?.name ?? providerId)}
-                >
-                  <span className="modelPresetRowIcon"><ModelBrandIcon model={presets[0].config.model} provider={providerId} providerName={provider?.name} iconUrl={provider?.iconUrl} baseUrl={provider?.baseUrl} /></span>
-                  <strong>{provider?.name ?? providerId}</strong>
-                  <span className="modelProviderCount">{presets.length}</span>
-                  <span className="modelProviderActions">
+              <div
+                key={providerId}
+                className={['prov', selected ? 'prov--on' : ''].filter(Boolean).join(' ')}
+                role="button"
+                tabIndex={0}
+                onClick={() => beginCreate(providerId)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); beginCreate(providerId); }
+                }}
+                aria-label={provider?.name ?? providerId}
+              >
+                <span className="provN">{provider?.name ?? providerId}</span>
+                <span className="provC">{presets.length}</span>
+                <span className="provActions">
                   <button className="miniIconButton" type="button" title={locale === 'zh' ? '添加模型' : 'Add model'} aria-label={locale === 'zh' ? '为' + (provider?.name ?? providerId) + '添加模型' : 'Add model to ' + (provider?.name ?? providerId)} onClick={(event) => { event.stopPropagation(); beginCreate(providerId); }}><Icon name="plus" /></button>
                   {/* ⚠️ 自定义厂商的"设置厂商图标"按钮——用户明确要求保留此入口，禁止擅自删除。 */}
                   {providerId.startsWith('custom_') && provider ? <button className="miniIconButton" type="button" title={locale === 'zh' ? '设置厂商图标' : 'Set provider icon'} aria-label={locale === 'zh' ? '设置 ' + provider.name + ' 的图标' : 'Set icon for ' + provider.name} onClick={(event) => { event.stopPropagation(); void openIconEditor(provider); }}><Icon name="images" /></button> : null}
                   {providerId.startsWith('custom_') ? <button className="miniIconButton danger" type="button" title={locale === 'zh' ? '删除厂商' : 'Delete provider'} aria-label={locale === 'zh' ? '删除厂商 ' + (provider?.name ?? providerId) : 'Delete provider ' + (provider?.name ?? providerId)} onClick={(event) => { event.stopPropagation(); setPendingDeleteProvider(providerId); }}><Icon name="trash" /></button> : null}
-                  </span>
-                </div>
+                </span>
                 {presets.map((preset) => {
                   const isActive = matchedCurrentPreset?.id === preset.id;
                   const rowLabel = modelPresetDisplayName(preset, providers);
                   return (
-                    <div
-                      className={[
-                        'modelPresetRow',
-                        editingPresetId === preset.id ? 'selected' : '',
-                        isActive ? 'inUse' : '',
-                      ].filter(Boolean).join(' ')}
+                    <span
+                      className={['provM', isActive ? 'provM--use' : ''].filter(Boolean).join(' ')}
                       key={preset.id}
-                      role="button" tabIndex={0}
-                      onClick={() => beginEdit(preset)}
+                      role="button"
+                      tabIndex={0}
+                      onClick={(event) => { event.stopPropagation(); beginEdit(preset); }}
                       onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); beginEdit(preset); }
+                        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); beginEdit(preset); }
                       }}
                       aria-label={rowLabel}
-                      aria-current={editingPresetId === preset.id ? 'true' : undefined}
                     >
-                      <span className="modelPresetRowText"><strong>{preset.config.model}</strong></span>
-                      {isActive ? <span className="modelPresetRowBadge">{locale === 'zh' ? '使用中' : 'In use'}</span> : null}
-                      <span className="modelPresetRowActions">
-                        <button className="miniIconButton" type="button" disabled={deletingPresetId === preset.id} title={locale === 'zh' ? '删除' : 'Delete'} aria-label={locale === 'zh' ? '删除 ' + rowLabel : 'Delete ' + rowLabel} onClick={(event) => { event.stopPropagation(); setPendingDeletePreset(preset); }}><Icon name="trash" /></button>
-                      </span>
-                    </div>
+                      {preset.config.model}
+                      {isActive ? <em>{locale === 'zh' ? '使用中' : 'In use'}</em> : null}
+                      <button className="miniIconButton" type="button" disabled={deletingPresetId === preset.id} title={locale === 'zh' ? '删除' : 'Delete'} aria-label={locale === 'zh' ? '删除 ' + rowLabel : 'Delete ' + rowLabel} onClick={(event) => { event.stopPropagation(); setPendingDeletePreset(preset); }}><Icon name="trash" /></button>
+                    </span>
                   );
                 })}
               </div>
             );
           })}
-        </div>
-      </div>
+          </div>
         </div>
 
-        <div className="modelSplitR">
-          {/* 原型 .setSubHead 是「厂商名 + 右侧 N 个模型计数」，
-              不是「修改模型配置」这种操作名。 */}
+        <div className="setSplitR">
+          {/* 原型 .setSubHead 是「厂商名 + 右侧 N 个模型计数」。 */}
           <div className="setSubHead">
             <span>{activeProviderName}</span>
             <em>{locale === 'zh' ? activeProviderModelCount + ' 个模型' : activeProviderModelCount + ' model(s)'}</em>
           </div>
 
-        <div className="modelEditorFormFrame">
-          <label className="settingsField">
-            <span className="settingsFieldLabel">{t(locale, 'provider')}</span>
+          <SetRow label={t(locale, 'provider')}>
             <DropdownSelect
               className={['modelProviderSelect', providerDirty].filter(Boolean).join(' ')}
               value={providerSelectValue}
               onChange={selectModelProviderDraft}
               options={providerDropdownOptions(availableProviders, locale)}
             />
-          </label>
+          </SetRow>
           {isNewCustomVendor ? (
-            <label className="settingsField">
-              <span className="settingsFieldLabel">{locale === 'zh' ? '厂商名称' : 'Vendor name'}</span>
+            <SetRow label={locale === 'zh' ? '厂商名称' : 'Vendor name'}>
               <input
+                className="setField"
                 placeholder={locale === 'zh' ? '例如：ai.gitee、OpenRouter、LMStudio' : 'e.g. ai.gitee, OpenRouter, LMStudio'}
                 value={displayedCustomProviderName}
                 onChange={(event) => { setCustomProviderName(event.target.value); markDirty('provider', true); }}
               />
-            </label>
+            </SetRow>
           ) : null}
-          <label className={['settingsField', modelDirty].filter(Boolean).join(' ')}>
-            <span className="settingsFieldLabel">{t(locale, 'model')}</span>
+          <SetRow label={t(locale, 'model')}>
             <input
+              className={['setField', modelDirty].filter(Boolean).join(' ')}
               list={modelListId}
               value={modelConfigDraft.model}
               onChange={(event) => {
@@ -562,10 +549,10 @@ export function ModelsPage({
               }}
             />
             <datalist id={modelListId}>{modelSuggestions.map((name) => <option key={name} value={name} />)}</datalist>
-          </label>
-          <label className={['settingsField', baseUrlDirty].filter(Boolean).join(' ')}>
-            <span className="settingsFieldLabel">{t(locale, 'baseUrl')}</span>
+          </SetRow>
+          <SetRow label={t(locale, 'baseUrl')}>
             <input
+              className={['setField', baseUrlDirty].filter(Boolean).join(' ')}
               placeholder="provider default"
               value={modelConfigDraft.baseUrl}
               onChange={(event) => {
@@ -573,25 +560,24 @@ export function ModelsPage({
                 markDirty('baseUrl', true);
               }}
             />
-          </label>
-          <label className="settingsField modelContextField">
-            <span className="settingsFieldLabel">
-              {locale === 'zh' ? '上下文长度' : 'Context length'}
-            </span>
-            <span className="modelContextInputWrap">
-              <input aria-label={locale === 'zh' ? '此模型的上下文长度' : 'Context length for this model'} type="number" min="1" max="100000000" step="1"
-                placeholder={activeContextProbe?.pending ? (locale === 'zh' ? '识别中…' : 'Detecting…') : (locale === 'zh' ? '未识别' : 'Unknown')}
-                value={contextInputDraft ?? displayedContextTokens ?? ''}
-                onChange={(event) => {
-                  setContextInputDraft(event.target.value);
-                  const value = event.target.value === '' ? undefined : Number(event.target.value);
-                  setModelConfigDraft((current) => ({ ...current, modelContextTokens: value }));
-                  markDirty('modelContextTokens', true);
-                }} onBlur={() => { if (contextInputDraft === '') setContextInputDraft(null); }} />
-            </span>
-          </label>
-          <label className="settingsField">
-            <span className="settingsFieldLabel">{locale === 'zh' ? '密钥来源' : 'Key source'}</span>
+          </SetRow>
+          <SetRow label={locale === 'zh' ? '上下文长度' : 'Context length'}>
+            <input
+              className="setField setField--n"
+              aria-label={locale === 'zh' ? '此模型的上下文长度' : 'Context length for this model'}
+              type="number" min="1" max="100000000" step="1"
+              placeholder={activeContextProbe?.pending ? (locale === 'zh' ? '识别中…' : 'Detecting…') : (locale === 'zh' ? '未识别' : 'Unknown')}
+              value={contextInputDraft ?? displayedContextTokens ?? ''}
+              onChange={(event) => {
+                setContextInputDraft(event.target.value);
+                const value = event.target.value === '' ? undefined : Number(event.target.value);
+                setModelConfigDraft((current) => ({ ...current, modelContextTokens: value }));
+                markDirty('modelContextTokens', true);
+              }}
+              onBlur={() => { if (contextInputDraft === '') setContextInputDraft(null); }}
+            />
+          </SetRow>
+          <SetRow label={locale === 'zh' ? '密钥来源' : 'Key source'}>
             <DropdownSelect<SecretSource>
               value={modelKeySource}
               onChange={(source) => {
@@ -608,18 +594,14 @@ export function ModelsPage({
                 { value: 'config', label: locale === 'zh' ? '已保存密钥' : 'Saved key' },
               ]}
             />
-          </label>
+          </SetRow>
           {modelKeySource === 'env' ? (
-            <label className={['settingsField', envVarDirty].filter(Boolean).join(' ')}>
-              <span className="settingsFieldLabel">
-                {locale === 'zh' ? '环境变量名' : 'Env var name'}
-                {credentialStatus !== 'ok' ? (
-                  <span className={'settingsInlineStatusIcon ' + (credentialStatus === 'missing-name' ? 'warning' : 'danger')} title={credentialStatus === 'missing-name' ? (locale === 'zh' ? '未指定环境变量' : 'Environment variable is not specified') : (locale === 'zh' ? '未发现环境变量' : 'Environment variable not found')}>
-                    <Icon name={credentialStatus === 'missing-name' ? 'alertTriangle' : 'alert'} />
-                  </span>
-                ) : null}
-              </span>
+            <SetRow
+              label={locale === 'zh' ? '环境变量名' : 'Env var name'}
+              sub={credentialStatus !== 'ok' ? (credentialStatus === 'missing-name' ? (locale === 'zh' ? '未指定环境变量' : 'Environment variable is not specified') : (locale === 'zh' ? '未发现环境变量' : 'Environment variable not found')) : undefined}
+            >
               <input
+                className={['setField', envVarDirty].filter(Boolean).join(' ')}
                 list="model-env-var-options"
                 value={modelEnvVarDraft}
                 onChange={(event) => { setModelEnvVarDraft(event.target.value); markDirty('modelEnvVar', true); }}
@@ -628,34 +610,32 @@ export function ModelsPage({
               <datalist id="model-env-var-options">
                 {modelEnvVarOptions.map((envVar) => <option key={envVar} value={envVar} />)}
               </datalist>
-            </label>
+            </SetRow>
           ) : (
-            <label className="settingsField">
-              <span className="settingsFieldLabel">{locale === 'zh' ? '已保存密钥' : 'Saved key'}</span>
-              <div className="settingsInputWithSuffix">
-                <input
-                  placeholder={savedModelKeyPlaceholder()}
-                  value={apiKeyDraft}
-                  onChange={(event) => { setApiKeyDraft(event.target.value); markDirty('apiKey', true); }}
-                  type={showSavedModelKey ? 'text' : 'password'}
-                />
-                <button
-                  aria-label={showSavedModelKey ? (locale === 'zh' ? '隐藏密钥' : 'Hide key') : (locale === 'zh' ? '显示密钥' : 'Show key')}
-                  className="miniIconButton"
-                  onClick={() => setShowSavedModelKey((current) => !current)}
-                  type="button"
-                >
-                  <Icon name={showSavedModelKey ? 'eyeOff' : 'eye'} />
-                </button>
-              </div>
-            </label>
+            <SetRow label={locale === 'zh' ? '已保存密钥' : 'Saved key'}>
+              <input
+                className="setField setField--secret"
+                placeholder={savedModelKeyPlaceholder()}
+                value={apiKeyDraft}
+                onChange={(event) => { setApiKeyDraft(event.target.value); markDirty('apiKey', true); }}
+                type={showSavedModelKey ? 'text' : 'password'}
+              />
+              <button
+                className="setIcon"
+                aria-label={showSavedModelKey ? (locale === 'zh' ? '隐藏密钥' : 'Hide key') : (locale === 'zh' ? '显示密钥' : 'Show key')}
+                title={showSavedModelKey ? (locale === 'zh' ? '隐藏密钥' : 'Hide key') : (locale === 'zh' ? '显示密钥' : 'Show key')}
+                onClick={() => setShowSavedModelKey((current) => !current)}
+                type="button"
+              >
+                <Icon name={showSavedModelKey ? 'eyeOff' : 'eye'} />
+              </button>
+            </SetRow>
           )}
-        </div>
-
-        {modelKeyNotice ? <p className="settingsNotice">{modelKeyNotice}</p> : null}
-
+          {modelKeyNotice ? <SetNote>{modelKeyNotice}</SetNote> : null}
         </div>
       </div>
+      </div>
+
 
       {referenceEditorOpen && typeof document !== 'undefined' ? createPortal((
         <ModelContextReferencesPanel locale={locale} onClose={() => setReferenceEditorOpen(false)} onSaved={setReferenceEntries} />

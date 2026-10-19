@@ -22,8 +22,8 @@ describe('runtime settings pages', () => {
     expect(monitor).toContain('系统性能采样');
     expect(monitor).toContain('运行日志记录');
     expect(monitor).toContain('性能阈值保护');
-    expect(monitor).toContain('保存监控设置');
-    expect(monitor).toContain('settingsToggleTrack on');
+    // 监控阈值与运行参数一样是原型 setGroup 里的数字行；保存动作在顶栏「保存全部」。
+    expect(monitor).toContain('CPU 提醒');
     expect(monitor).not.toContain('全局活动任务');
   });
 });
