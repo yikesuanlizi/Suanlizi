@@ -33,10 +33,16 @@
   display: none;
 }
 /* 固定标签条是「不滚动」的那一段：原型只给 .tabScroller 滚动能力。
-   components.css:22560 给它写的是 overflow:hidden，这里必须保持一致，
-   不能顺手加 overflow-x:auto —— 那会把固定区的标签也横向滚走。 */
+   原型只有一枚 tabScroller，五枚常驻标签与动态标签一起滚动，所以窄栏时
+   .tab 统一收成纯图标（new-ui.html:719）。本组件把常驻标签拆成了独立的
+   .workbenchPrimaryTabs（overflow:hidden，不可滚），在 1× 档
+   （原型 .grid 默认 --rp:300px）五枚标签合计 342px，最右侧的「终端」
+   会被裁掉——标签条显得杂乱的主因。这里保留原型的做法：右栏不够宽时，
+   常驻标签先收成纯图标（下方容器查询），而不是被裁掉一半。
+   ── English: prototype collapses tabs to icons when narrow; without that
+     here the fifth resident tab is clipped and invisible. */
 .appShell .workbenchPrimaryTabs {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -118,45 +124,52 @@
   padding: 0 6px;
 }
 
-/* 关闭按钮：常态半透明，悬停标签时才显形 */
-/* 同上：components.css:22658 的 `.appShell .workbenchPane .workbenchDynamicTabClose`
-   特异度 (0,3,0)，且窄容器下 18601 还带 !important 的 27px。 */
-.appShell .workbenchPane .workbenchDynamicTabClose {
+/* 关闭键：原型 new-ui.html:2026-2028 的 .tabX 是标签按钮**内部**的
+   `<span>`，不是兄弟节点。此前写成兄弟 `<button>`，被 flex 容器的 gap 推开，
+   标签文字与关闭键之间出现一道明显空档（用户截图）；且它作为 button 被
+   components.css 套上了 1px --sl-border，在 15px 的格子里显得又粗又大。
+   现在嵌进按钮内，图标/文字/关闭键之间统一走 .tab 的 gap:5px。
+   — Chinese: the close control is a child of the tab button, so the whole
+     tab uses one uniform 5px gap; no border, 10px glyph, 15px box. */
+.appShell .workbenchTabClose {
   display: grid;
   place-items: center;
+  flex: 0 0 15px;
   width: 15px;
   height: 15px;
-  flex: 0 0 15px;
+  margin: 0;
+  padding: 0;
+  border: 0;
   border-radius: 3px;
+  background: transparent;
   color: var(--sl-ink-faint);
   opacity: 0.55;
+  cursor: pointer;
+  /* 图标本体收成 10px、描边 1px：原先 svg 计算出 13px + stroke 2px，
+     在标签里显得又大又粗（用户截图）。原型 .tabX svg 是 10px、
+     全局 svg 描边 1.4（new-ui.html:50），这里按用户要求取 1px。 */
   transition: opacity var(--sl-motion-fast) var(--sl-ease),
     background-color var(--sl-motion-fast) var(--sl-ease);
 }
-.appShell .workbenchPane .workbenchTabs button:hover .workbenchDynamicTabClose {
+.appShell .workbenchTabs button:hover .workbenchTabClose,
+.appShell .workbenchTabs .active .workbenchTabClose {
   opacity: 1;
 }
-.appShell .workbenchPane .workbenchDynamicTabClose:hover {
+.appShell .workbenchTabClose:hover {
   background: color-mix(in srgb, var(--sl-ink) 10%, transparent);
-}
-
-/* 第三轮验证实测：.appShell .workbenchPane .workbenchDynamicTabClose
-   在 components.css:18601 带 27px !important，压过原型的 15px。 */
-.appShell .workbenchPane .workbenchDynamicTabClose {
-  flex: 0 0 15px !important;
-  /* flex-basis 必须单独写：旧规则在 @container 内用 longhand 的
-     flex-basis:27px !important，shorthand 的 flex 重置不掉它。 */
-  flex-basis: 15px !important;
-  min-width: 15px !important;
-  width: 15px !important;
-  height: 15px !important;
-  border-radius: 3px !important;
-  opacity: 0.55;
-}
-.appShell .workbenchPane .workbenchTabs button:hover .workbenchDynamicTabClose {
   opacity: 1;
 }
-
+.appShell .workbenchTabClose:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+  opacity: 1;
+}
+.appShell .workbenchTabClose svg {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  stroke-width: 1;
+}
 /* 实测修正（读页面计算样式得出）：
    页面算出 .workbenchTabs 的 padding 仍是 8px 10px，原型要求 4px 6px。
    components.css:12623 的 layered !important 压过了此前未加 !important 的版本。
@@ -175,16 +188,6 @@
   border-radius: var(--sl-radius-sm) !important;
   gap: 5px !important;
   max-width: 150px !important;
-}
-.appShell .workbenchPane .workbenchDynamicTabClose {
-  flex: 0 0 15px !important;
-  flex-basis: 15px !important;
-  min-width: 15px !important;
-  max-width: 15px !important;
-  width: 15px !important;
-  height: 15px !important;
-  padding: 0 !important;
-  border-radius: 3px !important;
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -259,27 +262,6 @@ main.appShell .workspace .contentGrid aside.workbenchPane .workbenchTabs button[
     background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
     color: var(--sl-ink) !important;
   }
-  /* 实测第四轮：关闭按钮算出 15×26，height:15px 被这条
-     `.workbenchTabs button{min-height:26px !important}`（同层、作用在 button 上）
-     顶回 26px —— min-height 必须和 height 一起钉，否则 height 形同虚设。
-     注入对照实验：把同样声明放进 @layer components 后立刻算出 15×15。 */
-  .workbenchPane .workbenchDynamicTabClose {
-    flex: 0 0 15px !important;
-    flex-basis: 15px !important;
-    width: 15px !important;
-    min-width: 15px !important;
-    max-width: 15px !important;
-    height: 15px !important;
-    min-height: 15px !important;
-    max-height: 15px !important;
-    padding: 0 !important;
-    display: grid !important;
-    place-items: center !important;
-    gap: 0 !important;
-    border-radius: 3px !important;
-    color: var(--sl-ink-faint) !important;
-    opacity: 0.55 !important;
-  }
 
   /* 实测第四轮：标签算出宽 34px、文字 span 宽 0。
      压制方是 components.css 的
@@ -295,19 +277,365 @@ main.appShell .workspace .contentGrid aside.workbenchPane .workbenchTabs button[
     max-width: 150px !important;
     padding: 0 9px !important;
   }
-  .workbenchPane .workbenchTabs .workbenchDynamicTab > button:first-child > span:not(.workbenchTabBadge) {
-    display: inline !important;
+  /* 实测第五轮（浏览器内对照实验）：原型 .tab（new-ui.html:697）的
+     padding 是 0 9px，但算出 0px。原因是层叠层优先级反转 ——
+     对于 !important 声明，@layer 内的规则反而压过无层规则。
+     这条先前写在层外，所以永远输给 @layer components 内的
+     `.workbenchTabs button{padding:calc(spacing*3)}` 与 `*{padding:0}`。
+     浏览器内实验：层外注入算 0px，层内注入算 9px —— 故必须写在层内。 */
+  .appShell .workbenchPane .workbenchTabs button {
+    padding: 0 9px !important;
   }
-  /* 实测：即使 width 已经是 10px，图标的 flex-basis 仍是 13px
-     （components.css 的 `.appShell .workbenchTabs button svg
-      { width:13px; flex:0 0 13px }`），flex 项按 basis 撑开，
-     算出的宽度就回到 13px。必须把 flex 一起钉死。
-     原型 .tabX svg 是 10px（new-ui.html:712）。 */
-  .workbenchPane .workbenchTabs .workbenchDynamicTabClose svg {
+  /* 关闭键已嵌进标签按钮（见上方 .workbenchTabClose 说明）。
+     同层 !important 才能压过 `.workbenchTabs button{height:26px}` 等
+     作用在 button 上的规则 —— 关闭键本身是 span，但它的祖先是 button，
+     按钮的 height/min-height/padding 会传导进来。 */
+  /* 关闭键整体尺寸与描边。同层 !important 才能压过 Tailwind 给
+     `.workbenchTabs button > svg` 的 13px 与 components.css 的粗描边。 */
+  .appShell .workbenchPane .workbenchTabs button .workbenchTabClose {
+    flex: 0 0 15px !important;
+    min-width: 15px !important;
+    max-width: 15px !important;
+    width: 15px !important;
+    height: 15px !important;
+    min-height: 15px !important;
+    max-height: 15px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: grid !important;
+    place-items: center !important;
+    gap: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    border-radius: 3px !important;
+  }
+  .appShell .workbenchPane .workbenchTabs button .workbenchTabClose svg {
     width: 10px !important;
     height: 10px !important;
     flex: 0 0 10px !important;
+    stroke-width: 1 !important;
   }
+  .appShell .workbenchPane .workbenchTabs button .workbenchTabClose {
+    flex: 0 0 15px !important;
+    min-width: 15px !important;
+    max-width: 15px !important;
+    width: 15px !important;
+    height: 15px !important;
+    min-height: 15px !important;
+    max-height: 15px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: grid !important;
+    place-items: center !important;
+    gap: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    border-radius: 3px !important;
+  }
+  .workbenchPane .workbenchTabs .workbenchDynamicTab > button:first-child > .workbenchTabLabel {
+    display: inline !important;
+  }
+  /* 实测第五轮：动态标签的文字已恢复，但固定标签（活动/文件…）的文字
+     仍被 components.css:18606 的
+     `.appShell .workbenchPane .workbenchTabs button > span:not(.workbenchTabBadge)
+       { display: none }` 隐藏，实测 span 宽 0、标签只剩 34px 图标宽。
+     原型 .tab（new-ui.html:697）是「图标 + 文字」，上限 150px。 */
+  .workbenchPane .workbenchTabs .workbenchPrimaryTabWrap > button > .workbenchTabLabel {
+    display: inline !important;
+  }
+
+  /* 右栏窄到放不下「图标 + 文字」时，常驻标签收成纯图标。
+     原型 new-ui.html:719 用 1320px 视口断点，这里判断的是右栏自身宽度
+     （@container workbench-pane，见 components.css:18579）：
+     300px 档五枚纯图标标签合计 190px，与动态标签、+ 按钮共处一行仍有余量；
+     宽档（浏览器/终端/智能体，--rp 720/900px）保持图标 + 文字。
+     写在层内是因为同层的 `.workbenchTabs button{padding:0 9px !important}`
+     与组件里的 `span{display:inline !important}` 都在 !important 通道上，
+     层外声明即使更高特异性也会输（层叠层内 !important 优先）。 */
+  /* 五枚常驻标签现在都带关闭键，「图标 + 文字 + ×」合计约 82px，
+     1× 档（--rp:300px）放不下五枚。此前窄宽时把标签文字收成纯图标来
+     硬塞，但那样关闭键失去落点、文字也读不出来；用户要求所有标签都可关闭，
+     且标签应始终显示文字。这里改为固定段也参与横向滚动：
+     放不下的标签横向滑出，而不是被裁掉或被抹掉文字。
+     原型是单一 tabScroller 装全部标签，这里把常驻段也做成可滚动容器。
+     — Chinese: the fixed strip scrolls instead of collapsing to icons. */
+  .appShell .workbenchPane .workbenchTabs .workbenchPrimaryTabs {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+  }
+  .appShell .workbenchPane .workbenchTabs .workbenchPrimaryTabs::-webkit-scrollbar {
+    display: none !important;
+  }
+  .appShell .workbenchPane .workbenchTabs .workbenchPrimaryTabs .workbenchPrimaryTabWrap {
+    flex: 0 0 auto !important;
+  }
+  /* components.css:18598 在同一个 @container workbench-pane (max-width:360px)
+     里把常驻标签钉成 `flex/width/min-width:34px`，那是「窄栏只留图标」的旧方案，
+     会把文字压成 0 宽、关闭键挤出标签外。反制：宽度交回内容，并解除 overflow:hidden，
+     否则标签内容被裁、关闭键点不到。 */
+  .appShell .workbenchPane .workbenchTabs .workbenchPrimaryTabs .workbenchPrimaryTabWrap,
+  .appShell .workbenchPane .workbenchTabs .workbenchPrimaryTabs .workbenchPrimaryTabWrap > button {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    overflow: visible !important;
+  }
+  /* 关闭键要有落点，标签最小宽度 = 图标 13 + gap 5 + 文字 + gap 5 + 关闭 15 + padding 18。 */
+  .appShell .workbenchPane .workbenchTabs .workbenchPrimaryTabWrap > button {
+    padding: 0 9px !important;
+  }
+  .appShell .workbenchPane .workbenchTabs .workbenchPrimaryTabWrap > button > .workbenchTabLabel {
+    display: inline !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* 用户指示：活动栏内容区一点没改。
+     原型右栏内容容器是 .paneBody（new-ui.html:928）：
+     `padding:12px; display:grid; gap:10px; align-content:start`，
+     里面是 .card/.cardHead/.cardBody/.kv/.bar 卡片结构，
+     卡片 `border:1px solid var(--sl-border); border-radius:8px`。
+     现状用的是 liveActivityHud 一套类名，内边距 13px、gap 0，
+     且没有卡片边框 —— 与原型不符。这里按原型改容器节奏与卡片外观。
+     — English: match the prototype pane padding/grid gap and card look. */
+  .appShell .workbenchPane .workbenchContent > [class*='workbenchPanel'].active {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .appShell .liveActivityHud {
+    padding: 12px !important;
+    gap: 10px !important;
+    align-content: start !important;
+  }
+  /* 活动栏卡片头：原型 .cardHead（new-ui.html:953-956）是
+     `display:flex; align-items:center; gap:7px; padding:8px 10px`，
+     14px azure 图标 + 11.5px/600 标题，右侧 .r 是 margin-left:auto 的
+     10px/500 灰字。 */
+  .appShell .liveActivityRunCard {
+    border: 1px solid var(--sl-border) !important;
+    border-radius: var(--sl-radius-md) !important;
+    background: var(--sl-card) !important;
+    overflow: hidden;
+  }
+  .appShell .liveActivityHeader,
+  .appShell .liveActivityRecentHead {
+    display: flex !important;
+    align-items: center !important;
+    gap: 7px !important;
+    min-height: 0 !important;
+    padding: 8px 10px !important;
+    /* 中文界面下这些内边距必须来自原型；实测算出 0px，是 Tailwind
+       基础层的 `*{padding:0}` 赢了这条未加 !important 的声明。 */
+    border: 0 !important;
+    border-bottom: 1px solid var(--sl-border) !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    font-size: 11.5px !important;
+  }
+  /* 原型 .cardBody（new-ui.html:957）：`padding:9px 10px; display:grid; gap:7px`。
+     必须带 !important：未标注时算出 padding 0px，状态/阶段两行贴死左边缘、
+     进度条贴死卡片底边和左右两侧（用户截图）。原因是 Tailwind 基础层的
+     `*{padding:0}` 在无 !important 时压过同层的这条声明。 */
+  .appShell .liveActivityRunBody {
+    display: grid !important;
+    gap: 7px !important;
+    padding: 9px 10px !important;
+    font-size: 11.5px !important;
+    color: var(--sl-ink-muted) !important;
+  }
+  /* 原型 .kv（new-ui.html:958-960）：64px 标签列 + 值，
+     标签 10.5px/500 灰字、值 --sl-ink。 */
+  .appShell .liveActivityKv {
+    display: grid !important;
+    grid-template-columns: 64px minmax(0, 1fr) !important;
+    gap: 7px !important;
+    align-items: baseline !important;
+  }
+  .appShell .liveActivityKv b {
+    color: var(--sl-ink-faint);
+    font-weight: 500;
+    font-size: 10.5px;
+  }
+  .appShell .liveActivityKv span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--sl-ink);
+  }
+  /* 原型 .bar（new-ui.html:961-964）：5px 圆角进度条，azure 填充。 */
+  .appShell .liveActivityBar {
+    height: 5px !important;
+    border-radius: 999px !important;
+    background: color-mix(in srgb, var(--sl-ink) 8%, transparent) !important;
+    overflow: hidden !important;
+  }
+  .appShell .liveActivityBar i {
+    display: block !important;
+    height: 100% !important;
+    border-radius: 999px !important;
+    background: var(--sl-azure) !important;
+    transition: width 0.3s var(--sl-ease);
+  }
+  .appShell .liveActivityBar i.bar-completed,
+  .appShell .liveActivityBar i.bar-succeeded {
+    background: var(--sl-ok);
+  }
+  .appShell .liveActivityBar i.bar-failed,
+  .appShell .liveActivityBar i.bar-error {
+    background: var(--sl-warn);
+  }
+  .appShell .liveActivityHeaderIcon {
+    width: 14px !important;
+    height: 14px !important;
+    flex: 0 0 14px !important;
+    color: var(--sl-azure) !important;
+  }
+  .appShell .liveActivityHeader strong,
+  .appShell .liveActivityRecentHead strong {
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+    color: var(--sl-ink) !important;
+  }
+  /* 原型 .cardHead .r：右侧计数，margin-left:auto。 */
+  .appShell .liveActivityHeaderRun {
+    margin-left: auto !important;
+    font-size: 10px !important;
+    font-weight: 500 !important;
+    color: var(--sl-ink-faint) !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .appShell .liveActivityHud > * {
+    border-radius: var(--sl-radius-md) !important;
+  }
+  /* 卡片本体：原型 .card（new-ui.html:952）
+     `border:1px solid var(--sl-border); border-radius:8px; background:var(--sl-card)`。 */
+  .appShell .liveActivityIdle,
+  .appShell .liveActivityPhase,
+  .appShell .liveActivityError,
+  .appShell .liveActivityCheckpoint,
+  .appShell .liveActivityRecent {
+    border: 1px solid var(--sl-border) !important;
+    border-radius: var(--sl-radius-md) !important;
+    background: var(--sl-card) !important;
+    padding: 9px 10px !important;
+    font-size: 11.5px !important;
+  }
+
+  /* 阶段行：原型 .kv（new-ui.html:958）是两列 64px 标签 + 值，
+     标签 10.5px/500 灰字、值 --sl-ink。 */
+  .appShell .liveActivityPhase {
+    display: grid !important;
+    grid-template-columns: 14px minmax(0, 1fr) auto !important;
+    align-items: center !important;
+    gap: 7px !important;
+  }
+  .appShell .liveActivityPhaseIcon,
+  .appShell .liveActivityErrorIcon,
+  .appShell .liveActivityCheckpointIcon,
+  .appShell .liveActivityEventIcon {
+    width: 14px !important;
+    height: 14px !important;
+    flex: 0 0 14px !important;
+    color: var(--sl-plum) !important;
+  }
+  .appShell .liveActivityPhaseIcon {
+    color: var(--sl-azure) !important;
+  }
+  .appShell .liveActivityPhaseText {
+    min-width: 0;
+    display: grid;
+    gap: 2px;
+  }
+  .appShell .liveActivityPhaseState {
+    font-size: 10.5px !important;
+    font-weight: 500 !important;
+    white-space: nowrap;
+  }
+
+  /* 最近事件：原型 .cardBody + .agentRow（new-ui.html:957、965-967）。
+     行高 27px、padding 6px 8px、圆角 6px、图标 14px plum、
+     文字 ellipsis，右侧 .pill。 */
+  .appShell .liveActivityRecent {
+    display: grid !important;
+    gap: 0 !important;
+    padding: 0 !important;
+    overflow: hidden;
+  }
+  .appShell .liveActivityRecentHead {
+    border-radius: 0 !important;
+  }
+  .appShell .liveActivityEventList {
+    display: grid;
+    padding: 9px 10px;
+    gap: 0;
+  }
+  .appShell .liveActivityEvent {
+    display: grid !important;
+    grid-template-columns: 14px minmax(0, 1fr) auto !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 6px 8px !important;
+    border-radius: 6px !important;
+    font-size: 11.5px !important;
+    transition: background-color var(--sl-motion-fast) var(--sl-ease);
+  }
+  .appShell .liveActivityEvent:hover {
+    background: color-mix(in srgb, var(--sl-ink) 4%, transparent) !important;
+  }
+  .appShell .liveActivityEventText {
+    min-width: 0;
+  }
+  /* 原型 .pill（new-ui.html:970-971）：pill 形、10px 字，
+     底色按语义（ok / warn / 错误）。 */
+  .appShell .liveActivityEventPill {
+    flex: 0 0 auto;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 10px;
+    line-height: 13px;
+    background: var(--sl-azure-soft);
+    color: var(--sl-azure-strong);
+    white-space: nowrap;
+  }
+  .appShell .liveActivityEventPill.pill-completed {
+    background: color-mix(in srgb, var(--sl-ok) 14%, transparent);
+    color: var(--sl-ok);
+  }
+  .appShell .liveActivityEventPill.pill-failed {
+    background: color-mix(in srgb, var(--sl-warn) 16%, transparent);
+    color: var(--sl-warn);
+  }
+  .appShell .liveActivityEventPill.pill-in_progress {
+    background: var(--sl-azure-soft);
+    color: var(--sl-azure-strong);
+  }
+  .appShell .liveActivityEventPill.pill-cancelled,
+  .appShell .liveActivityEventPill.pill-canceled {
+    background: color-mix(in srgb, var(--sl-ink) 8%, transparent);
+    color: var(--sl-ink-muted);
+  }
+  /* 原型 .bar（new-ui.html:961）：5px 圆角进度条。 */
+  .appShell .liveActivityErrorToggle {
+    display: grid !important;
+    grid-template-columns: 14px minmax(0, 1fr) auto !important;
+    align-items: center !important;
+    gap: 8px !important;
+  }
+
+  /* 用户指示：活动栏 tab 的关闭按钮和边框太丑。
+     原型 new-ui.html 的 .tab 是 `border:1px solid transparent`、圆角 6px，
+     .tabX 是 16×15、圆角 3px、opacity .55。现状 tab 没有那 1px 边框，
+     关闭按钮宽 20px。按原型补齐。 */
+  .appShell .workbenchPane .workbenchTabs .workbenchDynamicTab > button:first-child {
+    border: 1px solid transparent !important;
+  }
+
 
   /* ══════════════════════════════════════════════════════════════
      M9 标签条对齐原型 new-ui.html:683-716（实测差异清单）：
@@ -348,7 +676,7 @@ main.appShell .workspace .contentGrid aside.workbenchPane .workbenchTabs button[
     gap: 2px !important;
     margin-left: 0 !important;
   }
-  .workbenchTabs .workbenchUtilityActions > button {
+  .appShell .workbenchTabs .workbenchUtilityActions > button {
     width: 26px !important;
     min-width: 26px !important;
     height: 26px !important;
@@ -356,6 +684,45 @@ main.appShell .workspace .contentGrid aside.workbenchPane .workbenchTabs button[
     gap: 0 !important;
     border-radius: var(--sl-radius-sm) !important;
     color: var(--sl-ink-faint) !important;
+    /* 原型 .tabAdd（new-ui.html:714-717）不设边框，26×26 纯图标、
+       color --sl-ink-faint，hover 才上 azure 底。旧规则给标签条里的
+       button 画了 1px --sl-border，于是右端两枚按钮各带一圈实线，
+       与中间无边框的标签并排时显得又粗又杂。 */
+    border: 0 !important;
+  }
+  /* 清除 components.css:26837 给标签加的 2px 底部指示线。
+   原型 new-ui.html:704-705 的选中态是「边框 + azure 软底」，
+   底部并没有任何横线；这条线让每个标签底下拖一道 2px 蓝杠，
+   是图三里那条最显眼的粗蓝边框的来源。
+   同层内 !important 优先级反转，故必须与压制方写在同一层。 */
+@layer components {
+  .appShell .workbenchTabs button::after,
+  .appShell .workbenchTabs button.active::after {
+    display: none !important;
+    content: none !important;
+  }
+  /* 选中态回到原型的边框 + 软底，不再靠加粗字重和横线表达。 */
+  .appShell .workbenchTabs button.active {
+    background: transparent !important;
+    font-weight: 400 !important;
+  }
+}
+
+/* 宽度档位按钮：原型 new-ui.html:2014-2030 的 .tabRow 末尾只有一枚
+     .tabAdd（26×26 纯图标），没有并排的宽度档位按钮，也没有徽标文字。
+     现状把「面板图标 + 1×/2.5×」塞进同一个 26px 格里，文字被挤到边框上，
+     是标签条右端最杂乱的一处。按原型的密度收成纯图标按钮，倍率只留在
+     title/aria-label 里。选择器补 .appShell 一级是为了压过同层
+     `.workbenchTabs .workbenchUtilityActions > button`（0,3,0）。 */
+  .appShell .workbenchTabs .workbenchUtilityActions > .workbenchWidthToggle {
+    width: 26px !important;
+    min-width: 26px !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    border-radius: var(--sl-radius-sm) !important;
+  }
+  .appShell .workbenchTabs .workbenchWidthToggleLabel {
+    display: none !important;
   }
   .workbenchTabs .workbenchUtilityActions > button:hover:not(:disabled) {
     background: var(--sl-azure-soft) !important;

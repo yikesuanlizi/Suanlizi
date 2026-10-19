@@ -1,4 +1,4 @@
-import { useRef, type ComponentProps, type WheelEvent } from 'react';
+import { useRef, useState, type ComponentProps, type WheelEvent } from 'react';
 import type { Locale } from '../../config/config.js';
 import { Icon } from '../Icon.js';
 
@@ -6,7 +6,14 @@ export type PrimaryWorkbenchTab = 'ops';
 export type UtilityWorkbenchTabKind = 'activity' | 'agents' | 'files' | 'browser' | 'terminal' | 'new-tab';
 export type TerminalUtilityWorkbenchTab = `terminal:${string}`;
 export type NewTabWorkbenchTab = `new-tab:${string}`;
-export type UtilityWorkbenchTab = 'activity' | 'agents' | 'files' | 'browser' | TerminalUtilityWorkbenchTab | NewTabWorkbenchTab;
+/* 常驻五标签的 id。'terminal' 是固定组那枚终端的字面量 id，与
+   'terminal:<id>' 的动态实例区分 —— 原型 new-ui.html:2024 的固定
+   「终端」标签没有关闭按钮，不进 openUtilityTabs。此前联合类型里
+   缺了它，调用点只能到处写 `'terminal' as UtilityWorkbenchTab`，
+   workbenchPanelClassName 也因此把它误判成文件面板。
+   — Chinese: 'terminal' is the resident tab id; the union now says so. */
+export type ResidentUtilityWorkbenchTab = 'activity' | 'agents' | 'files' | 'browser' | 'terminal';
+export type UtilityWorkbenchTab = ResidentUtilityWorkbenchTab | TerminalUtilityWorkbenchTab | NewTabWorkbenchTab;
 export type WorkbenchTab = PrimaryWorkbenchTab | UtilityWorkbenchTab;
 
 let terminalTabSequence = 0;
@@ -37,6 +44,47 @@ export function isUtilityWorkbenchTab(tab: WorkbenchTab): tab is UtilityWorkbenc
   return tab === 'activity' || tab === 'agents' || tab === 'files' || tab === 'browser' || isTerminalUtilityWorkbenchTab(tab) || isNewTabWorkbenchTab(tab);
 }
 
+/* 原型 new-ui.html:2016-2025 的五枚常驻标签（活动/智能体/浏览器/文件/终端）
+   没有关闭按钮，只有 .tabScroller 末尾的动态标签（npm run dev / 新标签页）
+   才带 .tabX。它们同时也是面板的渲染开关，见 WorkspaceWorkbench.tsx 的
+   shouldRender*Panel。
+   — English: these five are the fixed strip; only dynamic tabs are closable. */
+export function isResidentWorkbenchTab(tab: string): boolean {
+  return tab === 'activity' || tab === 'agents' || tab === 'files' || tab === 'browser' || tab === 'terminal';
+}
+
+/* 原型 new-ui.html:2026-2028 的 .tabX 是 `<span>` 标签按钮的**内部**子节点：
+   `.tab` 是 `display:inline-flex; gap:5px; padding:0 9px`，
+   `.tabX` 是 `display:grid; 15×15; flex:0 0 15px; radius:3px`。
+   写在按钮内，图标与文字、文字与关闭键之间都只隔 5px；写成兄弟节点时
+   flex 容器的 gap 会把它推开，标签与关闭键之间出现一道空档（用户截图）。
+   — Chinese: the close control is a child of the tab button, so all
+     internal spacing is the prototype's uniform 5px gap. */
+function TabClose({ label, zh, onClose }: { label: string; zh: boolean; onClose(): void }) {
+  return (
+    <span
+      className="workbenchTabClose"
+      role="button"
+      tabIndex={0}
+      title={zh ? `关闭${label}` : `Close ${label}`}
+      aria-label={zh ? `关闭${label}` : `Close ${label}`}
+      onClick={(event) => {
+        // 关闭键嵌在 role=tab 的按钮里，必须阻断冒泡，否则会同时切到该标签。
+        event.stopPropagation();
+        onClose();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
+    >
+      <Icon name="x" />
+    </span>
+  );
+}
+
 export function WorkbenchTabs({
   activeTab,
   onTabChange,
@@ -65,7 +113,30 @@ export function WorkbenchTabs({
 }) {
   const zh = locale === 'zh';
   const dynamicTabsScrollerRef = useRef<HTMLDivElement | null>(null);
+  /* 用户指示：所有标签都要有关闭按钮，不只动态标签。
+     常驻标签关闭后从标签条隐去，可从 ＋ 新标签页重新打开
+     （workbenchNewTabItems 列的就是这五项）。 */
+  const [closedResidentTabs, setClosedResidentTabs] = useState<ReadonlySet<string>>(() => new Set<string>());
+  const onCloseResidentTab = (tabId: PrimaryWorkbenchTab): void => {
+    setClosedResidentTabs((current) => {
+      if (current.has(tabId)) return current;
+      const next = new Set(current);
+      next.add(tabId);
+      return next;
+    });
+  };
+  /* 用户指示：原型右栏的「活动 / 智能体 / 浏览器 / 文件 / 终端」都是
+     常驻标签，一直排在标签条最前面（new-ui.html 的 .tabRow 首组）。
+     现状这条固定标签数组里只有 ops，其余五个被当成动态标签、
+     要手动打开才出现，导致选中对话后标签条只剩「新标签页」。
+     — Chinese: the prototype lists these five as resident tabs; they were
+       modelled as on-demand dynamic tabs, so the strip looked empty. */
   const tabs: Array<{ id: PrimaryWorkbenchTab; icon: ComponentProps<typeof Icon>['name']; label: string; badge?: number }> = [
+    { id: 'activity' as PrimaryWorkbenchTab, icon: 'pulse', label: zh ? '活动' : 'Activity' },
+    { id: 'agents' as PrimaryWorkbenchTab, icon: 'agentGroup', label: zh ? '智能体' : 'Agents' },
+    { id: 'browser' as PrimaryWorkbenchTab, icon: 'browser', label: zh ? '浏览器' : 'Browser' },
+    { id: 'files' as PrimaryWorkbenchTab, icon: 'folderOpen', label: zh ? '文件' : 'Files' },
+    { id: 'terminal' as PrimaryWorkbenchTab, icon: 'terminal', label: zh ? '终端' : 'Terminal' },
     ...(showOps ? [{ id: 'ops' as const, icon: 'monitor' as const, label: zh ? '运维' : 'Ops' }] : []),
   ];
   const utilityTabs: Array<{ id: Exclude<UtilityWorkbenchTabKind, 'new-tab'>; icon: ComponentProps<typeof Icon>['name']; label: string }> = [
@@ -104,26 +175,40 @@ export function WorkbenchTabs({
     <div className="workbenchTabs" role="tablist" aria-label={zh ? '工作台' : 'Workbench'}>
       <div className="workbenchPrimaryTabs">
         {tabs.map(tab => (
-          <span className="workbenchPrimaryTabWrap" key={tab.id}>
-            <button
-              type="button"
-              role="tab"
-              className={activeTab === tab.id ? 'active' : ''}
-              aria-selected={activeTab === tab.id}
-              aria-label={tab.label}
-              title={tab.label}
-              onClick={() => onTabChange(tab.id)}
-            >
-              <Icon name={tab.icon} />
-              <span>{tab.label}</span>
-              {tab.badge != null ? <span className="workbenchTabBadge">{tab.badge}</span> : null}
-            </button>
+          <span className={`workbenchPrimaryTabWrap${closedResidentTabs.has(tab.id) ? ' closed' : ''}`} key={tab.id}>
+            {closedResidentTabs.has(tab.id) ? null : (
+              <button
+                type="button"
+                role="tab"
+                className={activeTab === tab.id ? 'active' : ''}
+                aria-selected={activeTab === tab.id}
+                aria-label={tab.label}
+                title={tab.label}
+                onClick={() => onTabChange(tab.id)}
+              >
+                <Icon name={tab.icon} />
+                <span className="workbenchTabLabel">{tab.label}</span>
+                {tab.badge != null ? <span className="workbenchTabBadge">{tab.badge}</span> : null}
+                <TabClose
+                  label={tab.label}
+                  zh={zh}
+                  onClose={() => onCloseResidentTab(tab.id)}
+                />
+              </button>
+            )}
           </span>
         ))}
       </div>
       <div ref={dynamicTabsScrollerRef} className="workbenchTabsScrollable" onWheel={handleWheel}>
         <div className="workbenchUtilityTabs">
-          {openUtilityTabs.map((tabId) => {
+          {/* Resident tabs are already drawn in workbenchPrimaryTabs above. Listing
+              them again here rendered a second copy of the same id in the dynamic
+              strip (user screenshot: two 智能体 tabs, the right one highlighted).
+              Fix them by filter, not by mutating the list, so the parent's
+              openUtilityTabs stays the source of truth.
+              Chinese: 常驻标签已在固定区画过一遍，动态区再画一次就会出现重复副本；
+                这里只过滤显示，不改父级状态。 */}
+          {openUtilityTabs.filter((tabId) => !isResidentWorkbenchTab(tabId)).map((tabId) => {
             const label = getTabLabel(tabId);
             const icon = getTabIcon(tabId);
             const badge = tabId === 'agents' && runningAgentCount > 0 ? runningAgentCount : null;
@@ -138,17 +223,13 @@ export function WorkbenchTabs({
                   onClick={() => onTabChange(tabId)}
                 >
                   <Icon name={icon} />
-                  <span>{label}</span>
+                  <span className="workbenchTabLabel">{label}</span>
                   {badge != null ? <span className="workbenchTabBadge">{badge}</span> : null}
-                </button>
-                <button
-                  type="button"
-                  className="workbenchDynamicTabClose"
-                  aria-label={zh ? `关闭${label}` : `Close ${label}`}
-                  title={zh ? '关闭' : 'Close'}
-                  onClick={() => onCloseUtilityTab(tabId)}
-                >
-                  <Icon name="x" />
+                  <TabClose
+                    label={label}
+                    zh={zh}
+                    onClose={() => onCloseUtilityTab(tabId)}
+                  />
                 </button>
               </div>
             );

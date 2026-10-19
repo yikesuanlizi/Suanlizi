@@ -89,7 +89,10 @@ export interface RunConfig {
   memoryThresholdPercent: number;
   throttleNewTasks: boolean;
   themeMode: ThemeMode;
-  /** 是否全局固定右侧活动/智能体标签；未设置时用对话级 pin 状态。 */
+  /** 全局界面密度：紧凑收紧行距与内距，标准为默认值。 */
+  density: 'compact' | 'comfortable';
+  /** 全局正文字号档位，映射到根元素的 font-size 缩放。 */
+  fontScale: 'small' | 'normal' | 'large';
   userAvatarId: UserAvatarId;
   customUserAvatarDataUrl: string;
   locale: Locale;
@@ -145,6 +148,8 @@ const USER_FIELDS: Array<keyof RunConfig> = [
   'memoryThresholdPercent',
   'throttleNewTasks',
   'themeMode',
+  'density',
+  'fontScale',
   'userAvatarId',
   'customUserAvatarDataUrl',
 ];

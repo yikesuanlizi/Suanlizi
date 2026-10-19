@@ -364,6 +364,10 @@ export const AssistantTurnView = memo(function AssistantTurnView({
   // — Chinese: a status-less reasoning item counts as active only when it is the
   //   turn's last item; otherwise a stale block would stay open forever.
   const lastItemId = group.items.at(-1)?.id;
+  // 原型 .agentMeta 展示「N 次工具调用」。工具项在回合内去重后计数。
+  const turnToolCount = new Set(
+    group.items.filter((item) => isToolItem(item)).map((item) => item.id),
+  ).size;
   const activeExpandableId = live
     ? [...group.items].reverse().find((item) => {
         if (item.type === 'reasoning') {
@@ -394,6 +398,20 @@ export const AssistantTurnView = memo(function AssistantTurnView({
       showActionRow={Boolean(text.trim())}
       showRegenerate={canRegenerate}
     >
+      <div className="agentTurnRail">
+        <span className="agentAvatar" aria-hidden="true">
+          <RobotMoodIcon variant={live ? 'working' : 'idle'} />
+        </span>
+        <span className="agentName">Suanlizi</span>
+        <span className="agentMeta">
+          {live ? (
+            <span className="runDot" aria-hidden="true" />
+          ) : null}
+          <span>{live
+            ? (locale === 'zh' ? '思考中' : 'Thinking')
+            : `${turnToolCount} ${locale === 'zh' ? '次工具调用' : 'tool calls'}`}</span>
+        </span>
+      </div>
       <article className="message agent assistantTurnBubble">
         {group.items.map((item, index) => {
           if (item.type === 'agent_message') {
@@ -583,15 +601,26 @@ const ReasoningDetails = memo(function ReasoningDetails({
       onToggle={(event) => setUserExpanded(event.currentTarget.open)}
     >
       <summary>
+        {/* 原型 .thinkHead 有一行语义标题（new-ui.html:2506 「委派子 Agent ·
+            4 个 · 2 进行中」）。原先摘要行里只有耗时标签，已结束的思考项
+            两个子节点都为空，summary 塌成一条无文字的细线（实测 808×14）。
+            这里补上标题；耗时与流式预览沿用原有内容。 */}
         {isCompactionProgress ? (
           <span className="reasoningElapsed">{compactionLabel}</span>
         ) : (
-          <ElapsedLabel
-            startIso={item.timestamp}
-            status={item.status ?? 'completed'}
-            endIso={(item as ThreadItem & { completedAt?: string | null }).completedAt ?? endIso}
-            locale={locale}
-          />
+          <>
+            <span className="reasoningTitle">
+              {item.status === 'in_progress'
+                ? (locale === 'zh' ? '思考中' : 'Thinking')
+                : (locale === 'zh' ? '思考过程' : 'Reasoning')}
+            </span>
+            <ElapsedLabel
+              startIso={item.timestamp}
+              status={item.status ?? 'completed'}
+              endIso={(item as ThreadItem & { completedAt?: string | null }).completedAt ?? endIso}
+              locale={locale}
+            />
+          </>
         )}
         {liveSummary ? <span className="reasoningPreview">{liveSummary}</span> : null}
       </summary>

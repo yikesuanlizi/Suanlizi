@@ -23,8 +23,11 @@ body {
     background: var(--sl-canvas);
     color: var(--sl-ink);
     /* 原型正文基准 13px —— 端口照搬，不是建议值。
-       — English: the prototype's 13px body size, ported verbatim. */
-    font-size: 13px;
+       外观页的「字体大小」档位通过 --nx-font-root 缩放；normal 即基准 13px。
+       之前这里写死 13px，导致变量定义了却没有任何消费者、字号档位是死开关。
+       — English: the font-size tiers need this to actually consume
+         --nx-font-root, otherwise the setting does nothing. */
+    font-size: var(--nx-font-root, 13px);
     font-synthesis: none;
     text-rendering: optimizeLegibility;
   }
@@ -175,6 +178,17 @@ body {
    — English: the shell grid, ported verbatim. grid-template-rows:minmax(0,1fr)
    is what stops the row from sizing to content and overflowing the viewport. */
 main.appShell {
+  /* <main> 的浏览器默认外边距是 1em（16px），原型里外壳是 <section>，
+     没有这个默认值。之前没有任何规则复位它，整个应用被外推 16px、
+     外侧还留了 1px 默认边框（实测 sidebar rect 从 0,0 变成 17,17），
+     与原型整屏铺满的布局不符。
+     必须用 !important：本文件其余规则落在 Tailwind 的 cascade layer 里，
+     同等优先级的普通声明压不过 UA 默认值（实测追加一条不带 !important 的
+     `main.appShell{margin:0}` 仍算出 16px）。
+     — Chinese: reset <main>'s UA margin/border; !important is required because
+       the layer order here outranks a plain author declaration. */
+  margin: 0 !important;
+  border: 0 !important;
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
@@ -224,4 +238,30 @@ main.appShell.sidebarCollapsed {
 }
 .resumeDismissButton {
   opacity: 0.7;
+}
+
+/* 外观页：字体大小 / 界面密度档位（由 App.tsx 写到 <html> 的 data 属性驱动）。
+   --nx-font-root 是根字号，settingsDrawer 之外的区域按比例缩放。
+   密度只收紧设置面板的行距与内距，不动全局圆角和字号。
+   — English: font-size and density tiers driven by <html> data attributes. */
+:root { --nx-font-root: 13px; }
+:root[data-font-scale='small'] { --nx-font-root: 12px; }
+:root[data-font-scale='normal'] { --nx-font-root: 13px; }
+:root[data-font-scale='large'] { --nx-font-root: 14px; }
+
+:root[data-density='compact'] {
+  --nx-density-row-pad: 5px;
+  --nx-density-pad-top: 9px;
+  --nx-density-pad-right: 14px;
+  --nx-density-pad-bottom: 8px;
+  --nx-density-pad-left: 14px;
+  --nx-density-group-gap: 10px;
+}
+:root[data-density='comfortable'] {
+  --nx-density-row-pad: 8px;
+  --nx-density-pad-top: 13px;
+  --nx-density-pad-right: 16px;
+  --nx-density-pad-bottom: 11px;
+  --nx-density-pad-left: 16px;
+  --nx-density-group-gap: 14px;
 }

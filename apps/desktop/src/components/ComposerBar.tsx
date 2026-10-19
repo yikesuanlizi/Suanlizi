@@ -584,10 +584,10 @@ export const ComposerBar = memo(function ComposerBar({
                     : executionModePlaceholder(executionMode, config.locale)}
             />
           </div>
-        </div>
         <button className={sendButtonClassName} onClick={() => busy ? void stopTurn() : actionBusy ? undefined : void handleSubmitComposer()} disabled={workflowBusy || actionBusy || (!busy && (!input.trim() && images.length === 0 && fileReferences.length === 0))} title={workflowBusy ? (config.locale === 'zh' ? '生成计划中' : 'Planning workflow') : busy ? t(config.locale, 'stop') : t(config.locale, 'send')} aria-label={workflowBusy ? (config.locale === 'zh' ? '生成计划中' : 'Planning workflow') : busy ? t(config.locale, 'stop') : t(config.locale, 'send')}>
-          <Icon name={workflowBusy ? 'refresh' : busy ? 'stopCircle' : 'send'} />
+        <Icon name={workflowBusy ? 'refresh' : busy ? 'stopCircle' : 'send'} />
         </button>
+        </div>
       </div>
       <div className={workflowMode ? 'composerBottom workflowMode' : 'composerBottom'}>
         {workflowMode ? (
@@ -599,7 +599,14 @@ export const ComposerBar = memo(function ComposerBar({
           </div>
         ) : (
         <>
-          <div className="composerLeft">
+          {/* 中文注释：原型 new-ui.html:2573-2599 —— `.composerTools` 是单一
+              flex 容器（display:flex;align-items:center;gap:6px;flex-wrap:wrap），
+              全部元素平铺左对齐，顺序为：对话胶囊 → 权限 chip → 模型 →
+              思考度 → 添加文件 → 远程助手 → 命令。
+              本应用原先拆成 composerLeft + composerActions 两组并各自靠边，
+              造成两端分布、顺序也与原型不符。
+              — Chinese: one flat flex row in prototype order. */}
+          <div className="composerToolsRow">
           <div className="remoteAssistantPicker">
             <button
               className={`weixinBindingButton remoteBindingButton ${remoteBinding.tone}`}
@@ -654,11 +661,17 @@ export const ComposerBar = memo(function ComposerBar({
               ta?.focus();
             }}
           >
+            {/* 原型 new-ui.html:2599：图标（三横线菜单）+ 斜杠文字，chip 宽 42px。
+                只有 span 里的斜杠时按钮缩到 24.7px，斜杠看着像个空框。
+                Icon 库里无「三横线」项，这里内联原型原始 path。
+                — English: inline the prototype's three-line icon. */}
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
             <span>/</span>
           </button>
           <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} hidden />
-          </div>
-          <div className="composerActions">
           {/* 执行模式：四个模式收成一枚胶囊，点开才选。 */}
           <ExecutionModePill locale={config.locale} mode={executionMode} onChange={(mode) => onExecutionModeChange(mode)} />
           {modeIndicator ? (

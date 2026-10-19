@@ -10,6 +10,7 @@ import {
   createTerminalUtilityWorkbenchTab,
   isNewTabWorkbenchTab,
   isUtilityWorkbenchTab,
+  isResidentWorkbenchTab,
   type UtilityWorkbenchTab,
   type UtilityWorkbenchTabKind,
   type WorkbenchTab,
@@ -127,7 +128,12 @@ export function RightPane({
     if (!hasActiveThread) return [];
     const stored = initialWorkbenchState;
     const initialUtility = initialActiveTab && isUtilityWorkbenchTab(initialActiveTab) ? [initialActiveTab] : [];
-    const merged = [...new Set([...stored.openUtilityTabs, ...initialUtility])];
+    // A resident tab in the utility list is stale state from an older build that
+    // drew the five fixed tabs twice. Drop it on read so the duplicate cannot come
+    // back on reload.
+    // Chinese: 工具列表里的常驻标签是旧版本重复渲染留下的脏数据，读取时清掉。
+    const merged = [...new Set([...stored.openUtilityTabs, ...initialUtility])]
+      .filter((tab) => !isResidentWorkbenchTab(tab));
     // 没有已打开的工具标签时显示“新标签页”占位，而不是默认打开活动页。
     // — English: show the new-tab placeholder instead of auto-opening activity.
     return merged.length > 0 ? merged : [createNewTabWorkbenchTab()];
@@ -172,14 +178,23 @@ export function RightPane({
 
   const handleTabChange = useCallback((tab: RightPaneTab) => {
     if (!hasActiveThread && isUtilityWorkbenchTab(tab)) return;
-    if (isUtilityWorkbenchTab(tab)) {
+    /* 常驻五标签（活动/智能体/浏览器/文件/终端）只切换视图，不能进
+       openUtilityTabs —— 那里是动态标签的名单，进去就会在固定标签后面
+       再复制出一枚同名、带关闭按钮的标签（用户报告的图四）。
+       它们的可见性由 WorkspaceWorkbench 的 shouldRender*Panel 决定，
+       不依赖这里。面板显隐为 true 的常驻标签再从名单里剔除，
+       兼容此前已落盘的重复条目。 */
+    if (isUtilityWorkbenchTab(tab) && !isResidentWorkbenchTab(tab)) {
       setOpenUtilityTabs((tabs) => tabs.includes(tab) ? tabs : [...tabs, tab]);
     }
     setActiveTab(tab);
     const stored = readStoredWorkbenchState(threadScope);
+    const storedBase = stored.openUtilityTabs.filter((item) => !isResidentWorkbenchTab(item));
     writeStoredWorkbenchState({
       activeTab: tab,
-      openUtilityTabs: isUtilityWorkbenchTab(tab) ? [...new Set([...stored.openUtilityTabs, tab])] : stored.openUtilityTabs
+      openUtilityTabs: isUtilityWorkbenchTab(tab) && !isResidentWorkbenchTab(tab)
+        ? [...new Set([...storedBase, tab])]
+        : storedBase,
     }, threadScope);
     onTabChange?.(tab);
   }, [hasActiveThread, onTabChange, threadScope]);
@@ -205,16 +220,24 @@ export function RightPane({
     if (!hasActiveThread) return tab;
     // A new-tab placeholder is transient: opening a real tool from it replaces it.
     const replaceNewTab = kind !== 'new-tab';
+    /* 同 handleTabChange：常驻五标签不是「打开一个新标签」，
+       进名单就会在固定标签后面多出一枚可关闭的副本。 */
+    const resident = isResidentWorkbenchTab(tab);
     setOpenUtilityTabs((tabs) => {
       const base = replaceNewTab ? tabs.filter((t) => !isNewTabWorkbenchTab(t)) : tabs;
+      if (resident) return base;
       return base.includes(tab) ? base : [...base, tab];
     });
     setActiveTab(tab);
     const stored = readStoredWorkbenchState(threadScope);
-    const storedBase = replaceNewTab ? stored.openUtilityTabs.filter((t) => !isNewTabWorkbenchTab(t)) : stored.openUtilityTabs;
+    const storedBase = replaceNewTab
+      ? stored.openUtilityTabs.filter((t) => !isNewTabWorkbenchTab(t))
+      : stored.openUtilityTabs;
     writeStoredWorkbenchState({
       activeTab: tab,
-      openUtilityTabs: [...new Set([...storedBase, tab])]
+      openUtilityTabs: resident
+        ? storedBase.filter((item) => !isResidentWorkbenchTab(item))
+        : [...new Set([...storedBase, tab])],
     }, threadScope);
     onTabChange?.(tab);
     return tab;
@@ -254,6 +277,7 @@ export function RightPane({
       recentTraces={recentTraces}
       traceSummary={traceSummary}
       currentRunId={currentRunId}
+      runConfig={config ?? undefined}
       controlCapabilities={controlCapabilities}
       locale={locale}
       workspaceRoot={hasActiveThread ? workspaceRoot : ''}

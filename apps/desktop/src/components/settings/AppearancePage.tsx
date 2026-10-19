@@ -1,9 +1,8 @@
-// 设置面板：外观页（主题、语言、用户头像）
+// 设置面板：外观页（主题、语言、界面布局、用户头像、空闲背景动画）
 import React from 'react';
 import type { Locale, RunConfig, ThemeMode } from '../../config/config.js';
 import { t } from '../../shared/i18n.js';
-import { DropdownSelect } from '../DropdownSelect.js';
-import { CUSTOM_USER_AVATAR_ID, DEFAULT_USER_AVATAR_ID, USER_AVATAR_OPTIONS, UserAvatar, userAvatarLabel } from '../UserAvatar.js';
+import { CUSTOM_USER_AVATAR_ID, DEFAULT_USER_AVATAR_ID, USER_AVATAR_OPTIONS, UserAvatar } from '../UserAvatar.js';
 import { SettingsPageHeader } from './SettingsPageHeader.js';
 
 export interface AppearancePageProps {
@@ -14,6 +13,23 @@ export interface AppearancePageProps {
   // P2.2 dirty 跟踪：每个字段标记是否未保存
   dirtyFields: Record<string, boolean>;
 }
+
+const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
+  { value: 'dark', label: '深色' },
+  { value: 'light', label: '浅色' },
+  { value: 'system', label: '跟随系统' },
+];
+
+const DENSITY_OPTIONS: { value: 'compact' | 'comfortable'; label: string }[] = [
+  { value: 'compact', label: '紧凑' },
+  { value: 'comfortable', label: '标准' },
+];
+
+const FONT_SIZE_OPTIONS: { value: 'small' | 'normal' | 'large'; label: string }[] = [
+  { value: 'small', label: '小' },
+  { value: 'normal', label: '标准' },
+  { value: 'large', label: '大' },
+];
 
 export function AppearancePage({ locale, config, setConfig, markDirty, dirtyFields }: AppearancePageProps) {
   function selectUserAvatar(userAvatarId: RunConfig['userAvatarId']) {
@@ -53,108 +69,124 @@ export function AppearancePage({ locale, config, setConfig, markDirty, dirtyFiel
   const themeDirty = dirtyFields.themeMode ? 'dirty' : '';
   const localeDirty = dirtyFields.locale ? 'dirty' : '';
   const idleDirty = dirtyFields.idleAnimationLeaf || dirtyFields.idleAnimationPetal ? 'dirty' : '';
-  const avatarDirty = dirtyFields.userAvatarId || dirtyFields.customUserAvatarDataUrl ? 'dirty' : '';
+  const density = config.density ?? 'comfortable';
+  const fontScale = config.fontScale ?? 'normal';
+  const themeLabel = THEME_OPTIONS.find((option) => option.value === config.themeMode)?.label
+    ?? (locale === 'zh' ? '跟随系统' : 'System');
+
+  const seg = (key: string, items: { value: string; label: string }[], current: string, onPick: (value: string) => void) => (
+    <div className="setSeg" role="group">
+      {items.map((item) => (
+        <button
+          className={['setSegItem', current === item.value ? 'active' : ''].filter(Boolean).join(' ')}
+          key={item.value}
+          type="button"
+          aria-pressed={current === item.value}
+          onClick={() => onPick(item.value)}
+        >{locale === 'zh' ? item.label : item.label}</button>
+      ))}
+    </div>
+  );
 
   return (
-    <section className="settingsSection" id="settings-appearance">
-      <SettingsPageHeader
-        eyebrow={locale === 'zh' ? '界面' : 'Interface'}
-        title={locale === 'zh' ? '外观' : 'Appearance'}
-      />
-      <div className="formGrid modelSettingsList">
-        <label className={themeDirty ? 'fieldDirty' : ''}>
-          {locale === 'zh' ? '主题' : 'Theme'}
-          <DropdownSelect<ThemeMode>
-            value={config.themeMode}
-            onChange={(themeMode) => {
-              setConfig((current) => ({ ...current, themeMode }));
+    <section className="settingsSection appearancePanel" id="settings-appearance">
+      <SettingsPageHeader title={locale === 'zh' ? '外观' : 'Appearance'} />
+
+      <div className="settingsCards appearanceGroups">
+        <div className="appearanceGroup">
+          <div className="setGroupTitle">
+            <strong>{locale === 'zh' ? '主题与语言' : 'Theme & language'}</strong>
+          </div>
+          <div className="setRow">
+            <span className="setRowLabel">
+              <span>{locale === 'zh' ? '主题' : 'Theme'}</span>
+              <small>{locale === 'zh' ? `当前：${themeLabel}` : `Current: ${themeLabel}`}</small>
+            </span>
+            {seg('themeMode', THEME_OPTIONS, config.themeMode, (value) => {
+              setConfig((current) => ({ ...current, themeMode: value as ThemeMode }));
               markDirty('themeMode', true);
-            }}
-            options={[{ value: 'dark', label: locale === 'zh' ? '深色' : 'Dark' }, { value: 'light', label: locale === 'zh' ? '浅色' : 'Light' }, { value: 'system', label: locale === 'zh' ? '跟随系统' : 'System' }]}
-          />
-        </label>
-        <label className={localeDirty ? 'fieldDirty' : ''}>
-          {t(locale, 'language')}
-          <DropdownSelect<Locale>
-            value={config.locale}
-            onChange={(nextLocale) => {
-              setConfig((current) => ({ ...current, locale: nextLocale }));
+            })}
+          </div>
+          <div className="setRow">
+            <span className="setRowLabel">
+              <span>{t(locale, 'language')}</span>
+            </span>
+            {seg('locale', [{ value: 'zh', label: '中文' }, { value: 'en', label: 'English' }], config.locale, (value) => {
+              setConfig((current) => ({ ...current, locale: value as Locale }));
               markDirty('locale', true);
-            }}
-            options={[{ value: 'zh', label: '中文' }, { value: 'en', label: 'English' }]}
-          />
-        </label>
-      </div>
-      <div className={`idleAnimationPanel ${idleDirty ? 'panelDirty' : ''}`}>
-        <div className="idleAnimationText">
-          <strong>{locale === 'zh' ? '空闲背景动画' : 'Idle background animation'}</strong>
-          <small>{locale === 'zh'
-            ? '没有打开对话时背景飘落的内容。落叶和花瓣可同时开启。'
-            : 'What drifts behind the idle wordmark. Leaves and petals can run together.'}</small>
+            })}
+          </div>
         </div>
-        {/* 两个独立开关，各自一批粒子；都不开时才完全停止绘制。 */}
-        <div className="idleAnimationToggles">
-          <label className="idleAnimationToggleRow">
-            <span>{locale === 'zh' ? '落叶' : 'Falling leaves'}</span>
-            <input
-              type="checkbox"
-              checked={config.idleAnimationLeaf !== false}
-              onChange={(event) => {
-                setConfig((current) => ({ ...current, idleAnimationLeaf: event.target.checked }));
-                markDirty('idleAnimationLeaf', true);
-              }}
-            />
-          </label>
-          <label className="idleAnimationToggleRow">
-            <span>{locale === 'zh' ? '花瓣' : 'Falling petals'}</span>
-            <input
-              type="checkbox"
-              checked={config.idleAnimationPetal === true}
-              onChange={(event) => {
-                setConfig((current) => ({ ...current, idleAnimationPetal: event.target.checked }));
-                markDirty('idleAnimationPetal', true);
-              }}
-            />
-          </label>
+
+        <div className="appearanceGroup">
+          <div className="setGroupTitle">
+            <strong>{locale === 'zh' ? '界面布局' : 'Layout'}</strong>
+          </div>
+          <div className="setRow">
+            <span className="setRowLabel">
+              <span>{locale === 'zh' ? '界面密度' : 'Density'}</span>
+              <small>{locale === 'zh' ? '行距与内距' : 'Row and panel spacing'}</small>
+            </span>
+            {seg('density', DENSITY_OPTIONS, density, (value) => {
+              setConfig((current) => ({ ...current, density: value as 'compact' | 'comfortable' }));
+              markDirty('density', true);
+            })}
+          </div>
+          <div className="setRow">
+            <span className="setRowLabel">
+              <span>{locale === 'zh' ? '字体大小' : 'Font size'}</span>
+            </span>
+            {seg('fontScale', FONT_SIZE_OPTIONS, fontScale, (value) => {
+              setConfig((current) => ({ ...current, fontScale: value as 'small' | 'normal' | 'large' }));
+              markDirty('fontScale', true);
+            })}
+          </div>
         </div>
-      </div>
-      <div className={`avatarSettingsPanel ${avatarDirty ? 'panelDirty' : ''}`}>
-        <div className="avatarSettingsHeader">
-          <div>
+
+        <div className="appearanceGroup">
+          <div className="setGroupTitle">
             <strong>{locale === 'zh' ? '用户头像' : 'User avatar'}</strong>
           </div>
-          <div className="avatarSettingsPreview">
-            <UserAvatar avatarId={config.userAvatarId} customDataUrl={config.customUserAvatarDataUrl} size="lg" />
-            <span>{userAvatarLabel(config.userAvatarId, locale)}</span>
+          <div className="setRow">
+            <span className="setRowLabel">
+              <span>{locale === 'zh' ? '头像' : 'Avatar'}</span>
+              <small>{locale === 'zh' ? '默认取系统账号首字' : 'Defaults to your account initial'}</small>
+            </span>
+            <div className="setRowCtl">
+              <UserAvatar avatarId={config.userAvatarId} customDataUrl={config.customUserAvatarDataUrl} size="sm" />
+              <label className="setGhostBtn">
+                <input className="userAvatarUploadInput" accept="image/*" type="file" onChange={handleUserAvatarUpload} />
+                {locale === 'zh' ? '上传自定义' : 'Upload'}
+              </label>
+              <button className="setGhostBtn" type="button" onClick={resetUserAvatar}>
+                {locale === 'zh' ? '恢复默认头像' : 'Reset'}
+              </button>
+            </div>
           </div>
         </div>
-        <div className="userAvatarGrid" aria-label={locale === 'zh' ? '选择用户头像' : 'Choose user avatar'}>
-          {USER_AVATAR_OPTIONS.map((option) => (
-            <button
-              className={config.userAvatarId === option.id ? 'userAvatarOption active' : 'userAvatarOption'}
-              key={option.id}
-              onClick={() => selectUserAvatar(option.id)}
-              type="button"
-            >
-              <UserAvatar avatarId={option.id} size="md" />
-              <span>{locale === 'zh' ? option.labelZh : option.labelEn}</span>
-            </button>
-          ))}
-          <label className={config.userAvatarId === CUSTOM_USER_AVATAR_ID ? 'userAvatarOption userAvatarUploadOption active' : 'userAvatarOption userAvatarUploadOption'}>
-            <input className="userAvatarUploadInput" accept="image/*" type="file" onChange={handleUserAvatarUpload} />
-            <UserAvatar avatarId={CUSTOM_USER_AVATAR_ID} customDataUrl={config.customUserAvatarDataUrl} size="md" />
-            <span>{config.customUserAvatarDataUrl ? (locale === 'zh' ? '更换自定义' : 'Replace custom') : (locale === 'zh' ? '上传自定义' : 'Upload custom')}</span>
-          </label>
-        </div>
-        <div className="avatarSettingsActions">
-          {config.customUserAvatarDataUrl ? (
-            <button className="textButton" type="button" onClick={() => selectUserAvatar(CUSTOM_USER_AVATAR_ID)}>
-              {locale === 'zh' ? '使用自定义头像' : 'Use custom avatar'}
-            </button>
-          ) : null}
-          <button className="textButton" type="button" onClick={resetUserAvatar}>
-            {locale === 'zh' ? '恢复默认头像' : 'Reset avatar'}
-          </button>
+
+        <div className={['appearanceGroup', idleDirty].filter(Boolean).join(' ')}>
+          <div className="setGroupTitle">
+            <strong>{locale === 'zh' ? '空闲背景动画' : 'Idle background animation'}</strong>
+          </div>
+          <div className="setRow">
+            <span className="setRowLabel">
+              <span>{locale === 'zh' ? '落叶' : 'Falling leaves'}</span>
+            </span>
+            {seg('leaf', [{ value: 'off', label: '关' }, { value: 'on', label: '开' }], config.idleAnimationLeaf !== false ? 'on' : 'off', (value) => {
+              setConfig((current) => ({ ...current, idleAnimationLeaf: value === 'on' }));
+              markDirty('idleAnimationLeaf', true);
+            })}
+          </div>
+          <div className="setRow">
+            <span className="setRowLabel">
+              <span>{locale === 'zh' ? '花瓣' : 'Falling petals'}</span>
+            </span>
+            {seg('petal', [{ value: 'off', label: '关' }, { value: 'on', label: '开' }], config.idleAnimationPetal === true ? 'on' : 'off', (value) => {
+              setConfig((current) => ({ ...current, idleAnimationPetal: value === 'on' }));
+              markDirty('idleAnimationPetal', true);
+            })}
+          </div>
         </div>
       </div>
     </section>

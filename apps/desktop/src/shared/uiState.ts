@@ -15,9 +15,16 @@ export const RIGHT_PANE_WIDE_FACTOR = 2.5;
  *  这样打开终端再打开文件时，面板不会因为先开的窄而把后开的宽内容挤扁。
  *  — English: each tab declares a compact width; the pane adopts the widest
  *  requirement among the tabs currently open. */
+/* 原型 new-ui.html:435-441 给每个面板定了宽度档：默认 --rp:300px，宽档
+   .grid.wide 为 720px，而智能体面板单独再宽一档 .grid.wideAgents 为 900px
+   （new-ui.html:3074 切到 agents 时无条件加上，与用户宽档开关无关）——
+   因为它是左列表 + 右聊天并排，300px 装不下。之前这里把 agents 也写成 300，
+   聊天列会被压到读不了。
+   — Chinese: the prototype reserves 900px for the agents pane; it is applied
+     unconditionally on tab switch, independent of the user's width toggle. */
 export const RIGHT_PANE_TAB_WIDTH: Record<'activity' | 'agents' | 'files' | 'browser' | 'terminal', number> = {
   activity: 300,
-  agents: 300,
+  agents: 900,
   files: 620,
   browser: 640,
   terminal: 700,
@@ -32,8 +39,14 @@ export function compactWidthForOpenTabs(tabs: readonly string[], viewportWidth: 
           : tab === 'agents' ? 'agents' : 'activity';
     widest = Math.max(widest, RIGHT_PANE_TAB_WIDTH[key]);
   }
-  // 超过工作区一半时收敛，避免聊天列被压到读不了；宽档再乘WIDE_FACTOR。
+  /* 超过工作区一半时收敛，避免聊天列被压到读不了；宽档再乘WIDE_FACTOR。
+     智能体是例外：原型 new-ui.html:441 的 .grid.wideAgents 硬写 --rp:900px，
+     且 new-ui.html:3074 切到该标签时无条件生效，不受视口宽度约束。若在这里
+     按一半视口收敛（1500px 窗口只剩 632px），分栏就退回单列，与原型不符。
+     — Chinese: the agents pane keeps its prototype width; the half-viewport
+       clamp applies to the other tabs. */
   const cap = Math.round((viewportWidth - SIDEBAR_WIDTH) * 0.5);
+  if (widest === RIGHT_PANE_TAB_WIDTH.agents) return widest;
   return Math.min(widest, Math.max(RIGHT_PANE_TAB_WIDTH.activity, cap));
 }
 

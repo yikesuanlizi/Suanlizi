@@ -38,9 +38,11 @@ export function indexFromRatio(ratio: number): number {
 }
 
 export function effortSliderPointerRatio(track: HTMLElement, clientX: number): number {
+  // 原型 new-ui.html:3867 setEffFromX：按轨道自身宽度取比例，
+  // 手柄居中在比例点上（CSS margin -7px 已做居中），不额外扣手柄行程。
   const rect = track.getBoundingClientRect();
-  const usable = Math.max(1, rect.width - HANDLE_TRAVEL);
-  return clamp((clientX - rect.left - HANDLE_RADIUS) / usable, 0, 1);
+  if (rect.width <= 0) return 0;
+  return clamp((clientX - rect.left) / rect.width, 0, 1);
 }
 
 /** 粒子数量与速度随档位增长：最高档跑得最快、跑得最多。 */
@@ -137,11 +139,18 @@ export const ThinkingEffortSlider = memo(function ThinkingEffortSlider({
       >
         <span className="effFill" style={{ width: `${ratio * 100}%` }} />
         <span className="effParticles" aria-hidden="true">
-          {effortParticles(index).map((particle, i) => (
-            <i key={i} style={{ ['--eff-delay' as string]: `${particle.delay}s`, ['--eff-dur' as string]: `${particle.duration}s` }} />
+          {effortParticles(index).map((particle, i, all) => (
+            <i
+              key={i}
+              style={{
+                left: `${(i * 100) / all.length}%`,
+                ['--eff-delay' as string]: `${particle.delay}s`,
+                ['--eff-dur' as string]: `${particle.duration}s`,
+              }}
+            />
           ))}
         </span>
-        <span className="effHandle" aria-hidden="true" style={{ left: `calc(${ratio * 100}% - ${ratio * HANDLE_RADIUS * 2}px)` }} />
+        <span className="effHandle" aria-hidden="true" style={{ left: `${ratio * 100}%` }} />
       </div>
     </div>
   );

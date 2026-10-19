@@ -71,9 +71,12 @@ describe('ModelsPage flat list', () => {
     expect((html.match(/class="modelProviderGroup"/g) ?? []).length).toBe(4);
     expect(html).toContain('为忆AI添加模型');
     expect(html).toContain('删除厂商 忆AI');
-    // 每行都有修改 + 删除
-    expect((html.match(/title="修改"/g) ?? []).length).toBe(5);
+    // 原型 .provM 是纯文字可点选（整行点开右侧表单），没有常驻的「修改」按钮 ——
+    // 常驻两个 20px 图标会占 47.5px，把模型名挤到 136px 截断。删除保留（hover 显示）。
+    expect(html).not.toContain('title="修改"');
     expect((html.match(/title="删除"/g) ?? []).length).toBe(5);
+    // 模型行整行可点选打开右侧表单（5 个），厂商行也可点选切换厂商（4 个）
+    expect((html.match(/role="button"/g) ?? []).length).toBe(9);
     // 品牌图标
     expect(html).toContain('brand-deepseek');
     expect(html).toContain('brand-nvidia');
@@ -81,13 +84,17 @@ describe('ModelsPage flat list', () => {
     // 自定义厂商优先尝试其 API 站点图标，绝不推断模型品牌。
     expect(html).not.toContain('https://api.zxcbug.com/favicon.ico');
     expect(html).not.toContain('modelBrandBadge');
-    // 新建是页头右上角的纯图标按钮
-    expect(html).toContain('iconOnly');
-    expect(html).toContain('上下文参考');
-    // 默认视图只有配置列表，不显示表单字段
-    expect(html).not.toContain('modelEditorPanel');
+    // 新建 / 上下文参考按原型排在 .setActions 操作栏（.setIcon 那一排）
+    expect(html).toContain('新建模型配置');
+    expect(html).toContain('编辑上下文参考');
+    expect(html).toContain('modelActionIcon');
+    // 编辑表单是**常驻右栏**（原型 new-ui.html 的 .setSplit / .setSplitR），
+    // 不再是点开才出现的模态弹层 —— 断言常驻分栏而不是「默认不渲染」。
+    expect(html).toContain('modelSplit');
+    expect(html).toContain('modelSplitL');
+    expect(html).toContain('modelSplitR');
+    expect(html).not.toContain('modelEditorLayer');
     expect(html).not.toContain('默认模型');
-    // 配置字段只在新建/编辑面板里出现
-    expect(html).not.toContain('modelProviderSelect');
+    expect(html).toContain('modelProviderSelect');
   });
 });

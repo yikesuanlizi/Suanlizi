@@ -730,17 +730,11 @@ export function WorkspaceFilesPanel({
 
   return (
     <section className="workspaceFiles" aria-label={locale === 'zh' ? '工作区文件' : 'Workspace files'}>
-      <header className="workspaceFilesHeader">
-        <div>
-          <h2>{locale === 'zh' ? '工作区文件' : 'Workspace Files'}</h2>
-          <p title={workspaceRoot}>{workspaceRoot}</p>
-        </div>
-        <div className="workspaceFilesHeaderActions">
-          <button type="button" className="miniIconButton" title={locale === 'zh' ? '刷新' : 'Refresh'} onClick={() => { setEntriesByPath({}); setExpanded(new Set([''])); setReloadKey((value) => value + 1); }}>
-            <Icon name="refresh" />
-          </button>
-        </div>
-      </header>
+      {/* 没有头部行。原型 new-ui.html:2802-2804 的 .fileTreeHead 是文件树自己的
+          标题，本应用不需要：文件行本身就是层级，预览区有自己的文件名行。
+          用户明确要求删掉这一行（含项数与刷新按钮），让正文直接顶上去。
+          — Chinese: no header row at all — the user asked to remove it so the
+            content starts immediately. */}
       <div className="workspaceFileBody" ref={bodyRef} style={{ gridTemplateColumns: `minmax(0, 1fr) 7px minmax(180px, ${treeWidth}%)` }}>
         <section className={displayedPreviewTabs.length > 0 ? 'workspacePreviewPane' : 'workspacePreviewPane noPreviewTabs'}>
           {displayedPreviewTabs.length > 0 ? (
@@ -784,31 +778,57 @@ export function WorkspaceFilesPanel({
               <>
                 <div className="workspacePreviewHeader">
                   <div className="workspacePreviewMeta">
-                    <button
-                      type="button"
-                      className="workspacePreviewPathButton"
-                      data-copy-hint={locale === 'zh' ? '点击复制路径' : 'Click to copy path'}
-                      aria-label={`${locale === 'zh' ? '点击复制路径' : 'Click to copy path'}: ${workspacePreviewCopyPath(preview, workspaceRoot)}`}
-                      title={`${locale === 'zh' ? '点击复制路径' : 'Click to copy path'}: ${workspacePreviewCopyPath(preview, workspaceRoot)}`}
-                      onClick={() => void copyPreviewPath(workspacePreviewCopyPath(preview, workspaceRoot))}
-                    >
-                      <strong>{workspacePreviewBreadcrumb(preview, workspaceRoot)}</strong>
-                    </button>
+                    {/* 文件名不再重复显示：上面的标签页已经写着它。
+                        用户反馈「两个文件名，干什么？」—— 这里只留大小与时间，
+                        文件名交给标签页。路径由右侧复制按钮承担。
+                        — Chinese: the tab above already shows the file name, so
+                          this row keeps only size and time. */}
                     <span className="workspacePreviewSubline">
                       {formatBytes(preview.size)} · {formatTimestamp(preview.updatedAt, locale)}
-                      {copiedPreviewPath === workspacePreviewCopyPath(preview, workspaceRoot) ? ` · ${locale === 'zh' ? '已复制路径' : 'Path copied'}` : ''}
+                      {copiedPreviewPath === workspacePreviewCopyPath(preview, workspaceRoot) ? ` · ${locale === 'zh' ? '已复制' : 'Copied'}` : ''}
                     </span>
                   </div>
                   {workspaceSupportsDualPreview(preview) ? (
                     <div className="workspacePreviewModeSwitch" role="group" aria-label={locale === 'zh' ? '预览视图切换' : 'Preview view switch'}>
-                      <button type="button" className={previewMode === 'rendered' ? 'active' : ''} onClick={() => setPreviewMode('rendered')}>
-                        {locale === 'zh' ? '渲染' : 'Render'}
+                      {/* 图标代替文字：eye = 渲染，code = 源码。
+                          原先的「渲染 / 源码」两个字又粗又占宽。
+                          — Chinese: icon-only mode switch, no bold text. */}
+                      <button
+                        type="button"
+                        className={previewMode === 'rendered' ? 'active' : ''}
+                        aria-label={locale === 'zh' ? '渲染视图' : 'Rendered view'}
+                        title={locale === 'zh' ? '渲染视图' : 'Rendered view'}
+                        onClick={() => setPreviewMode('rendered')}
+                      >
+                        <Icon name="eye" />
                       </button>
-                      <button type="button" className={previewMode === 'source' ? 'active' : ''} onClick={() => setPreviewMode('source')}>
-                        {locale === 'zh' ? '源码' : 'Source'}
+                      <button
+                        type="button"
+                        className={previewMode === 'source' ? 'active' : ''}
+                        aria-label={locale === 'zh' ? '源码视图' : 'Source view'}
+                        title={locale === 'zh' ? '源码视图' : 'Source view'}
+                        onClick={() => setPreviewMode('source')}
+                      >
+                        <Icon name="fileCode" />
                       </button>
                     </div>
                   ) : null}
+                  {/* 复制按钮放在最右，复制的是完整路径（workspacePreviewCopyPath 走
+                      workspaceFileRowTitle，返回含根目录与文件名的完整路径）。
+                      顶部不再显示这条路径，所以它是唯一的取用入口。
+                      — Chinese: the header no longer shows the path, so this
+                        button is the only way to get it. */}
+                  <button
+                    type="button"
+                    className="miniIconButton workspacePreviewCopyButton"
+                    aria-label={locale === 'zh' ? '复制路径和文件名' : 'Copy path and file name'}
+                    title={copiedPreviewPath === workspacePreviewCopyPath(preview, workspaceRoot)
+                      ? (locale === 'zh' ? '已复制路径和文件名' : 'Path and file name copied')
+                      : `${locale === 'zh' ? '复制路径和文件名' : 'Copy path and file name'}: ${workspacePreviewCopyPath(preview, workspaceRoot)}`}
+                    onClick={() => void copyPreviewPath(workspacePreviewCopyPath(preview, workspaceRoot))}
+                  >
+                    <Icon name={copiedPreviewPath === workspacePreviewCopyPath(preview, workspaceRoot) ? 'check' : 'copy'} />
+                  </button>
                 </div>
                 {renderPreviewContent(preview, locale, previewMode)}
               </>
@@ -834,7 +854,9 @@ export function WorkspaceFilesPanel({
               const opened = expanded.has(entry.path);
               const fileIcon = workspaceFileIcon(entry, opened);
               const rowBaseClassName = spotlightPath === entry.path ? 'workspaceFileRow spotlight' : 'workspaceFileRow';
-              const rowClassName = activePreviewPath === entry.path ? `${rowBaseClassName} active` : rowBaseClassName;
+              const rowClassName = activePreviewPath === entry.path
+                ? `${rowBaseClassName}${entry.kind === 'directory' ? ' dir' : ''} active`
+                : `${rowBaseClassName}${entry.kind === 'directory' ? ' dir' : ''}`;
               return (
                 <button
                   key={entry.path}

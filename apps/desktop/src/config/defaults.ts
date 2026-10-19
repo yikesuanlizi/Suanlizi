@@ -62,6 +62,8 @@ export const defaultConfig: RunConfig = {
   memoryThresholdPercent: 85,
   throttleNewTasks: true,
   themeMode: 'light',
+  density: 'comfortable',
+  fontScale: 'normal',
   userAvatarId: 'asteroid',
   customUserAvatarDataUrl: '',
   locale: 'zh',

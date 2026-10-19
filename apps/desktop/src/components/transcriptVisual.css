@@ -62,9 +62,11 @@
   margin-right: 44px !important;
   justify-items: end;
 }
+/* 原型 .userMsg 是块级 div：即使文字很短，气泡也铺满 74% 上限，
+   不会收缩到文字宽度。 */
 .appShell .message.user {
   max-width: 100%;
-  width: fit-content;
+  width: 100%;
   margin-left: auto;
   padding: 8px 12px;
   border: 1px solid color-mix(in srgb, var(--sl-azure) 30%, transparent) !important;
@@ -82,14 +84,21 @@
 
 /* ─── 助手消息：左对齐，无气泡底色 ─────────────────────────── */
 /* 原型 .agentMsg{padding:6px 2px;color:var(--sl-ink);font-size:13px;line-height:1.75;max-width:88%} */
+/* 原型里 .agentTurnRail 与 .turn 同宽（满宽），只有 .agentMsg 限 88%。
+   把 88% 落到正文上，不要压到抬头。 */
 .appShell .messageBlock.agent {
-  max-width: 88% !important;
+  /* 必须是 block：原型里 .agentTurnRail 是 .turn 的块级子元素，满宽。
+     若沿用 .messageBlock 的 grid + justify-items:start，抬头会收缩成
+     内容宽度（实测 190px vs 原型 860px）。 */
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
   justify-items: start;
   gap: 0 !important;
 }
 .appShell .message.agent,
 .appShell .assistantTurnBubble {
-  max-width: 100%;
+  max-width: 88%;
   width: 100%;
   padding: 6px 2px;
   border: 0 !important;
@@ -106,6 +115,61 @@
   color: var(--sl-ink);
   font-size: 13px;
   line-height: 1.75;
+}
+
+/* ─── 助手回合抬头（原型 new-ui.html:484-490 的 .agentTurnRail）───
+   原型把 agent 身份放在回合顶部：20px 头像 + 名称 + 右侧工具/tok 摘要，
+   正文本身是无边框纯文本，不再带逐条头像列。 */
+.appShell .agentTurnRail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* 原型 .agentTurnRail 是 .turn 的块级子元素，宽度随行满铺；
+     这里显式给 100%，避免收缩成内容宽度（否则 .agentMeta 的
+     margin-left:auto 无处可推，右侧摘要会贴在名字后面）。 */
+  width: 100%;
+  margin-bottom: 8px;
+}
+.appShell .agentTurnRail .agentAvatar {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  background: var(--sl-plum-soft);
+  color: var(--sl-plum);
+}
+.appShell .agentTurnRail .agentAvatar svg {
+  width: 12px;
+  height: 12px;
+}
+.appShell .agentTurnRail .agentName {
+  font-size: 11px;
+  line-height: normal;
+  color: var(--sl-ink-muted);
+  font-weight: 600;
+}
+.appShell .agentTurnRail .agentMeta {
+  font-size: 10px;
+  line-height: normal;
+  color: var(--sl-ink-faint);
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.appShell .agentTurnRail .runDot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: var(--sl-azure);
+  animation: sl-breathe 1.8s var(--sl-ease) infinite;
+}
+@keyframes sl-breathe {
+  0%, 100% { opacity: .35; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.18); }
 }
 
 /* ─── 助手头像（对应原型 .agentAvatar，plum 只做品牌标记）───── */
@@ -170,6 +234,14 @@
 .appShell .message.tool,
 .appShell .message.inlineTool,
 .appShell .toolBatchDetails {
+  /* 用户反馈工具块与正文之间的空带过宽。真正的原因是整条消息区
+     没有任何 gutter（见 components.css 的 .transcript padding），
+     已在那里修复；此处保持上周能正常工作的 6px，不动。
+     padding:0 是真实修复：.message 基础样式带 8px 12px（用户气泡尺寸），
+     与摘要行自身的 5px 9px 叠加成 13px/21px，原型 .toolRow 只有单层。
+     — Chinese: the wide gap came from the missing gutter, fixed upstream.
+       Only the doubled padding is corrected here. */
+  padding: 0 !important;
   margin: 6px 0;
   border: 1px solid var(--sl-border) !important;
   border-radius: var(--sl-radius-sm);
@@ -339,6 +411,15 @@
 .appShell .reasoningDetails > summary::-webkit-details-marker {
   display: none;
 }
+/* 摘要行的语义标题：原型 .thinkHead 的标题同样用 var(--sl-ink)，
+   靠 margin-left:auto 前的自然间距与耗时标签分开。
+   Chinese: summary title uses the prototype's ink color. */
+.appShell .reasoningDetails > summary > .reasoningTitle {
+  font-size: 12px;
+  color: var(--sl-ink);
+  white-space: nowrap;
+}
+
 /* 原型 .thinkHead:hover{background:color-mix(ink 3%,transparent)} */
 .appShell .reasoningDetails > summary:hover {
   background: color-mix(in srgb, var(--sl-ink) 3%, transparent);
@@ -432,6 +513,7 @@
 .appShell .reasoningDetailsBody {
   color: var(--sl-ink-muted) !important;
 }
+
 .appShell .reasoningDetailsBody::-webkit-scrollbar {
   width: 8px;
 }
@@ -663,4 +745,128 @@
    ══════════════════════════════════════════════════════════════ */
 .appShell .workspace .transcript {
   background: var(--sl-canvas) !important;
+}
+
+/* 正文内部的段落 / 列表间距也一起收紧。
+   .markdownMessageText 的块级子元素带 `my-2`（8px），与外层刚收窄的
+   2px gap 叠加后，正文内部反而成了整页最宽的缝隙。用户要求整体
+   「紧挨着」，所以正文内部也压到 2px。
+   — Chinese: block margins inside the body were 8px, now larger than the
+     gaps we just tightened outside. Drop them to match. */
+.appShell .assistantTurnText > .markdownMessageText :where(p, ul, ol, blockquote, table, hr) {
+  margin-top: 2px;
+  margin-bottom: 2px;
+}
+.appShell .assistantTurnText > .markdownMessageText :where(p, ul, ol, blockquote, table, hr):first-child {
+  margin-top: 0;
+}
+.appShell .assistantTurnText > .markdownMessageText :where(p, ul, ol, blockquote, table, hr):last-child {
+  margin-bottom: 0;
+}
+.appShell .assistantTurnText > .markdownMessageText li {
+  margin-top: 1px;
+  margin-bottom: 1px;
+}
+
+/* ─── 正文首位的装饰 ─────────────────────────────────────────
+   用户反馈「正文首位缺点装饰」。回合抬头（.agentTurnRail）已经带了
+   20px 头像 + 名字，但那是整回合的标识；紧接着的第一段正文是纯文字
+   起头，视觉上「贴」在上一块工具卡的下面，读起来像两块内容粘在一起，
+   而不是一段新的发言。
+
+   给首段加一道 2px 的 --sl-plum 竖条 + 左侧留白。李子紫是这个应用
+   的身份色（侧栏 logo、空态、modePill 都在用），用在正文起首能把
+   「这句是新发言的开头」这件事标出来，同时与抬头一起构成回合的首饰。
+   仅限首段：后续段落不再重复，否则整篇正文会变成一列色条。
+   只在 :first-child 上生效；正文以列表/代码块开头时不加，避免错位。
+   — English: a plum rule marks where a new utterance starts, so the body
+     no longer reads as glued to the tool card above it. First paragraph
+     only; skipped when the body opens with a list or code block. */
+/* 注意：真实 DOM 是 .assistantTurnText > .markdownMessageText > p
+   （ItemView 的 MarkdownMessageText 自带这一层，:1039）。
+   先前写成 `.assistantTurnText > p` 匹配不到任何节点，所以这道竖条
+   从来没显示过 —— 这正是「首位没装饰」的直接原因。
+   — Chinese: the p lives one level deeper, under .markdownMessageText. */
+.appShell .assistantTurnText > .markdownMessageText > p:first-child,
+.appShell .assistantTurnText > p:first-child {
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 2px solid var(--sl-plum, #6b3f86);
+}
+
+
+/* 助手正文（.assistantTurnText）的入场层次。
+   用户反馈正文「太枯燥」：一大段静态文字读完才知道一次性出现。
+   这里让整段先淡入，段落 / 代码块 / 列表 / 表格按 DOM 顺序错开 45ms
+   依次落位，形成「正在写完」的节奏。只动 opacity 和 translateY，
+   不动字号、间距与行高 —— 加上下间距反而更难读（用户明确否定）。
+   nth-child 上限 10 段，避免超长回复末尾等太久。
+   — Chinese: body text gets a staggered entrance; no spacing changes. */
+/* 助手正文必须是 normal，不是 pre-wrap。
+   components.css:3262 的 `.assistantTurnText{@apply m-0 whitespace-pre-wrap}`
+   让源文本里的**每个换行**都成为硬换行，于是段落、列表项、标题全部
+   压成顶格连排：没有项目符号、没有缩进、回车不折行 —— 用户截图里
+   「删『固定使用 naive 检索…』」那几行就是原样的一行行文字。
+   助手正文已经是 Markdown 渲染（子层 .markdownMessageText 是 normal），
+   段落间距由 .markdownMessageText 的 `my-2` 承担，pre-wrap 在这里只会
+   破坏结构。覆盖回 normal。
+   — Chinese: pre-wrap on the body turned every newline into a hard break,
+     flattening paragraphs and lists into flush-left runs with no bullets. */
+.appShell .assistantTurnText {
+  white-space: normal;
+  animation: assistantTextBlockIn 0.42s var(--sl-ease, cubic-bezier(.2, .8, .2, 1)) both;
+  /* 回合气泡是 grid 容器（components.css 的 .richMessageText
+     `@apply grid gap-2`），8px 的行间距会与工具卡自身的 margin 相邻，
+     形成一条过宽的空带 —— 用户反馈「紧挨着不行吗」指的正是这里。
+     收到 2px。
+     — Chinese: the 8px grid gap stacked with block margins; drop to 2px. */
+  gap: 2px !important;
+}
+/* 逐块入场动画。段落等块级子元素住在 .markdownMessageText 里
+   （ItemView.tsx:1039），不是 .assistantTurnText 的直接子元素；
+   原选择器写的是 `> p`，所以这套错开入场**从未生效** ——
+   只有整段的 animation 起了作用。补上子层路径。
+   — Chinese: the blocks live under .markdownMessageText, so the direct
+     child selectors never matched and only the whole-text fade ran. */
+.appShell .assistantTurnText > .markdownMessageText > p,
+.appShell .assistantTurnText > .markdownMessageText > ul,
+.appShell .assistantTurnText > .markdownMessageText > ol,
+.appShell .assistantTurnText > .markdownMessageText > pre,
+.appShell .assistantTurnText > .markdownMessageText > blockquote,
+.appShell .assistantTurnText > .markdownMessageText > table,
+.appShell .assistantTurnText > p,
+.appShell .assistantTurnText > ul,
+.appShell .assistantTurnText > ol,
+.appShell .assistantTurnText > pre,
+.appShell .assistantTurnText > blockquote,
+.appShell .assistantTurnText > table {
+  animation: assistantTextBlockIn 0.42s var(--sl-ease, cubic-bezier(.2, .8, .2, 1)) both;
+}
+.appShell .assistantTurnText > .markdownMessageText > :nth-child(1) { animation-delay: 60ms; }
+.appShell .assistantTurnText > .markdownMessageText > :nth-child(2) { animation-delay: 105ms; }
+.appShell .assistantTurnText > .markdownMessageText > :nth-child(3) { animation-delay: 150ms; }
+.appShell .assistantTurnText > .markdownMessageText > :nth-child(4) { animation-delay: 195ms; }
+.appShell .assistantTurnText > .markdownMessageText > :nth-child(5) { animation-delay: 240ms; }
+.appShell .assistantTurnText > .markdownMessageText > :nth-child(6) { animation-delay: 285ms; }
+.appShell .assistantTurnText > .markdownMessageText > :nth-child(7) { animation-delay: 330ms; }
+.appShell .assistantTurnText > .markdownMessageText > :nth-child(8) { animation-delay: 375ms; }
+.appShell .assistantTurnText > .markdownMessageText > :nth-child(n + 9) { animation-delay: 420ms; }
+/* 流式输出中每帧重渲染会让块级动画反复重放，整段只淡入一次即可，
+   逐块动画交给完成后的重排（流式结束后 DOM 结构稳定，自然只播一次）。 */
+.appShell .assistantTurnText > .markdownMessageText > pre,
+.appShell .assistantTurnText > pre {
+  animation-name: assistantCodeBlockIn;
+  animation-duration: 0.5s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appShell .assistantTurnText,
+  .appShell .assistantTurnText > p,
+  .appShell .assistantTurnText > ul,
+  .appShell .assistantTurnText > ol,
+  .appShell .assistantTurnText > pre,
+  .appShell .assistantTurnText > blockquote,
+  .appShell .assistantTurnText > table {
+    animation: none;
+  }
 }

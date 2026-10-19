@@ -142,6 +142,20 @@ export function WorkspaceThreadList({
         </button>
       </div>
 
+      {/* 原型 new-ui.html:1891-1895 .sideAct：品牌区下面常驻一枚「新对话」主按钮。 */}
+      <div className="sidebarActionRow">
+        <button
+          className="sidebarActionButton primary"
+          type="button"
+          title={locale === 'zh' ? '新建对话' : 'New chat'}
+          aria-label={locale === 'zh' ? '新建对话' : 'New chat'}
+          onClick={onCreatePlainChat}
+        >
+          <SidebarIcon className="icon" name="plus" />
+          <span>{locale === 'zh' ? '新对话' : 'New chat'}</span>
+        </button>
+      </div>
+
       <div className="threadListScroll">
         <div className="workspaceGroupList" ref={threadListScrollRef}>
           <WorkflowProjectList

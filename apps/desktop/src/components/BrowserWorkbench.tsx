@@ -506,63 +506,104 @@ export function BrowserWorkbench({
 
   return (
     <section className="browserWorkbench" data-testid="browserWorkbench">
+      {/* 原型 new-ui.html:2698-2716 的工具条是两行四格：
+         第一行 browserTabs + browserControls（后退/前进/刷新），
+         第二行 browserAddress（锁形图标 + 输入框）+ 主页按钮。
+         之前四个控件平铺在一个 flex 行里，标签条又在工具条之外，
+         与原型的网格区域划分不一致。
+         — Chinese: match the prototype's two-row toolbar with named areas. */}
       <div className="browserToolbar">
-      <button type="button" className="browserToolbarButton" aria-label="后退" onClick={() => callNav((a) => a.back({ tabId: activeTabId!, threadId: threadScope }))} disabled={!activeTabId}>
-          <Icon name="chevronLeft" />
-        </button>
-        <button type="button" className="browserToolbarButton" aria-label="前进" onClick={() => callNav((a) => a.forward({ tabId: activeTabId!, threadId: threadScope }))} disabled={!activeTabId}>
-          <Icon name="chevronRight" />
-        </button>
-        <button type="button" className="browserToolbarButton" aria-label="刷新" onClick={() => callNav((a) => (loading ? a.stop({ tabId: activeTabId!, threadId: threadScope }) : a.reload({ tabId: activeTabId!, threadId: threadScope })))} disabled={!activeTabId}>
-          <Icon name={loading ? 'stop' : 'refresh'} />
-        </button>
-        <input
-          className="browserAddress"
-          aria-label="地址栏"
-          value={address}
-          onChange={(event) => setAddress(event.target.value)}
-          onFocus={(event) => event.currentTarget.select()}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') submitAddress();
-          }}
-          placeholder="输入网址，Enter 打开"
-        />
-        <button type="button" className="browserToolbarButton" aria-label="新建标签" onClick={createTab}>
-          <Icon name="plus" />
-        </button>
-      </div>
-      <div className="browserTabStrip" role="tablist" data-testid="browserTabStrip">
-        {tabs.map((tab) => (
-          <button
-            key={tab.tabId}
-            type="button"
-            role="tab"
-            aria-selected={tab.tabId === activeTabId}
-            className={`browserTab${tab.tabId === activeTabId ? ' active' : ''}`}
-            onClick={() => activateTab(tab.tabId)}
-          >
-            <span className="browserTabTitle">{tab.title || tab.url || '新标签'}</span>
-            <span
-              className="browserTabClose"
-              role="button"
-              aria-label="关闭标签"
-              onClick={(event) => {
-                event.stopPropagation();
-                closeTab(tab.tabId);
-              }}
+        <div className="browserTabStrip" role="tablist" data-testid="browserTabStrip">
+          {tabs.map((tab) => (
+            <button
+              key={tab.tabId}
+              type="button"
+              role="tab"
+              aria-selected={tab.tabId === activeTabId}
+              className={`browserTab${tab.tabId === activeTabId ? ' active' : ''}`}
+              onClick={() => activateTab(tab.tabId)}
             >
-              ×
-            </span>
+              {/* 原型 new-ui.html:2700：每个标签前有一个 8px 的站点色点
+                  （.browserFav），选中态用 --sl-ok。原先只渲染标题文字，
+                  标签在视觉上少一个定位锚点。
+                  — Chinese: the prototype's 8px site dot, absent here. */}
+              <span className="browserTabFav" aria-hidden="true" />
+              <span className="browserTabTitle">{tab.title || tab.url || '新标签'}</span>
+              <span
+                className="browserTabClose"
+                role="button"
+                aria-label="关闭标签"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  closeTab(tab.tabId);
+                }}
+              >
+                {/* 原型用 9px / stroke-width 2 的叉号 SVG（new-ui.html:770-771），
+                    这里的文字「×」渲染尺寸与线宽都随系统字体变化。 */}
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </span>
+            </button>
+          ))}
+          {/* 标签全部关闭后不要渲染任何形似标签的元素。
+              旧实现在这里放一个 browserTabEmpty 按钮，它复用了 .browserTab 样式，
+              外观与真标签一模一样却没有 × 按钮：主进程 destroy 已经执行（页面会
+              闪一下），列表清空后这个占位立刻补上来，于是表现为「唯一一个标签怎么
+              点 × 都关不掉」。工具栏的「新建标签」按钮本就能新建，无需占位。
+              — English: with no tabs left, render nothing that looks like a tab.
+              A tab-styled placeholder appeared where the user expected a close
+              button, reading as an un-closable tab. */}
+          {/* 原型 new-ui.html:2704：「+」在标签条内部、紧跟最后一个标签。
+              原先它占据 grid-area:home（工具条最右），于是「+」漂到地址栏
+              右边，和导航键、主页键混作一排，标签条与新增入口被拆散。
+              — Chinese: the add-tab button belongs inside the tab strip. */}
+          <button type="button" className="browserTabAdd" title="新建标签" aria-label="新建标签" onClick={createTab}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
           </button>
-        ))}
-        {/* 标签全部关闭后不要渲染任何形似标签的元素。
-            旧实现在这里放一个 browserTabEmpty 按钮，它复用了 .browserTab 样式，
-            外观与真标签一模一样却没有 × 按钮：主进程 destroy 已经执行（页面会
-            闪一下），列表清空后这个占位立刻补上来，于是表现为「唯一一个标签怎么
-            点 × 都关不掉」。工具栏的「新建标签」按钮本就能新建，无需占位。
-            — English: with no tabs left, render nothing that looks like a tab.
-            A tab-styled placeholder appeared where the user expected a close
-            button, reading as an un-closable tab. */}
+        </div>
+        <div className="browserControls">
+          <button type="button" className="browserNav" aria-label="后退" onClick={() => callNav((a) => a.back({ tabId: activeTabId!, threadId: threadScope }))} disabled={!activeTabId}>
+            <Icon name="chevronLeft" />
+          </button>
+          <button type="button" className="browserNav" aria-label="前进" onClick={() => callNav((a) => a.forward({ tabId: activeTabId!, threadId: threadScope }))} disabled={!activeTabId}>
+            <Icon name="chevronRight" />
+          </button>
+          <button type="button" className="browserNav" aria-label="刷新" onClick={() => callNav((a) => (loading ? a.stop({ tabId: activeTabId!, threadId: threadScope }) : a.reload({ tabId: activeTabId!, threadId: threadScope })))} disabled={!activeTabId}>
+            <Icon name={loading ? 'stop' : 'refresh'} />
+          </button>
+        </div>
+        {/* 原型 new-ui.html:785-787：地址栏是一个 28px 高的胶囊，锁形图标
+             是它的第一个子节点（不是并列的一行）。图标库没有对应条目，
+             按「资源原样复用」铁律照搬原型 SVG。 */}
+        <div className="browserAddress">
+          <svg viewBox="0 0 24 24">
+            <rect x="5" y="11" width="14" height="9" rx="2" />
+            <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+          </svg>
+          <input
+            aria-label="地址栏"
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            onFocus={(event) => event.currentTarget.select()}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') submitAddress();
+            }}
+            placeholder="输入网址，Enter 打开"
+          />
+        </div>
+        {/* 原型 new-ui.html:2715 的 grid-area:home 是「主页」键（小房子），
+            不是新建标签 —— 新建已移入标签条内的 browserTabAdd。
+            图标库无对应条目，按铁则照搬原型 SVG。
+            — Chinese: the home slot holds a home key; add-tab moved into the strip. */}
+        <button type="button" className="browserNav" title="主页" aria-label="主页" onClick={() => callNav((a) => a.navigate({ tabId: activeTabId!, threadId: threadScope, url: 'about:blank' }))} disabled={!activeTabId}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 11 12 4l8 7" />
+            <path d="M6 10v9h12v-9" />
+          </svg>
+        </button>
       </div>
       <div className="browserViewContainer" ref={containerRef} data-testid="browserViewContainer">
         {activeTitle && tabs.length > 0 ? <span className="browserViewTitleHint">{activeTitle}</span> : null}

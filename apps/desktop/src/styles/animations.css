@@ -162,3 +162,41 @@
 @keyframes termMarch{to{transform:translateX(12px)}}
 @keyframes termScan{0%{transform:translateX(-100%)}55%,100%{transform:translateX(100%)}}
 @keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* 助手正文入场。原型 new-ui.html:676-677 的 .agMsg 已有
+   `opacity 0→1 + translateY 4px→0` 的入场动画（--sl-motion-slow）。
+   这里在它之上补一层更贴「阅读」而不是「弹出」的节奏：
+   整段淡入，段落 / 代码块 / 列表逐个错开 45ms 依次落位，
+   让长回复有「正在写完」的层次感，而不是一段文字啪地出现。
+   幅度保持克制（6px / 0.42s）——正文是主要阅读内容，
+   位移大了会让人盯着动画而不是读字。
+   纯文本节点无 display 包装，不受影响。 */
+@keyframes assistantTextBlockIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 代码块单独用一条更缓的曲线 + 极轻的横向擦入，和正文段落区分开：
+   读者扫到代码块时能感觉到「这是另一种内容」，而不是又一段文字。 */
+@keyframes assistantCodeBlockIn {
+  from { opacity: 0; transform: translateY(6px) translateX(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ══ 降低动效偏好 ══════════════════════════════════════════════
+   原型 new-ui.html 在 20 处用 @media (prefers-reduced-motion:reduce) 关掉动画，
+   例如 154 行的 `.termBar::after,.termTrack::before,.termFill{animation:none}`。
+   本文件此前只有 @keyframes 定义、没有任何一处降级，导致用户在系统里开启
+   「减少动态效果」后动画照常播放（实测 termScan 仍在跑）。
+   — Chinese: the prototype disables animations under reduced-motion in 20
+     places; this file had none, so termScan kept running under the preference. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -325,8 +325,10 @@ export function App() {
     return patch;
   }, [config]);
   const threadApiConfig = useMemo(() => {
-    const { themeMode, userAvatarId, customUserAvatarDataUrl, ...threadConfig } = apiConfig;
+    const { themeMode, density, fontScale, userAvatarId, customUserAvatarDataUrl, ...threadConfig } = apiConfig;
     void themeMode;
+    void density;
+    void fontScale;
     void userAvatarId;
     void customUserAvatarDataUrl;
     return threadConfig;
@@ -794,8 +796,20 @@ export function App() {
         const data = await response.json() as { config?: Partial<RunConfig>; stored?: boolean } & SettingsResponseWithWebProvider;
         if (disposed) return;
         setConfig((current) => {
+          // 外观档位只存在浏览器 localStorage，服务端 config 里没有这些字段。
+          // 直接展开 defaultConfig 会把它们重置成默认值、丢掉用户的选择，
+          // 所以要把本地已存的值放在 defaultConfig 之后再覆盖一次。
+          // — English: appearance tiers live only in localStorage; the server
+          // payload has no such fields, so re-apply the local values last.
+          const localAppearance = {
+            themeMode: current.themeMode,
+            density: current.density,
+            fontScale: current.fontScale,
+            userAvatarId: current.userAvatarId,
+            customUserAvatarDataUrl: current.customUserAvatarDataUrl,
+          };
           const next = data.stored || !hasStoredRunConfig
-            ? { ...defaultConfig, ...data.config }
+            ? { ...defaultConfig, ...data.config, ...localAppearance }
             : mergeRunConfigDefaults(data.config, current);
           globalConfigRef.current = next;
           return next;
@@ -879,6 +893,10 @@ export function App() {
     const apply = () => {
       root.dataset.suanliziTheme = visualThemeMode;
       root.style.colorScheme = visualThemeMode;
+      // 外观页的字号/密度档位通过根元素 data 属性下发，CSS 侧据此缩放。
+      // — English: font size and density ride on the root element.
+      root.dataset.fontScale = config.fontScale ?? 'normal';
+      root.dataset.density = config.density ?? 'comfortable';
     };
 
     const switching = 'true';
@@ -907,7 +925,7 @@ export function App() {
         .catch(() => undefined);
     }
     return () => { cancelAnimationFrame(raf); restore(); };
-  }, [config.themeMode, visualThemeMode]);
+  }, [config.themeMode, visualThemeMode, config.fontScale, config.density]);
   useEffect(() => {
     // 只从真实线程和当前选择恢复工作区；删除后不要再把旧根写回 localStorage。
     // — English: restore roots only from real threads/current selection; never resurrect deleted roots.
@@ -2445,6 +2463,27 @@ export function App() {
               )}
             </>
           ) : null}
+          <ComposerBar activeSlashOption={activeSlashOption} activeThreadId={threadId} actionBusy={actionBusy} addFileReference={addWorkspaceFileToComposer} applyModelPreset={applyModelPreset} botConfig={botConfig} botStatus={botStatus} busy={busy} composerInputRef={composerInputRef} config={config} executionMode={executionMode} thinkingMode={thinkingMode} onThinkingModeChange={(mode) => { void selectThinkingMode(mode).catch(reportThinkingModeError); }} onClearExecutionMode={clearExecutionMode} draggingImage={draggingImage} filteredSlashOptions={filteredSlashOptions} handleDrop={handleDrop} handleFileSelect={handleFileSelect} pickComposerFiles={pickLocalComposerFiles} handlePaste={handlePaste} images={images} input={input} fileReferences={composerFileReferences} composerTextFiles={composerTextFiles} composerTextPreview={composerTextPreview} onOpenTextFile={(file) => { void openComposerTextFile(file); }} onRemoveTextFile={removeComposerTextFile} modelPresets={modelPresets} providers={providers} openRemoteAssistants={openRemoteAssistants} persistThreadConfigOverrides={saveThreadModelOverrides} saveDraftText={saveComposerDraftText} saveDraftImages={saveComposerDraftImages} saveDraftFileReferences={saveComposerDraftFileReferences} removeImage={removeImage} removeFileReference={(path) => { const next = composerDraftFileReferencesRef.current.filter((item) => item !== path); setComposerFileReferences(next); saveComposerDraftFileReferences(next); }} rightPaneVisible={showRightPane} selectSlashOption={selectSlashOption} setActiveSlashOption={setActiveSlashOption} setConfig={setConfig} setDraggingImage={setDraggingImage} setInput={setInput} slashVisible={slashVisible} stopTurn={() => stopTurn(sendMessageHooks)} submitComposer={submitComposer} workflowMode={workspaceView === 'workflow'} workflowPlanning={workflowPlanning} workspaceRoot={activeWorkspaceRoot} usageStrip={hasActiveThread && usagePanelVisible ? (
+              <div className="usage-strip" title={buildTokenTooltip(tokenUsage, displayCompactionPressure, config.locale)}>
+                <button className="usageClose" type="button" title={config.locale === 'zh' ? '关闭' : 'Close'} aria-label={config.locale === 'zh' ? '关闭' : 'Close'} onClick={() => setUsagePanelVisible(false)}>×</button>
+                <span className={["usage-item", "cache", tokenUsage?.cacheReported !== true ? "unknown" : ""].filter(Boolean).join(' ')}>
+                  <b>{tokenUsage?.cacheReported === true
+                    ? `${config.locale === 'zh' ? '缓存命中' : 'Cache hit'} ${tokenUsage.hitRate ?? 0}%`
+                    : (config.locale === 'zh' ? '缓存未上报' : 'Cache unavailable')}</b>
+                  {tokenUsage?.cacheReported === true ? <i><span style={{ width: `${tokenUsage.hitRate ?? 0}%` }} /></i> : null}
+                </span>
+                {hasContextPressure(displayCompactionPressure) ? (
+                  <span className="usage-item context">
+                    <b>{config.locale === 'zh' ? '上下文' : 'Context'} {contextUsagePercent(displayCompactionPressure)}%</b>
+                    <i><span style={{ width: `${contextUsagePercent(displayCompactionPressure)}%` }} /></i>
+                  </span>
+                ) : (
+                  <span className="usage-item context unknown" title={config.locale === 'zh' ? '请在模型配置中填写上下文 Token 数' : 'Set context tokens in model settings'}>
+                    <b>{config.locale === 'zh' ? '上下文未配置' : 'Context unset'}</b>
+                  </span>
+                )}
+              </div>
+            ) : null} />
         </div>
         <ApprovalPanel locale={config.locale} approvals={pendingApprovals} onDecision={decideApproval} />
         {transcriptFollow.showReturnToBottom ? (
@@ -2455,27 +2494,6 @@ export function App() {
         {pendingDecision && pendingDecision.threadId === threadId ? (
           <AgentDecisionCard request={pendingDecision} locale={config.locale} busy={actionBusy} onSubmit={submitAgentDecision} />
         ) : null}
-        <ComposerBar activeSlashOption={activeSlashOption} activeThreadId={threadId} actionBusy={actionBusy} addFileReference={addWorkspaceFileToComposer} applyModelPreset={applyModelPreset} botConfig={botConfig} botStatus={botStatus} busy={busy} composerInputRef={composerInputRef} config={config} executionMode={executionMode} thinkingMode={thinkingMode} onThinkingModeChange={(mode) => { void selectThinkingMode(mode).catch(reportThinkingModeError); }} onClearExecutionMode={clearExecutionMode} draggingImage={draggingImage} filteredSlashOptions={filteredSlashOptions} handleDrop={handleDrop} handleFileSelect={handleFileSelect} pickComposerFiles={pickLocalComposerFiles} handlePaste={handlePaste} images={images} input={input} fileReferences={composerFileReferences} composerTextFiles={composerTextFiles} composerTextPreview={composerTextPreview} onOpenTextFile={(file) => { void openComposerTextFile(file); }} onRemoveTextFile={removeComposerTextFile} modelPresets={modelPresets} providers={providers} openRemoteAssistants={openRemoteAssistants} persistThreadConfigOverrides={saveThreadModelOverrides} saveDraftText={saveComposerDraftText} saveDraftImages={saveComposerDraftImages} saveDraftFileReferences={saveComposerDraftFileReferences} removeImage={removeImage} removeFileReference={(path) => { const next = composerDraftFileReferencesRef.current.filter((item) => item !== path); setComposerFileReferences(next); saveComposerDraftFileReferences(next); }} rightPaneVisible={showRightPane} selectSlashOption={selectSlashOption} setActiveSlashOption={setActiveSlashOption} setConfig={setConfig} setDraggingImage={setDraggingImage} setInput={setInput} slashVisible={slashVisible} stopTurn={() => stopTurn(sendMessageHooks)} submitComposer={submitComposer} workflowMode={workspaceView === 'workflow'} workflowPlanning={workflowPlanning} workspaceRoot={activeWorkspaceRoot} usageStrip={hasActiveThread && usagePanelVisible ? (
-            <div className="usage-strip" title={buildTokenTooltip(tokenUsage, displayCompactionPressure, config.locale)}>
-              <button className="usageClose" type="button" title={config.locale === 'zh' ? '关闭' : 'Close'} aria-label={config.locale === 'zh' ? '关闭' : 'Close'} onClick={() => setUsagePanelVisible(false)}>×</button>
-              <span className={["usage-item", "cache", tokenUsage?.cacheReported !== true ? "unknown" : ""].filter(Boolean).join(' ')}>
-                <b>{tokenUsage?.cacheReported === true
-                  ? `${config.locale === 'zh' ? '缓存命中' : 'Cache hit'} ${tokenUsage.hitRate ?? 0}%`
-                  : (config.locale === 'zh' ? '缓存未上报' : 'Cache unavailable')}</b>
-                {tokenUsage?.cacheReported === true ? <i><span style={{ width: `${tokenUsage.hitRate ?? 0}%` }} /></i> : null}
-              </span>
-              {hasContextPressure(displayCompactionPressure) ? (
-                <span className="usage-item context">
-                  <b>{config.locale === 'zh' ? '上下文' : 'Context'} {contextUsagePercent(displayCompactionPressure)}%</b>
-                  <i><span style={{ width: `${contextUsagePercent(displayCompactionPressure)}%` }} /></i>
-                </span>
-              ) : (
-                <span className="usage-item context unknown" title={config.locale === 'zh' ? '请在模型配置中填写上下文 Token 数' : 'Set context tokens in model settings'}>
-                  <b>{config.locale === 'zh' ? '上下文未配置' : 'Context unset'}</b>
-                </span>
-              )}
-            </div>
-          ) : null} />
       </section>
       {settingsOpen ? (
         <SettingsDrawer

@@ -353,6 +353,8 @@ export function runStatusColor(status: string): string {
 
 export function runStatusLabel(status: string, zh: boolean): string {
   const labels: Record<string, { zh: string; en: string }> = {
+    /* 中文界面下 idle 是常态，不能回退成英文原值（中文文案规范）。 */
+    idle: { zh: '空闲', en: 'Idle' },
     pending: { zh: '等待中', en: 'Pending' },
     running: { zh: '运行中', en: 'Running' },
     completed: { zh: '已完成', en: 'Completed' },

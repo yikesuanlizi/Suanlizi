@@ -4,6 +4,7 @@ import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import type { Locale } from '../../config/config.js';
+import { Icon } from '../Icon.js';
 import { formatSuanliziErrorMessage } from '@suanlizi/protocol';
 
 type TerminalSessionResponse = {
@@ -275,7 +276,18 @@ export function TerminalPanel({ locale, workspaceRoot, threadId, active = true }
 
   return (
     <section className="terminalPanel" aria-label={locale === 'zh' ? '终端' : 'Terminal'}>
+      {/* 原型 new-ui.html:2434 / 2834 的 .termBar 标题条与 2829 的 .termPrompt
+         输入行：面板原本只有一块 xterm 画布，缺这两行时比原型少了 28px 标题与
+         33px 提示行。标题文字沿用标签名，状态后缀与原型一致。
+         — English: the prototype frames the terminal with a title bar and a
+           prompt row; the panel rendered the bare xterm surface. */}
+      <div className="termBar">
+        <Icon name="terminal" />
+        <span className="termBarLabel">{locale === 'zh' ? '终端' : 'Terminal'}</span>
+        <span className="r">{locale === 'zh' ? 'bash' : 'bash'}</span>
+      </div>
       <div className="terminalOutput" ref={containerRef} />
+      <div className="termPrompt"><span>$</span><i /></div>
     </section>
   );
 }

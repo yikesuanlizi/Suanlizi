@@ -2,7 +2,7 @@ import type { ThreadRunConfigKey, ThreadRunConfigOverrides } from '@suanlizi/pro
 import type { RunConfig } from '../../config/config.js';
 
 export type AppearanceConfig = Pick<RunConfig,
-  'themeMode' | 'userAvatarId' | 'customUserAvatarDataUrl' | 'monitorPanelVisible'>;
+  'themeMode' | 'density' | 'fontScale' | 'userAvatarId' | 'customUserAvatarDataUrl' | 'monitorPanelVisible'>;
 export type GlobalRuntimeConfig = Omit<RunConfig, keyof AppearanceConfig>;
 
 export interface ConfigState {
@@ -36,6 +36,8 @@ export type ConfigStateAction =
 
 const APPEARANCE_KEYS: Array<keyof AppearanceConfig> = [
   'themeMode',
+  'density',
+  'fontScale',
   'userAvatarId',
   'customUserAvatarDataUrl',
   'monitorPanelVisible',

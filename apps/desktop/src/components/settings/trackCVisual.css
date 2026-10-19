@@ -385,7 +385,10 @@
   background: var(--sl-card);
 }
 
-.appShell .workspaceFilesHeader,
+/* 预览区自己的头部（大小·时间 + 视图切换 + 复制）。
+   文件面板的 .workspaceFilesHeader 已整行删除 —— 用户要求去掉那一行
+   （含项数与刷新），让正文直接顶上去，所以这里不再与它共用规则。
+   — Chinese: the files header row is gone; only the preview header remains. */
 .appShell .workspacePreviewHeader {
   padding: 9px 12px;
   font-size: 12px;
@@ -394,7 +397,6 @@
   background: var(--sl-card);
 }
 
-.appShell .workspaceFilesHeader svg,
 .appShell .workspacePreviewHeader svg {
   width: 14px;
   height: 14px;
@@ -402,33 +404,25 @@
   color: var(--sl-ink-muted);
 }
 
-.appShell .workspaceFilesHeader h2 {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--sl-ink);
-}
-
-.appShell .workspaceFilesHeader p {
-  font-size: 10.5px;
-  color: var(--sl-ink-faint);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .appShell .workspaceFileList {
   padding: 5px;
   scrollbar-width: thin;
 }
 
+/* 原型 new-ui.html:905-908 的 .fileTreeHead 是透明的一行（flex、间距 7px、
+   内边距 9px 12px、12px 正文色、无边框无圆角）。这里原先把搜索框画成了
+   带边框圆角的输入控件，外边距 9px 12px 还把头部顶高到 49px —— 与原型不符。
+   按铁则去掉这层自加装饰，只保留可用的输入区。
+   — Chinese: the prototype tree head is a plain transparent row; drop the
+     self-invented bordered search-box chrome. */
 .appShell .workspaceFileSearch {
   gap: 7px;
-  margin: 9px 12px;
-  padding: 0 9px;
-  color: var(--sl-ink-faint);
-  border: 1px solid var(--sl-border);
-  border-radius: var(--sl-radius-sm);
-  background: var(--sl-canvas);
+  padding: 9px 12px;
+  color: var(--sl-ink);
+  font-weight: 400;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .appShell .workspaceFileSearch:focus-within {
@@ -1248,4 +1242,1324 @@
   .appShell .workspaceFileRow {
     transition: none;
   }
+}
+
+/* 表单行的控件列：原型 new-ui.html:1429 的 .setField 固定 width:220px。
+   改成弹性两列后 auto 列会被 1fr 挤压（实测下拉框只剩 112px），
+   这里给控件一个原型宽度，auto 列才不会被 label 吃掉。 */
+.settingsLayer .settingsDrawer .modelSettingsList > label > *,
+.settingsLayer .settingsDrawer .modelSettingsList > label > .dropdownSelect,
+.settingsLayer .settingsDrawer .modelSettingsList > label > .dropdownSelect > .dropdownButton {
+  width: 220px !important;
+  min-width: 220px !important;
+  max-width: 220px !important;
+}
+
+/* .dropdownSelect 只是定宽的包装层（display:block），里面的按钮不会自动撑满 ——
+   实测包装层已是 220px、按钮仍只有 112px。让按钮吃满父宽。 */
+.settingsLayer .settingsDrawer .modelSettingsList > label > .dropdownSelect > .dropdownButton {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+
+/* 分段开关（.setSeg）原型是 inline-flex + padding:2px + r6，内容自适应宽度，
+   不该被钉成 220px —— 它按内容撑开即可。 */
+.settingsLayer .settingsDrawer .modelSettingsList > label > .setSeg,
+.settingsLayer .settingsDrawer .modelSettingsList > label > .segmentedControl {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+
+/* 表单行控件对齐原型 new-ui.html:1429-1431：
+     .setField      { width:220px; height:30px; padding:0 9px; r6; fs12 }
+     .setField:focus{ border-color azure + focus ring }
+   实测现状 .dropdownButton 是 220x34 / fs11 / r6 —— 高度多 4px、字号少 1px。 */
+.settingsLayer .settingsDrawer .modelSettingsList .dropdownButton {
+  height: 30px !important;
+  /* components.css 有 .settingsDrawer .dropdownButton { min-height:34px !important }，
+     min-height 会把 height 顶上去 —— 两者都要写才是原型实测的 30px。 */
+  min-height: 30px !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  border-radius: 6px !important;
+  padding: 0 9px !important;
+}
+
+.settingsLayer .settingsDrawer .modelSettingsList .dropdownSelectedValue {
+  font-size: 12px !important;
+  font-weight: 400 !important;
+}
+
+/* 页头动作按钮：原型 new-ui.html:1452 的 .setIcon 是 26x26 / r6，
+   ghost 是 .setGhost 26px 高 / r6。现状是 34x34 / r8 / fs12 fw620，
+   把页头从原型的 46px 顶到 61px。 */
+.settingsLayer .settingsDrawer .settingsPageHeaderAction {
+  height: 26px !important;
+  min-height: 26px !important;
+  font-size: 11.5px !important;
+  font-weight: 400 !important;
+  border-radius: 6px !important;
+  padding: 0 11px !important;
+}
+
+.settingsLayer .settingsDrawer .settingsPageHeaderAction.iconOnly {
+  width: 26px !important;
+  min-width: 26px !important;
+  padding: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .settingsPageHeaderAction svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   模型页：厂商列表 + 右侧编辑表单。数值全部取自原型 new-ui.html 的实测值。
+
+   原型结构（new-ui.html:1483-1496）：
+     .setSplit   grid 236px / 1fr
+     .setSplitL  右边框分隔，自身 overflow-y
+     .setSplitR  内距 12px 20px 20px
+     .provList   gap 1px
+     .prov       grid minmax(0,1fr)/auto，r6，内距 7px 9px，选中态 azure-soft 底
+     .provN      fs12（选中 fw600）
+     .provC      fs10.5 等宽字体
+
+   现状（改前）：厂商行是 4 列 `22px 597px 6px 88px`，
+   厂商名 fw700、计数被压成 6px 宽、修改按钮挤在行内；
+   整个列表还被 .settingsSectionBlock 关进带边框圆角卡片。
+   — English: provider row was a 4-column grid with a crushed count cell;
+     the whole list sat inside a bordered rounded panel. */
+.settingsLayer .settingsDrawer .modelProviderGroup {
+  display: grid !important;
+  gap: 1px !important;
+  padding: 0 !important;
+}
+
+/* 这里不再声明 grid-template-columns（见 components.css 的
+   .modelProviderRow：0 + minmax(0,1fr) + auto + auto）。此处只管几何。 */
+.settingsLayer .settingsDrawer .modelProviderRow {
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 7px 9px !important;
+  border-radius: 6px !important;
+  min-height: 31px !important;
+}
+
+/* 现状的 .modelProviderRow 有 4 个子元素（图标 / 名称 / 计数 / 操作），
+   原型 .prov 只有 2 列（名称 / 计数）。先把图标与名称并入同一列，
+   让 4 项落在原型的 2 列上，否则两列规则会把名称挤到 88px 的操作列里。 */
+.settingsLayer .settingsDrawer .modelProviderRow {
+  position: relative !important;
+  /* 这里曾声明 grid-template-areas: "name count actions"，
+     但子元素并没有对应的 grid-area 归属，具名轨道因此建出 3 条隐式列，
+     把厂商名压到 97px。原型 .prov 只有「名称 / 计数」两列，不需要 areas。 */
+}
+
+/* 厂商名：原型 .provN fs12，选中 fw600 */
+.settingsLayer .settingsDrawer .modelProviderRow strong,
+.settingsLayer .settingsDrawer .modelProviderRow .modelProviderName {
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  color: var(--sl-ink) !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.settingsLayer .settingsDrawer .modelProviderRow.active strong,
+.settingsLayer .settingsDrawer .modelProviderRow .active strong {
+  font-weight: 600 !important;
+}
+
+/* 计数：原型 .provC fs10.5 等宽 */
+.settingsLayer .settingsDrawer .modelProviderCount {
+  font-size: 10.5px !important;
+  font-weight: 400 !important;
+  font-family: ui-monospace, Menlo, Consolas, monospace !important;
+  color: var(--sl-ink-faint) !important;
+  min-width: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* 厂商行选中态：原型用 azure-soft 底 */
+.settingsLayer .settingsDrawer .modelProviderRow.active,
+.settingsLayer .settingsDrawer .modelProviderRow[aria-selected='true'] {
+  background: var(--sl-azure-soft) !important;
+  border-color: color-mix(in srgb, var(--sl-azure) 34%, transparent) !important;
+}
+
+/* 模型行：原型选中态是 plum 左边条 + 淡紫底（.modelPresetRow 在原型里
+   借用 .setSeg/品牌色的选中语义），现状是灰蓝底 r8，无左边条。 */
+.settingsLayer .settingsDrawer .modelPresetRow {
+  border-radius: 6px !important;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+}
+
+.settingsLayer .settingsDrawer .modelPresetRow.active,
+.settingsLayer .settingsDrawer .modelPresetRow[aria-selected='true'] {
+  background: var(--sl-plum-soft) !important;
+  border-color: transparent !important;
+  box-shadow: inset 2px 0 0 var(--sl-plum) !important;
+  color: var(--sl-plum) !important;
+}
+
+.settingsLayer .settingsDrawer .modelPresetRow.active .modelPresetRowText,
+.settingsLayer .settingsDrawer .modelPresetRow.active {
+  font-weight: 500 !important;
+}
+
+/* 使用中徽章：原型 EM 是 fs9.5 / fw500 / r999 / pad 0 5px，
+   现状徽章 fs10 fw600 pad 2px 7px —— 偏大偏重。 */
+.settingsLayer .settingsDrawer .modelPresetRowBadge {
+  font-size: 9.5px !important;
+  font-weight: 500 !important;
+  padding: 0 5px !important;
+  border-radius: 999px !important;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   模型页常驻分栏（对应原型 new-ui.html:1483-1485 的 .setSplit）
+
+   现状原本是「列表占满 + 点按钮弹模态」，原型是左右常驻两栏：
+     .setSplit   grid 236px / minmax(0,1fr)
+     .setSplitL  右边框分隔，自身 overflow-y:auto，内距 6px
+     .setSplitR  左边 18px 分隔，内距 12px 20px 20px
+
+   ModelsPage.tsx 已改成 modelSplit > modelSplitL + modelSplitR。
+   — English: the editor is now a persistent right pane, not a modal. */
+.settingsLayer .settingsDrawer .modelSplit {
+  display: grid !important;
+  grid-template-columns: 236px minmax(0, 1fr) !important;
+  align-items: start !important;
+  gap: 0 !important;
+  min-height: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitL {
+  border-right: 1px solid var(--sl-border) !important;
+  overflow-y: auto !important;
+  padding: 6px !important;
+  min-width: 0 !important;
+  scrollbar-width: thin;
+}
+
+.settingsLayer .settingsDrawer .modelSplitR {
+  border-left: 1px solid var(--sl-border) !important;
+  overflow-y: auto !important;
+  /* 原型 .setSplitR 只有左侧分隔留白（实测行宽 572 = 右栏 590 - 18），
+     右侧不留内距，控件因此贴到右栏边缘。 */
+  padding: 12px 0 20px 18px !important;
+  min-width: 0 !important;
+  scrollbar-width: thin;
+}
+
+/* 右栏标题：原型 .setSubHead 是 fs12 / fw650 的小标题，
+   右对齐的「N 个模型」是 .setSubHead span（fw500、ink-faint）。 */
+.settingsLayer .settingsDrawer .modelSplitR > .setSubHead {
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  color: var(--sl-ink) !important;
+  margin-bottom: 10px !important;
+}
+
+/* 表单行沿用原型 .setRow 的弹性两列（1fr / auto，gap 14，pad 8px 0）。
+   原来是 .settingsFormGrid.three 的三列栅格。 */
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame {
+  display: block !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > label,
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 14px !important;
+  padding: 8px 0 !important;
+  border-bottom: 1px solid var(--sl-border) !important;
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField > .settingsFieldLabel {
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  color: var(--sl-ink) !important;
+}
+
+/* 控件列按原型 .setField 的 220px */
+.settingsLayer .settingsDrawer .modelSplitR .settingsInputWithSuffix,
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame .dropdownSelect,
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame input,
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame select {
+  width: 230px !important;
+  min-width: 230px !important;
+  max-width: 230px !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame .dropdownButton {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  border-radius: 6px !important;
+  padding: 0 9px !important;
+}
+
+/* .settingsField 自带三列栅格（标签 / 控件 / 提示），在原型 .setRow 的
+   两列弹性里不需要——去掉 grid，让它跟 .setRow 一样靠下面的规则排。 */
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 14px !important;
+  padding: 8px 0 !important;
+  border-bottom: 1px solid var(--sl-border) !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  min-width: 0 !important;
+}
+
+/* 标签在左：原型 .setRowLabel 是 12.5px / fw400；
+   副标题（.settingsFieldHint）是 11px。 */
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField > .settingsFieldLabel {
+  grid-column: 1 !important;
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  color: var(--sl-ink) !important;
+  min-width: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField > .settingsFieldHint {
+  grid-column: 1 !important;
+  grid-row: 2 !important;
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  color: var(--sl-ink-faint) !important;
+}
+
+/* 控件在右：标签之后的所有可交互元素归到第 2 列 */
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField > input,
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField > .dropdownSelect,
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField > .settingsInputWithSuffix,
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField > button,
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField > .segmentedControl,
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField > .setSeg {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  justify-self: end !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField > input,
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField > .settingsInputWithSuffix input {
+  width: 230px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  border-radius: 6px !important;
+  padding: 0 9px !important;
+}
+
+/* 原型左栏 .prov 只有「名称 / 计数」两列，厂商操作不占常驻空间。
+   现状 3 列把名称压到 97px、计数只剩 6px，模型名行也被挤窄。
+   改成两列 + 操作悬浮显示（原型 .prov:hover 才显形）。 */
+.settingsLayer .settingsDrawer .modelSplitL .modelProviderRow {
+  /* 不在这里声明 grid-template-columns：行内有 4 个子元素（图标/名称/计数/操作），
+     只给 3 条轨道的话第 4 个会落进隐式列，厂商名被挤到 97px。
+     列模板统一由 components.css 的 .modelProviderRow（0 + 1fr + auto + auto）负责。 */
+  min-height: 31px !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitL .modelProviderActions {
+  display: flex !important;
+  gap: 2px !important;
+  justify-content: flex-end !important;
+}
+
+/* 模型行跟着左栏宽度走 */
+.settingsLayer .settingsDrawer .modelSplitL .modelPresetRow {
+  min-height: 31px !important;
+  padding: 5px 9px !important;
+  grid-template-columns: minmax(0, 1fr) auto auto !important;
+  gap: 8px !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitL .modelPresetRowText {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   模型页：按 agent 复核结果修正的 5 处
+
+   1) 右栏横向滚动：.settingsInputWithSuffix 被钉成 min-width:230px，
+      内部再加 21px 的 .miniIconButton，子内容 251px 撑破 grid 第 2 列（230px），
+      导致 .modelSplitR 溢出 21px。给它 min-width:0 并让后缀按钮不撑父。
+   2) 操作区移到分栏上方（原型 .setActions 在 .setSplit 之上）。
+   3) 左栏厂商行补选中态（原型 .prov--on：蓝底 + 1px 蓝边 + 名称 fw600）。
+   4) 模型行 fs13 -> 11（原型 .provM）。
+   5) 列表间距 gap 2px -> 1px（原型 .provList）。
+   — English: fixes from the independent review agent. */
+
+/* 1) 右栏溢出：修 .settingsInputWithSuffix 的 min-width 冲突 */
+.settingsLayer .settingsDrawer .modelSplitR .settingsInputWithSuffix {
+  min-width: 0 !important;
+  width: 230px !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: center !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitR .settingsInputWithSuffix input {
+  min-width: 0 !important;
+  width: 100% !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitR .settingsInputWithSuffix .miniIconButton {
+  width: 22px !important;
+  min-width: 22px !important;
+  height: 22px !important;
+}
+
+/* 2) 操作区：分栏上方、靠右（原型 .setActions flex-start 于分栏之上） */
+.settingsLayer .settingsDrawer .modelSettingsPanel > .modelEditorActions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin-bottom: 12px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+/* 3) 左栏厂商行选中态：原型 .prov--on 是 azure-soft 底 + 蓝边，名称 fw600。
+   当前 8 行全透明，看不出选中了哪个厂商。 */
+/* 选中态用 box-shadow 画边框，而不是 border —— 否则选中/未选切换时
+   边框宽度变化会让整行内容位移 1px（抖动）。
+   — English: box-shadow inset draws the selection ring without changing
+     layout, so toggling selection no longer shifts the row by 1px. */
+.settingsLayer .settingsDrawer .modelSplitL .modelProviderRow.active,
+.settingsLayer .settingsDrawer .modelSplitL .modelProviderRow[aria-selected='true'],
+.settingsLayer .settingsDrawer .modelSplitL .modelProviderRow.is-active {
+  background: var(--sl-azure-soft) !important;
+  border-color: transparent !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sl-azure) 34%, transparent) !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitL .modelProviderRow.active > strong,
+.settingsLayer .settingsDrawer .modelSplitL .modelProviderRow[aria-selected='true'] > strong,
+.settingsLayer .settingsDrawer .modelSplitL .modelProviderRow.is-active > strong {
+  font-weight: 600 !important;
+}
+
+/* 4) 模型行：原型 .provM 是 11px / fw500 / 左内距 10px */
+.settingsLayer .settingsDrawer .modelSplitL .modelPresetRow {
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  padding: 4px 9px 4px 10px !important;
+  min-height: 24px !important;
+  border-radius: 4px !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitL .modelPresetRow .modelPresetRowText strong {
+  font-size: 11px !important;
+  font-weight: 500 !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitL .modelPresetRow.active {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--sl-ink) !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitL .modelPresetRow.active .modelPresetRowText strong {
+  font-weight: 600 !important;
+}
+
+/* 5) 列表间距 1px（原型 .provList gap:1px） */
+.settingsLayer .settingsDrawer .modelPresetList {
+  gap: 1px !important;
+}
+
+/* .setSubHead 是 flex，两个子元素之间要有间距，
+   否则「厂商名」和「N 个模型」会连成一串。 */
+.settingsLayer .settingsDrawer .modelSplitR > .setSubHead {
+  display: flex !important;
+  align-items: center !important;
+  /* 原型 .setSubHead：gap 8px、margin 2px 0。 */
+  gap: 8px !important;
+  margin: 2px 0 !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitR > .setSubHead > span {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* 计数靠右（原型 .setSubHead span{margin-left:auto}） */
+.settingsLayer .settingsDrawer .modelSplitR > .setSubHead > em {
+  margin-left: auto !important;
+  font-size: 10.5px !important;
+  font-weight: 500 !important;
+  font-style: normal !important;
+  color: var(--sl-ink-faint) !important;
+  white-space: nowrap !important;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   模型页：按用户截图反馈 + 复核 agent 结果修正
+
+   1) 操作栏按原型 .setActions：justify-content:flex-start（左对齐），
+      gap 8px，一个 70x26 ghost 主操作 + 一排 26x26 图标按钮。
+      之前是 flex-end 贴右、按钮 fs13、无图标按钮。
+   2) 左栏去掉最外边框（原型的 .setSplitL 只有一条右侧分隔线）。
+   3) 字号不加粗：厂商名未选中 fw400、模型名 fw500，标题保持 fs12/fw650。
+   4) 左栏独立滚动（左侧太长、右边不滚）——原型是整体滚，这里按需求拆开。
+   — English: action bar left-aligned with prototype button sizes; left pane
+     drops its outer border and scrolls independently. */
+.settingsLayer .settingsDrawer .modelSettingsPanel > .modelEditorActions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  margin: 2px 0 18px !important;
+  padding: 0 !important;
+}
+
+/* 主操作：原型 .setGhost 70x26 r6 fs11.5，图标 14px */
+.settingsLayer .settingsDrawer .modelSettingsPanel > .modelEditorActions .modelActionGhost {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 11px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: var(--sl-ink) !important;
+  font-size: 11.5px !important;
+  font-weight: 400 !important;
+  line-height: 1 !important;
+}
+
+.settingsLayer .settingsDrawer .modelSettingsPanel > .modelEditorActions .modelActionGhost:hover {
+  border-color: var(--sl-azure) !important;
+}
+
+.settingsLayer .settingsDrawer .modelSettingsPanel > .modelEditorActions .modelActionGhost svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+
+/* 图标按钮：原型 .setIcon 26x26 r6，最后一个 --pri 是品牌色 */
+.settingsLayer .settingsDrawer .modelSettingsPanel > .modelEditorActions .modelActionIcon {
+  display: inline-grid !important;
+  place-items: center !important;
+  width: 26px !important;
+  min-width: 26px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: var(--sl-ink-muted) !important;
+}
+
+.settingsLayer .settingsDrawer .modelSettingsPanel > .modelEditorActions .modelActionIcon:hover {
+  border-color: var(--sl-azure) !important;
+  color: var(--sl-azure) !important;
+}
+
+.settingsLayer .settingsDrawer .modelSettingsPanel > .modelEditorActions .modelActionIcon svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+
+.settingsLayer .settingsDrawer .modelSettingsPanel > .modelEditorActions .modelActionIcon--pri {
+  border-color: var(--sl-plum) !important;
+  color: var(--sl-plum) !important;
+}
+
+.settingsLayer .settingsDrawer .modelSettingsPanel > .modelEditorActions .modelActionIcon--pri:hover {
+  background: var(--sl-plum-soft) !important;
+}
+
+/* 左栏独立滚动：分栏本身固定高度，左栏自己滚、右栏自己滚 */
+.settingsLayer .settingsDrawer .modelSplit {
+  /* 左栏独立滚动：分栏自身不能被内容撑开，否则两栏都跟着长高、谁都不滚。
+     grid-template-rows:minmax(0,1fr) 让两栏拿到确定高度，内部各自 overflow-y:auto。 */
+  align-items: stretch !important;
+  min-height: 0 !important;
+  /* 真正的滚动容器是 .settingsFieldset（ovfY:auto），
+     所以分栏要填满它的剩余高度，而不是自己撑开或用 vh 猜。
+     之前写 max-height:calc(100vh - 250px) 在 fieldset 只有 580px 时算出 750px，
+     比容器还高，于是两栏都被内容撑开、谁都不滚。 */
+  height: 100% !important;
+  max-height: none !important;
+  overflow: hidden !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitL,
+.settingsLayer .settingsDrawer .modelSplitR {
+  max-height: 100% !important;
+  overflow-y: auto !important;
+  min-height: 0 !important;
+}
+
+/* 中缝只画一条线：原型 .setSplitL 只有 border-right */
+.settingsLayer .settingsDrawer .modelSplitR {
+  border-left: 0 !important;
+}
+
+/* 厂商行悬浮按钮不再遮挡计数。
+   之前按钮 absolute 定位（宽 94px）盖在计数上，hover 时即使把计数 opacity 降到 0，
+   elementFromPoint 仍会命中「删除厂商」按钮 —— 因为它几何上就压在计数的位置。
+   改用 grid 预留一列：计数在倒数第二列，按钮列宽 0、hover 时才展开，
+   两者永远不会重叠。
+   — English: the absolutely-positioned action strip geometrically overlapped
+     the count cell, so hit-testing kept resolving to "delete provider" even
+     with the count faded out. A dedicated collapsed grid track avoids overlap. */
+.settingsLayer .settingsDrawer .modelSplitL .modelProviderRow {
+  padding-right: 9px !important;
+  grid-template-columns: 18px minmax(0, 1fr) auto 0 !important;
+  transition: none !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitL .modelProviderRow > .modelProviderActions {
+  position: static !important;
+  transform: none !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  background: none !important;
+  padding-left: 0 !important;
+  gap: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitL .modelProviderRow:hover > .modelProviderActions,
+.settingsLayer .settingsDrawer .modelSplitL .modelProviderRow:focus-within > .modelProviderActions {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  overflow: visible !important;
+  gap: 2px !important;
+}
+
+/* hover 时计数让位（按钮展开后占位），不再靠 opacity 硬盖 */
+.settingsLayer .settingsDrawer .modelSplitL .modelProviderRow:hover > .modelProviderCount {
+  opacity: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitL .modelProviderRow > .modelProviderCount {
+  margin-right: 0 !important;
+  transition: opacity .12s ease !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitL .modelProviderRow:hover > .modelProviderCount {
+  opacity: 0 !important;
+}
+
+/* 悬浮操作按钮改为右对齐贴边（按钮本身不再需要渐变遮罩 ——
+   下方 grid 轨道方案已经保证它与计数不重叠）。
+   — English: the fade mask is gone; the collapsed grid track already
+     keeps the button clear of the count. */
+
+/* 模型行：整行可点，删除按钮仅 hover 显示（原型 .provM 是纯文字） */
+.settingsLayer .settingsDrawer .modelSplitL .modelPresetRow {
+  cursor: pointer !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  gap: 6px !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitL .modelPresetRow:hover {
+  background: var(--sl-azure-soft) !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitL .modelPresetRow .modelPresetRowActions {
+  display: flex !important;
+  gap: 2px !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity .12s ease !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitL .modelPresetRow:hover .modelPresetRowActions,
+.settingsLayer .settingsDrawer .modelSplitL .modelPresetRow:focus-within .modelPresetRowActions {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitL .modelPresetRow .modelPresetRowActions .miniIconButton {
+  width: 20px !important;
+  min-width: 20px !important;
+  height: 20px !important;
+  min-height: 20px !important;
+}
+
+/* 原型 .provM em 是**内联小字**（9.5px、azure 色、无底色药丸），
+   现状是一个灰底圆角徽章 pill，和原型形态不同。
+   — English: the prototype uses an inline azure micro-label, not a grey pill. */
+.settingsLayer .settingsDrawer .modelSplitL .modelPresetRowBadge {
+  font-size: 9.5px !important;
+  font-weight: 500 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--sl-azure) !important;
+}
+
+/* 字段行统一两列：原型 .setRow 是 326px + 230px，
+   「上下文长度」那行因为多了个包裹元素被挤成 318px，四行不齐。 */
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField {
+  grid-template-columns: 326px 230px !important;
+  justify-content: space-between !important;
+}
+
+/* 厂商名只有选中时才 fw600（原型 .prov--on .provN{font-weight:600}），
+   之前是恒定 fw600，等于没区分度。 */
+.settingsLayer .settingsDrawer .modelSplitL .modelProviderRow > strong {
+  font-weight: 400 !important;
+}
+.settingsLayer .settingsDrawer .modelSplitL .modelProviderRow.active > strong,
+.settingsLayer .settingsDrawer .modelSplitL .modelProviderRow[aria-selected='true'] > strong {
+  font-weight: 600 !important;
+}
+
+/* 祖先链：.settingsFieldset(ovfY:auto, h=580) 是滚动容器，但它中间的
+   .settingsSection 是 block + 自然高度(829px)，把分栏顶开了。
+   让 section 变成填满高度的 flex 列，分栏才能拿到确定高度并各自滚动。 */
+.settingsLayer .settingsDrawer .settingsFieldset > .settingsSection.modelSettingsPanel {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  min-height: 0 !important;
+  height: 100% !important;
+}
+
+/* flex column 里子元素默认不撑满宽度，.modelSplit 因此只有 569px（section 是 824px），
+   右栏被压到 332px。显式给宽度。 */
+.settingsLayer .settingsDrawer .settingsFieldset > .settingsSection.modelSettingsPanel > .modelSplit {
+  width: 100% !important;
+  align-self: stretch !important;
+}
+
+/* 原型 .setGhost / .setIcon 的背景是 #fff（不透明），现状是 transparent，
+   在有底色的地方会透出下层。 */
+.settingsLayer .settingsDrawer .modelSettingsPanel > .modelEditorActions .modelActionGhost {
+  background: var(--sl-card) !important;
+}
+.settingsLayer .settingsDrawer .modelSettingsPanel > .modelEditorActions .modelActionIcon {
+  background: var(--sl-card) !important;
+}
+
+/* 左栏不该出现横向滚动条（厂商名长时用省略号截断）。 */
+.settingsLayer .settingsDrawer .modelSplitL {
+  overflow-x: hidden !important;
+}
+
+/* 「正在查看」和「正在使用」是两个状态，不能共用一个类：
+   .selected 蓝底 —— 点哪行哪行高亮，点了就跟着移过去；
+   .inUse    只把文字加粗（原型 .provM--use 是纯字重变化，不占底色）。
+   之前两者都写进 .active，导致点击后高亮停在「使用中」那一行不动。
+   — English: selection (blue fill) and "in use" (bolder text) are separate;
+     merging them into one class froze the highlight on the in-use row. */
+.settingsLayer .settingsDrawer .modelSplitL .modelPresetRow.selected {
+  background: var(--sl-azure-soft) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sl-azure) 30%, transparent) !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitL .modelPresetRow.inUse {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* 原型 .provM--use 是 font-weight:500（不是 600），背景透明。 */
+.settingsLayer .settingsDrawer .modelSplitL .modelPresetRow.inUse .modelPresetRowText strong {
+  font-weight: 500 !important;
+  color: var(--sl-ink) !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitL .modelPresetRow.selected .modelPresetRowText strong {
+  font-weight: 500 !important;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   外观页：按原型 new-ui.html 的 .setGroup / .setRow / .setSeg 重排
+
+   原型实测：
+     .setGroup  822x156  r8  pad[13px 16px 11px]  1px 边框
+     .setGroupTitle fs12 fw650 pad[0 0 8px]
+     .setRow     pad[8px 0px] gap16，grid 1fr auto
+     .setRowLabel fs12.5 fw400；.setRowSub fs11 #8d97a3
+     .setSeg     27 高 r6 pad[2px] 1px 边框；选中项 fs11.5 fw400 紫底 rgb(243,236,248)
+
+   原来这里是：主题下拉 + 语言下拉 + 两个自造大面板（idleAnimationPanel 128px /
+   avatarSettingsPanel 494px），带解释性副标题，与原型结构完全不同。
+   — English: rebuilt to match the prototype's four group cards. */
+.settingsLayer .settingsDrawer .appearanceGroups {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: var(--nx-density-group-gap, 14px) !important;
+}
+
+/* 原型 .setGroup 是 822x156 / r8 / pad[13px 16px 11px]。
+   components.css:12648 给 .settingsCard 加了 padding:16px 18px !important，
+   选择器权重相同会被它赢，这里多带一层 class 提权。
+   — English: one extra class raises specificity past components.css. */
+.settingsLayer .settingsDrawer .appearanceGroups > .appearanceGroup {
+  gap: 0 !important;
+  border-radius: 8px !important;
+  padding: var(--nx-density-pad-top, 13px) var(--nx-density-pad-right, 16px)
+           var(--nx-density-pad-bottom, 11px) var(--nx-density-pad-left, 16px) !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroups > .appearanceGroup > .setGroupTitle {
+  padding: 0 0 8px !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroups > .appearanceGroup > .setGroupTitle strong {
+  font-size: 12px !important;
+  font-weight: 650 !important;
+}
+
+.settingsLayer .settingsDrawer .setRow {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 16px !important;
+  padding: var(--nx-density-row-pad, 8px) 0 !important;
+  min-width: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .setRow + .setRow {
+  border-top: 1px solid var(--sl-border) !important;
+}
+
+.settingsLayer .settingsDrawer .setRowLabel {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  color: var(--sl-ink) !important;
+}
+
+.settingsLayer .settingsDrawer .setRowLabel > small {
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  color: var(--sl-ink-faint) !important;
+}
+
+/* 分段控件：原型 .setSeg 27 高 r6 pad[2px]，选中项紫底 */
+.settingsLayer .settingsDrawer .setSeg {
+  display: inline-flex !important;
+  align-items: stretch !important;
+  padding: 2px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  gap: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .setSegItem {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 21px !important;
+  padding: 0 11px !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  color: var(--sl-ink-muted) !important;
+  font-size: 11.5px !important;
+  font-weight: 400 !important;
+  white-space: nowrap !important;
+}
+
+.settingsLayer .settingsDrawer .setSegItem:hover {
+  color: var(--sl-ink) !important;
+}
+
+.settingsLayer .settingsDrawer .setSegItem.active {
+  background: var(--sl-plum-soft) !important;
+  color: var(--sl-ink) !important;
+}
+
+/* 头像行：预览 + 两个 ghost 按钮（原型的 .setGhost 70x26 r6） */
+.settingsLayer .settingsDrawer .setRowCtl {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.settingsLayer .settingsDrawer .setGhostBtn,
+.settingsLayer .settingsDrawer .setGhostBtn {
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 26px !important;
+  padding: 0 11px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: 6px !important;
+  background: var(--sl-card) !important;
+  color: var(--sl-ink) !important;
+  font-size: 11.5px !important;
+  font-weight: 400 !important;
+  cursor: pointer !important;
+}
+
+.settingsLayer .settingsDrawer .setGhostBtn:hover,
+.settingsLayer .settingsDrawer .setGhostBtn:hover {
+  border-color: var(--sl-azure) !important;
+}
+
+.settingsLayer .settingsDrawer .setGhostBtn .userAvatarUploadInput {
+  position: absolute !important;
+  width: 0 !important;
+  height: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* 头像网格在分组卡内：横向铺开的小圆选项，不再是 494px 的大面板 */
+.settingsLayer .settingsDrawer .appearanceGroup .userAvatarGrid {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  padding-top: 10px !important;
+  border-top: 1px solid var(--sl-border) !important;
+  margin-top: 2px !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .userAvatarOption {
+  display: inline-flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 4px !important;
+  width: 60px !important;
+  padding: 6px 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  font-size: 10.5px !important;
+  color: var(--sl-ink-muted) !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .userAvatarOption:hover {
+  background: var(--sl-panel) !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .userAvatarOption.active {
+  border-color: var(--sl-plum) !important;
+  background: var(--sl-plum-soft) !important;
+  color: var(--sl-ink) !important;
+}
+
+/* 头像组只有一行（标题 + 预览 + 按钮），原型是 113px；
+   不要在这里渲染头像网格 —— 原型这一组没有它。 */
+.settingsLayer .settingsDrawer .appearanceGroup .setRowCtl {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+/* 分隔线画在两行之间，不是标题上方。
+   之前 .settingsCard 自带 top border，看起来像"标题上边有条线"。
+   — English: separators belong between rows, not above the group title. */
+.settingsLayer .settingsDrawer .appearanceGroup {
+  border: 1px solid var(--sl-border) !important;
+  border-top: 1px solid var(--sl-border) !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup > .setGroupTitle {
+  border-top: 0 !important;
+  padding-top: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup > .setRow:first-of-type {
+  border-top: 0 !important;
+  padding-top: 4px !important;
+}
+
+/* 头像行：预览 26px 圆 + 两个 ghost 按钮，横向不重叠 */
+.settingsLayer .settingsDrawer .appearanceGroup .setRowCtl {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-wrap: nowrap !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setRowCtl > * {
+  flex: 0 0 auto !important;
+  position: static !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setGhostBtn {
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 26px !important;
+  padding: 0 11px !important;
+  white-space: nowrap !important;
+  line-height: 1 !important;
+}
+
+/* 组间距收一点 */
+.settingsLayer .settingsDrawer .appearanceGroups {
+  gap: var(--nx-density-group-gap, 12px) !important;
+}
+
+/* 两个 ghost 按钮之间要有间距，且不能被压缩。
+   之前第二个按钮类名写成 appearanceGhostBtn，没命中这段规则，
+   两个 <label>/<button> 就贴在一起了。
+   — English: the second button had a stale class and missed this rule. */
+.settingsLayer .settingsDrawer .appearanceGroup .setRowCtl {
+  gap: 8px !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setRowCtl > .setGhostBtn {
+  margin-left: 0 !important;
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   外观页第二轮细节对齐（原型实测值）
+
+     .setGroup      bg #fff，1px 边框
+     .setGroupTitle bb1px（分隔线在标题**下方**，不在行之间）
+     .setRow        无 border（行与行之间不画线）
+     .setSeg        bg rgb(247,248,250) = --sl-panel（light #f1f3f6 / dark #1b1d20）
+     .setSeg button pad 3px 11px
+     选中项        bg rgb(243,236,248) + color plum rgb(107,63,134)
+     2 档段控件     .setSeg--2，button min-width 38px（总宽 82px）
+     头像行         .avRow 225x34
+   — English: separators live under the group title, not between rows. */
+.settingsLayer .settingsDrawer .appearanceGroup {
+  background: var(--sl-card) !important;
+}
+
+/* 原型 .setGroupTitle 高 24px：12px 文字 + 8px 下内距 + 1px 分隔线 + 余量。
+   之前没压 line-height，strong 的默认行高把标题撑到 29px。
+   — English: pin the title box to the prototype's 24px. */
+.settingsLayer .settingsDrawer .appearanceGroup > .setGroupTitle {
+  border-bottom: 1px solid var(--sl-border) !important;
+  padding: 0 0 8px !important;
+  margin: 0 !important;
+  min-height: 0 !important;
+  line-height: 15px !important;
+  font-size: 12px !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup > .setGroupTitle > strong {
+  display: block !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  line-height: 15px !important;
+  color: var(--sl-ink) !important;
+}
+
+/* 行之间不画线（原型只有标题下那一条） */
+.settingsLayer .settingsDrawer .appearanceGroup .setRow {
+  border-top: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setRow:first-of-type {
+  border-top: 0 !important;
+  padding-top: 8px !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setSeg {
+  background: var(--sl-panel) !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setSegItem {
+  padding: 3px 11px !important;
+  height: 21px !important;
+}
+
+/* 选中项：紫底 + 紫字（原型 color:rgb(107,63,134)） */
+.settingsLayer .settingsDrawer .appearanceGroup .setSegItem.active {
+  background: var(--sl-plum-soft) !important;
+  color: var(--sl-plum) !important;
+}
+
+/* 2 档段控件：原型 .setSeg--2 总宽 82px = pad2*2 + border2 + 两个 38px 按钮。
+   之前只给 min-width:38，padding 3px 11px 让每项实际 48px，总宽到 96px。
+   改成 box-sizing 固定宽度。
+   — English: pin the 2-up segment to the prototype's 82px. */
+.settingsLayer .settingsDrawer .appearanceGroup .setSeg:has(.setSegItem:nth-child(2):last-child) {
+  width: 82px !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setSeg:has(.setSegItem:nth-child(2):last-child) .setSegItem {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  padding: 3px 0 !important;
+}
+
+/* 头像预览：原型 avRow 225x34，头像本体 34px */
+.settingsLayer .settingsDrawer .appearanceGroup .setRowCtl {
+  min-height: 34px !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setRowCtl > *:first-child {
+  width: 34px !important;
+  height: 34px !important;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   设置页左侧导航：按原型 new-ui.html 的 .setRail 对齐
+
+   原型实测：
+     .setRail       212x626  bg rgb(241,243,246) = --sl-panel  pad[12px 10px]
+     .setRailBtn     191x34  r6  pad[8px 10px]  gap 9px  fs12.5 fw400
+       未选中        color rgb(92,102,114) = --sl-ink-muted，透明底，无边框
+       选中          color rgb(107,63,134) = --sl-plum
+                     bg    rgb(243,236,248) = --sl-plum-soft
+                     1px 边框 plum 30%
+       图标          15x15，颜色跟随文字
+
+   现状问题：选中态是深灰字 rgb(31,41,55) + **灰底 rgb(225,229,234)**（不是品牌紫），
+             按钮只有 165px 宽，图标 17px，未选中图标 rgb(138,151,171) 偏淡。
+   — English: the selected item used a grey fill instead of the plum
+     token, and the row/icon metrics were off. */
+/* 提高权重：components.css 的赢家是
+   main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, ...)
+   —— 5 个 class + 1 个元素名，并把颜色写死成 #1f2933 / rgb(225,229,234)。
+   这里原样复刻它的形状（再加一层 .settingsNavGroupBlock）才能压过去，
+   然后用 --sl-plum / --sl-plum-soft token 覆盖写死值。
+   — English: mirror the winning 5-class selector, then override the
+     hard-coded grey with the plum tokens. */
+.settingsLayer .settingsDrawer .settingsNav {
+  gap: 2px !important;
+  /* 原型 .setRailScroll 是 pad[0 0 4px] —— 只有底部 4px，没有左右内缩。
+     现状 nav 有 padding:16px 12px，把按钮从 191 挤到 165。
+     — English: the nav had 12px side padding the prototype doesn't have,
+       squeezing each row from 191px down to 165px. */
+  padding: 0 0 4px !important;
+}
+
+.settingsLayer .settingsDrawer .settingsNav button {
+  width: 100% !important;
+  gap: 9px !important;
+  padding: 8px 10px !important;
+  border-radius: 6px !important;
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  border: 1px solid transparent !important;
+  color: var(--sl-ink-muted) !important;
+  background: transparent !important;
+}
+
+.settingsLayer .settingsDrawer .settingsNav button:hover {
+  background: color-mix(in srgb, var(--sl-ink) 4%, transparent) !important;
+  color: var(--sl-ink) !important;
+}
+
+/* 选中态用 plum token。
+   之前 color/background 改不动，是因为整条链走 --nx-settings-text /
+   --nx-settings-muted 这两个变量，而 components.css 有 5-class 的
+   `main.appShell.theme-light ... :is(button.active)` 规则把 color 直接钉死。
+   与其继续拼特异性，不如在这个元素上覆盖变量本身 ——
+   变量一改，同元素上所有引用它的规则（包括那条 5-class 的）都跟着变。
+   — English: override the custom properties instead of fighting specificity;
+     every rule on that element that reads them follows. */
+.settingsLayer .settingsDrawer .settingsNav button.active {
+  --nx-settings-text: var(--sl-plum) !important;
+  --nx-settings-muted: var(--sl-plum) !important;
+  --final-ui-hover: var(--sl-plum-soft) !important;
+  --nx-settings-panel: var(--sl-plum-soft) !important;
+  color: var(--sl-plum) !important;
+  background: var(--sl-plum-soft) !important;
+  border-color: color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+}
+
+.settingsLayer .settingsDrawer .settingsNav button.active:hover {
+  --nx-settings-text: var(--sl-plum) !important;
+  color: var(--sl-plum) !important;
+  background: var(--sl-plum-soft) !important;
+}
+
+.settingsLayer .settingsDrawer .settingsNav button.active:hover {
+  background: var(--sl-plum-soft) !important;
+  color: var(--sl-plum) !important;
+}
+
+/* 图标 15x15，颜色跟随文字（原型图标与文字同色） */
+.settingsLayer .settingsDrawer .settingsNav .settingsNavIcon {
+  width: 15px !important;
+  height: 15px !important;
+  min-width: 15px !important;
+  color: inherit !important;
+  flex: 0 0 15px !important;
+}
+
+.settingsLayer .settingsDrawer .settingsNav .settingsNavIcon svg,
+.settingsLayer .settingsDrawer .settingsNav .settingsNavIcon svg path,
+.settingsLayer .settingsDrawer .settingsNav .settingsNavIcon svg circle,
+.settingsLayer .settingsDrawer .settingsNav .settingsNavIcon svg rect {
+  width: 15px !important;
+  height: 15px !important;
+  color: inherit !important;
+  /* Icon 组件的符号用 stroke 描边并依赖 currentColor，
+     只给 svg 设 color 不够 —— path/circle 也要跟着继承。
+     — English: the symbols are stroked via currentColor; the child
+       shapes need it too, not just the <svg>. */
+  stroke: currentColor !important;
+}
+
+.settingsLayer .settingsDrawer .settingsNav button.active .settingsNavIcon svg,
+.settingsLayer .settingsDrawer .settingsNav button.active .settingsNavIcon svg path,
+.settingsLayer .settingsDrawer .settingsNav button.active .settingsNavIcon svg circle,
+.settingsLayer .settingsDrawer .settingsNav button.active .settingsNavIcon svg rect {
+  color: var(--sl-plum) !important;
+  stroke: var(--sl-plum) !important;
+}
+
+.settingsLayer .settingsDrawer .settingsNav .settingsNavLabel {
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  color: inherit !important;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   运行参数页：现状是 settingsFormGrid three 三列网格，
+   原型 new-ui.html 是**单列行**（.setRow：标签左、控件右 137px）。
+
+   原型实测：
+     .setGroup  822x244 / 822x198  r8 pad[13px 16px 11px] 白底 1px 边框
+       kids: setGroupTitle 24px, setRow 46px ×4 / ×3
+     .setRow     788x46  pad[8px 0]  gap16  grid 1fr auto
+     .setRowLabel 635x19  fs12.5 fw400
+     .setRowCtl   137x30
+     .setField--n 118x30  r6 pad[0 9px]  bg rgb(247,248,250)  1px 边框  fs12
+   — English: three-column grid -> single-column rows to match. */
+/* grid-template-columns 必须是 minmax(0,1fr) 单列；父容器 display/宽度
+   由 components.css 控制，这里用 !important 强制一列。
+   — English: force a single column with !important. */
+.settingsLayer .settingsDrawer .settingsFormGrid.three {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 0 !important;
+  grid-auto-flow: row !important;
+  grid-auto-columns: minmax(0, 1fr) !important;
+  justify-items: stretch !important;
+  align-items: start !important;
+}
+
+.settingsLayer .settingsDrawer .settingsFormGrid.three > .settingsField {
+  grid-column: 1 / -1 !important;
+}
+
+.settingsLayer .settingsDrawer .settingsFormGrid.three > .settingsField {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 16px !important;
+  padding: 8px 0 !important;
+  min-width: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .settingsFormGrid.three > .settingsField + .settingsField {
+  border-top: 1px solid var(--sl-border) !important;
+}
+
+.settingsLayer .settingsDrawer .settingsFormGrid.three > .settingsField > .settingsFieldLabel {
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  color: var(--sl-ink) !important;
+}
+
+/* 副标题（原型的 .setRowSub fs11）在现状是 <small>，挂在标签下方 */
+.settingsLayer .settingsDrawer .settingsFormGrid.three > .settingsField > small {
+  grid-column: 1 / -1 !important;
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  color: var(--sl-ink-faint) !important;
+  margin-top: -4px !important;
+  padding-bottom: 4px !important;
+}
+
+/* 数字输入：原型 .setField--n 是 118x30 的浅底圆角小框 */
+.settingsLayer .settingsDrawer .settingsFormGrid.three > .settingsField input[type='number'] {
+  width: 118px !important;
+  height: 30px !important;
+  padding: 0 9px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: 6px !important;
+  background: var(--sl-panel) !important;
+  color: var(--sl-ink) !important;
+  font-size: 12px !important;
+  text-align: left !important;
+}
+
+.settingsLayer .settingsDrawer .settingsFormGrid.three > .settingsField input[type='number']:focus {
+  border-color: var(--sl-azure) !important;
+  outline: none !important;
+  box-shadow: var(--sl-azure-focus) !important;
+}
+
+/* 字号与宽度：现状 .settingsField 继承到的基准只有 9.75px（13 × .75），
+   导致整页字比原型小一档；行宽也被容器收到 284px，而原型是 788px。
+   — English: the inherited base was 9.75px, a step below the prototype. */
+.settingsLayer .settingsDrawer .settingsFormGrid.three {
+  width: 100% !important;
+  max-width: none !important;
+}
+
+.settingsLayer .settingsDrawer .settingsFormGrid.three > .settingsField {
+  width: 100% !important;
+  font-size: 13px !important;
+  line-height: 1.4 !important;
+}
+
+.settingsLayer .settingsDrawer .settingsFormGrid.three > .settingsField > .settingsFieldLabel {
+  font-size: 12.5px !important;
+  line-height: 19px !important;
+  color: var(--sl-ink) !important;
+}
+
+/* 控件列贴右（原型 .setRowCtl 137px 靠 grid 的 auto 列右对齐） */
+.settingsLayer .settingsDrawer .settingsFormGrid.three > .settingsField > *:not(.settingsFieldLabel) {
+  justify-self: end !important;
+}
+
+/* 分组卡：白底 1px 边框 r8，标题下 1px 线（原型 .setGroup） */
+.settingsLayer .settingsDrawer .settingsSectionBlock {
+  background: var(--sl-card) !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: 8px !important;
+  padding: 13px 16px 11px !important;
+}
+
+/* 行高 46px（原型 .setRow = 8+30+8）：输入框 30px 正好撑满，去掉浏览器
+   number input 的默认内边距带来的多出 4px。
+   — English: the row is 8 + 30 + 8 in the prototype. */
+.settingsLayer .settingsDrawer .settingsFormGrid.three > .settingsField input[type='number'] {
+  height: 30px !important;
+  line-height: 28px !important;
+  appearance: textfield !important;
+  -moz-appearance: textfield !important;
+}
+
+.settingsLayer .settingsDrawer .settingsFormGrid.three > .settingsField input[type='number']::-webkit-outer-spin-button,
+.settingsLayer .settingsDrawer .settingsFormGrid.three > .settingsField input[type='number']::-webkit-inner-spin-button {
+  appearance: none !important;
+  margin: 0 !important;
 }

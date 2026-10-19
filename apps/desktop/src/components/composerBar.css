@@ -908,7 +908,12 @@
     left: 50%;
     width: 14px;
     height: 14px;
-    margin: -7px 0 0 -7px;
+    /* 原型的居中靠 margin -7px；本仓库 Tailwind 的 `*{margin:0}` 重置
+       会把它清掉，手柄于是整体右偏 7px、看起来「歪」。逐条 !important 落定。 */
+    margin-top: -7px !important;
+    margin-right: 0 !important;
+    margin-bottom: 0 !important;
+    margin-left: -7px !important;
     border-radius: 50%;
     background: #fff;
     border: 1px solid var(--sl-azure, #5b8dd6);
@@ -937,270 +942,217 @@
     flex-wrap: wrap;
     row-gap: 6px;
   }
+  /* 用户指示：底部按钮要自适应 —— 宽度不够时压缩、隐藏文字只留图标，
+     仍装不下就换行。实测 840px 下「添加文件」被压到 23px 且与
+     「远程助手」重叠，且 display:contents 的子项全部落在同一行。
+     — Chinese: the tool row must adapt: shrink, then drop labels to icons,
+       and finally wrap onto a second line. */
+  /* 原型 new-ui.html:577-580 明确：`.composerTools{flex-wrap:wrap}` 配合
+     `.chip{flex:0 0 auto}` —— 按钮不收缩，装不下就整体换行。
+     但纯靠换行不解决「自适应」：一行放不下时全部按钮整体推到第二行，
+     工具条从 26px 涨到 58px，输入区被吃掉近半屏。
+     下面改成三级降级，由容器查询驱动（见文件末尾的 @container 段）：
+     宽 → 图标+文字；窄 → 只留图标（仍是一排 26px）；再窄 → 换行。
+     这一层只放开收缩上限，图标与不换行仍由上一条固定住。 */
+  .appShell .composerBottom:not(.workflowMode) > *,
+  .appShell .composerBottom:not(.workflowMode) .composerLeft > *,
+  .appShell .composerBottom:not(.workflowMode) .composerActions > * {
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+  }
+  /* 图标必须不收缩：实测 .fileButton 里的 svg 被压成 0px，按钮缩到 22.8px，
+     44px 的「添加文件」文字被裁掉只剩空框，斜杠按钮同理。
+     原型 new-ui.html:585 `.chip svg{width:12px;height:12px}` 尺寸固定。 */
+  .appShell .composerBottom .chip > svg,
+  .appShell .composerBottom .chip > span {
+    flex: 0 0 auto !important;
+  }
+  .appShell .composerBottom .chip > svg {
+    width: 12px !important;
+    height: 12px !important;
+    min-width: 12px !important;
+  }
+  .appShell .composerBottom .chip {
+    white-space: nowrap !important;
+  }
+  /* 原型 new-ui.html:585：`.chip svg{width:12px;height:12px}` 尺寸固定，
+     不随 Icon 组件的 16px 默认值走。 */
+  .appShell .composerBottom .remoteAssistantPicker .remoteBindingRobot,
+  .appShell .composerBottom .remoteAssistantPicker .remoteBindingRobot > svg {
+    width: 12px !important;
+    height: 12px !important;
+    min-width: 12px !important;
+    min-height: 12px !important;
+    flex: 0 0 12px !important;
+  }
+  /* 原型 new-ui.html:555：.composerBox 是
+     `grid-template-columns:minmax(0,1fr) auto` 两列、`align-items:end`，
+     textarea 与 .send 是它的直接 grid item。
+     缺这一条卡片会退化成单列，输入框与发送按钮上下堆叠
+     （实测 gridTemplateRows 变成 32px 48px、卡片高 86.5px）。 */
+  .appShell .composerInner {
+    /* 原型 new-ui.html:555-561 —— 输入卡片本体：
+       .composerBox{border:1px solid var(--sl-border);border-radius:12px;
+       background:#fff;padding:8px 8px 8px 12px}
+       缺这段时 840px 的 .composerInner 完全透明 —— 项目里根本没有这张
+       输入卡片（逐元素扫描：宽>500 且白底且有边框的元素数为 0）。
+       grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+       — English: the white input card itself; it was entirely missing. */
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: end !important;
+    gap: 8px !important;
+    padding: 8px 8px 8px 12px !important;
+    border: 1px solid var(--sl-border) !important;
+    border-radius: 12px !important;
+    background: var(--sl-card) !important;
+    min-width: 0 !important;
+  }
+  /* 原型 new-ui.html:559 ——
+     .composerBox textarea{border:0;background:none;outline:none;resize:none;
+     min-height:20px;max-height:88px;font:inherit;color:inherit;
+     line-height:1.6;padding:4px 0}
+     现状是 14px 字号 / 22.4px 行高 / min-height:32px / 带 1px 边框，
+     撑得卡片高 67px（原型 50px）。 */
+  .appShell .composerInner textarea {
+    border: 0 !important;
+    background: none !important;
+    outline: none !important;
+    resize: none !important;
+    min-height: 20px !important;
+    max-height: 88px !important;
+    font: inherit !important;
+    color: inherit !important;
+    line-height: 1.6 !important;
+    padding: 4px 0 !important;
+  }
+  /* 现状 textarea 固定 14px（实测行高 22.4px、单行高 53px）；
+     原型 font:inherit 继承 .composer 的 13px → 行高 20.8px → 单行 28.8px。 */
+  .appShell .composerInner textarea {
+    font-size: 13px !important;
+  }
+  /* 原型 new-ui.html:560 `color:inherit` + :559 `::placeholder{color:var(--sl-ink-faint)}`
+     —— 输入文字取 --sl-ink(#16181c)、占位符取 --sl-ink-faint(#8d97a3)。
+     现状被 `.appShell.theme-light input,textarea{color:rgb(17,24,39)}`
+     （Tailwind slate-900）盖住，实测正文 rgb(15,23,42)、占位符 rgb(100,116,139)。 */
+  .appShell .composerInner textarea {
+    color: var(--sl-ink) !important;
+  }
+  .appShell .composerInner textarea::placeholder {
+    color: var(--sl-ink-faint) !important;
+  }
+  /* .commandInputRow 是本应用给 textarea 加的包装层，原型 .composerBox 的
+     直接 grid item 就是 textarea 本身。保留这层会自己撑成 48px 高的网格
+     （实测列宽 150px、卡片 66px），故让它透传：contents 让 textarea 直接
+     成为 .composerInner 的网格项，包装层不参与布局。
+     — English: unwrap the row so the textarea is the grid item, as in
+       the prototype. */
+  .appShell .composerInner > .commandInputRow {
+    display: contents !important;
+  }
+  .appShell .composerInner > .sendButton {
+    /* 三列布局里发送按钮固定在第 3 列。原先这里有两条同选择器规则，
+       后一条把 grid-column 又写回 2，导致按钮与输入框同格、第三列算成 0px。 */
+    /* 原型 .composerBox 是 `minmax(0,1fr) auto` 两列：textarea 占第 1 列、
+       .send 占第 2 列。显式钉到第 2 列，否则 auto 分配会算出 0px 宽的列
+       （实测 gridTemplateColumns "810px 0px"），按钮溢出把卡片撑到 87px。 */
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    align-self: end !important;
+    justify-self: end !important;
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    max-width: 32px !important;
+    border-radius: var(--sl-radius-md) !important;
+  }
+  /* .composerMain 只是包裹层，原型没有这一层；它保留两列会让卡片
+     再窄 32px（实测 830px vs 原型 840px）。 */
+  /* 结构现实：.composerMain 的子节点是 [卡片(.composerInner), .sendButton]，
+     而原型的 .composerBox（卡片）内部才是 [textarea, .send]。
+     所以两列布局要落在 .composerMain 上，卡片自身承载白底边框圆角。
+     原先 .composerMain 被钉成单列，按钮就掉到卡片外面
+     （实测按钮 x 与输入框同起点、.composerMain 高 87px 而卡片仅 47px）。 */
+  .appShell .composerMain {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  /* 用户指示：聊天最后一条记录不能被输入框遮住。
+     原型 new-ui.html:455 是 `.msgScroll>.turn:last-child{margin-bottom:112px}`。
 
-  .appShell .composerCapsuleRow {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-    row-gap: 6px;
-    margin-top: 8px;
-    padding-left: 2px;
+     本文件原先的注释断言「本应用的消息元素是匿名类名（memoTurn），
+     所以 .turn:last-child 匹配不到」—— 这个诊断两处都错：
+       1. memoTurn 早已不存在；回合的真实 class 是 .transcriptTurnAnchor。
+       2. `.turn` 本身是**原型**的类名，本应用从不使用。
+     更关键的是 `.transcript > *:last-child` 根本轮不到回合：滚动容器是
+     Virtuoso，DOM 是 scroller > viewport > [data-virtuoso-item] > 回合，
+     .transcript 的直接子元素里没有任何回合节点，112px 加在了空容器上。
+
+     改用项目自己的 .transcriptEndSentinel（App.tsx:2355 渲染，位于
+     最后一个回合之后、Virtuoso 的 footer 里）。它是刻意为此存在的收尾
+     锚点，不依赖对 Virtuoso 内部层数的任何假设，也不会因为虚拟化改变。
+     — English: anchor the clearance on the app's own end sentinel instead of
+       guessing Virtuoso's wrapper depth. */
+  .appShell .transcript .transcriptEndSentinel {
+    height: 112px;
+    min-height: 112px;
+  }
+  /* 原型把输入框做成 .transcript 上的 absolute 浮层，底部留白由
+     .msgScroll 的 28px 内边距 + 末条 .turn 的 margin-bottom:112px 承担。
+     这里输入框是 .contentGrid 的网格项，但留白仍交给上面那条 112px 的
+     规则处理：实测滚到底时末条正文下沿比输入框上沿高 99px，不重叠。
+     之前额外加的 96px padding-bottom 落在末条子元素之下，对重叠毫无影响
+     （加与不加实测重叠值相同），原型 .transcript 的 padding 也是 0，故移除。
+     — Chinese: the extra 96px bottom padding changed nothing measurable and
+       the prototype's .transcript has padding 0, so it is removed. */
+  /* 工具条与卡片同宽（原型 .composerTools = .composerBox 的内容宽度） */
+  .appShell .composerBottom {
+    width: 100% !important;
+    box-sizing: border-box !important;
   }
 
-  .appShell .composerCapsuleRow > .modePill,
-  .appShell .composerCapsuleRow > .effSlider,
-  .appShell .composerCapsuleRow > .modelThinkingCapsule {
-    flex: 0 0 auto;
-  }
-
-  /* 模型胶囊：图标 + 名称，图标轻微左右摆，像在"掂量" */
-  .appShell .modelThinkingSelect {
-    display: inline-flex;
-    align-items: center;
-    flex: 0 0 auto;
-  }
-
-  .appShell .modelThinkingCapsule {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 26px;
-    padding: 0 9px;
-    border: 1px solid var(--sl-border, #e4e7ec);
-    border-radius: var(--sl-radius-sm, 6px);
-    background: var(--sl-card, #fff);
-    color: var(--sl-ink-muted, #5c6672);
-    font-size: 11px;
-  }
-
-  .appShell .modelThinkingCapsule svg {
-    animation: modelTilt 3.6s var(--sl-ease, cubic-bezier(.2, .8, .2, 1)) infinite;
-    transform-origin: 50% 50%;
-  }
-
-  @keyframes modelTilt {
-    0%, 100% { transform: rotate(-8deg); }
-    50% { transform: rotate(8deg); }
-  }
-
-  .appShell .modelThinkingDivider { display: none; }
-
-  .appShell .modelThinkingEffort { display: none; }
-
-  .appShell .modelThinkingModelName {
-    max-width: 140px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* 权限模式：盾牌随档位脉动换色 */
-  .appShell .chip--perm svg,
-  .appShell .permissionSelect svg {
-    animation: permPulse 3s var(--sl-ease, cubic-bezier(.2, .8, .2, 1)) infinite;
-    transform-origin: 50% 30%;
-  }
-
-  /* 思考中：实时推理，展开可见逐行 */
-  .appShell .thinkingLine {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 10px;
-    border: 1px solid var(--sl-border, #e4e7ec);
-    border-left: 2px solid var(--sl-azure, #5b8dd6);
-    border-radius: var(--sl-radius-sm, 6px);
-    background: var(--sl-card, #fff);
-    font-size: 11.5px;
-    color: var(--sl-ink-muted, #5c6672);
-  }
-
-  .appShell .thinkingLineDot {
-    width: 6px;
-    height: 6px;
-    flex: 0 0 6px;
-    border-radius: 50%;
-    background: var(--sl-azure, #5b8dd6);
-    animation: effBreathe 2.4s var(--sl-ease, cubic-bezier(.2, .8, .2, 1)) infinite;
-  }
-
-  /* 工具进行中：真实终端输出 */
-  .appShell .toolProgressLine {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 10px;
-    border: 1px solid var(--sl-border, #e4e7ec);
-    border-left: 2px solid var(--sl-plum, #6b3f86);
-    border-radius: var(--sl-radius-sm, 6px);
-    background: var(--sl-card, #fff);
-    font-size: 11.5px;
-    color: var(--sl-ink-muted, #5c6672);
-  }
-
-  .appShell .toolProgressLine pre {
-    margin: 0;
-    font: inherit;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .appShell .composerCapsule,
-    .appShell .composerCapsuleGlow,
-    .appShell .composerCapsuleOrb i,
-    .appShell .composerCapsuleWave b,
-    .appShell .modePillDot,
-    .appShell .modePillChevron,
-    .appShell .modeIndicator::before,
-    .appShell .effFill,
-    .appShell .effHandle,
-    .appShell .threadActivityDot,
-    .appShell .searchDialogLayer,
-    .appShell .searchDialog,
-    .appShell .modelThinkingCapsule svg,
-    .appShell .chip--perm svg,
-    .appShell .permissionSelect svg,
-    .appShell .thinkingLineDot {
-      animation: none;
-      transition: none;
-    }
-
-    .appShell .effParticles i { animation: none; opacity: .5; }
-    .appShell .composerCapsuleOrb i { opacity: 1; }
-    .appShell .composerCapsuleWave b { transform: scaleY(.55); }
-  }
-}
-/* ══════════════════════════════════════════════════════════════
-   输入框卡片 · 对齐 new-ui.html 原型
-   原型规格：padding 8px 8px 8px 12px、圆角 --sl-radius-lg、
-   背景 --sl-card、边框 --sl-border；聚焦时边框转 --sl-azure
-   并加 --sl-azure-focus 光环。textarea 无边框、min-height 20px、
-   max-height 88px、line-height 1.6、占位符 --sl-ink-faint。
-   ── English: the input is a card in the prototype (radius lg, --sl-card),
-     not a bare field. Values ported verbatim.
-   ══════════════════════════════════════════════════════════════ */
-
-.composerInner {
-  /* 原型 new-ui.html:555-557 */
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: end;
-  gap: 8px;
-  /* 原型盒高 = 2(border) + 16(padding) + 32(.send) = 50px；
-     现状 .sendButton 是 .composerInner 的兄弟节点而非其 grid item，
-     盒内只剩 textarea(29px)，故显式钉住原型高度。 */
-  min-height: 50px;
-  border: 1px solid var(--sl-border);
-  border-radius: var(--sl-radius-lg);
-  background: var(--sl-card);
-  padding: 8px 8px 8px 12px;
-  transition: border-color var(--sl-motion-fast) var(--sl-ease),
-    box-shadow var(--sl-motion-fast) var(--sl-ease);
-}
-.composerInner:focus-within {
-  border-color: var(--sl-azure);
-  box-shadow: var(--sl-azure-focus);
-}
-
-.composerInner textarea,
-.composerMain textarea {
-  border: 0;
-  background: none;
-  outline: none;
-  resize: none;
-  min-height: 20px;
-  max-height: 88px;
-  font: inherit;
-  color: var(--sl-ink);
-  line-height: 1.6;
-  padding: 4px 0;
-}
-.composerInner textarea::placeholder,
-.composerMain textarea::placeholder {
-  color: var(--sl-ink-faint);
-}
-
-/* ════════ M6 输入框本体：逐点对齐 new-ui.html:555-561 ════════
-   原型只有一个盒子 .composerBox（grid: 1fr auto / align-items:end /
-   gap:8px / padding:8px 8px 8px 12px / 1px --sl-border /
-   --sl-radius-lg / --sl-card），textarea 是它的直接 grid item。
-   现状多了一层 .commandInputRow 面板（--sl-panel 底、8px 圆角、
-   min-height:50px、padding:8px 10px），造成双层嵌套表面且把盒子
-   撑到 66px；这里把它降为纯布局容器（无边框/无底色/无内边距），
-   让 .composerInner 自身成为唯一的输入面。 */
-.appShell .composerInner > .commandInputRow,
-.appShell .composerInner > .commandInputRow:focus-within,
-.appShell.theme-light .composerInner > .commandInputRow,
-.appShell.theme-light .composerInner > .commandInputRow:focus-within {
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-/* 原型 textarea（new-ui.html:559-560）：
-   min-height:20px; padding:4px 0; font-size:13px; line-height:1.6 */
-.appShell .composerMain textarea,
-.appShell .composer textarea,
-.appShell .composerInner textarea,
-.appShell .commandInputRow textarea {
-  min-height: 20px;
-  padding: 4px 0;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-/* 发送按钮：原型 32×32、圆角 --sl-radius-md */
-.composerMain .send,
-.composerInner .send {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--sl-radius-md);
-}
-
-/* 实测修正：页面算出 .composerInner 的 borderStyle=none、background 透明，
-   被 components.css:24138 的 .appShell .composerInner
-   { background: transparent; border: 0 }（同特异性、源码更早之外还有
-   .appShell * 这类兜底）压死。补 .appShell 祖先链升特异性后，
-   输入框才真正是原型那张卡片。 */
-.appShell .composerInner {
-  background: var(--sl-card) !important;
-  border: 1px solid var(--sl-border) !important;
-  border-radius: var(--sl-radius-lg) !important;
-  padding: 8px 8px 8px 12px !important;
-}
-.appShell .composerInner:focus-within {
-  border-color: var(--sl-azure) !important;
-  box-shadow: var(--sl-azure-focus) !important;
-}
-
-/* ══════════════════════════════════════════════════════════════
-   实测第四轮：.composer 外层算出 position:relative、背景纯白 #fff、
-   padding 8px；原型 .composer（new-ui.html:553）是吸底浮层
-   position:absolute; padding:8px 20px 16px; background:var(--sl-canvas)。
-   纯白背景压在 --sl-canvas(#f7f8fa) 上会显出一条亮带，
-   且输入框不再是「浮在消息之上」而是把消息流顶开。
-   压制方是 @layer utilities 内的 `.appShell.theme-light .composer
-   { background:#fff }` 与 layered 的 padding:8px !important，
-   按实测结论须进同一层。页面注入实验确认位置与背景随即翻转。
-   ── English: measured; the composer is a canvas-coloured overlay. ════════ */
-@layer components {
   .appShell .composer {
-    position: absolute !important;
-    left: 0 !important;
-    right: 0 !important;
-    bottom: 0 !important;
+    /* .workspace 本身就是 grid-rows-[auto_minmax(0,1fr)_auto] 的三行布局
+       （顶栏 / 对话区 / 输入区），输入框天然是第 3 行、第 1 列的格子。
+       原先强改成 absolute，包含块变成整个 workspace，右侧栏一展开输入框
+       就横跨两栏、浮在分隔线上。这里回到网格内正常排布，列由 workspace
+       自己决定，右侧栏打开时也只占聊天那一列。 */
+    /* 输入框已移入 .contentGrid（与对话区同一网格的第 1 列，
+       右侧栏占第 3 列），所以这里按 contentGrid 的网格项落位。
+       原先它是 .workspace 的子元素、被强改成 absolute，包含块是整个
+       工作区，右侧栏一开就被拉到两栏中间压下去。 */
+    position: relative !important;
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    align-self: end !important;
+    z-index: 5 !important;
+    /* 原型 .composer 是 display:block，没有行间距。现状是 grid，gap 按 em
+       从 13px 继承成 6.5px，在盒与工具条之间多出一行高度。 */
+    gap: 0 !important;
+    /* components.css 的 `.workspace.rightPaneFiles .composer
+       { width: min(720px, calc(100% - 48px)) !important }` 里，
+       100% 参照的是整个 .workspace 的内容盒（含右侧栏那一列），
+       右侧栏一展开输入框就被拉到全工作区居中、压在右侧栏下面。
+       这里改用 100cqw：以聊天列自身作为查询容器（见下方 container-type），
+       宽度便只在第 1 列内计算。 */
+    width: min(880px, calc(100% - 48px)) !important;
+    margin-inline: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
     z-index: 5 !important;
     padding: 8px 20px 16px !important;
+    border-radius: 0 !important;
     background: var(--sl-canvas) !important;
+    /* 原型 .composer（new-ui.html:551）只有 border-top，没有左右边框。
+       现状左右各 1px，使内容盒从 840px 缩到 838px、卡片整体右移 1px。 */
+    border: 0 !important;
     border-top: 1px solid var(--sl-border) !important;
+    /* 工具条的降级阈值要按「聊天列自身宽度」判定，而不是视口：右栏一展开，
+       视口还有 1500px 而聊天列只剩 900px，此时工具条早该收窄了。
+       设为查询容器后，下方 @container 的阈值都以输入区自身为准。
+       — English: the tool row degrades against the chat column's own width,
+         not the viewport's, so opening the right pane narrows it correctly. */
+    container-type: inline-size;
+    container-name: composerBar;
   }
 }
 
@@ -1253,9 +1205,79 @@
    这里不改 JSX 结构，只用 order 把两个分区摊平到原型顺序：
      对话 1 → 权限 2 → 模型 3 → 思考 4 → 文件 5 → 远程 6
    并让两个分区各自参与同一个 flex 流（flex:0 0 auto 防止被压缩）。 */
-.appShell .composerBottom .composerLeft,
-.appShell .composerBottom .composerActions {
-  display: contents;
+/* JSX 已扁平为单一 .composerToolsRow（原型是单一 .composerTools），
+   故直接把它作为 flex 行；保��旧的 display:contents 无对象可作用。 */
+/* 原型 new-ui.html:2573-2599 里「完全自主」「glm-5.3-flash」两格就是
+   普通 .chip：1px 边框、6px 圆角、白底、11px 字号、12px 图标、gap 5px
+   （原型另给 .chip--perm / .chip--model 加语义色边框与图标动效）。
+   现状这两格用的是 DropdownSelect / ModelThinkingSelect 组件，
+   渲染成无边框、13px 字号的 112px / 183px 控件，与原型 chip 不符。
+   这里只改外观（保留原下拉交互），把两者收敛到原型 chip 形态。
+   — Chinese: restyle the permission and model controls as prototype chips. */
+.appShell .composerBottom .permissionSelect .dropdownButton {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 26px !important;
+  padding: 0 9px !important;
+  font-size: 11px !important;
+  color: var(--sl-ink-muted) !important;
+  background: var(--sl-card) !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-sm) !important;
+  white-space: nowrap !important;
+  flex: 0 0 auto !important;
+}
+/* 模型 chip 的边框由外层 .modelThinkingCapsule 承担（见下方 modelThinkingCapsule）。
+   这条曾经把 .modelThinkingSelect .dropdownButton 和权限的写在一起并带 !important，
+   于是内层按钮也画出 1px 边框，与外层胶囊叠成双框；而 :1404 那条把内层重置成
+   border:0 的规则没有 !important，压不过它 —— 两层框一直显示。
+   现在模型 chip 单独成条：内层按钮无边框，边框只留外层。
+   — English: the model's inner button must stay borderless; the !important
+     border here was doubling up with the outer capsule's own border. */
+.appShell .composerBottom .modelThinkingSelect .dropdownButton {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 26px !important;
+  padding: 0 9px !important;
+  font-size: 11px !important;
+  color: var(--sl-ink-muted) !important;
+  background: var(--sl-card) !important;
+  border: 0 !important;
+  border-radius: var(--sl-radius-sm) !important;
+  white-space: nowrap !important;
+  flex: 0 0 auto !important;
+}
+.appShell .composerBottom .permissionSelect .dropdownButton svg,
+.appShell .composerBottom .modelThinkingSelect .dropdownButton svg {
+  width: 12px !important;
+  height: 12px !important;
+  min-width: 12px !important;
+  min-height: 12px !important;
+  flex: 0 0 12px !important;
+}
+.appShell .composerBottom .composerToolsRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  row-gap: 6px;
+  /* components.css 的 .composerBottom 是 justify-content:space-between，
+     原型 .composerTools 无 justify（默认 flex-start、全部左对齐）。
+     保留 space-between 会把唯一子行推到中间（实测 rowX=450 而非 20）。 */
+  margin-inline: 0 !important;
+  /* 必须受父容器约束：原先 flex:0 0 auto 让本行按内容撑到 774px，
+     而 .composerBottom 只有 742px —— 行自身溢出 32px，于是 flex-wrap
+     误判「放得下」而不换行，最后一个命令按钮（实测 right=1073）
+     顶到工具条右边缘（1039）之外 34px。
+     — English: constrain the row so flex-wrap can actually wrap. */
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+.appShell .composerBottom:not(.workflowMode) {
+  justify-content: flex-start !important;
 }
 
 .appShell .composerBottom .modePillWrap { order: 1; }
@@ -1264,7 +1286,15 @@
 .appShell .composerBottom .modelThinkingSelect { order: 4; }
 .appShell .composerBottom .effSlider { order: 5; }
 .appShell .composerBottom .fileButton { order: 6; }
-.appShell .composerBottom .remoteAssistantPicker { order: 7; }
+.appShell .composerBottom .remoteAssistantPicker {
+  order: 7;
+  /* components.css 的 .remoteAssistantPicker 只有 `position:relative`，
+     作为 block 容器会在 26px 的按钮下方多留一条 inline 基线，
+     把工具条撑到 26.5px（原型 new-ui.html:581 .chip 是 26px）。
+     改成 flex 贴合容器，工具条即回到 26px。 */
+  display: flex;
+  align-items: center;
+}
 /* 命令在原型里是最后一枚（new-ui.html:2599） */
 .appShell .composerBottom .commandChip { order: 8; }
 
@@ -1289,7 +1319,16 @@
    white-space:nowrap 是防止文字断行成两行的关键。 */
 .appShell .composerBottom .fileButton.chip,
 .appShell .composerBottom .remoteAssistantPicker button,
-.appShell .composerBottom .commandChip {
+.appShell .composerBottom .commandChip,
+.appShell .composerBottom .remoteAssistantPicker button {
+  /* 原型 new-ui.html:585 `.chip svg{width:12px;height:12px}` —— 图标固定 12px。
+     现状远程助手 chip 的图标是 16px（Icon 组件默认尺寸）。 */
+  /* components.css:4846 的 `.fileButton{width:calc(var(--spacing)*7)}`（28px）
+     是纯图标时代的遗留；按原型它是 chip（图标+文字），固定宽度会把
+     44px 的「添加文件」裁成 22.8px。宽度交回内容决定。 */
+  width: auto;
+  min-width: 0;
+  max-width: none;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1321,20 +1360,54 @@
   box-shadow: var(--sl-azure-focus);
 }
 
-/* ── 模式胶囊 ── 原型 new-ui.html:250-260 */
-.appShell .composerBottom .modePill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: 0 0 auto;
-  height: 26px;
-  padding: 0 9px 0 8px;
-  font-size: 11.5px;
-  border: 1px solid var(--sl-border);
-  border-radius: 999px;
-  background: var(--sl-card);
-  color: var(--sl-ink);
+/* ── 工具条内的下拉一律向上弹 ──
+   输入框固定在屏幕底部，基础 .dropdownMenu 是 `absolute top-[calc(100%+6px)]`
+   （components.css 的 @apply），菜单会被推出视口外看不见。
+   之前靠 `.composerActions .dropdownMenu`（components.css）向上翻，但工具条
+   早已扁平化为 .composerToolsRow，那个选择器不再命中任何元素 —— 于是权限和
+   模型两个下拉都朝下弹，直接落到屏幕外。这里对 .composerBottom 下的所有
+   下拉菜单直接钉在按钮上方。
+   — English: the composer is pinned to the bottom of the screen, so its
+     dropdowns must open upward; the old rule keyed on a class that no longer
+     exists in the JSX and silently stopped matching. */
+.appShell .composerBottom .dropdownMenu {
+  position: absolute;
+  top: auto;
+  bottom: calc(100% + 6px);
+  left: 0;
+  right: auto;
+  margin-bottom: 0;
+  z-index: 30;
 }
+
+.appShell .composerBottom .modeMenu,
+.appShell .composerBottom .remoteAssistantMenu {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+/* 模式胶囊：宽度由内容决定。
+   原型 new-ui.html:250-253 的 .modePill 实测 41.9px，是「7px 圆点 + 26px
+   「对话」文字 + 12px 箭头 + 间距内距」的**自然**宽度，不是上限。之前按这个
+   测量值写了 `max-width:42px`、`max-width:26px`、`overflow:hidden` 和
+   `display:none`（把圆点整个藏了），于是「对话」被裁成一个无法辨认的碎字、
+   圆点消失，只剩一坨灰影 —— 这正是用户看到的「被压缩的下拉」。
+   原型 .mpLbl（:264）只有 white-space:nowrap，没有任何裁剪。
+   这里去掉全部人为上限，圆点按原型保留。
+   — English: the pill's width came from clamping the prototype's measured
+     41.9px as a max-width and hiding the dot, which shredded the label into
+     an unreadable glyph. Let the content size it, as the prototype does. */
+.appShell .composerBottom .modePill {
+  max-width: none !important;
+  overflow: visible !important;
+}
+
+.appShell .composerBottom .modePill .mpLbl,
+.appShell .composerBottom .modePillLabel {
+  max-width: none !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+
 
 /* ── 权限芯片（原型 .chip：26px、--sl-radius-sm、--sl-card、11px） ── */
 
@@ -1421,6 +1494,13 @@
   display: none;
 }
 
+/* 原型 new-ui.html:559-560 的 chip--model 是**单个** button，
+   一层边框即可。这里组件结构是「外层 .modelThinkingCapsule 套内层
+   .dropdownButton」两层，故边框只留在外层，内层必须显式清零且带
+   !important —— 内层选择器在本文件里更早出现，普通声明会被本文件
+   后面的 border:0 规则之外的同优先级规则重新盖上。
+   — English: the component nests a button inside the capsule; only the
+     outer element carries the border so it does not render as a double edge. */
 .appShell .composerBottom .modelThinkingCapsule .dropdownButton,
 .appShell .composerBottom .modelThinkingCapsule .dropdownButton:hover {
   display: inline-flex;
@@ -1429,7 +1509,7 @@
   height: 26px;
   padding: 0;
   font-size: 11px;
-  border: 0;
+  border: 0 !important;
   border-radius: 0;
   background: transparent;
   color: inherit;
@@ -1465,4 +1545,59 @@
   border: 1px solid var(--sl-border);
   border-radius: 999px;
   background: var(--sl-card);
+}
+
+/* ══ 工具条三级自适应 ═════════════════════════════════════
+   容器 = .composer（container-name: composerBar）。
+
+   之前只有 flex-wrap 一档：宽度不够时整排按钮被推到第二行，
+   工具条从 26px 涨到 58px，输入区凭空吃掉近半屏高度 ——
+   这就是「按钮被压缩、且不随窗口自适应变化」的根因。
+   现在按输入区自身宽度分三档降级：
+
+   宽（≥ 620px）  图标 + 文字，与原型 .chip 一致；
+   中（< 620px）  隐藏「添加文件 / 远程助手」等标签，只留 26px 图标；
+   窄（< 430px）  权限与模型 chip 也只留图标，其余仍靠 wrap 换行。
+
+   阈值由实测得出：八个控件的文字全展开约需 620px，低于此值
+   必然触发换行 —— 故取 620px 而不是让它们挤成两行。
+   — English: three-step degradation driven by the composer's own width:
+     labels first, then icons only, then wrapping. */
+
+/* 第 2 档：先收掉最长的两个标签（添加文件 44px / 远程助手 44px），
+   省下的 88px 足以让整排回到一行。文字仍在 DOM 里，title 与
+   aria-label 保留可访问性。 */
+@container composerBar (max-width: 620px) {
+  .appShell .composerBottom .fileButton.chip > span,
+  .appShell .composerBottom .remoteAssistantPicker .remoteBindingLabel {
+    display: none !important;
+  }
+
+  .appShell .composerBottom .fileButton.chip,
+  .appShell .composerBottom .remoteAssistantPicker button {
+    width: 26px !important;
+    padding: 0 !important;
+    justify-content: center;
+  }
+}
+
+/* 第 3 档：权限与模型 chip 只剩图标。模型名本来就是最长的可变文本，
+   优先牺牲它，模式胶囊与思考滑轨保持完整（有状态含义）。 */
+@container composerBar (max-width: 430px) {
+  .appShell .composerBottom .permissionSelect .dropdownButton,
+  .appShell .composerBottom .modelThinkingCapsule .dropdownButton {
+    width: 26px !important;
+    padding: 0 !important;
+    justify-content: center;
+  }
+
+  .appShell .composerBottom .permissionSelect .dropdownButton .dropdownSelectedValue > span:last-child,
+  .appShell .composerBottom .modelThinkingCapsule .dropdownSelectedValue > span:last-child {
+    display: none !important;
+  }
+
+  .appShell .composerBottom .permissionSelect .dropdownButton > svg,
+  .appShell .composerBottom .modelThinkingCapsule .dropdownButton > svg {
+    margin: 0 auto;
+  }
 }
