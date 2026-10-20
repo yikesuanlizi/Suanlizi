@@ -70,6 +70,10 @@ import type { ApiKeyState, ApprovalRequest, EventLine, McpConfig, McpServerStatu
 import { formatSuanliziErrorMessage, type OpsTaskSession, type PersistentAccessScope, type TemporaryAccessScope } from '@suanlizi/protocol';
 import { resolveThemeShortcutMode, nextThemeMode, parseProviderEnvVarSaveFailure, parseApiErrorMessage, eventItemId, runtimeConfigPayload, mergeComposerFileReferences } from '@suanlizi/app-core';
 import './styles.css';
+// 设置页 token 层与内容原语：必须排在 styles.css 之后 —— styles.css 里的老规则
+// 带着自己的 !important，只能靠后导入 + 同权重覆盖。
+import './styles/suanliziTokens.css';
+import './components/settings/setPrimitives.css';
 type ComposerImage = { name: string; dataUrl: string; draftId?: string };
 type ComposerTextFile = ComposerDraftTextFile;
 type PreparingTurn = { threadId: string; turnId?: string };

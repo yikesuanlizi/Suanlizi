@@ -1,11 +1,12 @@
-// 设置面板：外观页（主题、语言、用户头像）
+// 设置面板：外观页（主题、语言、右侧栏、用户头像）
+// 结构对齐原型 new-ui.html 的 setGroup / setRow（桌面端已转换的同款页面为准）。
 import React from 'react';
 import type { Locale, RunConfig, ThemeMode } from '../../config/config.js';
 import { t } from '../../shared/i18n.js';
 import { DropdownSelect } from '../DropdownSelect.js';
 import { CUSTOM_USER_AVATAR_ID, DEFAULT_USER_AVATAR_ID, USER_AVATAR_OPTIONS, UserAvatar, userAvatarLabel } from '../UserAvatar.js';
 import { SettingsPageHeader } from './SettingsPageHeader.js';
-import { SectionHeader } from './SectionHeader.js';
+import { SetGroup, SetRow, SetSwitchRow } from './SetPrimitives.js';
 
 export interface AppearancePageProps {
   locale: Locale;
@@ -54,17 +55,19 @@ export function AppearancePage({ locale, config, setConfig, markDirty, dirtyFiel
   const localeDirty = dirtyFields.locale ? 'dirty' : '';
 
   return (
-    <section className="settingsSection" id="settings-appearance">
+    <section className="setMain" id="settings-appearance">
       <SettingsPageHeader
-        eyebrow={locale === 'zh' ? '界面' : 'Interface'}
         title={locale === 'zh' ? '外观' : 'Appearance'}
+        hint={locale === 'zh' ? '主题 · 语言 · 布局 · 头像' : 'Theme · Language · Layout · Avatar'}
       />
 
-      <div className="settingsSectionBlock">
-        <SectionHeader title={locale === 'zh' ? '界面' : 'Interface'} />
-        <div className="settingsFormGrid">
-          <label className={`settingsField ${themeDirty}`}>
-            <span className="settingsFieldLabel">{locale === 'zh' ? '主题' : 'Theme'}</span>
+      <div className="setMainScroll">
+        <SetGroup
+          title={locale === 'zh' ? '界面' : 'Interface'}
+          iconPath="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"
+          className={themeDirty || localeDirty}
+        >
+          <SetRow label={locale === 'zh' ? '主题' : 'Theme'}>
             <DropdownSelect<ThemeMode>
               value={config.themeMode}
               onChange={(themeMode) => {
@@ -73,9 +76,8 @@ export function AppearancePage({ locale, config, setConfig, markDirty, dirtyFiel
               }}
               options={[{ value: 'dark', label: locale === 'zh' ? '深色' : 'Dark' }, { value: 'light', label: locale === 'zh' ? '浅色' : 'Light' }, { value: 'system', label: locale === 'zh' ? '跟随系统' : 'System' }]}
             />
-          </label>
-          <label className={`settingsField ${localeDirty}`}>
-            <span className="settingsFieldLabel">{t(locale, 'language')}</span>
+          </SetRow>
+          <SetRow label={t(locale, 'language')}>
             <DropdownSelect<Locale>
               value={config.locale}
               onChange={(nextLocale) => {
@@ -84,52 +86,52 @@ export function AppearancePage({ locale, config, setConfig, markDirty, dirtyFiel
               }}
               options={[{ value: 'zh', label: '中文' }, { value: 'en', label: 'English' }]}
             />
-          </label>
-        </div>
-      </div>
+          </SetRow>
+        </SetGroup>
 
-      <div className="settingsSectionBlock">
-        <SectionHeader title={locale === 'zh' ? '右侧栏' : 'Right panel'} />
-        <label className="settingsField">
-          <span className="settingsFieldLabel">{locale === 'zh' ? '固定活动与智能体标签' : 'Pin activity and agents tabs'}</span>
-          <input
-            checked={config.workbenchPinnedTabs !== false}
-            onChange={(event) => {
-              setConfig((current) => ({ ...current, workbenchPinnedTabs: event.target.checked }));
+        <SetGroup title={locale === 'zh' ? '右侧栏' : 'Right panel'}>
+          <SetSwitchRow
+            label={locale === 'zh' ? '固定活动与智能体标签' : 'Pin activity and agents tabs'}
+            on={config.workbenchPinnedTabs !== false}
+            onChange={(next) => {
+              setConfig((current) => ({ ...current, workbenchPinnedTabs: next }));
               markDirty('workbenchPinnedTabs', true);
             }}
-            type="checkbox"
+            locale={locale}
           />
-        </label>
-      </div>
+        </SetGroup>
 
-      <div className="settingsSectionBlock">
-        <SectionHeader
+        <SetGroup
           title={locale === 'zh' ? '用户头像' : 'User avatar'}
-          action={{
-            label: locale === 'zh' ? '恢复默认' : 'Reset',
-            title: locale === 'zh' ? '恢复默认头像' : 'Reset to default avatar',
-            onClick: resetUserAvatar,
-          }}
-        />
-        <div className="userAvatarGrid" aria-label={locale === 'zh' ? '选择用户头像' : 'Choose user avatar'}>
-          {USER_AVATAR_OPTIONS.map((option) => (
-            <button
-              className={config.userAvatarId === option.id ? 'userAvatarOption active' : 'userAvatarOption'}
-              key={option.id}
-              onClick={() => selectUserAvatar(option.id)}
-              type="button"
-            >
-              <UserAvatar avatarId={option.id} size="md" />
-              <span>{locale === 'zh' ? option.labelZh : option.labelEn}</span>
+          iconPath="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0"
+        >
+          <SetRow
+            label={locale === 'zh' ? '头像' : 'Avatar'}
+            sub={userAvatarLabel(config.userAvatarId, locale)}
+          >
+            <UserAvatar avatarId={config.userAvatarId} customDataUrl={config.customUserAvatarDataUrl} size="md" />
+            <label className="setGhost">
+              <input className="userAvatarUploadInput" accept="image/*" type="file" onChange={handleUserAvatarUpload} />
+              {locale === 'zh' ? '上传自定义' : 'Upload'}
+            </label>
+            <button className="setGhost" type="button" title={locale === 'zh' ? '恢复默认头像' : 'Reset to default avatar'} onClick={resetUserAvatar}>
+              {locale === 'zh' ? '恢复默认' : 'Reset'}
             </button>
-          ))}
-          <label className={config.userAvatarId === CUSTOM_USER_AVATAR_ID ? 'userAvatarOption userAvatarUploadOption active' : 'userAvatarOption userAvatarUploadOption'}>
-            <input className="userAvatarUploadInput" accept="image/*" type="file" onChange={handleUserAvatarUpload} />
-            <UserAvatar avatarId={CUSTOM_USER_AVATAR_ID} customDataUrl={config.customUserAvatarDataUrl} size="md" />
-            <span>{config.customUserAvatarDataUrl ? (locale === 'zh' ? '更换自定义' : 'Replace custom') : (locale === 'zh' ? '上传自定义' : 'Upload custom')}</span>
-          </label>
-        </div>
+          </SetRow>
+          <div className="userAvatarGrid" aria-label={locale === 'zh' ? '选择用户头像' : 'Choose user avatar'}>
+            {USER_AVATAR_OPTIONS.map((option) => (
+              <button
+                className={config.userAvatarId === option.id ? 'userAvatarOption active' : 'userAvatarOption'}
+                key={option.id}
+                onClick={() => selectUserAvatar(option.id)}
+                type="button"
+              >
+                <UserAvatar avatarId={option.id} size="md" />
+                <span>{locale === 'zh' ? option.labelZh : option.labelEn}</span>
+              </button>
+            ))}
+          </div>
+        </SetGroup>
       </div>
     </section>
   );

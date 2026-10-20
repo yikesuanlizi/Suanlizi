@@ -2,7 +2,7 @@ import React from 'react';
 import type { AccessKind, AccessPolicyConfig, AccessRule, AccessRuleScope, AccessTarget } from '@suanlizi/protocol';
 import type { Locale } from '../../config/config.js';
 import { SettingsPageHeader } from './SettingsPageHeader.js';
-import { SectionHeader } from './SectionHeader.js';
+import { SetActions, SetGhostButton, SetGroup, SetNote, SetRow } from './SetPrimitives.js';
 
 export type AccessPolicySettingsScope = 'global' | 'workspace' | 'currentThread';
 
@@ -150,63 +150,44 @@ export function AccessPolicyPage({
     patchPolicy({ persistentRules: persistentRules.filter((_, ruleIndex) => ruleIndex !== index) });
   }
 
+  const scopeSub = scope === 'workspace' && currentWorkspaceRoot
+    ? `${scopeLabel(scope, locale)} · ${currentWorkspaceRoot}`
+    : `${scopeLabel(scope, locale)}`;
+
   return (
-    <section className="settingsPage settingsAccessPolicyPage">
+    <section className="setMain" id="settings-access">
       <SettingsPageHeader
-        eyebrow={text(locale, '安全边界', 'Safety boundary')}
         title={text(locale, '权限', 'Access')}
-        actions={[
-          {
-            label: text(locale, '重新载入', 'Reload'),
-            onClick: onReload,
-          },
-          {
-            label: saving ? text(locale, '保存中…', 'Saving…') : text(locale, scope === 'global' ? '保存规则' : '保存规则', 'Save rules'),
-            primary: true,
-            onClick: onSave,
-          },
-        ]}
+        hint={text(locale, '规则范围 · 工作模式 · 持久规则', 'Rule scope · Work mode · Persistent rules')}
       />
 
-      <div className="settingsSectionBlock accessPolicyScopeBlock">
-        <div className="settingsSectionHeader">
-          <div>
-            <h3 className="settingsSectionHeaderTitle">{text(locale, '规则范围', 'Rule scope')}</h3>
-            <span className="accessPolicyScopeValue">{scopeLabel(scope, locale)}{scope === 'workspace' && currentWorkspaceRoot ? ` · ${currentWorkspaceRoot}` : ''}</span>
-          </div>
-        </div>
-        <div className="accessPolicyScopeTabs" role="tablist" aria-label={text(locale, '规则范围', 'Rule scope')}>
-          <button className={scope === 'global' ? 'active' : ''} type="button" role="tab" aria-selected={scope === 'global'} onClick={() => onScopeChange('global')}>
-            {text(locale, '全局规则', 'Global rules')}
-          </button>
-          <button className={scope === 'workspace' ? 'active' : ''} type="button" role="tab" aria-selected={scope === 'workspace'} disabled={!currentWorkspaceAvailable} onClick={() => onScopeChange('workspace')}>
-            {text(locale, '当前工作区', 'Current workspace')}
-          </button>
-          <button
-            className={scope === 'currentThread' ? 'active' : ''}
-            type="button"
-            role="tab"
-            aria-selected={scope === 'currentThread'}
-            disabled={!currentThreadAvailable}
-            onClick={() => onScopeChange('currentThread')}
+      <div className="setMainScroll">
+        <SetGroup title={text(locale, '规则范围', 'Rule scope')} iconPath="M4 12h16">
+          <SetRow
+            label={text(locale, '规则范围', 'Rule scope')}
+            sub={text(locale, '当前生效：', 'Active: ') + scopeSub}
           >
-            {text(locale, '当前线程', 'Current thread')}
-          </button>
-        </div>
-      </div>
-
-      <div className="settingsSectionBlock accessModeBlock">
-        <div className="settingsSectionHeader">
-          <h3 className="settingsSectionHeaderTitle">{text(locale, '工作模式', 'Workspace mode')}</h3>
-        </div>
-        <div className="accessModeLayout">
-          <div className="accessModeField">
-            <span className="settingsFieldLabel">{text(locale, '当前模式', 'Current mode')}</span>
-            <output className="accessModeValue" title={modeDescription(value.mode, locale)}>{modeLabel(value.mode, locale)}</output>
-          </div>
+            <div className="accessPolicyScopeTabs" role="tablist" aria-label={text(locale, '规则范围', 'Rule scope')}>
+              <button className={scope === 'global' ? 'active' : ''} type="button" role="tab" aria-selected={scope === 'global'} onClick={() => onScopeChange('global')}>
+                {text(locale, '全局规则', 'Global rules')}
+              </button>
+              <button className={scope === 'workspace' ? 'active' : ''} type="button" role="tab" aria-selected={scope === 'workspace'} disabled={!currentWorkspaceAvailable} onClick={() => onScopeChange('workspace')}>
+                {text(locale, '当前工作区', 'Current workspace')}
+              </button>
+              <button
+                className={scope === 'currentThread' ? 'active' : ''}
+                type="button"
+                role="tab"
+                aria-selected={scope === 'currentThread'}
+                disabled={!currentThreadAvailable}
+                onClick={() => onScopeChange('currentThread')}
+              >
+                {text(locale, '当前线程', 'Current thread')}
+              </button>
+            </div>
+          </SetRow>
           {scope === 'workspace' ? (
-            <div className="accessWorkspacePicker">
-              <span className="settingsFieldLabel">{text(locale, '工作区', 'Workspace')}</span>
+            <SetRow label={text(locale, '工作区', 'Workspace')}>
               {workspaceRoots.length > 0 ? (
                 <div className="accessWorkspaceList" role="listbox" aria-label={text(locale, '可用工作区', 'Available workspaces')}>
                   {workspaceRoots.map((root) => (
@@ -225,50 +206,62 @@ export function AccessPolicyPage({
               ) : (
                 <span className="accessWorkspaceEmpty">{text(locale, '暂无可用工作区', 'No workspace is available')}</span>
               )}
-            </div>
+            </SetRow>
           ) : null}
-        </div>
-      </div>
+        </SetGroup>
 
-      <div className="settingsSectionBlock">
-        <SectionHeader
-          title={text(locale, '持久规则', 'Persistent rules')}
-          action={{
-            label: text(locale, '新增规则', 'Add rule'),
-            onClick: addRule,
-          }}
-        />
-        {persistentRules.length === 0 ? (
-          <p className="accessPolicyEmpty">{text(locale, '暂无规则', 'No rules')}</p>
-        ) : (
-          <div className="accessRuleList">
-            {persistentRules.map((rule, index) => (
-              <article className="accessRuleRow" key={`${rule.id}:${index}`}>
-                <div className="accessRuleInfo">
-                  <strong>{ruleSummary(rule, locale)}</strong>
-                  <span>{rule.id}</span>
-                </div>
-                <div className="accessRuleActions">
-                  <select
-                    aria-label={text(locale, '效果', 'Effect')}
-                    value={rule.effect}
-                    onChange={(event) => patchRule(index, { effect: event.target.value as AccessRule['effect'] })}
-                  >
-                    <option value="allow">{text(locale, '允许', 'Allow')}</option>
-                    <option value="deny">{text(locale, '禁止', 'Deny')}</option>
-                    <option value="prompt">{text(locale, '按次确认', 'Prompt')}</option>
-                  </select>
-                  <button className="whiteButton accessRuleDelete" type="button" onClick={() => removeRule(index)}>
-                    {text(locale, '删除', 'Delete')}
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </div>
+        <SetGroup title={text(locale, '工作模式', 'Workspace mode')} iconPath="M12 3l8 4v5c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V7Z">
+          <SetRow label={text(locale, '当前模式', 'Current mode')} sub={modeDescription(value.mode, locale)}>
+            <output className="accessModeValue" title={modeDescription(value.mode, locale)}>{modeLabel(value.mode, locale)}</output>
+          </SetRow>
+        </SetGroup>
 
-      {notice ? <p className="settingsNotice">{notice}</p> : null}
+        <SetGroup title={text(locale, '持久规则', 'Persistent rules')}>
+          {persistentRules.length === 0 ? (
+            <p className="accessPolicyEmpty">{text(locale, '暂无规则', 'No rules')}</p>
+          ) : (
+            <div className="accessRuleList">
+              {persistentRules.map((rule, index) => (
+                <article className="accessRuleRow" key={`${rule.id}:${index}`}>
+                  <div className="accessRuleInfo">
+                    <strong>{ruleSummary(rule, locale)}</strong>
+                    <span>{rule.id}</span>
+                  </div>
+                  <div className="accessRuleActions">
+                    <select
+                      aria-label={text(locale, '效果', 'Effect')}
+                      value={rule.effect}
+                      onChange={(event) => patchRule(index, { effect: event.target.value as AccessRule['effect'] })}
+                    >
+                      <option value="allow">{text(locale, '允许', 'Allow')}</option>
+                      <option value="deny">{text(locale, '禁止', 'Deny')}</option>
+                      <option value="prompt">{text(locale, '按次确认', 'Prompt')}</option>
+                    </select>
+                    <button className="whiteButton accessRuleDelete" type="button" onClick={() => removeRule(index)}>
+                      {text(locale, '删除', 'Delete')}
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+          <SetActions>
+            <SetGhostButton label={text(locale, '新增规则', 'Add rule')} onClick={addRule} />
+          </SetActions>
+        </SetGroup>
+
+        {notice ? <SetNote>{notice}</SetNote> : null}
+
+        <SetActions>
+          <SetGhostButton label={text(locale, '重新载入', 'Reload')} onClick={onReload} />
+          <SetGhostButton
+            label={saving
+              ? text(locale, '保存中…', 'Saving…')
+              : text(locale, '保存规则', 'Save rules')}
+            onClick={onSave}
+          />
+        </SetActions>
+      </div>
     </section>
   );
 }

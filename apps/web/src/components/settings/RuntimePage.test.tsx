@@ -20,7 +20,9 @@ describe('runtime settings pages', () => {
     expect(monitor).toContain('监控面板显示');
     expect(monitor).toContain('性能阈值保护');
     expect(monitor).toContain('保存监控设置');
-    expect(monitor).toContain('settingsToggleTrack on');
+    // 开关已改成原型的两档段控件（setSeg--2），不再是 iOS 滑动开关。
+    expect(monitor).toContain('class="setSeg setSeg--2"');
+    expect(monitor).toContain('aria-pressed="true"');
     expect(monitor).not.toContain('子 Agent 最大深度');
   });
 

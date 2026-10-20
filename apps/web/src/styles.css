@@ -983,46 +983,46 @@
   }
 
   /* 浅色设置导航提高对比，但保持无蓝色、无粗边。 */
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button:hover:not(:disabled), a:hover:not(:disabled)) {
+  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button:hover:not(:disabled):not(.active), a:hover:not(:disabled):not(.active)) {
     border-color: transparent !important;
-    background: #eef1f4 !important;
-    color: #34404c !important;
+    background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
+    color: var(--sl-ink) !important;
   }
 
   main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, a.active) {
-    border-color: transparent !important;
-    background: #e1e5ea !important;
-    color: #1f2933 !important;
+    border-color: color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+    background: var(--sl-plum-soft) !important;
+    color: var(--sl-plum) !important;
   }
 
   main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, a.active) .settingsNavIcon {
-    color: #1f2933 !important;
+    color: var(--sl-plum) !important;
   }
 }
 
-main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button:hover:not(:disabled), a:hover:not(:disabled)) {
-  --nx-settings-panel: #eef1f4 !important;
-  --final-ui-hover: #eef1f4 !important;
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button:hover:not(:disabled):not(.active), a:hover:not(:disabled):not(.active)) {
+  --nx-settings-panel: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
+  --final-ui-hover: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
   border: 1px solid transparent !important;
-  background: #eef1f4 !important;
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
   background-image: none !important;
-  color: #34404c !important;
+  color: var(--sl-ink) !important;
   box-shadow: none !important;
 }
 
 main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, a.active) {
-  --nx-settings-panel: #e1e5ea !important;
-  --nx-settings-brand-soft: #e1e5ea !important;
-  --final-ui-hover: #e1e5ea !important;
-  border: 1px solid transparent !important;
-  background: #e1e5ea !important;
+  --nx-settings-panel: var(--sl-plum-soft) !important;
+  --nx-settings-brand-soft: var(--sl-plum-soft) !important;
+  --final-ui-hover: var(--sl-plum-soft) !important;
+  border: 1px solid color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+  background: var(--sl-plum-soft) !important;
   background-image: none !important;
-  color: #1f2933 !important;
+  color: var(--sl-plum) !important;
   box-shadow: none !important;
 }
 
 main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, a.active) .settingsNavIcon {
-  color: #1f2933 !important;
+  color: var(--sl-plum) !important;
 }
 
 /* 监控左侧运行列表使用单侧状态线，避免每一项都成为独立卡片。 */
@@ -1048,11 +1048,20 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
    monitor details. Keep semantic success/error colors intact. */
 @layer components {
   main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer :is(
-    .settingsNav button.active, .settingsNav a.active,
-    .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)
+    .settingsNav button.active, .settingsNav a.active
+  ) {
+    border-color: color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+    background: var(--sl-plum-soft) !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
+
+  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer :is(
+    .settingsNav button:hover:not(:disabled):not(.active), .settingsNav a:hover:not(:disabled):not(.active)
   ) {
     border-color: transparent !important;
-    background: var(--final-ui-hover) !important;
+    background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
     background-image: none !important;
     box-shadow: none !important;
     outline: none !important;
@@ -15896,11 +15905,15 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   color: var(--nx-text-primary);
 }
 
-.appShell:not(.theme-light) .settingsDrawer .settingsNav :is(button, a).active,
-.appShell:not(.theme-light) .settingsDrawer .settingsNav :is(button, a):hover {
-  background: var(--nx-accent-soft);
-  border-color: var(--nx-accent);
-  color: var(--nx-text-primary);
+.appShell:not(.theme-light) .settingsDrawer .settingsNav :is(button, a).active {
+  background: var(--sl-plum-soft);
+  border-color: color-mix(in srgb, var(--sl-plum) 30%, transparent);
+  color: var(--sl-plum);
+}
+.appShell:not(.theme-light) .settingsDrawer .settingsNav :is(button, a):hover:not(.active) {
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent);
+  border-color: transparent;
+  color: var(--sl-ink);
 }
 
 .appShell:not(.theme-light) .settingsDrawer :is(.settingsMuted, .settingsCardHint, .dialogMessage) {
@@ -15961,11 +15974,15 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   color: var(--nx-text-muted) !important;
 }
 
-.appShell:not(.theme-light) .settingsDrawer .settingsNav :is(button, a).active,
-.appShell:not(.theme-light) .settingsDrawer .settingsNav :is(button, a):hover {
-  background: var(--nx-accent-soft) !important;
-  border-color: var(--nx-accent) !important;
-  color: var(--nx-text-primary) !important;
+.appShell:not(.theme-light) .settingsDrawer .settingsNav :is(button, a).active {
+  background: var(--sl-plum-soft) !important;
+  border-color: color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+  color: var(--sl-plum) !important;
+}
+.appShell:not(.theme-light) .settingsDrawer .settingsNav :is(button, a):hover:not(.active) {
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
+  border-color: transparent !important;
+  color: var(--sl-ink) !important;
 }
 
 .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsHeader .iconButton,
@@ -15976,12 +15993,17 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   box-shadow: none !important;
 }
 
-.appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsNav :is(button, a).active,
-.appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsNav :is(button, a):hover {
-  background: var(--nx-accent-soft) !important;
-  border-color: var(--nx-accent) !important;
-  color: var(--nx-text-primary) !important;
-  box-shadow: inset 3px 0 0 var(--nx-accent) !important;
+.appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsNav :is(button, a).active {
+  background: var(--sl-plum-soft) !important;
+  border-color: color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+  color: var(--sl-plum) !important;
+  box-shadow: none !important;
+}
+.appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsNav :is(button, a):hover:not(.active) {
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
+  border-color: transparent !important;
+  color: var(--sl-ink) !important;
+  box-shadow: none !important;
 }
 
 .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsSection:not(.pluginCatalogShell) > h3,
@@ -16024,12 +16046,17 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
     box-shadow: none !important;
   }
 
-  .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsNav :is(button, a).active,
-  .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsNav :is(button, a):hover {
-    background: var(--nx-accent-soft) !important;
-    border-color: var(--nx-accent) !important;
-    color: var(--nx-text-primary) !important;
-    box-shadow: inset 3px 0 0 var(--nx-accent) !important;
+  .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsNav :is(button, a).active {
+    background: var(--sl-plum-soft) !important;
+    border-color: color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+    color: var(--sl-plum) !important;
+    box-shadow: none !important;
+  }
+  .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsNav :is(button, a):hover:not(.active) {
+    background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
+    border-color: transparent !important;
+    color: var(--sl-ink) !important;
+    box-shadow: none !important;
   }
 
   .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsSection:not(.pluginCatalogShell) > h3,
@@ -16587,16 +16614,16 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
   box-shadow: none !important;
 }
 
-.settingsLayer .settingsDrawer .settingsNav :is(button, a):hover:not(:disabled) {
-  background: var(--nx-settings-panel) !important;
-  color: var(--nx-settings-text) !important;
+.settingsLayer .settingsDrawer .settingsNav :is(button, a):hover:not(:disabled):not(.active) {
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
+  color: var(--sl-ink) !important;
 }
 
 .settingsLayer .settingsDrawer .settingsNav :is(button, a).active {
-  border-color: color-mix(in srgb, var(--nx-settings-brand) 54%, var(--nx-settings-border)) !important;
-  background: var(--nx-settings-brand-soft) !important;
-  color: var(--nx-settings-text) !important;
-  box-shadow: inset 2px 0 0 var(--nx-settings-brand) !important;
+  border-color: color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+  background: var(--sl-plum-soft) !important;
+  color: var(--sl-plum) !important;
+  box-shadow: none !important;
 }
 
 .settingsLayer .settingsDrawer :is(h1, h2, h3, h4, strong, .section-title, .card-title) {
@@ -16704,10 +16731,10 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
 .settingsLayer.theme-light .settingsDrawer .settingsNav button.active,
 .settingsLayer.theme-dark .settingsDrawer .settingsNav a.active,
 .settingsLayer.theme-light .settingsDrawer .settingsNav a.active {
-  border-color: color-mix(in srgb, var(--nx-settings-brand) 54%, var(--nx-settings-border)) !important;
-  background: var(--nx-settings-brand-soft) !important;
-  color: var(--nx-settings-text) !important;
-  box-shadow: inset 2px 0 0 var(--nx-settings-brand) !important;
+  border-color: color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+  background: var(--sl-plum-soft) !important;
+  color: var(--sl-plum) !important;
+  box-shadow: none !important;
 }
 
 .settingsLayer.theme-dark .settingsDrawer .settingsHeader .iconButton,
@@ -16742,10 +16769,10 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .runExplorer :is(.run
 
 .appShell .settingsLayer.theme-dark .settingsDrawer .settingsNav :is(button, a).active,
 .appShell .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button, a).active {
-  border-color: color-mix(in srgb, var(--nx-settings-brand) 54%, var(--nx-settings-border)) !important;
-  background: var(--nx-settings-brand-soft) !important;
-  color: var(--nx-settings-text) !important;
-  box-shadow: inset 2px 0 0 var(--nx-settings-brand) !important;
+  border-color: color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+  background: var(--sl-plum-soft) !important;
+  color: var(--sl-plum) !important;
+  box-shadow: none !important;
 }
 
 .appShell .settingsLayer.theme-dark .settingsDrawer :is(input, textarea, select, .dropdownButton, .botReadonlyField, .settingsHeader .iconButton),
@@ -22090,14 +22117,23 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.solidB
   }
 
   main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer :is(
-    .settingsNav button.active, .settingsNav a.active,
-    .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)
+    .settingsNav button.active, .settingsNav a.active
   ) {
-    border: 1px solid var(--final-ui-border) !important;
-    background: var(--final-ui-hover) !important;
+    border: 1px solid color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+    background: var(--sl-plum-soft) !important;
     background-image: none !important;
     box-shadow: none !important;
-    color: var(--final-ui-text) !important;
+    color: var(--sl-plum) !important;
+  }
+
+  main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer :is(
+    .settingsNav button:hover:not(:disabled):not(.active), .settingsNav a:hover:not(:disabled):not(.active)
+  ) {
+    border: 1px solid transparent !important;
+    background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    color: var(--sl-ink) !important;
   }
 
   main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .settingsDrawer :is(
@@ -22242,14 +22278,24 @@ main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.solidB
     color: var(--final-ui-muted) !important;
   }
 
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)),
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)),
-  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)) {
-    border: 1px solid var(--final-ui-border) !important;
-    background: var(--final-ui-hover) !important;
+  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active),
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active),
+  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active) {
+    border: 1px solid color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+    background: var(--sl-plum-soft) !important;
     background-image: none !important;
     box-shadow: none !important;
-    color: var(--final-ui-text) !important;
+    color: var(--sl-plum) !important;
+  }
+
+  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button:hover:not(:disabled):not(.active), .settingsNav a:hover:not(:disabled):not(.active)),
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button:hover:not(:disabled):not(.active), .settingsNav a:hover:not(:disabled):not(.active)),
+  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button:hover:not(:disabled):not(.active), .settingsNav a:hover:not(:disabled):not(.active)) {
+    border: 1px solid transparent !important;
+    background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    color: var(--sl-ink) !important;
   }
 
   main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(input, select, textarea, .dropdownButton, .miniIconButton, .settingsPageHeaderAction, .settingsPageActions button, .solidButton),
@@ -22722,9 +22768,17 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) .settingsLayer .setti
   box-shadow: none !important;
 }
 
-main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)),
-main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)),
-main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)) {
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active),
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active),
+main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active) {
+  border-color: color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button:hover:not(:disabled):not(.active), .settingsNav a:hover:not(:disabled):not(.active)),
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button:hover:not(:disabled):not(.active), .settingsNav a:hover:not(:disabled):not(.active)),
+main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button:hover:not(:disabled):not(.active), .settingsNav a:hover:not(:disabled):not(.active)) {
   border-color: transparent !important;
   box-shadow: none !important;
   outline: none !important;
@@ -22852,7 +22906,7 @@ main.appShell:is(.theme-light, .theme-dark, .theme-system) :is(
   }
 
   main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, a.active) .settingsNavIcon {
-    color: #1f2933 !important;
+    color: var(--sl-plum) !important;
   }
 }
 
@@ -22873,7 +22927,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 
 main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, a.active) .settingsNavIcon {
-  color: #1f2933 !important;
+  color: var(--sl-plum) !important;
 }
 
 /* 设置页最终节奏：标题线与首块内容分开，内容滚动时保留右侧呼吸空间。 */

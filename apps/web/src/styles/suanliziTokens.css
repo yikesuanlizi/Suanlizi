@@ -1,0 +1,79 @@
+/* ============================================================================
+   Suanlizi 统一 token 层（web 端）—— 与 apps/desktop/src/styles/variables.css
+   同源，逐值抄自原型 new-ui.html 的 :root / 主题块。
+
+   色彩职责三分：
+     plum  李子紫  只做品牌标记（logo / 空态 / 选中）
+     azure 淡蓝    承担全部交互语义（focus / 运行 / 进度 / 链接）
+     面     纯色三级灰阶，禁渐变、禁光晕、禁毛玻璃
+
+   载体说明：web 端不用 data-suanlizi-theme 属性，主题信号是 .theme-light /
+   .theme-dark 类 —— appShell / settingsLayer / settingsDrawer 都带这一类。
+   基础尺度（圆角 / 阴影 / 动效）挂在 :root 上，浅色深色共用。
+
+   之前 web 端没有这一层，设置页只能读 --nx-* 老出口或写死颜色。
+   — English: the web client had no token layer; the settings primitives
+     need one to read instead of hard-coded colours.
+   ============================================================================ */
+
+:root {
+  /* 圆角 */
+  --sl-radius-sm: 6px;
+  --sl-radius-md: 8px;
+  --sl-radius-lg: 12px;
+
+  /* 阴影：只用于浮层抬起，不做发光晕 */
+  --sl-shadow-pop: 0 12px 32px rgb(15 23 42 / .10);
+  --sl-shadow-float: 0 20px 56px rgb(15 23 42 / .14);
+
+  /* 动效 */
+  --sl-motion-fast: 120ms;
+  --sl-motion-base: 200ms;
+  --sl-motion-slow: 280ms;
+  --sl-ease: cubic-bezier(.2, .8, .2, 1);
+  --sl-ease-spring: cubic-bezier(.16, 1, .3, 1);
+}
+
+.appShell.theme-light,
+.settingsLayer.theme-light,
+.settingsDrawer.theme-light {
+  --sl-canvas: #f7f8fa;
+  --sl-panel: #f1f3f6;
+  --sl-card: #ffffff;
+  --sl-border: #e4e7ec;
+  --sl-border-strong: #cfd4dc;
+  --sl-ink: #16181c;
+  --sl-ink-muted: #5c6672;
+  --sl-ink-faint: #8d97a3;
+  --sl-plum: #6b3f86;
+  --sl-plum-soft: #f3ecf8;
+  --sl-azure: #5b8dd6;
+  --sl-azure-strong: #3f6fb5;
+  --sl-azure-soft: #e8f0fb;
+  --sl-azure-focus: 0 0 0 3px rgb(91 141 214 / .22);
+  --sl-ok: #4b9b73;
+  --sl-warn: #c89034;
+  --sl-danger: #c25c62;
+}
+
+.appShell.theme-dark,
+.settingsLayer.theme-dark,
+.settingsDrawer.theme-dark {
+  --sl-canvas: #16181b;
+  --sl-panel: #1b1d20;
+  --sl-card: #232528;
+  --sl-border: #33363b;
+  --sl-border-strong: #454950;
+  --sl-ink: #edeef0;
+  --sl-ink-muted: #a3a9b2;
+  --sl-ink-faint: #767c85;
+  --sl-plum: #a882c4;
+  --sl-plum-soft: #2a2431;
+  --sl-azure: #8fb4e0;
+  --sl-azure-strong: #a8c6e8;
+  --sl-azure-soft: #1f2a38;
+  --sl-azure-focus: 0 0 0 3px rgb(143 180 224 / .24);
+  --sl-ok: #6cbb92;
+  --sl-warn: #d9a441;
+  --sl-danger: #dd7a80;
+}

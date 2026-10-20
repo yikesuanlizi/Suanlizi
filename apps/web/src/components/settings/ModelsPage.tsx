@@ -15,7 +15,7 @@ import { fetchProviderModels } from '../../api/providerModelsClient.js';
 import { mergeModelSuggestions } from '../../features/settings/modelSuggestions.js';
 import { ModelContextReferencesPanel } from './ModelContextReferencesPanel.js';
 import { SettingsPageHeader } from './SettingsPageHeader.js';
-import { SectionHeader } from './SectionHeader.js';
+import { SetActions, SetGroup, SetNote } from './SetPrimitives.js';
 import { modelPresetDisplayName, modelPresetMatchesRunConfig, normalizeModelConfigDraftForSettings, providerDropdownOptions, type ModelConfigDraft, type ModelPresetSaveResult } from './shared.js';
 
 export interface ModelsPageProps {
@@ -417,23 +417,67 @@ export function ModelsPage({
     : null;
 
   return (
-    <section className="settingsSection modelSettingsPanel" id="settings-models">
+    <section className="setMain" id="settings-models">
       <SettingsPageHeader
         title={locale === 'zh' ? '模型' : 'Model'}
-        actions={[{
-          label: locale === 'zh' ? '上下文参考' : 'Context references',
-          icon: <Icon name="fileText" />,
-          title: locale === 'zh' ? '编辑上下文参考' : 'Edit context references',
-          disabled: busyAction,
-          onClick: () => setReferenceEditorOpen(true),
-        }, {
-          label: locale === 'zh' ? '新建模型配置' : 'New model configuration',
-          icon: <Icon name="plus" />,
-          primary: true,
-          disabled: busyAction,
-          onClick: () => beginCreate(),
-        }]}
+        hint={locale === 'zh' ? '厂商 · 模型 · 上下文' : 'Providers · models · context'}
       />
+      <div className="setMainScroll">
+      {/* 原型的 .setGroup + .setList：厂商行是 .setSubHead，模型行是 .setItem。 */}
+      <SetGroup
+        title={locale === 'zh' ? '模型配置' : 'Model configurations'}
+        iconPath="M12 3 3 7.5 12 12l9-4.5L12 3ZM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5"
+      >
+        <div className="modelPresetList setList">
+          {modelPresets.length === 0 ? (
+            <SetNote>{locale === 'zh' ? '暂无模型，点击右上角加号新建。' : 'No models yet. Use the plus icon to add one.'}</SetNote>
+          ) : groupedPresets.map(({ providerId, presets }) => {
+            const provider = providers.find((item) => item.id === providerId);
+            return (
+              <div className="modelProviderGroup" key={providerId}>
+                <div className="setSubHead">
+                  <span className="setItemN">
+                    <span className="modelPresetRowIcon"><ModelBrandIcon model={presets[0].config.model} provider={providerId} providerName={provider?.name} iconUrl={provider?.iconUrl} baseUrl={provider?.baseUrl} /></span>
+                    <b>{provider?.name ?? providerId}</b>
+                  </span>
+                  <em>{presets.length}</em>
+                  <span className="modelProviderActions setItemActs">
+                  <button className="miniIconButton" type="button" title={locale === 'zh' ? '添加模型' : 'Add model'} aria-label={locale === 'zh' ? '为' + (provider?.name ?? providerId) + '添加模型' : 'Add model to ' + (provider?.name ?? providerId)} onClick={() => beginCreate(providerId)}><Icon name="plus" /></button>
+                  {providerId.startsWith('custom_') && provider ? <button className="miniIconButton" type="button" title={locale === 'zh' ? '设置厂商图标' : 'Set provider icon'} aria-label={locale === 'zh' ? '设置 ' + provider.name + ' 的图标' : 'Set icon for ' + provider.name} onClick={() => void openIconEditor(provider)}><Icon name="images" /></button> : null}
+                  {providerId.startsWith('custom_') ? <button className="miniIconButton danger" type="button" title={locale === 'zh' ? '删除厂商' : 'Delete provider'} aria-label={locale === 'zh' ? '删除厂商 ' + (provider?.name ?? providerId) : 'Delete provider ' + (provider?.name ?? providerId)} onClick={() => setPendingDeleteProvider(providerId)}><Icon name="trash" /></button> : null}
+                  </span>
+                </div>
+                {presets.map((preset) => {
+                  const isActive = matchedCurrentPreset?.id === preset.id;
+                  const rowLabel = modelPresetDisplayName(preset, providers);
+                  return (
+                    <div className={['modelPresetRow', 'setItem', isActive ? 'active' : '', editingPresetId === preset.id ? 'editing' : ''].filter(Boolean).join(' ')} key={preset.id}>
+                      <span className="setItemN">
+                        <span className="modelPresetRowText"><strong>{preset.config.model}</strong></span>
+                        {isActive ? <span className="setTag setTag--on"><i aria-hidden="true" />{locale === 'zh' ? '使用中' : 'In use'}</span> : null}
+                      </span>
+                      <span className="modelPresetRowActions setItemActs">
+                        <button className="miniIconButton" type="button" title={locale === 'zh' ? '修改' : 'Edit'} aria-label={locale === 'zh' ? '修改 ' + rowLabel : 'Edit ' + rowLabel} onClick={() => beginEdit(preset)}><Icon name="pen" /></button>
+                        <button className="miniIconButton danger" type="button" disabled={deletingPresetId === preset.id} title={locale === 'zh' ? '删除' : 'Delete'} aria-label={locale === 'zh' ? '删除 ' + rowLabel : 'Delete ' + rowLabel} onClick={() => setPendingDeletePreset(preset)}><Icon name="trash" /></button>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+        <SetActions>
+          {/* 原页头右上角的两个纯图标按钮：移进本分组的操作行。 */}
+          <button className="setIcon iconOnly" type="button" title={locale === 'zh' ? '编辑上下文参考' : 'Edit context references'} aria-label={locale === 'zh' ? '上下文参考' : 'Context references'} disabled={busyAction} onClick={() => setReferenceEditorOpen(true)}>
+            <Icon name="fileText" />
+          </button>
+          <button className="setIcon setIcon--pri iconOnly" type="button" title={locale === 'zh' ? '新建模型配置' : 'New model configuration'} aria-label={locale === 'zh' ? '新建模型配置' : 'New model configuration'} disabled={busyAction} onClick={() => beginCreate()}>
+            <Icon name="plus" />
+          </button>
+        </SetActions>
+      </SetGroup>
+      </div>
 
       {panelOpen ? createPortal((
         <div className="modelEditorLayer" role="presentation">
@@ -583,44 +627,6 @@ export function ModelsPage({
           </div>
         </div>
       ), editorPortalTarget ?? document.body) : null}
-
-      <div className="settingsSectionBlock modelPresetSection">
-        <div className="modelPresetList">
-          {modelPresets.length === 0 ? (
-            <p className="modelPresetEmpty">{locale === 'zh' ? '暂无模型，点击右上角加号新建。' : 'No models yet. Use the plus icon to add one.'}</p>
-          ) : groupedPresets.map(({ providerId, presets }) => {
-            const provider = providers.find((item) => item.id === providerId);
-            return (
-              <div className="modelProviderGroup" key={providerId}>
-                <div className="modelProviderRow">
-                  <span className="modelPresetRowIcon"><ModelBrandIcon model={presets[0].config.model} provider={providerId} providerName={provider?.name} iconUrl={provider?.iconUrl} baseUrl={provider?.baseUrl} /></span>
-                  <strong>{provider?.name ?? providerId}</strong>
-                  <span className="modelProviderCount">{presets.length}</span>
-                  <span className="modelProviderActions">
-                  <button className="miniIconButton" type="button" title={locale === 'zh' ? '添加模型' : 'Add model'} aria-label={locale === 'zh' ? '为' + (provider?.name ?? providerId) + '添加模型' : 'Add model to ' + (provider?.name ?? providerId)} onClick={() => beginCreate(providerId)}><Icon name="plus" /></button>
-                  {providerId.startsWith('custom_') && provider ? <button className="miniIconButton" type="button" title={locale === 'zh' ? '设置厂商图标' : 'Set provider icon'} aria-label={locale === 'zh' ? '设置 ' + provider.name + ' 的图标' : 'Set icon for ' + provider.name} onClick={() => void openIconEditor(provider)}><Icon name="images" /></button> : null}
-                  {providerId.startsWith('custom_') ? <button className="miniIconButton danger" type="button" title={locale === 'zh' ? '删除厂商' : 'Delete provider'} aria-label={locale === 'zh' ? '删除厂商 ' + (provider?.name ?? providerId) : 'Delete provider ' + (provider?.name ?? providerId)} onClick={() => setPendingDeleteProvider(providerId)}><Icon name="trash" /></button> : null}
-                  </span>
-                </div>
-                {presets.map((preset) => {
-                  const isActive = matchedCurrentPreset?.id === preset.id;
-                  const rowLabel = modelPresetDisplayName(preset, providers);
-                  return (
-                    <div className={['modelPresetRow', isActive ? 'active' : '', editingPresetId === preset.id ? 'editing' : ''].filter(Boolean).join(' ')} key={preset.id}>
-                      <span className="modelPresetRowText"><strong>{preset.config.model}</strong></span>
-                      {isActive ? <span className="modelPresetRowBadge">{locale === 'zh' ? '使用中' : 'In use'}</span> : null}
-                      <span className="modelPresetRowActions">
-                        <button className="miniIconButton" type="button" title={locale === 'zh' ? '修改' : 'Edit'} aria-label={locale === 'zh' ? '修改 ' + rowLabel : 'Edit ' + rowLabel} onClick={() => beginEdit(preset)}><Icon name="pen" /></button>
-                        <button className="miniIconButton danger" type="button" disabled={deletingPresetId === preset.id} title={locale === 'zh' ? '删除' : 'Delete'} aria-label={locale === 'zh' ? '删除 ' + rowLabel : 'Delete ' + rowLabel} onClick={() => setPendingDeletePreset(preset)}><Icon name="trash" /></button>
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })}
-        </div>
-      </div>
 
       {referenceEditorOpen && typeof document !== 'undefined' ? createPortal((
         <ModelContextReferencesPanel locale={locale} onClose={() => setReferenceEditorOpen(false)} onSaved={setReferenceEntries} />

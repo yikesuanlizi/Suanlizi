@@ -1,0 +1,839 @@
+/* ============================================================================
+   设置页内容原语（.setGroup / .setRow / .setField / .setSeg …）—— web 端。
+   从 apps/desktop/src/components/settingsShellVisual.css 与
+   apps/desktop/src/components/settings/trackCVisual.css 原样搬过来：
+   数值逐条抄自原型 new-ui.html，只读 --sl-* token，不硬编码颜色。
+   之前 web 端各页用的是 settingsCard / settingsField / settingsFormGrid
+   （标签在上、控件在下），与原型「标签左 · 控件右」的两列行布局完全不同。
+   — English: prototype-faithful content primitives, ported verbatim from the
+     desktop shell so both clients share one row layout.
+   ============================================================================ */
+
+.settingsLayer .settingsDrawer .modelSettingsList > label > .setSeg,
+.settingsLayer .settingsDrawer .modelSettingsList > label > .segmentedControl {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitR > .setSubHead {
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  color: var(--sl-ink) !important;
+  margin-bottom: 10px !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField > input,
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField > .dropdownSelect,
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField > .settingsInputWithSuffix,
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField > button,
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField > .segmentedControl,
+.settingsLayer .settingsDrawer .modelSplitR .modelEditorFormFrame > .settingsField > .setSeg {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  justify-self: end !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitR > .setSubHead {
+  display: flex !important;
+  align-items: center !important;
+  /* 原型 .setSubHead：gap 8px、margin 2px 0。 */
+  gap: 8px !important;
+  margin: 2px 0 !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitR > .setSubHead > span {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.settingsLayer .settingsDrawer .modelSplitR > .setSubHead > em {
+  margin-left: auto !important;
+  font-size: 10.5px !important;
+  font-weight: 500 !important;
+  font-style: normal !important;
+  color: var(--sl-ink-faint) !important;
+  white-space: nowrap !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroups > .appearanceGroup > .setGroupTitle {
+  padding: 0 0 8px !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroups > .appearanceGroup > .setGroupTitle strong {
+  font-size: 12px !important;
+  font-weight: 650 !important;
+}
+
+.settingsLayer .settingsDrawer .setRow {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 16px !important;
+  padding: var(--nx-density-row-pad, 8px) 0 !important;
+  min-width: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .setRow + .setRow {
+  border-top: 1px solid var(--sl-border) !important;
+}
+
+.settingsLayer .settingsDrawer .setRowLabel {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  color: var(--sl-ink) !important;
+}
+
+.settingsLayer .settingsDrawer .setRowLabel > small {
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  color: var(--sl-ink-faint) !important;
+}
+
+.settingsLayer .settingsDrawer .setSeg {
+  display: inline-flex !important;
+  align-items: stretch !important;
+  padding: 2px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  gap: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .setSegItem {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 21px !important;
+  padding: 0 11px !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  color: var(--sl-ink-muted) !important;
+  font-size: 11.5px !important;
+  font-weight: 400 !important;
+  white-space: nowrap !important;
+}
+
+.settingsLayer .settingsDrawer .setSegItem:hover {
+  color: var(--sl-ink) !important;
+}
+
+.settingsLayer .settingsDrawer .setSegItem.active {
+  background: var(--sl-plum-soft) !important;
+  color: var(--sl-ink) !important;
+}
+
+.settingsLayer .settingsDrawer .setRowCtl {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.settingsLayer .settingsDrawer .setGhostBtn,
+.settingsLayer .settingsDrawer .setGhostBtn {
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 26px !important;
+  padding: 0 11px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: 6px !important;
+  background: var(--sl-card) !important;
+  color: var(--sl-ink) !important;
+  font-size: 11.5px !important;
+  font-weight: 400 !important;
+  cursor: pointer !important;
+}
+
+.settingsLayer .settingsDrawer .setGhostBtn:hover,
+.settingsLayer .settingsDrawer .setGhostBtn:hover {
+  border-color: var(--sl-azure) !important;
+}
+
+.settingsLayer .settingsDrawer .setGhostBtn .userAvatarUploadInput {
+  position: absolute !important;
+  width: 0 !important;
+  height: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setRowCtl {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup > .setGroupTitle {
+  border-top: 0 !important;
+  padding-top: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup > .setRow:first-of-type {
+  border-top: 0 !important;
+  padding-top: 4px !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setRowCtl {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-wrap: nowrap !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setRowCtl > * {
+  flex: 0 0 auto !important;
+  position: static !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setGhostBtn {
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 26px !important;
+  padding: 0 11px !important;
+  white-space: nowrap !important;
+  line-height: 1 !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setRowCtl {
+  gap: 8px !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setRowCtl > .setGhostBtn {
+  margin-left: 0 !important;
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup > .setGroupTitle {
+  border-bottom: 1px solid var(--sl-border) !important;
+  padding: 0 0 8px !important;
+  margin: 0 !important;
+  min-height: 0 !important;
+  line-height: 15px !important;
+  font-size: 12px !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup > .setGroupTitle > strong {
+  display: block !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  line-height: 15px !important;
+  color: var(--sl-ink) !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setRow {
+  border-top: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setRow:first-of-type {
+  border-top: 0 !important;
+  padding-top: 8px !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setSeg {
+  background: var(--sl-panel) !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setSegItem {
+  padding: 3px 11px !important;
+  height: 21px !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setSegItem.active {
+  background: var(--sl-plum-soft) !important;
+  color: var(--sl-plum) !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setSeg:has(.setSegItem:nth-child(2):last-child) {
+  width: 82px !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setSeg:has(.setSegItem:nth-child(2):last-child) .setSegItem {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  padding: 3px 0 !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setRowCtl {
+  min-height: 34px !important;
+}
+
+.settingsLayer .settingsDrawer .appearanceGroup .setRowCtl > *:first-child {
+  width: 34px !important;
+  height: 34px !important;
+}
+
+.settingsLayer .settingsDrawer .setGroup {
+  margin: 0 !important;
+  padding: 13px 16px 11px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-md) !important;
+  background: var(--sl-card) !important;
+}
+
+.settingsLayer .settingsDrawer .setGroupTitle {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  margin: 0 0 10px !important;
+  padding: 0 0 8px !important;
+  border-bottom: 1px solid var(--sl-border) !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  line-height: 1.4 !important;
+  letter-spacing: .02em !important;
+  color: var(--sl-ink) !important;
+  text-transform: none !important;
+}
+
+.settingsLayer .settingsDrawer .setGroupTitle svg {
+  width: 13px !important;
+  height: 13px !important;
+  color: var(--sl-ink-faint) !important;
+}
+
+.settingsLayer .settingsDrawer .setGroupTitle em {
+  margin-left: auto !important;
+  font-style: normal !important;
+  font-size: 10.5px !important;
+  font-weight: 500 !important;
+  color: var(--sl-ink-faint) !important;
+}
+
+.settingsLayer .settingsDrawer .setRow {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) !important;
+  align-items: center !important;
+  gap: 16px !important;
+  padding: 8px 0 !important;
+  border-bottom: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .setRowLabel {
+  display: block !important;
+  min-width: 0 !important;
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  line-height: 1.5 !important;
+  color: var(--sl-ink) !important;
+  overflow-wrap: anywhere !important;
+}
+
+.settingsLayer .settingsDrawer .setRowSub {
+  display: block !important;
+  margin-top: 2px !important;
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  line-height: 1.5 !important;
+  color: var(--sl-ink-faint) !important;
+}
+
+.settingsLayer .settingsDrawer .setRowCtl {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .setRowStack {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 8px !important;
+  padding: 10px 0 !important;
+}
+
+.settingsLayer .settingsDrawer .setRowStack .setRowCtl {
+  justify-content: flex-start !important;
+}
+
+.settingsLayer .settingsDrawer .setField {
+  width: 230px !important;
+  max-width: 100% !important;
+  height: 30px !important;
+  padding: 0 9px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: var(--sl-canvas) !important;
+  color: var(--sl-ink) !important;
+  font: inherit !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+  box-shadow: none !important;
+}
+
+.settingsLayer .settingsDrawer .setField:focus-visible {
+  border-color: var(--sl-azure) !important;
+  box-shadow: var(--sl-azure-focus) !important;
+  outline: none !important;
+}
+
+.settingsLayer .settingsDrawer .setField--n {
+  width: 118px !important;
+  text-align: right !important;
+  font-family: ui-monospace, Menlo, Consolas, monospace !important;
+}
+
+.settingsLayer .settingsDrawer .setField--w {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .setField--sel {
+  cursor: pointer !important;
+}
+
+.settingsLayer .settingsDrawer select.setField {
+  color-scheme: light dark !important;
+}
+
+.settingsLayer .settingsDrawer .setField--secret {
+  font-family: ui-monospace, Menlo, Consolas, monospace !important;
+  letter-spacing: .06em !important;
+}
+
+.settingsLayer .settingsDrawer .setSeg {
+  display: inline-flex !important;
+  padding: 2px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: var(--sl-canvas) !important;
+}
+
+.settingsLayer .settingsDrawer .setSeg button,
+.settingsLayer .settingsDrawer .setSegItem {
+  padding: 3px 11px !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  color: var(--sl-ink-muted) !important;
+  font: inherit !important;
+  font-size: 11.5px !important;
+  line-height: 1.5 !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  transition: background-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease) !important;
+}
+
+.settingsLayer .settingsDrawer .setSeg button:hover {
+  color: var(--sl-ink) !important;
+}
+
+.settingsLayer .settingsDrawer .setSeg button[aria-pressed="true"],
+.settingsLayer .settingsDrawer .setSegItem.active {
+  background: var(--sl-plum-soft) !important;
+  color: var(--sl-plum) !important;
+  box-shadow: none !important;
+}
+
+.settingsLayer .settingsDrawer .setSeg--2 button {
+  min-width: 38px !important;
+  text-align: center !important;
+}
+
+.settingsLayer .settingsDrawer .setSeg--3 button {
+  min-width: 52px !important;
+  text-align: center !important;
+}
+
+.settingsLayer .settingsDrawer .setUnit {
+  font-size: 11px !important;
+  color: var(--sl-ink-muted) !important;
+  white-space: nowrap !important;
+}
+
+.settingsLayer .settingsDrawer .setNote {
+  margin: 8px 0 0 !important;
+  font-size: 11px !important;
+  line-height: 1.5 !important;
+  color: var(--sl-ink-faint) !important;
+}
+
+.settingsLayer .settingsDrawer .setSubHead {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin: 16px 0 2px !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  color: var(--sl-ink) !important;
+}
+
+.settingsLayer .settingsDrawer .setSubHead:first-child {
+  margin-top: 2px !important;
+}
+
+.settingsLayer .settingsDrawer .setSubHead em {
+  margin-left: auto !important;
+  font-style: normal !important;
+  font-size: 10.5px !important;
+  font-weight: 500 !important;
+  color: var(--sl-ink-faint) !important;
+}
+
+.settingsLayer .settingsDrawer .setGhost,
+.settingsLayer .settingsDrawer .setGhostBtn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 26px !important;
+  padding: 0 11px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: var(--sl-card) !important;
+  color: var(--sl-ink) !important;
+  font: inherit !important;
+  font-size: 11.5px !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  transition: border-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease) !important;
+}
+
+.settingsLayer .settingsDrawer .setGhost:hover,
+.settingsLayer .settingsDrawer .setGhostBtn:hover {
+  border-color: var(--sl-azure) !important;
+  color: var(--sl-azure) !important;
+}
+
+.settingsLayer .settingsDrawer .setGhost:focus-visible,
+.settingsLayer .settingsDrawer .setGhostBtn:focus-visible {
+  outline: none !important;
+  box-shadow: var(--sl-azure-focus) !important;
+}
+
+.settingsLayer .settingsDrawer .setGhost:disabled {
+  opacity: .45 !important;
+  cursor: not-allowed !important;
+}
+
+.settingsLayer .settingsDrawer .setIcon {
+  display: grid !important;
+  place-items: center !important;
+  width: 26px !important;
+  height: 26px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: var(--sl-card) !important;
+  color: var(--sl-ink-muted) !important;
+  cursor: pointer !important;
+}
+
+.settingsLayer .settingsDrawer .setIcon:hover {
+  border-color: var(--sl-azure) !important;
+  color: var(--sl-azure) !important;
+}
+
+.settingsLayer .settingsDrawer .setIcon svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+
+.settingsLayer .settingsDrawer .setActions {
+  display: flex !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  margin-top: 2px !important;
+  padding-top: 2px !important;
+}
+
+.settingsLayer .settingsDrawer .setItem {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 9px 11px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: var(--sl-card) !important;
+  font-size: 11.5px !important;
+  color: var(--sl-ink) !important;
+}
+
+.settingsLayer .settingsDrawer .setItem .dim {
+  color: var(--sl-ink-faint) !important;
+  font-size: 10.5px !important;
+}
+
+.settingsLayer .settingsDrawer .setTag {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 21px !important;
+  padding: 0 8px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: 999px !important;
+  background: var(--sl-canvas) !important;
+  font-size: 10.5px !important;
+  color: var(--sl-ink-muted) !important;
+  white-space: nowrap !important;
+}
+
+.settingsLayer .settingsDrawer .setTag i {
+  width: 5px !important;
+  height: 5px !important;
+  flex: 0 0 5px !important;
+  border-radius: 50% !important;
+  background: var(--sl-ink-faint) !important;
+}
+
+.settingsLayer .settingsDrawer .setTag--on {
+  border-color: color-mix(in srgb, var(--sl-ok) 40%, transparent) !important;
+  background: color-mix(in srgb, var(--sl-ok) 10%, transparent) !important;
+  color: var(--sl-ok) !important;
+}
+
+.settingsLayer .settingsDrawer .setTag--on i {
+  background: var(--sl-ok) !important;
+}
+
+.settingsLayer .settingsDrawer .setTag--wait {
+  border-color: color-mix(in srgb, var(--sl-warn) 40%, transparent) !important;
+  background: color-mix(in srgb, var(--sl-warn) 10%, transparent) !important;
+  color: var(--sl-warn) !important;
+}
+
+.settingsLayer .settingsDrawer .setTag--wait i {
+  background: var(--sl-warn) !important;
+}
+
+.settingsLayer .settingsDrawer .setTag--off {
+  border-color: color-mix(in srgb, var(--sl-danger) 36%, transparent) !important;
+  color: var(--sl-danger) !important;
+}
+
+.settingsLayer .settingsDrawer .setTag--info {
+  border-color: color-mix(in srgb, var(--sl-azure) 40%, transparent) !important;
+  color: var(--sl-azure) !important;
+}
+
+.settingsLayer .settingsDrawer .permCatHead .setIcon {
+  width: 20px !important;
+  height: 20px !important;
+}
+
+.settingsLayer .settingsDrawer .setSplitR .setGroup {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .setMainScroll {
+  display: grid !important;
+  gap: 18px !important;
+  align-content: start !important;
+  padding: 18px 22px 28px !important;
+}
+
+.settingsLayer .settingsDrawer :is(
+  .setGroup,
+  .setRow,
+  .setRowLabel,
+  .setRowCtl,
+  .setField,
+  .setSeg,
+  .setSeg button,
+  .setSegItem,
+  .setGhost,
+  .setGhostBtn,
+  .setIcon,
+  .setItem,
+  .setTag,
+  .setSubHead,
+  .setActions
+) {
+  box-sizing: border-box !important;
+}
+
+.settingsLayer .settingsDrawer .setSeg {
+  height: 27px !important;
+  align-items: center !important;
+}
+
+.settingsLayer .settingsDrawer .setSeg button,
+.settingsLayer .settingsDrawer .setSegItem {
+  height: 21px !important;
+  line-height: 15px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.settingsLayer .settingsDrawer .setField {
+  min-height: 30px !important;
+}
+
+.settingsLayer .settingsDrawer .setRowNote {
+  font-size: 11px !important;
+  color: var(--sl-ink-muted) !important;
+  font-family: ui-monospace, Menlo, Consolas, monospace !important;
+  white-space: nowrap !important;
+  text-align: right !important;
+}
+
+.settingsLayer .settingsDrawer .setList {
+  display: grid !important;
+  gap: 7px !important;
+  margin: 8px 0 4px !important;
+}
+
+.settingsLayer .settingsDrawer .setItemN {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .setItemN > span {
+  min-width: 0 !important;
+}
+
+.settingsLayer .settingsDrawer .setItemN b {
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: var(--sl-ink) !important;
+}
+
+.settingsLayer .settingsDrawer .setItemMeta {
+  display: block !important;
+  margin-top: 2px !important;
+  font-size: 11px !important;
+  color: var(--sl-ink-faint) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.settingsLayer .settingsDrawer .setItemActs {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.settingsLayer .settingsDrawer .setItemDel {
+  display: grid !important;
+  place-items: center !important;
+  flex: 0 0 20px !important;
+  width: 20px !important;
+  height: 20px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: transparent !important;
+  color: var(--sl-ink-faint) !important;
+  cursor: pointer !important;
+}
+
+.settingsLayer .settingsDrawer .setItemDel:hover {
+  background: color-mix(in srgb, var(--sl-danger) 16%, transparent) !important;
+  color: var(--sl-danger) !important;
+}
+
+.settingsLayer .settingsDrawer .setItemDel svg {
+  width: 12px !important;
+  height: 12px !important;
+}
+
+.settingsLayer .settingsDrawer .setMainHead {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 14px 22px 12px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--sl-border) !important;
+  background: var(--sl-card) !important;
+}
+
+.settingsLayer .settingsDrawer .setMainHead h2 {
+  margin: 0 !important;
+  font-size: 15px !important;
+  font-weight: 650 !important;
+  line-height: 1.4 !important;
+  letter-spacing: normal !important;
+  color: var(--sl-ink) !important;
+  text-transform: none !important;
+}
+
+.settingsLayer .settingsDrawer .setMainHint {
+  margin-left: auto !important;
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  line-height: 1.4 !important;
+  color: var(--sl-ink-faint) !important;
+  white-space: nowrap !important;
+}
+
+/* ── 原语控件上的旧出口改指 --sl-* ──────────────────────────────
+   web 端 styles.css 里给设置页控件留着一套旧出口（--nx-settings-* /
+   --final-ui-*），其中几条带 !important 的输入框规则权重高于 .setField：
+     .appShell .settingsLayer.theme-light .settingsDrawer :is(input, …)
+     main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(input, …)
+   它们的 border-color / background 取的是 --nx-settings-border(#d6dee7)
+   与 --nx-settings-control(#ffffff)，比原型的中性灰重。
+   这里不靠权重硬压，而是把旧出口在 .setField 上就地改指 --sl-*：
+   无论哪条规则最终生效，取到的都是原型的颜色。
+   — English: re-point the legacy settings tokens at the prototype's --sl-*
+     scale on the primitive itself, so whichever rule wins yields the
+     prototype's colours instead of the old blue-grey. */
+.settingsLayer .settingsDrawer .setField {
+  --nx-settings-border: var(--sl-border);
+  --nx-settings-control: var(--sl-canvas);
+  --final-ui-border: var(--sl-border);
+}
+
+/* ── 左导航选中 / 悬浮态收口 ────────────────────────────────────
+   web 端 styles.css 里还留着一批 `#e1e5ea` / `--nx-accent` / `--nx-settings-brand`
+   的旧导航规则（含 @layer components 里的分层 !important 规则），
+   权重最高的一条是 (0,7,2)，会把选中项压回中性灰或天蓝。
+   原型的选中态是李子紫（plum-soft 底 + plum 字 + 1px plum 30% 描边），
+   悬浮态是 ink 5% 淡灰。
+   这里用同样的主题前缀 + [aria-current="page"] 把权重抬到 (0,7,2) 且排在
+   同一层更后面，是整条左导航交互态的唯一决定者。
+   — English: the web's legacy nav rules (grey/azure, some inside @layer
+     components) outrank the primitive; this block is the single authority
+     for the rail's active/hover states, matching the prototype's plum. */
+@layer components {
+  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button, a)[aria-current="page"],
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav :is(button, a)[aria-current="page"],
+  main.appShell.theme-system .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button, a)[aria-current="page"],
+  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsNav :is(button, a)[aria-current="page"] {
+    border: 1px solid color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+    background: var(--sl-plum-soft) !important;
+    background-image: none !important;
+    color: var(--sl-plum) !important;
+    box-shadow: none !important;
+  }
+
+  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button, a)[aria-current="page"] .settingsNavIcon,
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav :is(button, a)[aria-current="page"] .settingsNavIcon,
+  main.appShell.theme-system .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button, a)[aria-current="page"] .settingsNavIcon,
+  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsNav :is(button, a)[aria-current="page"] .settingsNavIcon {
+    color: var(--sl-plum) !important;
+  }
+
+  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button:hover, a:hover):not([aria-current="page"]):not(:disabled),
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav :is(button:hover, a:hover):not([aria-current="page"]):not(:disabled),
+  main.appShell.theme-system .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button:hover, a:hover):not([aria-current="page"]):not(:disabled),
+  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsNav :is(button:hover, a:hover):not([aria-current="page"]):not(:disabled) {
+    border: 1px solid transparent !important;
+    background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
+    background-image: none !important;
+    color: var(--sl-ink) !important;
+    box-shadow: none !important;
+  }
+
+  /* 未选中的导航项：原型的 .setRailBtn 是 --sl-ink-muted 灰字。 */
+  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button, a):not([aria-current="page"]),
+  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav :is(button, a):not([aria-current="page"]),
+  main.appShell.theme-system .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button, a):not([aria-current="page"]),
+  main.appShell.theme-system .settingsLayer.theme-dark .settingsDrawer .settingsNav :is(button, a):not([aria-current="page"]) {
+    color: var(--sl-ink-muted) !important;
+  }
+}
