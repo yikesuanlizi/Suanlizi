@@ -2,12 +2,55 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { readStyleChain } from './styles/readStyleChain.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
+/**
+ * 找出「深色作用域里把面板刷成白色」的规则。
+ * 不能用 not.toContain('background: #ffffff;') 这种整段子串判断 —— 守卫段尾巴上
+ * 几百 KB 的浅色主题规则里本来就有白底，而且开关滑块（::after）这种装饰件在
+ * 深色下本来就该是白的。真正要拦的是「深色面板被刷白」。
+ * — English: find dark-scoped rules that paint a panel white; a blanket
+ *   substring check cannot tell a toggle knob from a white panel.
+ */
+function darkScopedWhitePanels(css: string): string[] {
+  const hits: string[] = [];
+  let index = 0;
+  while (index < css.length) {
+    if (css.startsWith('/*', index)) {
+      const end = css.indexOf('*/', index);
+      index = end === -1 ? css.length : end + 2;
+      continue;
+    }
+    const open = css.indexOf('{', index);
+    if (open === -1) break;
+    const selector = css.slice(index, open).trim();
+    let depth = 0;
+    let close = open;
+    for (; close < css.length; close++) {
+      if (css[close] === '{') depth++;
+      else if (css[close] === '}') {
+        depth--;
+        if (depth === 0) break;
+      }
+    }
+    const body = css.slice(open, close + 1);
+    if (
+      /theme-dark|not\(\.theme-light\)/.test(selector)
+      && !/::(before|after|marker|first-line|first-letter)/.test(selector)
+      && /background\s*:\s*(#fff\b|#ffffff\b|white\b|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\))/i.test(body)
+    ) {
+      hits.push(selector.replace(/\s+/g, ' '));
+    }
+    index = close + 1;
+  }
+  return hits;
+}
+
 describe('desktop shell regression guard', () => {
   const readGuard = () => {
-    const styles = readFileSync(join(here, 'styles.css'), 'utf-8').replace(/\r\n/g, '\n');
+    const styles = readStyleChain(join(here, 'styles.css'));
     const guardStart = styles.lastIndexOf('/* Desktop shell regression guard */');
     expect(guardStart).toBeGreaterThan(-1);
     return styles.slice(guardStart);
@@ -33,7 +76,7 @@ describe('desktop shell regression guard', () => {
 
     expect(guard).toContain('background: #0f172a;');
     expect(guard).toContain('background: #111827;');
-    expect(guard).not.toContain('background: #ffffff;');
+    expect(darkScopedWhitePanels(guard)).toEqual([]);
   });
 
   it('restores readable dark settings surfaces after the light-theme guard', () => {

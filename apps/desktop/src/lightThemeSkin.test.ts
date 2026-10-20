@@ -1,12 +1,16 @@
-import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { readStyleChain } from './styles/readStyleChain.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
+function readStyles(): string {
+  return readStyleChain(join(here, 'styles.css'));
+}
+
 function readLightGuard(): string {
-  const styles = readFileSync(join(here, 'styles.css'), 'utf-8').replace(/\r\n/g, '\n');
+  const styles = readStyles();
   const lightGuardStart = styles.lastIndexOf('@layer utilities {');
   const desktopRegressionGuardStart = styles.lastIndexOf('/* Desktop shell regression guard */');
   expect(lightGuardStart).toBeGreaterThan(-1);
@@ -15,7 +19,7 @@ function readLightGuard(): string {
 
 describe('light theme skin', () => {
   it('defines a light semantic surface contract for semantic component surfaces', () => {
-    const styles = readFileSync(join(here, 'styles.css'), 'utf-8').replace(/\r\n/g, '\n');
+    const styles = readStyles();
     const contract = styles.slice(styles.lastIndexOf('/* Suanlizi visual contract:'));
 
     expect(contract).toContain('--nx-surface-canvas: #f8fafc;');
@@ -24,7 +28,7 @@ describe('light theme skin', () => {
   });
 
   it('keeps the final light-theme guard after dark settings rules', () => {
-    const styles = readFileSync(join(here, 'styles.css'), 'utf-8').replace(/\r\n/g, '\n');
+    const styles = readStyles();
     const darkSettings = styles.lastIndexOf('.appShell:not(.theme-light) .settingsDrawer');
     const utilitiesLayer = styles.lastIndexOf('@layer utilities {');
 
@@ -85,7 +89,7 @@ describe('light theme skin', () => {
   });
 
   it('keeps shell and composer motion deliberate instead of hard switching', () => {
-    const styles = readFileSync(join(here, 'styles.css'), 'utf-8').replace(/\r\n/g, '\n');
+    const styles = readStyles();
     const motionGuard = styles.slice(styles.lastIndexOf('/* Suanlizi motion polish guard */'));
 
     expect(motionGuard).toContain('--nx-motion-fast: 140ms;');

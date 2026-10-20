@@ -2,16 +2,16 @@
  * 文件用途：锁定 Suanlizi 桌面端深色主题的基础视觉令牌，防止后续局部规则重新引入白色表面。
  * 业务归属：桌面客户端视觉系统。
  */
-import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { readStyleChain } from './styles/readStyleChain.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
 /** 读取最终 CSS 守卫，确保断言覆盖位于旧规则之后的最终优先级。 */
 function readVisualContract(): string {
-  const styles = readFileSync(join(here, 'styles.css'), 'utf-8').replace(/\r\n/g, '\n');
+  const styles = readStyleChain(join(here, 'styles.css'));
   return styles.slice(styles.lastIndexOf('/* Suanlizi visual contract:'));
 }
 
@@ -51,8 +51,8 @@ describe('dark theme skin', () => {
     }
 
     expect(contract).toContain('background: var(--nx-surface-panel);');
-    expect(contract).toContain('border-color: var(--nx-control-border);');
-    expect(contract).toContain('color: var(--nx-text-primary);');
+    expect(contract).toContain('border-color: var(--sl-border);');
+    expect(contract).toContain('color: var(--sl-ink);');
   });
 
   it('overrides important light surfaces inside the dark settings shell', () => {
@@ -70,7 +70,7 @@ describe('dark theme skin', () => {
 
     expect(contract).toContain('background: var(--nx-surface-raised) !important;');
     expect(contract).toContain('background: var(--nx-control-bg) !important;');
-    expect(contract).toContain('color: var(--nx-text-primary) !important;');
+    expect(contract).toContain('color: var(--sl-ink) !important;');
   });
 
   it('keeps every settings page readable without restoring light-only cards or buttons', () => {
@@ -89,7 +89,7 @@ describe('dark theme skin', () => {
     }
 
     expect(contract).toContain('background: var(--nx-surface-panel) !important;');
-    expect(contract).toContain('color: var(--nx-text-muted) !important;');
+    expect(contract).toContain('color: var(--sl-ink-muted) !important;');
     expect(contract).toContain(
       '@layer components {\n  .appShell:not(.theme-light) .settingsLayer .settingsDrawer .settingsHeader .iconButton',
     );

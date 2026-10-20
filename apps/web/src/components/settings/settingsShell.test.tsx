@@ -6,9 +6,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { SettingsShell, type SettingsSaveState } from './SettingsShell.js';
 import { AccessPolicyPage } from './AccessPolicyPage.js';
+import { readStyleChain } from '../../styles/readStyleChain.js';
 import type { AccessPolicyConfig } from '@suanlizi/protocol';
 
 const here = dirname(fileURLToPath(import.meta.url));
+
+/** 桌面端 styles.css 现在只剩 @import 列表，规则在它引入的文件里，要按链读。 */
+const desktopStyles = () => readStyleChain(join(here, '..', '..', '..', '..', 'desktop', 'src', 'styles.css'));
 
 // 渲染 SettingsShell 的辅助函数：所有可选 prop 都有默认值，便于测试只覆盖关心的字段
 function renderShell(overrides: {
@@ -65,7 +69,7 @@ describe('SettingsShell · visual theme ownership', () => {
 
   it('keeps both shell variants on semantic surfaces instead of hard-coded white controls', () => {
     const webCss = readFileSync(join(here, '..', '..', 'styles.css'), 'utf-8');
-    const desktopCss = readFileSync(join(here, '..', '..', '..', '..', 'desktop', 'src', 'styles.css'), 'utf-8');
+    const desktopCss = desktopStyles();
 
     for (const css of [webCss, desktopCss]) {
       const contract = css.slice(css.lastIndexOf('/* Suanlizi settings shell surface contract */'));
@@ -374,7 +378,7 @@ describe('SettingsShell · P2.2 CSS 主题色守卫', () => {
   });
 
   it('desktop styles.css 同步主题色', () => {
-    const css = readFileSync(join(here, '..', '..', '..', '..', 'desktop', 'src', 'styles.css'), 'utf-8');
+    const css = desktopStyles();
     expect(css).not.toContain('.settingsScopeBar');
     expect(css).not.toContain('.settingsScopeButtons');
     expect(css).not.toContain('.scopeButton');
@@ -548,7 +552,7 @@ describe('SettingsShell · P2.4 desktop 镜像 a11y 守卫', () => {
   });
 
   it('desktop styles.css 保留 sr-only，并移除解释型横幅样式', () => {
-    const desktopCss = readFileSync(join(here, '..', '..', '..', '..', 'desktop', 'src', 'styles.css'), 'utf-8');
+    const desktopCss = desktopStyles();
     expect(desktopCss).toMatch(/\.sr-only\s*\{[^}]*position:\s*absolute[^}]*clip:\s*rect\(0,\s*0,\s*0,\s*0\)[^}]*\}/);
     expect(desktopCss).not.toContain('.modelSaveHint');
     expect(desktopCss).not.toContain('.settingsScopeDescription');

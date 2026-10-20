@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { readStyleChain } from './styles/readStyleChain.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -19,7 +20,7 @@ describe('settings navigation', () => {
   });
 
   it('keeps the settings layer fixed instead of sharing drawer panel layout', () => {
-    const css = readFileSync(join(here, 'styles.css'), 'utf-8');
+    const css = readStyleChain(join(here, 'styles.css'));
 
     expect(css).toMatch(/\.settingsLayer\s*\{[^}]*fixed[^}]*inset-0[^}]*z-20/s);
     expect(css).not.toMatch(/\.settingsLayer\s*,\s*\.settingsDrawer\s*\{/);
@@ -29,8 +30,10 @@ describe('settings navigation', () => {
     const appearance = readFileSync(join(here, 'components', 'settings', 'AppearancePage.tsx'), 'utf-8');
     const avatar = readFileSync(join(here, 'components', 'UserAvatar.tsx'), 'utf-8');
 
-    // 头像相关 UI 已迁到 AppearancePage.tsx
-    expect(appearance).toContain('USER_AVATAR_OPTIONS.map');
+    // 头像相关 UI 已迁到 AppearancePage.tsx。原型 new-ui.html:4281-4285 的
+    // 「用户头像」只有一行：当前头像 + 上传自定义 + 恢复默认头像，
+    // 没有内置头像九宫格（内置头像列表是 web 端才有的功能）。
+    expect(appearance).not.toContain('USER_AVATAR_OPTIONS.map');
     expect(appearance).toContain('accept="image/*"');
     expect(appearance).toContain('customUserAvatarDataUrl');
     expect(appearance).toContain('恢复默认头像');
@@ -63,8 +66,8 @@ describe('settings navigation', () => {
     for (const page of ['ModelsPage', 'AccessPolicyPage', 'AppearancePage', 'ToolsPage', 'MemoryPage', 'MonitorPage', 'AgentsPage']) {
       expect(drawer).toContain(`<${page}`);
     }
-    expect(drawer).not.toContain('<AboutPage');
-    expect(tools).toContain('filteredMcps');
+    expect(drawer).toContain('<AboutPage');
+    expect(tools).toContain('mcps.map((mcp)');
     expect(tools).not.toContain('className="breadcrumb"');
     expect(memory).not.toContain('热记忆来自当前运行');
     expect(memory).not.toContain('Hot memory is runtime state');
@@ -76,7 +79,7 @@ describe('settings navigation', () => {
   });
 
   it('uses a dense settings workbench layout instead of full-width stacked cards', () => {
-    const css = readFileSync(join(here, 'styles.css'), 'utf-8');
+    const css = readStyleChain(join(here, 'styles.css'));
 
     expect(css).toContain('/* Suanlizi settings workbench density contract */');
     expect(css).toContain('.settingsLayer .settingsDrawer .settingsSection');

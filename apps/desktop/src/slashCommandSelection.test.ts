@@ -2,14 +2,16 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { readStyleChain } from './styles/readStyleChain.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
 describe('slash command selection UI', () => {
   it('selects argument-taking slash commands into a styled chip instead of executing immediately', () => {
     const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
+    const skillActions = readFileSync(join(here, 'features', 'settings', 'useSkillActions.ts'), 'utf-8');
     const composer = readFileSync(join(here, 'components', 'ComposerBar.tsx'), 'utf-8');
-    const styles = readFileSync(join(here, 'styles.css'), 'utf-8').replace(/\r\n/g, '\n');
+    const styles = readStyleChain(join(here, 'styles.css'));
 
     expect(source).toContain('activeSlashOption');
     expect(source).toContain('selectSlashOption');
@@ -21,8 +23,8 @@ describe('slash command selection UI', () => {
     expect(source).toContain('activeSlashOption.command + input');
     expect(source).toContain('extractGitHubSkillInstallUrls(command.args)');
     expect(source).toContain('await installSkillsFromGitHub(installTargets, command.args)');
-    expect(source).toContain("createLocalSkillDraftItems(text, config.locale, undefined, 'install')");
-    expect(source).toContain('body: JSON.stringify({ input: inputText, urls: installTargets, config: threadApiConfig })');
+    expect(skillActions).toContain("createLocalSkillDraftItems(text, locale, undefined, 'install')");
+    expect(skillActions).toContain('body: JSON.stringify({ input: inputText, urls: installTargets, config: threadApiConfig })');
     expect(source).not.toContain('find((token) => isGitHubSkillInstallUrl(token.value))');
     expect(source).not.toContain("if (!text) {\n      setSettingsOpen(true);");
     expect(styles).toContain('.commandChip');
@@ -30,7 +32,7 @@ describe('slash command selection UI', () => {
   });
 
   it('keeps the selected slash command inside a plain black input frame', () => {
-    const styles = readFileSync(join(here, 'styles.css'), 'utf-8').replace(/\r\n/g, '\n');
+    const styles = readStyleChain(join(here, 'styles.css'));
     const commandStyles = styles.slice(styles.indexOf('.commandInputRow'), styles.indexOf('.skillDraftDialog'));
 
     expect(commandStyles).toContain('.commandInputRow.active {\n    @apply border-slate-950;');
@@ -52,7 +54,8 @@ describe('slash command selection UI', () => {
 
     expect(source).toContain("action: 'insert_skill'");
     expect(source).toContain('hideCommand: true as const');
-    expect(composer).toContain("'hideCommand' in option && option.hideCommand ? null : <span>{option.command}</span>");
+    expect(composer).toContain("const hidden = 'hideCommand' in option && option.hideCommand;");
+    expect(composer).toContain('{hidden ? null : <code className="slashOptionCommand">{option.command}</code>}');
     expect(source).toContain("setInput(`$${option.skillName} `)");
     expect(source).toContain("action: 'enable_mcp'");
     expect(source).toContain('resolveMcpDraftFromInput(command.args)');
@@ -64,7 +67,7 @@ describe('slash command selection UI', () => {
 
   it('marks MCP URL input as a source draft in the settings panel instead of a runnable command', () => {
     const mcpDialog = readFileSync(join(here, 'components', 'settings', 'McpConfigDialog.tsx'), 'utf-8');
-    const styles = readFileSync(join(here, 'styles.css'), 'utf-8');
+    const styles = readStyleChain(join(here, 'styles.css'));
 
     // mcpDraftSourceUrl 已迁到 McpConfigDialog.tsx
     expect(mcpDialog).toContain('mcpDraftSourceUrl');

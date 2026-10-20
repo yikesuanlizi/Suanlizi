@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { readStyleChain } from './styles/readStyleChain.js';
 import { workspaceHtmlPreviewDocument, workspacePreviewBreadcrumb, workspacePreviewCopyPath, workspacePreviewTabsForDisplay } from './components/WorkspaceFilesPanel.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -9,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 describe('workspace preview types', () => {
   it('renders image, pdf, markdown, html, source, and office previews', () => {
     const component = readFileSync(join(here, 'components', 'WorkspaceFilesPanel.tsx'), 'utf-8');
-    const styles = readFileSync(join(here, 'styles.css'), 'utf-8');
+    const styles = readStyleChain(join(here, 'styles.css'));
 
     expect(component).toContain('ReactMarkdown');
     expect(component).toContain('remarkGfm');
@@ -41,7 +42,7 @@ describe('workspace preview types', () => {
 
   it('shows a readable copyable breadcrumb path in the preview header', () => {
     const component = readFileSync(join(here, 'components', 'WorkspaceFilesPanel.tsx'), 'utf-8');
-    const styles = readFileSync(join(here, 'styles.css'), 'utf-8');
+    const styles = readStyleChain(join(here, 'styles.css'));
     const preview = {
       name: 'suanlizi111.html',
       path: 'Suanlizi/suanlizi111.html',
@@ -49,17 +50,13 @@ describe('workspace preview types', () => {
 
     expect(workspacePreviewBreadcrumb(preview, 'E:\\langchain')).toBe('langchain > Suanlizi > suanlizi111.html');
     expect(workspacePreviewCopyPath(preview, 'E:\\langchain')).toBe('E:\\langchain\\Suanlizi\\suanlizi111.html');
-    expect(component).toContain('workspacePreviewPathButton');
+    expect(component).toContain('workspacePreviewCopyButton');
     expect(component).not.toContain('当前工作目录：');
     expect(component).not.toContain('Current workspace: ');
-    expect(component).toContain('data-copy-hint={locale === \'zh\' ? \'点击复制路径\' : \'Click to copy path\'}');
-    expect(component).toContain('aria-label={`${locale === \'zh\' ? \'点击复制路径\' : \'Click to copy path\'}: ${workspacePreviewCopyPath(preview, workspaceRoot)}`}');
+    expect(component).toContain('aria-label={locale === \'zh\' ? \'复制路径和文件名\' : \'Copy path and file name\'}');
     expect(component).toContain('copyPreviewPath(workspacePreviewCopyPath(preview, workspaceRoot))');
-    expect(styles).toContain('.workspacePreviewPathButton strong');
-    expect(styles).toContain('.workspacePreviewPathButton::after');
-    expect(styles).toContain('content: attr(data-copy-hint);');
-    expect(styles).toContain('color: #0f172a');
-    expect(styles).not.toContain('.workspacePreviewPathButton:hover:not(:disabled) strong {\n  text-decoration: underline;');
+    expect(styles).toContain('.workspacePreviewCopyButton');
+    expect(styles).toContain('.workspacePreviewCopyButton:hover:not(:disabled)');
   });
 
   it('keeps the preview tab title in sync when a non-pinned file is selected', () => {

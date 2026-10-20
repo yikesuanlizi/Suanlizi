@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { readStyleChain } from './styles/readStyleChain.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -36,7 +37,7 @@ describe('skills settings', () => {
   it('opens MCP add and edit forms in an internal panel', () => {
     const settingsDrawer = readFileSync(join(here, 'components', 'SettingsDrawer.tsx'), 'utf-8');
     const mcpDialog = readFileSync(join(here, 'components', 'settings', 'McpConfigDialog.tsx'), 'utf-8');
-    const styles = readFileSync(join(here, 'styles.css'), 'utf-8');
+    const styles = readStyleChain(join(here, 'styles.css'));
 
     // mcpPanelOpen state 在主 SettingsDrawer 中（控制 dialog 显隐）
     expect(settingsDrawer).toContain('mcpPanelOpen');
@@ -50,7 +51,7 @@ describe('skills settings', () => {
   it('renders MCP enabled state as a clickable toggle button', () => {
     const settingsDrawer = readFileSync(join(here, 'components', 'SettingsDrawer.tsx'), 'utf-8');
     const mcpSection = readFileSync(join(here, 'components', 'settings', 'McpSection.tsx'), 'utf-8');
-    const styles = readFileSync(join(here, 'styles.css'), 'utf-8');
+    const styles = readStyleChain(join(here, 'styles.css'));
 
     // onToggleEnabled 与 mcpToggle 渲染已迁到 McpSection.tsx
     expect(mcpSection).toContain('onToggleEnabled');
@@ -83,8 +84,8 @@ describe('skills settings', () => {
     const tools = readFileSync(join(here, 'components', 'settings', 'ToolsPage.tsx'), 'utf-8');
     const catalog = readFileSync(join(here, 'features', 'settings', 'pluginCatalog.ts'), 'utf-8');
 
-    // 插件中心内部 tab 与 catalog 渲染已迁到 ToolsPage.tsx
-    expect(tools).toContain("useState<'recommended' | 'mcp' | 'skills' | 'web'>('recommended')");
+    // 插件中心不再用内部 tab 状态：推荐 / MCP / Skills 各自成组直接铺开（原型结构）。
+    expect(tools).not.toContain("useState<'recommended' | 'mcp' | 'skills' | 'web'>('recommended')");
     expect(tools).toContain('recommendedPluginCatalog');
     // install/add 回调仍在主 SettingsDrawer 中（与 saveSkillDraft 联动）
     expect(settingsDrawer).toContain('installRecommendedSkill');
@@ -99,16 +100,17 @@ describe('skills settings', () => {
   it('lets users remove installed skills from the plugin center', () => {
     const settingsDrawer = readFileSync(join(here, 'components', 'SettingsDrawer.tsx'), 'utf-8');
     const tools = readFileSync(join(here, 'components', 'settings', 'ToolsPage.tsx'), 'utf-8');
-    const main = readFileSync(join(here, 'App.tsx'), 'utf-8');
+    const skillActions = readFileSync(join(here, 'features', 'settings', 'useSkillActions.ts'), 'utf-8');
 
     // deleteSkill 通过 props 从主文件传入
     expect(settingsDrawer).toContain('deleteSkill');
     // 删除按钮 UI 已迁到 ToolsPage.tsx
     expect(tools).toContain('onClick={() => void deleteSkill(skill.name)}');
-    expect(tools).toContain("aria-label={t(locale, 'remove')}");
-    expect(main).toContain('async function deleteSkill');
-    expect(main).toContain("method: 'DELETE'");
-    expect(main).toContain("`/api/skills/${encodeURIComponent(name)}`");
+    expect(tools).toContain("label={t(locale, 'remove')}");
+    // 删除动作本体已从 App.tsx 挪进 useSkillActions.ts
+    expect(skillActions).toContain('async function deleteSkill');
+    expect(skillActions).toContain("method: 'DELETE'");
+    expect(skillActions).toContain("`/api/skills/${encodeURIComponent(name)}`");
   });
 
   it('handles MCP persistence fetch failures without an uncaught promise', () => {
@@ -124,7 +126,7 @@ describe('skills settings', () => {
   });
 
   it('keeps plugin tab layout stable and readable in light mode', () => {
-    const styles = readFileSync(join(here, 'styles.css'), 'utf-8');
+    const styles = readStyleChain(join(here, 'styles.css'));
 
     expect(styles).toMatch(/\.settingsDrawer \.pluginTabs\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/s);
     expect(styles).toMatch(/\.settingsDrawer \.pluginPane\s*\{[^}]*min-height:\s*360px/s);
@@ -136,7 +138,7 @@ describe('skills settings', () => {
   it('uses locale-aware skill descriptions without showing per-skill paths', () => {
     const tools = readFileSync(join(here, 'components', 'settings', 'ToolsPage.tsx'), 'utf-8');
     const descriptions = readFileSync(join(here, 'features', 'settings', 'skillDescriptions.ts'), 'utf-8');
-    const styles = readFileSync(join(here, 'styles.css'), 'utf-8');
+    const styles = readStyleChain(join(here, 'styles.css'));
 
     // localizedSkillDescription 调用已迁到 ToolsPage.tsx
     expect(tools).toContain('localizedSkillDescription(skill, locale)');
@@ -167,7 +169,7 @@ describe('skills settings', () => {
 
     // 模型 section UI 已迁到 ModelsPage.tsx
     expect(settingsDrawer).not.toContain("{ id: 'presets'");
-    expect(models).toContain('modelPresets.map((preset)');
+    expect(models).toContain('groupedPresets.map(({ providerId, presets })');
     expect(models).toContain('<DropdownSelect');
     expect(models).toContain('beginEdit(preset)');
     expect(models).not.toContain('applyModelPreset(preset)');

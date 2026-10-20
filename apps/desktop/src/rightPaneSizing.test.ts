@@ -2,43 +2,48 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { readStyleChain } from './styles/readStyleChain.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
 describe('right pane sizing', () => {
-  it('keeps standard and files pane sizing independent', () => {
+  it('drives the pane from the widest open tab and keeps the two tiers independent', () => {
     const source = readFileSync(join(here, 'shared', 'uiState.ts'), 'utf-8');
 
-    expect(source).toContain('const RIGHT_PANE_MAIN_MIN = 220;');
+    // 基准 = 已开标签里最宽的紧凑档需求，下限 STANDARD_RIGHT_PANE_MIN。
+    expect(source).toContain('const RIGHT_PANE_MAIN_MIN = 300;');
     expect(source).toContain('const STANDARD_RIGHT_PANE_MIN = 220;');
-    expect(source).toContain('const FILES_RIGHT_PANE_MIN = 300;');
-    expect(source).toContain('defaultStandardPaneWidth');
-    expect(source).toContain('defaultFilesPaneWidth');
-    expect(source).toContain('Math.min(1080, Math.max(620, window.innerWidth * 0.5))');
-    expect(source).toContain("if (mode === 'files')");
-    expect(source).toContain("localStorage.getItem('suanlizi.filesPaneWidth')");
-    expect(source).toContain("localStorage.getItem('suanlizi.standardPaneWidth')");
-    expect(source).toContain('rightPaneAvailableMax()');
-    expect(source).toContain('calc(100vw - 240px)');
-    expect(source).not.toContain('55vw');
-    expect(source).not.toContain('62vw');
-  });
+    expect(source).toContain('export const RIGHT_PANE_WIDE_FACTOR = 2.5;');
+    expect(source).toContain('export const RIGHT_PANE_TAB_WIDTH');
+    expect(source).toContain('Math.max(STANDARD_RIGHT_PANE_MIN, compactWidth ?? RIGHT_PANE_TAB_WIDTH.activity)');
+    expect(source).toContain('export function compactWidthForOpenTabs');
 
-  it('lets workflow projects resize below and above the old half-screen band', () => {
-    const source = readFileSync(join(here, 'shared', 'uiState.ts'), 'utf-8');
-
-    expect(source).toContain('const WORKFLOW_RIGHT_PANE_MIN = 300;');
-    expect(source).toContain('defaultWorkflowPaneWidth');
-    expect(source).toContain('clampRightPaneWidth(stored || defaultWorkflowPaneWidth(), WORKFLOW_RIGHT_PANE_MIN)');
-    expect(source).toContain('const resizeMin = rightPaneMinForMode(mode);');
-    expect(source).toContain('minmax(${RIGHT_PANE_MAIN_MIN}px, 1fr) 7px minmax(${rightPaneMin}px, min(${width}px, calc(100vw - 240px)))');
+    // 宽度按档位记（紧凑 / 宽档），不再按标签或模式分别存。
+    expect(source).toContain("'suanlizi.widePaneWidth'");
+    expect(source).toContain("'suanlizi.compactPaneWidth'");
+    expect(source).not.toContain('suanlizi.filesPaneWidth');
+    expect(source).not.toContain('suanlizi.standardPaneWidth');
     expect(source).not.toContain('rightPaneMinForTab');
     expect(source).not.toContain('workflowPaneWidthForTwoThirds');
   });
 
+  it('lets the user resize the pane inside a viewport-derived band', () => {
+    const source = readFileSync(join(here, 'shared', 'uiState.ts'), 'utf-8');
+
+    // 主区最小宽度按视口算，但夹在 [RIGHT_PANE_MAIN_MIN, 420]。
+    expect(source).toContain('function rightPaneLayoutForViewport(');
+    expect(source).toContain('Math.min(420, Math.max(RIGHT_PANE_MAIN_MIN, Math.round(workspaceWidth * 0.42)))');
+    expect(source).toContain('const resizeMin = currentLayout.min;');
+    expect(source).toContain('const max = currentLayout.max;');
+    expect(source).toContain('Math.min(max, Math.max(resizeMin, next))');
+
+    // 三列栅格：主区 | 7px 分隔 | 右侧面板。
+    expect(source).toContain('minmax(${layout.mainMin}px, 1fr) ${PANE_DIVIDER_WIDTH}px minmax(${layout.min}px, ${layout.width}px)');
+  });
+
   it('keeps workbench tabs mounted and transitions them only on compositor-friendly properties', () => {
     const workbench = readFileSync(join(here, 'components', 'workbench', 'WorkspaceWorkbench.tsx'), 'utf-8');
-    const styles = readFileSync(join(here, 'styles.css'), 'utf-8');
+    const styles = readStyleChain(join(here, 'styles.css'));
     const inactiveStart = styles.indexOf('.workbenchPanel.inactive {');
     const inactiveStyles = styles.slice(inactiveStart, styles.indexOf('\n}', inactiveStart) + 2);
 
