@@ -22,7 +22,7 @@ import { AboutPage } from './settings/AboutPage.js';
 import { AccessPolicyPage, type AccessPolicySettingsScope } from './settings/AccessPolicyPage.js';
 import { McpConfigDialog } from './settings/McpConfigDialog.js';
 import { FirecrawlKeyDialog } from './settings/FirecrawlKeyDialog.js';
-import { OpsKnowledgeStatus } from './workbench/OpsKnowledgeStatus.js';
+import { KnowledgeBasesPage } from './settings/KnowledgeBasesPage.js';
 import { useSettingsController } from '../features/settings/useSettingsController.js';
 import { saveGlobalAccessPolicy } from '../features/settings/settingsClient.js';
 import { fetchThreadAccessPolicy, patchThreadAccessPolicy } from '../api/threadConfigClient.js';
@@ -714,7 +714,7 @@ export function SettingsDrawer({
           />
         );
       case 'knowledge':
-        return <OpsKnowledgeStatus locale={locale} mode="manage" />;
+        return <KnowledgeBasesPage locale={locale} />;
       case 'monitor':
         return (
           <MonitorPage

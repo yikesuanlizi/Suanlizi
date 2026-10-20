@@ -9,9 +9,7 @@ import {
   SetIconButton,
   SetNote,
   SetRow,
-  SetSegment,
   SetSegmentRow,
-  SetTextRow,
 } from './SetPrimitives.js';
 
 export type AccessPolicySettingsScope = 'global' | 'workspace' | 'currentThread';
@@ -37,12 +35,6 @@ export interface AccessPolicyPageProps {
 
 function text(locale: Locale, zh: string, en: string): string {
   return locale === 'zh' ? zh : en;
-}
-
-function modeLabel(mode: AccessPolicyConfig['mode'], locale: Locale): string {
-  if (mode === 'chat') return text(locale, '对话', 'Chat');
-  if (mode === 'danger_full_access') return text(locale, '完全访问', 'Full access');
-  return text(locale, '工作区', 'Workspace');
 }
 
 function modeDescription(mode: AccessPolicyConfig['mode'], locale: Locale): string {
@@ -84,6 +76,23 @@ function scopeLabel(scope: AccessPolicySettingsScope, locale: Locale): string {
   return text(locale, '全局规则', 'Global rules');
 }
 
+function kindLabel(access: AccessKind, locale: Locale): string {
+  if (access === 'read') return text(locale, '读取', 'Read');
+  if (access === 'write') return text(locale, '改写', 'Write');
+  if (access === 'command') return text(locale, '命令', 'Command');
+  if (access === 'network') return text(locale, '网络', 'Network');
+  return text(locale, '工具', 'Tool');
+}
+
+function kindPlaceholder(access: AccessKind, locale: Locale): string {
+  if (access === 'network') return text(locale, '主机名', 'host');
+  if (access === 'command') return text(locale, '命令前缀', 'command');
+  if (access === 'tool_call') return text(locale, '工具名', 'tool name');
+  return text(locale, '路径', 'path');
+}
+
+const ACCESS_KINDS: AccessKind[] = ['read', 'write', 'command', 'network', 'tool_call'];
+
 export function AccessPolicyPage({
   locale,
   value,
@@ -118,14 +127,13 @@ export function AccessPolicyPage({
     });
   }
 
-  function addRule() {
+  function addRule(access: AccessKind) {
     const now = new Date().toISOString();
-    const access: AccessKind = 'read';
     patchPolicy({
       persistentRules: [
         ...persistentRules,
         {
-          id: `rule_${Date.now()}`,
+          id: `rule_${Date.now()}_${access}`,
           effect: 'allow',
           access,
           target: defaultTargetForAccess(access),
@@ -141,6 +149,10 @@ export function AccessPolicyPage({
 
   function removeRule(index: number) {
     patchPolicy({ persistentRules: persistentRules.filter((_, ruleIndex) => ruleIndex !== index) });
+  }
+
+  function toggleEffect(index: number, rule: AccessRule) {
+    patchRule(index, { effect: rule.effect === 'allow' ? 'deny' : 'allow' });
   }
 
   const scopeSub = scope === 'workspace' && currentWorkspaceRoot
@@ -209,62 +221,103 @@ export function AccessPolicyPage({
         </SetGroup>
 
         <SetGroup
-          title={text(locale, '持久规则', 'Persistent rules')}
+          title={text(locale, '命令权限', 'Command permissions')}
           meta={persistentRules.length > 0 ? String(persistentRules.length) : undefined}
-          iconPath="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 2v3M12 19v3M2 12h3M19 12h3"
+          iconPath="M4 6h16M4 12h16M4 18h16"
         >
-          {persistentRules.length === 0 ? (
-            <SetNote>{text(locale, '暂无规则', 'No rules')}</SetNote>
-          ) : persistentRules.map((rule, index) => (
-            <div className="setItem" key={`\${rule.id}:\${index}`}>
-              <span className="setRuleId" title={rule.id}>{rule.id}</span>
-              <span className="setRowCtl">
-                <SetSegment
-                  value={rule.effect}
-                  ariaLabel={text(locale, '效果', 'Effect')}
-                  options={[
-                    { value: 'allow', label: text(locale, '允许', 'Allow') },
-                    { value: 'deny', label: text(locale, '禁止', 'Deny') },
-                  ]}
-                  onChange={(next) => patchRule(index, { effect: next as AccessRule['effect'] })}
-                />
-                <SetSegment
-                  value={rule.access}
-                  ariaLabel={text(locale, '权限', 'Access')}
-                  options={[
-                    { value: 'read', label: text(locale, '读取', 'Read') },
-                    { value: 'write', label: text(locale, '改写', 'Write') },
-                    { value: 'command', label: text(locale, '命令', 'Command') },
-                    { value: 'network', label: text(locale, '网络', 'Network') },
-                    { value: 'tool_call', label: text(locale, '工具', 'Tool') },
-                  ]}
-                  onChange={(next) => {
-                    const access = next as AccessKind;
-                    patchRule(index, { access, target: defaultTargetForAccess(access) });
-                  }}
-                />
-                <input
-                  className="setField setField--n"
-                  style={{ width: '150px', textAlign: 'left' }}
-                  aria-label={text(locale, '目标', 'Target')}
-                  value={targetValue(rule.target)}
-                  onChange={(event) => patchRule(index, { target: targetFromValue(rule.access, event.target.value) })}
-                  placeholder={rule.access === 'network' ? 'api.example.com' : rule.access === 'command' ? 'git status' : 'E:\\langchain\\dexin-agent'}
-                />
-                <SetIconButton
-                  label={text(locale, '删除规则', 'Delete rule')}
-                  path="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"
-                  onClick={() => removeRule(index)}
-                />
-              </span>
-            </div>
-          ))}
-          <SetActions>
-            <SetGhostButton
-              label={text(locale, '新增规则', 'Add rule')}
-              onClick={addRule}
-            />
-          </SetActions>
+          {ACCESS_KINDS.map((kind) => {
+            const kindRules = persistentRules
+              .map((rule, index) => ({ rule, index }))
+              .filter((entry) => entry.rule.access === kind);
+            const allowed = kindRules.filter((entry) => entry.rule.effect === 'allow');
+            const denied = kindRules.filter((entry) => entry.rule.effect !== 'allow');
+            return (
+              <div className="permCat" key={kind}>
+                <div className="permCatHead">
+                  <span>{kindLabel(kind, locale)}</span>
+                  <SetIconButton
+                    label={text(locale, '新增规则', 'Add rule')}
+                    path="M12 5v14M5 12h14"
+                    onClick={() => addRule(kind)}
+                  />
+                </div>
+                <div className="permCols">
+                  <div className="permCol">
+                    <h4>{text(locale, '允许', 'Allow')}</h4>
+                    {allowed.map((entry) => (
+                      <span className="permItemWrap" key={`${entry.rule.id}:${entry.index}`}>
+                        <span className="permItem">
+                          <input
+                            className="permItemInput"
+                            value={targetValue(entry.rule.target)}
+                            placeholder={kindPlaceholder(kind, locale)}
+                            aria-label={text(locale, '规则目标', 'Rule target')}
+                            onChange={(event) => patchRule(entry.index, {
+                              target: targetFromValue(kind, event.target.value),
+                            })}
+                          />
+                        </span>
+                        <button
+                          type="button"
+                          className="permItemAct"
+                          title={text(locale, '在允许与拒绝之间移动', 'Move between allow and deny')}
+                          aria-label={text(locale, '在允许与拒绝之间移动', 'Move between allow and deny')}
+                          onClick={() => toggleEffect(entry.index, entry.rule)}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3" /></svg>
+                        </button>
+                        <button
+                          type="button"
+                          className="permItemAct permItemAct--danger"
+                          title={text(locale, '删除规则', 'Delete rule')}
+                          aria-label={text(locale, '删除规则', 'Delete rule')}
+                          onClick={() => removeRule(entry.index)}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13" /></svg>
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                  <div className="permCol">
+                    <h4>{text(locale, '拒绝', 'Deny')}</h4>
+                    {denied.map((entry) => (
+                      <span className="permItemWrap permItemWrap--no" key={`${entry.rule.id}:${entry.index}`}>
+                        <span className="permItem permItem--no">
+                          <input
+                            className="permItemInput"
+                            value={targetValue(entry.rule.target)}
+                            placeholder={kindPlaceholder(kind, locale)}
+                            aria-label={text(locale, '规则目标', 'Rule target')}
+                            onChange={(event) => patchRule(entry.index, {
+                              target: targetFromValue(kind, event.target.value),
+                            })}
+                          />
+                        </span>
+                        <button
+                          type="button"
+                          className="permItemAct"
+                          title={text(locale, '在允许与拒绝之间移动', 'Move between allow and deny')}
+                          aria-label={text(locale, '在允许与拒绝之间移动', 'Move between allow and deny')}
+                          onClick={() => toggleEffect(entry.index, entry.rule)}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3" /></svg>
+                        </button>
+                        <button
+                          type="button"
+                          className="permItemAct permItemAct--danger"
+                          title={text(locale, '删除规则', 'Delete rule')}
+                          aria-label={text(locale, '删除规则', 'Delete rule')}
+                          onClick={() => removeRule(entry.index)}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13" /></svg>
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </SetGroup>
 
         {notice ? <SetNote>{notice}</SetNote> : null}

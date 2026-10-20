@@ -18918,30 +18918,33 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 /* Suanlizi settings shell surface contract */
 .settingsLayer.theme-dark {
-  --nx-settings-raised: #17191c;
-  --nx-settings-panel: #1d2024;
-  --nx-settings-overlay: #141619;
-  --nx-settings-control: #202328;
-  --nx-settings-border: #30353b;
-  --nx-settings-text: #eceff2;
-  --nx-settings-muted: #a6adb5;
-  --nx-settings-faint: #747c85;
-  --nx-settings-brand: #aeb5bd;
-  --nx-settings-brand-soft: #2a2e33;
-  --nx-settings-on-brand: #f7fafc;
+  --nx-settings-raised: var(--sl-card);
+  --nx-settings-panel: var(--sl-panel);
+  --nx-settings-overlay: var(--sl-canvas);
+  --nx-settings-control: var(--sl-canvas);
+  --nx-settings-border: var(--sl-border);
+  --nx-settings-text: var(--sl-ink);
+  --nx-settings-muted: var(--sl-ink-muted);
+  --nx-settings-faint: var(--sl-ink-faint);
+  --nx-settings-brand: var(--sl-plum);
+  --nx-settings-brand-soft: var(--sl-plum-soft);
+  --nx-settings-on-brand: #1a1620;
 }
 
+/* 原型 new-ui.html 的 --sl-* 中性灰阶：描边 #e4e7ec、正文 #16181c、
+   次要 #5c6672、极淡 #8d97a3。旧值是偏蓝的 #d6dee7/#18212b，
+   会让"细腻"主题在设置壳层被冷色调拉回。 */
 .settingsLayer.theme-light {
-  --nx-settings-raised: #ffffff;
-  --nx-settings-panel: #f7f9fb;
-  --nx-settings-overlay: #f1f4f7;
-  --nx-settings-control: #ffffff;
-  --nx-settings-border: #d6dee7;
-  --nx-settings-text: #18212b;
-  --nx-settings-muted: #5f6c7b;
-  --nx-settings-faint: #8290a0;
-  --nx-settings-brand: #2d6f9f;
-  --nx-settings-brand-soft: #e8f0f7;
+  --nx-settings-raised: var(--sl-card);
+  --nx-settings-panel: var(--sl-panel);
+  --nx-settings-overlay: var(--sl-canvas);
+  --nx-settings-control: var(--sl-canvas);
+  --nx-settings-border: var(--sl-border);
+  --nx-settings-text: var(--sl-ink);
+  --nx-settings-muted: var(--sl-ink-muted);
+  --nx-settings-faint: var(--sl-ink-faint);
+  --nx-settings-brand: var(--sl-plum);
+  --nx-settings-brand-soft: var(--sl-plum-soft);
   --nx-settings-on-brand: #ffffff;
 }
 
@@ -25319,25 +25322,25 @@ main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.solidBut
 /* 最终中性色收口：覆盖旧设置、工作区文件和监控层遗留的蓝色及粗边框。 */
 @layer components {
   main.appShell.theme-light {
-    --final-ui-surface: #ffffff;
-    --final-ui-raised: #f7f8fa;
-    --final-ui-control: #ffffff;
-    --final-ui-hover: #f3f5f7;
-    --final-ui-border: #d6dee7;
-    --final-ui-border-strong: #c1cad5;
-    --final-ui-text: #1f2937;
-    --final-ui-muted: #64748b;
+    --final-ui-surface: var(--sl-card);
+    --final-ui-raised: var(--sl-canvas);
+    --final-ui-control: var(--sl-card);
+    --final-ui-hover: color-mix(in srgb, var(--sl-ink) 5%, transparent);
+    --final-ui-border: var(--sl-border);
+    --final-ui-border-strong: var(--sl-border-strong);
+    --final-ui-text: var(--sl-ink);
+    --final-ui-muted: var(--sl-ink-muted);
   }
 
   main.appShell.theme-dark {
-    --final-ui-surface: #17191c;
-    --final-ui-raised: #1d2024;
-    --final-ui-control: #202328;
-    --final-ui-hover: #2a2e33;
-    --final-ui-border: #30353b;
-    --final-ui-border-strong: #454b53;
-    --final-ui-text: #eceff2;
-    --final-ui-muted: #a6adb5;
+    --final-ui-surface: var(--sl-card);
+    --final-ui-raised: var(--sl-canvas);
+    --final-ui-control: var(--sl-card);
+    --final-ui-hover: color-mix(in srgb, var(--sl-ink) 6%, transparent);
+    --final-ui-border: var(--sl-border);
+    --final-ui-border-strong: var(--sl-border-strong);
+    --final-ui-text: var(--sl-ink);
+    --final-ui-muted: var(--sl-ink-muted);
   }
 
   /* Legacy theme selectors include both app and drawer theme classes; match that

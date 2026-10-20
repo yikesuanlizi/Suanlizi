@@ -490,6 +490,75 @@
 .settingsLayer .settingsDrawer .permItem--no {
   background: color-mix(in srgb, var(--sl-danger) 12%, transparent) !important;
 }
+.settingsLayer .settingsDrawer .permCatHead {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 7px 11px !important;
+  background: color-mix(in srgb, var(--sl-ink) 4%, transparent) !important;
+  border-bottom: 1px solid var(--sl-border) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--sl-ink) !important;
+}
+.settingsLayer .settingsDrawer .permCatHead .setIcon {
+  width: 20px !important;
+  height: 20px !important;
+}
+.settingsLayer .settingsDrawer .permItemWrap {
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  margin-bottom: 3px !important;
+}
+.settingsLayer .settingsDrawer .permItemWrap .permItem {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  margin-bottom: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+}
+.settingsLayer .settingsDrawer .permItemInput {
+  width: 100% !important;
+  min-width: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: inherit !important;
+  font: inherit !important;
+  outline: none !important;
+  padding: 0 !important;
+}
+.settingsLayer .settingsDrawer .permItemAct {
+  flex: 0 0 auto !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 20px !important;
+  height: 20px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: transparent !important;
+  color: var(--sl-ink-faint) !important;
+  cursor: pointer !important;
+}
+.settingsLayer .settingsDrawer .permItemAct:hover {
+  background: color-mix(in srgb, var(--sl-ink) 6%, transparent) !important;
+  color: var(--sl-ink) !important;
+}
+.settingsLayer .settingsDrawer .permItemAct--danger:hover {
+  background: color-mix(in srgb, var(--sl-danger) 12%, transparent) !important;
+  color: var(--sl-danger) !important;
+}
+.settingsLayer .settingsDrawer .permItemAct svg {
+  width: 12px !important;
+  height: 12px !important;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 1.7 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
 
 /* 模型页：左厂商列表 + 右编辑表单（原型 new-ui.html:1483-1505 / 1722-1725） */
 .settingsLayer .settingsDrawer .setSplit {
@@ -781,6 +850,117 @@
 }
 .settingsLayer .settingsDrawer .provM .miniIconButton:hover {
   opacity: 1 !important;
+}
+
+/* 选中项与 hover 的收口：components.css 里有一批同名的
+   .appShell .settingsLayer.theme-<theme> .settingsDrawer .settingsNav 规则，
+   类数比本文件早先生效的那条多，优先级更高，会把选中项压回 azure-soft。
+   这里用相同选择器形状 + 更晚的导入顺序盖住，保持原型 plum-soft 语义。
+   — English: same specificity, later import, so the plum selected state wins. */
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, a.active, button[aria-current='page'], a[aria-current='page']),
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav :is(button.active, a.active, button[aria-current='page'], a[aria-current='page']) {
+  border-color: color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+  background: var(--sl-plum-soft) !important;
+  color: var(--sl-plum) !important;
+  box-shadow: none !important;
+}
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button, a):hover:not(:disabled),
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav :is(button, a):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
+  color: var(--sl-ink) !important;
+  border-color: transparent !important;
+}
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, a.active, button[aria-current='page'], a[aria-current='page']):hover:not(:disabled),
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav :is(button.active, a.active, button[aria-current='page'], a[aria-current='page']):hover:not(:disabled) {
+  background: var(--sl-plum-soft) !important;
+  border-color: color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+  color: var(--sl-plum) !important;
+}
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button, a):focus-visible,
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav :is(button, a):focus-visible {
+  outline: none !important;
+  box-shadow: var(--sl-azure-focus) !important;
+}
+/* 顶栏 / 内容区底色 + 悬停在选中项上：
+   1) 原型 .setTop{background:var(--sl-card)}、.setMain{background:var(--sl-canvas)}；
+      应用此前两处都是白，卡片与页面同色，"细腻"的层级感没了。
+   2) 组件层（components.css）用 --nx-settings-panel / --final-ui-hover 这两个变量
+      在 :hover 上盖了 #eef1f4，导致鼠标停在选中项上时紫底变灰。
+      这里用同等特异性 + 更晚的文件位置把它压回 plum-soft。
+   — English: top bar is card, content area is canvas; hovering the active
+     rail item keeps the plum surface instead of snapping to grey. */
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsHeader, .settingsBody),
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsHeader, .settingsBody) {
+  background: var(--sl-card) !important;
+}
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsContent,
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsContent {
+  background: var(--sl-canvas) !important;
+}
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, a.active, button[aria-current='page'], a[aria-current='page']):hover:not(:disabled),
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav :is(button.active, a.active, button[aria-current='page'], a[aria-current='page']):hover:not(:disabled) {
+  --nx-settings-panel: var(--sl-plum-soft) !important;
+  --final-ui-hover: var(--sl-plum-soft) !important;
+}
+/* 内容区与顶栏底色：原型 .setMain{background:var(--sl-canvas)} + .setMainHead/.setTop{background:var(--sl-card)}。
+   应用此前把 settingsContent 和 settingsHeader 都留成透明，卡片浮在同一个白面上，
+   「细腻」的层级感就没了 —— 卡片需要有 #f7f8fa 的底才显出描边。
+   — English: content area sits on the canvas tone so cards read as cards. */
+.settingsLayer .settingsDrawer .settingsHeader.settingsTopbar,
+.settingsLayer .settingsDrawer .settingsHeader {
+  background: var(--sl-card) !important;
+  border-bottom: 1px solid var(--sl-border) !important;
+}
+.settingsLayer .settingsDrawer .settingsBody,
+.settingsLayer .settingsDrawer .settingsContent {
+  background: var(--sl-canvas) !important;
+  border: 0 !important;
+}
+
+/* 左导航分区按钮：原型 new-ui.html:1404-1409 + 1623-1629。
+   原型选中态是李子紫（bg plum-soft / color plum / 1px plum 30% 描边），
+   之前这里落回中性灰（#eef1f4 + 深灰字），选中项看着像"另一个层级"。
+   这一段写在文件末尾（未被 @layer 收进 components），可以直接压过
+   components.css 里历史遗留的 .settingsNav button.active 规则。
+   — English: the active rail item now matches the prototype's plum state. */
+.settingsLayer .settingsDrawer .settingsNav button,
+.settingsLayer .settingsDrawer .settingsNav a {
+  display: flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 8px 10px !important;
+  border: 1px solid transparent !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--sl-ink-muted) !important;
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  text-align: left !important;
+  transition: background-color var(--sl-motion-fast) var(--sl-ease),
+    color var(--sl-motion-fast) var(--sl-ease),
+    border-color var(--sl-motion-fast) var(--sl-ease) !important;
+}
+.settingsLayer .settingsDrawer .settingsNav :is(button, a):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
+  color: var(--sl-ink) !important;
+  border-color: transparent !important;
+}
+.settingsLayer .settingsDrawer .settingsNav :is(button.active, a.active, button[aria-current='page'], a[aria-current='page']) {
+  background: var(--sl-plum-soft) !important;
+  border-color: color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+  color: var(--sl-plum) !important;
+  box-shadow: none !important;
+}
+.settingsLayer .settingsDrawer .settingsNav :is(button, a):focus-visible {
+  outline: none !important;
+  box-shadow: var(--sl-azure-focus) !important;
+}
+.settingsLayer .settingsDrawer .settingsNav .settingsNavIcon {
+  color: inherit !important;
 }
 
 /* 内容区标题行：原型 new-ui.html:1635-1638 —— h2 15px/650，右侧 hint 11px 灰字 */
