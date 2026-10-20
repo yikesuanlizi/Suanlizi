@@ -963,14 +963,18 @@ main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav 
   color: inherit !important;
 }
 
-/* 内容区标题行：原型 new-ui.html:1635-1638 —— h2 15px/650，右侧 hint 11px 灰字 */
+/* 内容区标题行：原型 new-ui.html:1635-1636 —— h2 15px/650，右侧 hint 11px 灰字。
+   标题条本身是 card 底 + 1px 底部细线（原型 .setMainHead），
+   之前这里留成透明，卡片和内容区糊成同一层，"细腻"的层级就没了。
+   — English: the section header is a card strip with a hairline under it. */
 .settingsLayer .settingsDrawer .setMainHead {
   display: flex !important;
   align-items: center !important;
   gap: 10px !important;
   padding: 14px 22px 12px !important;
   border: 0 !important;
-  background: transparent !important;
+  border-bottom: 1px solid var(--sl-border) !important;
+  background: var(--sl-card) !important;
 }
 .settingsLayer .settingsDrawer .setMainHead h2 {
   margin: 0 !important;
