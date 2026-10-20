@@ -709,18 +709,21 @@
   }
 
   /* 浅色设置导航提高对比，但保持无蓝色、无粗边。 */
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button:hover:not(:disabled), a:hover:not(:disabled)) {
+  /* 悬浮态的导航项：描边保持透明（原型 new-ui.html:1626 只改底色）。
+     必须排除选中项 —— 选中项被悬停时仍然是 plum 底 + plum 边
+     （原型 1627 的 [aria-current="true"] 排在 :hover 之后生效）。
+     这条规则带 !important 且位于 @layer components，优先级高于选中态规则，
+     不排除的话鼠标停在选中项上时紫边会消失。
+     — English: hover must not match the active item, or its plum border vanishes. */
+  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button:hover:not(:disabled):not(.active):not([aria-current='page']), a:hover:not(:disabled):not(.active):not([aria-current='page'])) {
     border-color: transparent !important;
   }
 
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, a.active) {
-    border-color: transparent !important;
-  }
 }
 
-main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button:hover:not(:disabled), a:hover:not(:disabled)) {
-  --nx-settings-panel: #eef1f4 !important;
-  --final-ui-hover: #eef1f4 !important;
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button:hover:not(:disabled):not(.active):not([aria-current='page']), a:hover:not(:disabled):not(.active):not([aria-current='page'])) {
+  --nx-settings-panel: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
+  --final-ui-hover: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
 }
 
 /* 设置导航选中态：原型 new-ui.html 的 .setRailBtn 选中是**李子紫**
@@ -10005,6 +10008,30 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     top: auto;
     bottom: calc(100% + 8px);
     z-index: 90;
+  }
+
+  /* 预设下拉里"当前生效"那一项的绿勾徽标。
+     之前这条被删掉了，下拉里看不出哪个预设在用。
+     — English: restore the green check badge on the active model preset. */
+  .modelPresetSelect .dropdownOption.current span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .modelPresetSelect .dropdownOption.current span::before {
+    content: "✓";
+    display: inline-grid;
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    place-items: center;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #15803d;
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1;
   }
 
   .appShell.theme-light .composerMeta,
@@ -25351,12 +25378,28 @@ main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.solidBut
     color: var(--final-ui-muted) !important;
   }
 
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)), main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)) {
-    border: 1px solid var(--final-ui-border) !important;
+  /* 原型 new-ui.html:1623-1629：选中 = plum-soft 底 + plum 字 + 1px plum 30% 描边；
+     悬浮（非选中）= ink 5% 淡灰底 + 透明描边。
+     之前把选中和悬浮并成一条规则，描边统一成 --final-ui-border（= --sl-border），
+     选中项只剩一条灰边、原型的紫边被吃掉。必须在这里拆开：这条规则带
+     !important 且位于 @layer components，而 CSS 级联对 important 声明会反转
+     层序（layered important 压过 unlayered important），所以它是左导航
+     描边的最终决定者，settingsShellVisual.css 里的同形规则赢不了它。
+     — English: split active from hover so the active item keeps the plum hairline. */
+  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active), main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active) {
+    border: 1px solid color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+    background: var(--sl-plum-soft) !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    color: var(--sl-plum) !important;
+  }
+
+  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button:hover:not(:disabled):not(.active), .settingsNav a:hover:not(:disabled):not(.active)), main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button:hover:not(:disabled):not(.active), .settingsNav a:hover:not(:disabled):not(.active)) {
+    border: 1px solid transparent !important;
     background: var(--final-ui-hover) !important;
     background-image: none !important;
     box-shadow: none !important;
-    color: var(--final-ui-text) !important;
+    color: var(--sl-ink) !important;
   }
 
   main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(input, select, textarea, .dropdownButton, .miniIconButton, .settingsPageHeaderAction, .settingsPageActions button, .solidButton), main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(input, select, textarea, .dropdownButton, .miniIconButton, .settingsPageHeaderAction, .settingsPageActions button, .solidButton) {
@@ -25440,103 +25483,39 @@ main.appShell.theme-dark {
   --nx-action-bg: #59616a !important;
 }
 
-main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)), main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)) {
-  border-color: transparent !important;
-  box-shadow: none !important;
-  outline: none !important;
-}
-
-main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav button.active,
-main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav button:hover:not(:disabled),
-main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav button.active,
-main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav button:hover:not(:disabled) {
+/* 设置左导航的交互态收口：必须与原型 new-ui.html:1623-1629 一致。
+   选中 = 李子紫（bg plum-soft / color plum / 1px plum 30% 描边），
+   悬浮 = ink 5% 淡灰（原型 color-mix(in srgb, var(--sl-ink) 5%, transparent)）。
+   之前这里留着「选中项描边 transparent + 灰底 #e1e5ea」的旧规则，
+   会把原型上的紫边吃掉，选中项看着像普通项；这一段放在最外层
+   （未被 @layer 收进 components），用与历史遗留规则同形的选择器一次收口。
+   — English: the rail's selected/hover states now match the prototype. */
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)),
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button:hover:not(:disabled), .settingsNav a:hover:not(:disabled)) {
   border: 1px solid transparent !important;
-  border-color: transparent !important;
-}
-
-main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav,
-main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav {
-  --final-ui-border: transparent !important;
-  --final-ui-border-strong: transparent !important;
-  --nx-settings-border: transparent !important;
-  --nx-settings-border-strong: transparent !important;
-}
-
-main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .scopeApplyActions,
-main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .scopeApplyActions {
-  margin-top: 14px !important;
-  margin-bottom: 8px !important;
-  padding-top: 12px !important;
-  border: 0 !important;
-  border-top: 0 !important;
-  box-shadow: none !important;
-}
-
-/* Important declarations in the component layer outrank the legacy component
-   rules; keep these final interaction fixes in the same layer. */
-@layer components {
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .scopeApplyActions,
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .scopeApplyActions {
-    margin-top: 14px !important;
-    margin-bottom: 8px !important;
-    padding-top: 12px !important;
-    border: 0 !important;
-    border-top: 0 !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav button.active,
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav button:hover:not(:disabled),
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav button.active,
-  main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav button:hover:not(:disabled) {
-    border: 1px solid transparent !important;
-    border-color: transparent !important;
-    box-shadow: none !important;
-    outline: none !important;
-  }
-}
-
-/* 设置导航最终对比度：浅色选中与悬浮使用明确的灰阶层次。 */
-@layer components {
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button:hover:not(:disabled), a:hover:not(:disabled)) {
-    border: 1px solid transparent !important;
-    background: #eef1f4 !important;
-    background-image: none !important;
-    color: #34404c !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, a.active) {
-    border: 1px solid transparent !important;
-    background: #e1e5ea !important;
-    background-image: none !important;
-    color: #1f2933 !important;
-    box-shadow: none !important;
-  }
-
-  main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, a.active) .settingsNavIcon {
-    color: #1f2933 !important;
-  }
-}
-
-main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button:hover:not(:disabled), a:hover:not(:disabled)) {
-  border: 1px solid transparent !important;
-  background: #eef1f4 !important;
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
   background-image: none !important;
-  color: #34404c !important;
+  color: var(--sl-ink) !important;
   box-shadow: none !important;
 }
-
-main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, a.active) {
-  border: 1px solid transparent !important;
-  background: #e1e5ea !important;
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active),
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active) {
+  border: 1px solid color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+  background: var(--sl-plum-soft) !important;
   background-image: none !important;
-  color: #1f2933 !important;
+  color: var(--sl-plum) !important;
   box-shadow: none !important;
 }
-
-main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNav :is(button.active, a.active) .settingsNavIcon {
-  color: #1f2933 !important;
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active):hover:not(:disabled),
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active):hover:not(:disabled) {
+  border: 1px solid color-mix(in srgb, var(--sl-plum) 30%, transparent) !important;
+  background: var(--sl-plum-soft) !important;
+  background-image: none !important;
+  color: var(--sl-plum) !important;
+}
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active .settingsNavIcon, .settingsNav a.active .settingsNavIcon),
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active .settingsNavIcon, .settingsNav a.active .settingsNavIcon) {
+  color: var(--sl-plum) !important;
 }
 
 /* 设置页最终节奏：标题线与首块内容分开，内容滚动时保留右侧呼吸空间。 */
