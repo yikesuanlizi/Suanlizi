@@ -3,7 +3,7 @@ import React from 'react';
 import { SettingsPageHeader } from './SettingsPageHeader.js';
 import type { Locale, RunConfig, ThemeMode } from '../../config/config.js';
 import { t } from '../../shared/i18n.js';
-import { CUSTOM_USER_AVATAR_ID, DEFAULT_USER_AVATAR_ID, USER_AVATAR_OPTIONS, UserAvatar } from '../UserAvatar.js';
+import { CUSTOM_USER_AVATAR_ID, DEFAULT_USER_AVATAR_ID, UserAvatar } from '../UserAvatar.js';
 import { SetGroup, SetSegmentRow, SetSwitchRow } from './SetPrimitives.js';
 
 export interface AppearancePageProps {
@@ -37,11 +37,6 @@ function text(locale: Locale, zh: string, en: string): string {
 }
 
 export function AppearancePage({ locale, config, setConfig, markDirty, dirtyFields }: AppearancePageProps) {
-  function selectUserAvatar(userAvatarId: RunConfig['userAvatarId']) {
-    setConfig((current) => ({ ...current, userAvatarId }));
-    markDirty('userAvatarId', true);
-  }
-
   function resetUserAvatar() {
     setConfig((current) => ({
       ...current,
