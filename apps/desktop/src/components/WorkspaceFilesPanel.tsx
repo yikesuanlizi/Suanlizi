@@ -208,10 +208,17 @@ export function workspacePreviewBreadcrumb(preview: Pick<WorkspaceFilePreview, '
   return [rootName, ...parts].filter(Boolean).join(' > ');
 }
 
-export function workspacePreviewTabsForDisplay<T extends Pick<WorkspaceFilePreview, 'path'>>(preview: T | null, pinned: T[], transientPreview: T | null = preview): T[] {
-  const transient = transientPreview ?? (preview && !pinned.some((file) => file.path === preview.path) ? preview : null);
-  if (!transient || pinned.some((file) => file.path === transient.path)) return pinned;
-  return [transient, ...pinned];
+/* 文件面板不再有内部的多文件 tab 条：多文件由顶部标签条承担
+   （每个打开的文件是标签条上的一枚 files:<路径> 标签）。
+   用户反馈：面板内部不必再套一层 tab。
+   — Chinese: no inner file-tab strip; the top strip holds one tab per file. */
+
+/** 地址过长时从中间省略：两端都留着（用户要求「地址太长就隐藏中间」）。 */
+function middleTruncate(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = Math.ceil((max - 1) / 2);
+  const tail = Math.floor((max - 1) / 2);
+  return `${text.slice(0, head)}…${text.slice(text.length - tail)}`;
 }
 
 export function workspaceHtmlPreviewDocument(html: string, theme: 'light' | 'dark' = 'light'): string {
@@ -392,6 +399,8 @@ export function WorkspaceFilesPanel({
   locale,
   workspaceRoot,
   externalPreviewRequest,
+  activeFilePath,
+  onOpenFileTab,
   onOpenTerminalAt,
   onOpenSystemLocation,
   onOpenHtmlInBrowser,
@@ -402,6 +411,12 @@ export function WorkspaceFilesPanel({
   /** 外部预览请求 — 从对话条目点击"预览"时传入，自动加载该文件 */
   // — Chinese: external preview request — passed in when clicking "preview" from a chat item
   externalPreviewRequest?: ExternalPreviewRequest | null;
+  /** 当前文件标签（files:<路径>）里那个文件的路径；没有则只显示文件树。 */
+  // — Chinese: the path of the file shown by the active files:<path> tab.
+  activeFilePath?: string;
+  /** 在顶部标签条上开一枚文件标签（多文件由顶部标签承担）。 */
+  // — Chinese: open a file tab on the top strip; multi-file lives up there.
+  onOpenFileTab?(path: string): void;
   onOpenTerminalAt?(directory: string): void;
   onOpenSystemLocation?(path: string): void;
   onOpenHtmlInBrowser?(path: string): void;
@@ -412,15 +427,15 @@ export function WorkspaceFilesPanel({
   const [filter, setFilter] = useState('');
   const [preview, setPreview] = useState<WorkspaceFilePreview | null>(null);
   const [previewMode, setPreviewMode] = useState<WorkspacePreviewMode>('source');
-  const [transientPreview, setTransientPreview] = useState<WorkspaceFilePreview | null>(null);
-  const [copiedPreviewPath, setCopiedPreviewPath] = useState('');
-  const [pinned, setPinned] = useState<WorkspaceFilePreview[]>([]);
+  const [copiedPreviewContent, setCopiedPreviewContent] = useState(false);
   const [loadingPaths, setLoadingPaths] = useState<Set<string>>(new Set());
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [revealedPath, setRevealedPath] = useState<{ path: string; nonce: number } | null>(null);
   const [spotlightPath, setSpotlightPath] = useState('');
   const [contextMenu, setContextMenu] = useState<WorkspaceFileContextMenuState | null>(null);
+  /* 文件名上的右键菜单（复制地址 / 复制名字 / 关闭预览）。 */
+  const [previewMenu, setPreviewMenu] = useState<{ preview: WorkspaceFilePreview; x: number; y: number } | null>(null);
   // 文件树宽度百分比从 localStorage 读取，默认 28% 让预览框更宽（约 2.5 倍）
   // — English: tree width % from localStorage, default 28% for wider preview (~2.5x)
   const [treeWidth, setTreeWidth] = useState(() => {
@@ -431,15 +446,14 @@ export function WorkspaceFilesPanel({
   const fileRowRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const revealNonceRef = useRef(0);
   const copyPreviewPathTimerRef = useRef<number | undefined>(undefined);
+  const copyPreviewContentTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     setEntriesByPath({});
     setExpanded(new Set(['']));
     setPreview(null);
     setPreviewMode('source');
-    setTransientPreview(null);
-    setCopiedPreviewPath('');
-    setPinned([]);
+    setCopiedPreviewContent(false);
     setFilter('');
     setRevealedPath(null);
     setSpotlightPath('');
@@ -450,12 +464,29 @@ export function WorkspaceFilesPanel({
       .then(async (data) => {
         setPreview(data);
         setPreviewMode(workspaceDefaultPreviewMode(data));
-        setTransientPreview(null);
         await loadDirectoryChainForTarget(workspaceRelativePathForTree(data.path, workspaceRoot), 'file');
         setError('');
       })
       .catch(() => undefined);
   }, [externalPreviewRequest?.path, workspaceRoot]);
+
+  /* 当前文件标签（files:<路径>）指向哪个文件，就预览哪个。
+     顶部标签条每多开一个文件，这里就换一个预览。
+     — Chinese: the active files:<path> tab decides what is previewed. */
+  useEffect(() => {
+    if (!activeFilePath || !workspaceRoot) return;
+    if (preview?.path === activeFilePath) return;
+    let cancelled = false;
+    void fetchJson<WorkspaceFilePreview>(`/api/workspaces/preview?root=${encodeURIComponent(workspaceRoot)}&path=${encodeURIComponent(activeFilePath)}`)
+      .then((data) => {
+        if (cancelled) return;
+        setPreview(data);
+        setPreviewMode(workspaceDefaultPreviewMode(data));
+        setError('');
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [activeFilePath, workspaceRoot, preview?.path]);
 
   useEffect(() => () => {
     if (copyPreviewPathTimerRef.current) window.clearTimeout(copyPreviewPathTimerRef.current);
@@ -483,6 +514,29 @@ export function WorkspaceFilesPanel({
     };
   }, [contextMenu]);
 
+  /* 文件名右键菜单的关闭逻辑，与文件树的右键菜单一致。 */
+  useEffect(() => {
+    if (!previewMenu) return undefined;
+    const close = (event: Event): void => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('.workspaceFileContextMenu')) return;
+      setPreviewMenu(null);
+    };
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setPreviewMenu(null);
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [previewMenu]);
+
   // 中文注释：响应外部预览请求 — 从对话条目点击"预览"时自动加载该文件或目录
   // 若路径是目录则展开目录树，是文件则预览内容
   // — Chinese: respond to external preview request — auto-load file or expand directory
@@ -498,12 +552,6 @@ export function WorkspaceFilesPanel({
         setPreview(data);
         writeStoredWorkspaceFileSession({ workspaceRoot, previewPath: data.path, openedBy: externalPreviewRequest.openedBy ?? 'user' });
         setPreviewMode(workspaceDefaultPreviewMode(data));
-        if (externalPreviewRequest.pin) {
-          setPinned((current) => current.some((item) => item.path === data.path) ? current : [...current, data]);
-          setTransientPreview((current) => current?.path === data.path ? null : current);
-        } else {
-          setTransientPreview(data);
-        }
         const relPath = workspaceRelativePathForTree(data.path, workspaceRoot);
         await loadDirectoryChainForTarget(relPath, 'file');
         setRevealedPath({ path: relPath, nonce: revealNonceRef.current += 1 });
@@ -516,7 +564,6 @@ export function WorkspaceFilesPanel({
             const relPath = workspaceRelativePathForTree(requestPath, workspaceRoot);
             await loadDirectoryChainForTarget(relPath, 'directory');
             setPreview(null);
-            setTransientPreview(null);
             setRevealedPath({ path: relPath, nonce: revealNonceRef.current += 1 });
             setError('');
           } catch (dirError) {
@@ -632,7 +679,8 @@ export function WorkspaceFilesPanel({
   const rows = useMemo(() => flattenTree(entriesByPath, expanded, filter), [entriesByPath, expanded, filter]);
   const searchingFiles = loadingPaths.has('__search__');
   const activePreviewPath = preview ? workspaceRelativePathForTree(preview.path, workspaceRoot) : '';
-  const displayedPreviewTabs = useMemo(() => workspacePreviewTabsForDisplay(preview, pinned, transientPreview), [preview, pinned, transientPreview]);
+  /* 元数据行里显示的完整地址（与右键「复制文件地址」复制的是同一串）。 */
+  const previewPath = preview ? workspacePreviewCopyPath(preview, workspaceRoot) : '';
 
   useEffect(() => {
     if (!revealedPath?.path) return;
@@ -655,7 +703,7 @@ export function WorkspaceFilesPanel({
     };
   }, [revealedPath, rows]);
 
-  async function previewFile(entry: WorkspaceFileEntry, pin = false) {
+  async function previewFile(entry: WorkspaceFileEntry) {
     if (entry.kind !== 'file') return;
     setError('');
     try {
@@ -663,23 +711,41 @@ export function WorkspaceFilesPanel({
       setPreview(data);
       writeStoredWorkspaceFileSession({ workspaceRoot, previewPath: data.path, openedBy: 'user' });
       setPreviewMode(workspaceDefaultPreviewMode(data));
-      if (pin) {
-        setPinned((current) => current.some((item) => item.path === data.path) ? current : [...current, data]);
-        setTransientPreview((current) => current?.path === data.path ? null : current);
-      } else {
-        setTransientPreview(data);
-      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     }
   }
 
+  /* 点文件树里的一个文件：优先在顶部标签条上开一枚 files:<路径> 标签
+     （多文件由顶部承担），没有该入口时退回面板内直接预览。
+     — Chinese: a file click opens a top-level files:<path> tab when possible. */
+  function openFile(entry: WorkspaceFileEntry) {
+    if (entry.kind !== 'file') return;
+    if (onOpenFileTab) {
+      onOpenFileTab(entry.path);
+      return;
+    }
+    void previewFile(entry);
+  }
+
+  /* 复制文件内容（正文右上角那枚按钮）。用户要求它复制内容而不是地址。 */
+  async function copyPreviewContent(file: WorkspaceFilePreview) {
+    try {
+      await navigator.clipboard.writeText(file.text ?? '');
+      setCopiedPreviewContent(true);
+      if (copyPreviewContentTimerRef.current) window.clearTimeout(copyPreviewContentTimerRef.current);
+      copyPreviewContentTimerRef.current = window.setTimeout(() => setCopiedPreviewContent(false), 1600);
+    } catch {
+      setError(locale === 'zh' ? '复制文件内容失败' : 'Failed to copy file content');
+    }
+  }
+
+  /* 复制文件地址（文件名右键菜单里的那一项）。 */
   async function copyPreviewPath(path: string) {
     try {
       await navigator.clipboard.writeText(path);
-      setCopiedPreviewPath(path);
       if (copyPreviewPathTimerRef.current) window.clearTimeout(copyPreviewPathTimerRef.current);
-      copyPreviewPathTimerRef.current = window.setTimeout(() => setCopiedPreviewPath(''), 1600);
+      copyPreviewPathTimerRef.current = window.setTimeout(() => undefined, 1600);
     } catch {
       setError(locale === 'zh' ? '复制路径失败' : 'Failed to copy path');
     }
@@ -736,104 +802,74 @@ export function WorkspaceFilesPanel({
           — Chinese: no header row at all — the user asked to remove it so the
             content starts immediately. */}
       <div className="workspaceFileBody" ref={bodyRef} style={{ gridTemplateColumns: `minmax(0, 1fr) 7px minmax(180px, ${treeWidth}%)` }}>
-        <section className={displayedPreviewTabs.length > 0 ? 'workspacePreviewPane' : 'workspacePreviewPane noPreviewTabs'}>
-          {displayedPreviewTabs.length > 0 ? (
-            <div className="workspacePreviewTabs">
-              {displayedPreviewTabs.map((file) => {
-                const pinnedFile = pinned.some((item) => item.path === file.path);
-                return (
-                  <button
-                    className={preview?.path === file.path ? 'active' : ''}
-                    key={file.path}
-                    type="button"
-                    onClick={() => {
-                      setPreview(file);
-                      setPreviewMode(workspaceDefaultPreviewMode(file));
-                    }}
-                    title={file.path}
-                  >
-                    <span>{file.name}</span>
-                    {pinnedFile ? (
-                      <i
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setPinned((current) => current.filter((item) => item.path !== file.path));
-                          if (preview?.path === file.path) {
-                            const fallbackPreview = transientPreview?.path === file.path ? null : transientPreview;
-                            setPreview(fallbackPreview);
-                            if (fallbackPreview) setPreviewMode(workspaceDefaultPreviewMode(fallbackPreview));
-                          }
-                        }}
-                      >
-                        ×
-                      </i>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
+        <section className="workspacePreviewPane noPreviewTabs">
           <div className="workspacePreview">
             {preview ? (
               <>
+                {/* 第一行：文件名做成标签的样子。大小与修改时间不再单列一行，
+                    改为悬浮文件名时的提示（用户要求）。
+                    右键这个文件名可以复制地址 / 复制名字 / 关闭预览。
+                    — Chinese: row 1 is the file name as a tab; size and mtime move
+                      into its tooltip; right-click opens a small menu. */}
                 <div className="workspacePreviewHeader">
-                  <div className="workspacePreviewMeta">
-                    {/* 文件名不再重复显示：上面的标签页已经写着它。
-                        用户反馈「两个文件名，干什么？」—— 这里只留大小与时间，
-                        文件名交给标签页。路径由右侧复制按钮承担。
-                        — Chinese: the tab above already shows the file name, so
-                          this row keeps only size and time. */}
-                    <span className="workspacePreviewSubline">
-                      {formatBytes(preview.size)} · {formatTimestamp(preview.updatedAt, locale)}
-                      {copiedPreviewPath === workspacePreviewCopyPath(preview, workspaceRoot) ? ` · ${locale === 'zh' ? '已复制' : 'Copied'}` : ''}
-                    </span>
-                  </div>
+                  <button
+                    type="button"
+                    className="workspacePreviewFileName"
+                    title={`${preview.name} · ${formatBytes(preview.size)} · ${formatTimestamp(preview.updatedAt, locale)}`}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      setPreviewMenu({ preview, x: event.clientX, y: event.clientY });
+                    }}
+                  >
+                    {preview.name}
+                  </button>
+                </div>
+                {/* 第二行：文件地址 + 右侧的视图切换。整行不换行，地址过长时
+                    从中间省略（两端都留着）。 — Chinese: one non-wrapping row:
+                    the path, and the view toggle on the right. */}
+                <div className="workspacePreviewMetaRow">
+                  <span className="workspacePreviewPath" title={previewPath}>
+                    {middleTruncate(previewPath, 56)}
+                  </span>
                   {workspaceSupportsDualPreview(preview) ? (
-                    <div className="workspacePreviewModeSwitch" role="group" aria-label={locale === 'zh' ? '预览视图切换' : 'Preview view switch'}>
-                      {/* 图标代替文字：eye = 渲染，code = 源码。
-                          原先的「渲染 / 源码」两个字又粗又占宽。
-                          — Chinese: icon-only mode switch, no bold text. */}
-                      <button
-                        type="button"
-                        className={previewMode === 'rendered' ? 'active' : ''}
-                        aria-label={locale === 'zh' ? '渲染视图' : 'Rendered view'}
-                        title={locale === 'zh' ? '渲染视图' : 'Rendered view'}
-                        onClick={() => setPreviewMode('rendered')}
-                      >
-                        <Icon name="eye" />
-                      </button>
-                      <button
-                        type="button"
-                        className={previewMode === 'source' ? 'active' : ''}
-                        aria-label={locale === 'zh' ? '源码视图' : 'Source view'}
-                        title={locale === 'zh' ? '源码视图' : 'Source view'}
-                        onClick={() => setPreviewMode('source')}
-                      >
-                        <Icon name="fileCode" />
-                      </button>
-                    </div>
+                    /* 渲染 / 源码不再并排两枚：只留一枚，点了之后换成另一枚。
+                       源码那枚用 </> 字形（用户要求）。 */
+                    <button
+                      type="button"
+                      className="miniIconButton workspacePreviewModeToggle"
+                      aria-label={previewMode === 'rendered'
+                        ? (locale === 'zh' ? '查看源码' : 'View source')
+                        : (locale === 'zh' ? '查看渲染' : 'View rendered')}
+                      title={previewMode === 'rendered'
+                        ? (locale === 'zh' ? '查看源码' : 'View source')
+                        : (locale === 'zh' ? '查看渲染' : 'View rendered')}
+                      onClick={() => setPreviewMode(previewMode === 'rendered' ? 'source' : 'rendered')}
+                    >
+                      <Icon name={previewMode === 'rendered' ? 'code' : 'eye'} />
+                    </button>
                   ) : null}
-                  {/* 复制按钮放在最右，复制的是完整路径（workspacePreviewCopyPath 走
-                      workspaceFileRowTitle，返回含根目录与文件名的完整路径）。
-                      顶部不再显示这条路径，所以它是唯一的取用入口。
-                      — Chinese: the header no longer shows the path, so this
-                        button is the only way to get it. */}
+                </div>
+                {/* 正文区：复制按钮放在正文右上角，复制的是文件内容（不是地址）。
+                    — Chinese: the copy button lives on the body's top-right and
+                      copies the file's content, not its path. */}
+                <div className="workspacePreviewBody">
                   <button
                     type="button"
                     className="miniIconButton workspacePreviewCopyButton"
-                    aria-label={locale === 'zh' ? '复制路径和文件名' : 'Copy path and file name'}
-                    title={copiedPreviewPath === workspacePreviewCopyPath(preview, workspaceRoot)
-                      ? (locale === 'zh' ? '已复制路径和文件名' : 'Path and file name copied')
-                      : `${locale === 'zh' ? '复制路径和文件名' : 'Copy path and file name'}: ${workspacePreviewCopyPath(preview, workspaceRoot)}`}
-                    onClick={() => void copyPreviewPath(workspacePreviewCopyPath(preview, workspaceRoot))}
+                    disabled={!preview.text}
+                    aria-label={locale === 'zh' ? '复制文件内容' : 'Copy file content'}
+                    title={copiedPreviewContent
+                      ? (locale === 'zh' ? '已复制文件内容' : 'File content copied')
+                      : (locale === 'zh' ? '复制文件内容' : 'Copy file content')}
+                    onClick={() => void copyPreviewContent(preview)}
                   >
-                    <Icon name={copiedPreviewPath === workspacePreviewCopyPath(preview, workspaceRoot) ? 'check' : 'copy'} />
+                    <Icon name={copiedPreviewContent ? 'check' : 'copy'} />
                   </button>
+                  {renderPreviewContent(preview, locale, previewMode)}
                 </div>
-                {renderPreviewContent(preview, locale, previewMode)}
               </>
             ) : (
-              <p>{locale === 'zh' ? '选择一个文件预览。双击文件可固定到上方列表。' : 'Select a file to preview. Double-click to pin it above.'}</p>
+              <p>{locale === 'zh' ? '在右侧选择一个文件预览。' : 'Pick a file on the right to preview it.'}</p>
             )}
           </div>
         </section>
@@ -867,8 +903,8 @@ export function WorkspaceFilesPanel({
                   }}
                   className={rowClassName}
                   title={workspaceFileRowTitle(entry, workspaceRoot)}
-                  onClick={() => entry.kind === 'directory' ? toggleDirectory(entry) : void previewFile(entry)}
-                  onDoubleClick={() => entry.kind === 'file' ? void previewFile(entry, true) : undefined}
+                  onClick={() => entry.kind === 'directory' ? toggleDirectory(entry) : openFile(entry)}
+                  onDoubleClick={() => undefined}
                   onContextMenu={(event) => {
                     event.preventDefault();
                     setContextMenu({ entry, x: event.clientX, y: event.clientY });
@@ -945,6 +981,55 @@ export function WorkspaceFilesPanel({
               <span>{locale === 'zh' ? '在内置浏览器打开' : 'Open in built-in browser'}</span>
             </button>
           ) : null}
+        </div>,
+        document.body,
+      ) : null}
+      {/* 文件名上的右键菜单：复制文件地址 / 复制文件名 / 关闭预览。
+          用户要求把「复制地址」从正文区挪到文件名右键里（正文区那枚按钮
+          改成复制文件内容）。 — Chinese: right-click menu on the file name. */}
+      {previewMenu ? createPortal(
+        <div
+          className="workspaceFileContextMenu"
+          role="menu"
+          style={{
+            left: Math.min(previewMenu.x, Math.max(8, window.innerWidth - 248)),
+            top: Math.min(previewMenu.y, Math.max(8, window.innerHeight - 168)),
+          }}
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setPreviewMenu(null);
+              void copyPreviewPath(workspacePreviewCopyPath(previewMenu.preview, workspaceRoot));
+            }}
+          >
+            <Icon name="clip" />
+            <span>{locale === 'zh' ? '复制文件地址' : 'Copy file path'}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setPreviewMenu(null);
+              void copyPreviewPath(previewMenu.preview.name);
+            }}
+          >
+            <Icon name="copy" />
+            <span>{locale === 'zh' ? '复制文件名' : 'Copy file name'}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setPreviewMenu(null);
+              setPreview(null);
+            }}
+          >
+            <Icon name="x" />
+            <span>{locale === 'zh' ? '关闭预览' : 'Close preview'}</span>
+          </button>
         </div>,
         document.body,
       ) : null}

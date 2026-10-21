@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { readStyleChain } from './styles/readStyleChain.js';
-import { workspaceHtmlPreviewDocument, workspacePreviewBreadcrumb, workspacePreviewCopyPath, workspacePreviewTabsForDisplay } from './components/WorkspaceFilesPanel.js';
+import { workspaceHtmlPreviewDocument, workspacePreviewBreadcrumb, workspacePreviewCopyPath } from './components/WorkspaceFilesPanel.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -18,7 +18,7 @@ describe('workspace preview types', () => {
     expect(component).toContain("preview.previewType === 'pdf'");
     expect(component).toContain("preview.previewType === 'markdown'");
     expect(component).toContain("preview.previewType === 'html'");
-    expect(component).toContain('workspacePreviewModeSwitch');
+    expect(component).toContain('workspacePreviewModeToggle');
     expect(component).toContain('workspaceSourcePreview');
     expect(component).toContain('sandbox=""');
     expect(component).toContain('workspaceOfficePreview');
@@ -40,7 +40,7 @@ describe('workspace preview types', () => {
     expect(html).toContain('<main style="width: 2000px"><img src="/hero.png"></main>');
   });
 
-  it('shows a readable copyable breadcrumb path in the preview header', () => {
+  it('shows a readable copyable path in the preview meta row', () => {
     const component = readFileSync(join(here, 'components', 'WorkspaceFilesPanel.tsx'), 'utf-8');
     const styles = readStyleChain(join(here, 'styles.css'));
     const preview = {
@@ -53,23 +53,43 @@ describe('workspace preview types', () => {
     expect(component).toContain('workspacePreviewCopyButton');
     expect(component).not.toContain('当前工作目录：');
     expect(component).not.toContain('Current workspace: ');
-    expect(component).toContain('aria-label={locale === \'zh\' ? \'复制路径和文件名\' : \'Copy path and file name\'}');
-    expect(component).toContain('copyPreviewPath(workspacePreviewCopyPath(preview, workspaceRoot))');
+    // 正文右上角那枚按钮复制的是文件内容，地址另走文件名右键菜单。
+    // — Chinese: the body's copy button copies content; the path moves to the
+    //   file name's right-click menu.
+    expect(component).toContain('aria-label={locale === \'zh\' ? \'复制文件内容\' : \'Copy file content\'}');
+    expect(component).toContain('copyPreviewContent(preview)');
+    expect(component).toContain('workspacePreviewPath');
     expect(styles).toContain('.workspacePreviewCopyButton');
     expect(styles).toContain('.workspacePreviewCopyButton:hover:not(:disabled)');
+    expect(styles).toContain('.workspacePreviewPath');
   });
 
-  it('keeps the preview tab title in sync when a non-pinned file is selected', () => {
+  it('drops the inner file-tab strip in favour of one tab per file on the top strip', () => {
     const component = readFileSync(join(here, 'components', 'WorkspaceFilesPanel.tsx'), 'utf-8');
-    const pinned = [{ name: 'old.md', path: 'docs/old.md' }];
-    const current = { name: 'next.md', path: 'docs/next.md' };
+    const tabs = readFileSync(join(here, 'components', 'workbench', 'WorkbenchTabs.tsx'), 'utf-8');
 
-    expect(workspacePreviewTabsForDisplay(current, pinned, current).map((file) => file.name)).toEqual(['next.md', 'old.md']);
-    expect(workspacePreviewTabsForDisplay(pinned[0], pinned, current).map((file) => file.name)).toEqual(['next.md', 'old.md']);
-    expect(workspacePreviewTabsForDisplay(pinned[0], pinned, pinned[0]).map((file) => file.name)).toEqual(['old.md']);
-    expect(workspacePreviewTabsForDisplay(pinned[0], pinned, null).map((file) => file.name)).toEqual(['old.md']);
-    expect(component).toContain('displayedPreviewTabs');
-    expect(component).toContain('displayedPreviewTabs.map');
-    expect(component).toContain('transientPreview');
+    // 面板内部不再有 tab 条；多文件由顶部标签条上的 files:<路径> 标签承担。
+    // — Chinese: no inner tab strip; the top strip holds one tab per file.
+    expect(component).not.toContain('workspacePreviewTabs');
+    expect(component).not.toContain('displayedPreviewTabs');
+    expect(tabs).toContain('filesUtilityWorkbenchTab');
+    expect(tabs).toContain('createFilesUtilityWorkbenchTab');
+    expect(component).toContain('onOpenFileTab');
+    expect(component).toContain('activeFilePath');
+  });
+
+  it('keeps a single view toggle and a file-name right-click menu', () => {
+    const component = readFileSync(join(here, 'components', 'WorkspaceFilesPanel.tsx'), 'utf-8');
+
+    // 渲染 / 源码只留一枚按钮，点了之后换成另一枚；源码那枚用 </> 字形。
+    // — English: one toggle button showing the opposite action.
+    expect(component).toContain('workspacePreviewModeToggle');
+    expect(component).not.toContain('workspacePreviewModeSwitch');
+    expect(component).toContain("previewMode === 'rendered' ? 'code' : 'eye'");
+    // 文件名右键：复制地址 / 复制名字 / 关闭。
+    expect(component).toContain('workspacePreviewFileName');
+    expect(component).toContain('setPreviewMenu');
+    expect(component).toContain('复制文件地址');
+    expect(component).toContain('复制文件名');
   });
 });

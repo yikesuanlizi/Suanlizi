@@ -6,6 +6,10 @@ export type PrimaryWorkbenchTab = 'ops';
 export type UtilityWorkbenchTabKind = 'activity' | 'agents' | 'files' | 'browser' | 'terminal' | 'new-tab';
 export type TerminalUtilityWorkbenchTab = `terminal:${string}`;
 export type NewTabWorkbenchTab = `new-tab:${string}`;
+/* 文件预览的动态标签：files:<路径>。多开文件时每个文件是标签条上的一枚
+   标签，而不是文件面板内部再套一层 tab（用户要求：多文件是顶部 tab 的功能）。
+   — Chinese: one top-level tab per open file; the file panel has no inner tab strip. */
+export type FilesUtilityWorkbenchTab = `files:${string}`;
 /* 常驻五标签的 id。'terminal' 是固定组那枚终端的字面量 id，与
    'terminal:<id>' 的动态实例区分 —— 原型 new-ui.html:2024 的固定
    「终端」标签没有关闭按钮，不进 openUtilityTabs。此前联合类型里
@@ -13,7 +17,7 @@ export type NewTabWorkbenchTab = `new-tab:${string}`;
    workbenchPanelClassName 也因此把它误判成文件面板。
    — Chinese: 'terminal' is the resident tab id; the union now says so. */
 export type ResidentUtilityWorkbenchTab = 'activity' | 'agents' | 'files' | 'browser' | 'terminal';
-export type UtilityWorkbenchTab = ResidentUtilityWorkbenchTab | TerminalUtilityWorkbenchTab | NewTabWorkbenchTab;
+export type UtilityWorkbenchTab = ResidentUtilityWorkbenchTab | TerminalUtilityWorkbenchTab | NewTabWorkbenchTab | FilesUtilityWorkbenchTab;
 export type WorkbenchTab = PrimaryWorkbenchTab | UtilityWorkbenchTab;
 
 let terminalTabSequence = 0;
@@ -40,8 +44,21 @@ export function isNewTabWorkbenchTab(tab: string): tab is NewTabWorkbenchTab {
   return tab.startsWith('new-tab:');
 }
 
+export function createFilesUtilityWorkbenchTab(path: string): FilesUtilityWorkbenchTab {
+  return `files:${path}`;
+}
+
+export function isFilesUtilityWorkbenchTab(tab: string): tab is FilesUtilityWorkbenchTab {
+  return tab.startsWith('files:');
+}
+
+/** files:<path> 里取回原始路径。 */
+export function filesUtilityWorkbenchTabPath(tab: FilesUtilityWorkbenchTab): string {
+  return tab.slice('files:'.length);
+}
+
 export function isUtilityWorkbenchTab(tab: WorkbenchTab): tab is UtilityWorkbenchTab {
-  return tab === 'activity' || tab === 'agents' || tab === 'files' || tab === 'browser' || isTerminalUtilityWorkbenchTab(tab) || isNewTabWorkbenchTab(tab);
+  return tab === 'activity' || tab === 'agents' || tab === 'files' || tab === 'browser' || isTerminalUtilityWorkbenchTab(tab) || isNewTabWorkbenchTab(tab) || isFilesUtilityWorkbenchTab(tab);
 }
 
 /* 原型 new-ui.html:2016-2025 的五枚常驻标签（活动/智能体/浏览器/文件/终端）
@@ -158,6 +175,10 @@ export function WorkbenchTabs({
 
   const getTabLabel = (tabId: UtilityWorkbenchTab): string => {
     if (isNewTabWorkbenchTab(tabId)) return zh ? '新标签页' : 'New Tab';
+    if (isFilesUtilityWorkbenchTab(tabId)) {
+      const path = filesUtilityWorkbenchTabPath(tabId);
+      return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
+    }
     if (isTerminalUtilityWorkbenchTab(tabId)) {
       const terminalIndex = openUtilityTabs.filter(isTerminalUtilityWorkbenchTab).indexOf(tabId);
       return zh ? `终端 ${terminalIndex + 1}` : `Terminal ${terminalIndex + 1}`;
@@ -167,6 +188,7 @@ export function WorkbenchTabs({
 
   const getTabIcon = (tabId: UtilityWorkbenchTab): ComponentProps<typeof Icon>['name'] => {
     if (isNewTabWorkbenchTab(tabId)) return 'plus';
+    if (isFilesUtilityWorkbenchTab(tabId)) return 'file';
     if (isTerminalUtilityWorkbenchTab(tabId)) return 'terminal';
     return utilityTabs.find((item) => item.id === tabId)?.icon ?? 'folderOpen';
   };

@@ -8,6 +8,9 @@ import { Icon } from '../Icon.js';
 import { buildAgentWorkbench } from '../../features/agents/agentWorkbenchModel.js';
 import { buildSubagentStatusRows } from '../../features/agents/subagents.js';
 import {
+  createFilesUtilityWorkbenchTab,
+  filesUtilityWorkbenchTabPath,
+  isFilesUtilityWorkbenchTab,
   isNewTabWorkbenchTab,
   isTerminalUtilityWorkbenchTab,
   WorkbenchTabs,
@@ -89,7 +92,7 @@ export function WorkspaceWorkbench({
   activeTab: WorkbenchTab;
   onTabChange(tab: WorkbenchTab): void;
   openUtilityTabs: UtilityWorkbenchTab[];
-  onOpenUtilityTab(tab: UtilityWorkbenchTabKind): UtilityWorkbenchTab;
+  onOpenUtilityTab(tab: UtilityWorkbenchTabKind | UtilityWorkbenchTab): UtilityWorkbenchTab;
   onCloseUtilityTab(tab: UtilityWorkbenchTab): void;
   onJumpToMonitor?(opts: { runId?: string; eventId?: string; itemId?: string; threadId?: string }): void;
   onInterrupt?(): void;
@@ -444,6 +447,8 @@ export function WorkspaceWorkbench({
               locale={locale}
               workspaceRoot={hasActiveThread ? workspaceRoot : ''}
               externalPreviewRequest={externalPreviewRequest}
+              activeFilePath={isFilesUtilityWorkbenchTab(activeTab) ? filesUtilityWorkbenchTabPath(activeTab) : undefined}
+              onOpenFileTab={(path) => onOpenUtilityTab(createFilesUtilityWorkbenchTab(path))}
               onOpenTerminalAt={handleOpenTerminalAt}
               onOpenSystemLocation={onOpenSystemLocation}
               onOpenHtmlInBrowser={handleOpenHtmlInBrowser}
@@ -576,7 +581,10 @@ function workbenchPanelClassName(tab: WorkbenchTab, activeTab: WorkbenchTab): st
      — Chinese: the resident terminal tab is literally 'terminal'; it must map
        to the terminal panel, not fall through to files. */
   const isTerminal = tab === 'terminal' || isTerminalUtilityWorkbenchTab(tab);
-  const base = tab === 'activity' ? 'workbenchActivity' : tab === 'agents' ? 'workbenchAgents' : tab === 'ops' ? 'workbenchOps' : tab === 'browser' ? 'workbenchBrowser' : isTerminal ? 'workbenchTerminal' : isNewTabWorkbenchTab(tab) ? 'workbenchNewTab' : 'workbenchFiles';
+  /* files:<路径> 是文件预览的动态标签，同样落在文件面板上。
+     — Chinese: a files:<path> tab opens the file panel too. */
+  const isFiles = tab === 'files' || isFilesUtilityWorkbenchTab(tab);
+  const base = tab === 'activity' ? 'workbenchActivity' : tab === 'agents' ? 'workbenchAgents' : tab === 'ops' ? 'workbenchOps' : tab === 'browser' ? 'workbenchBrowser' : isTerminal ? 'workbenchTerminal' : isNewTabWorkbenchTab(tab) ? 'workbenchNewTab' : isFiles ? 'workbenchFiles' : 'workbenchFiles';
   return `${base} workbenchPanel${tab === activeTab ? ' active' : ' inactive'}`;
 }
 

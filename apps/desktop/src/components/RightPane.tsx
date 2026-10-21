@@ -216,8 +216,15 @@ export function RightPane({
     if (hasActiveThread) handleTabChange('agents');
   }, [agentDetailRequest, handleTabChange, hasActiveThread]);
 
-  const handleOpenUtilityTab = useCallback((kind: UtilityWorkbenchTabKind): UtilityWorkbenchTab => {
-    const tab = kind === 'terminal' ? createTerminalUtilityWorkbenchTab() : kind === 'new-tab' ? createNewTabWorkbenchTab() : kind;
+  /* kind 可以是五类入口之一，也可以直接给一枚完整的动态标签 id
+     （如 files:<路径>）—— 文件面板多开文件时走的是后者。
+     — Chinese: callers may pass a kind or a full dynamic tab id. */
+  const handleOpenUtilityTab = useCallback((kind: UtilityWorkbenchTabKind | UtilityWorkbenchTab): UtilityWorkbenchTab => {
+    const tab = kind === 'terminal'
+      ? createTerminalUtilityWorkbenchTab()
+      : kind === 'new-tab'
+        ? createNewTabWorkbenchTab()
+        : kind;
     if (!hasActiveThread) return tab;
     // A new-tab placeholder is transient: opening a real tool from it replaces it.
     const replaceNewTab = kind !== 'new-tab';
