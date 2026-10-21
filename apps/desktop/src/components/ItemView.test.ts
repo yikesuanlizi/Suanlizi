@@ -5,11 +5,12 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { AssistantTurnView, ItemView, TurnPreparingIndicator, resolveElapsedMs, sanitizeAgentMessageTextForDisplay, summarizeToolItem, terminalTimestampForItem } from './ItemView.js';
+import { readAppStyles } from '../styles/readStyleChain.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
 it('keeps transcript errors visible after dismissal rules', () => {
-  const styles = readFileSync(join(here, '..', 'styles.css'), 'utf-8');
+  const styles = readAppStyles();
   const selector = '.appShell :is(.message.error, .assistantTurnError, .childActivityError, .workspaceFileError) {';
   const ruleStart = styles.lastIndexOf(selector);
   const ruleEnd = styles.indexOf('}', ruleStart);
@@ -36,7 +37,7 @@ describe('agent message avatars', () => {
 
   it('renders the working icon inline on the active streaming output line', () => {
     const source = readFileSync(join(here, 'ItemView.tsx'), 'utf-8');
-    const styles = readFileSync(join(here, '..', 'styles.css'), 'utf-8');
+    const styles = readAppStyles();
 
     expect(source).toContain('showStreamingOutputIcon');
     expect(source).toContain('function StreamingOutputIcon()');
@@ -51,7 +52,7 @@ describe('agent message avatars', () => {
 
   it('renders user messages with the configured user avatar on the right side', () => {
     const source = readFileSync(join(here, 'ItemView.tsx'), 'utf-8');
-    const styles = readFileSync(join(here, '..', 'styles.css'), 'utf-8');
+    const styles = readAppStyles();
 
     expect(source).toContain('messageUserAvatar');
     expect(source).toContain('<UserAvatar avatarId={userAvatarId} customDataUrl={customUserAvatarDataUrl} size="sm" />');
@@ -127,7 +128,7 @@ describe('message markdown rendering', () => {
   });
 
   it('keeps assistant markdown emphasis on the base text color', () => {
-    const styles = readFileSync(join(here, '..', 'styles.css'), 'utf-8');
+    const styles = readAppStyles();
     const paleMessageStrongRule = styles.indexOf('.message summary,\n  .message strong,');
     const readableMarkdownStrongRule = styles.indexOf('.message.agent .markdownMessageText :where(strong, b)');
 
@@ -226,7 +227,7 @@ describe('message action visibility', () => {
   });
 
   it('lets the whole reasoning summary row toggle, not only the THINK label', () => {
-    const styles = readFileSync(join(here, '..', 'styles.css'), 'utf-8');
+    const styles = readAppStyles();
     const marker = '/* Chromium 在 flex summary 上只把点击算在 summary 自身（::before 的 THINK）。';
     const start = styles.lastIndexOf(marker);
     const rule = styles.slice(start, styles.indexOf('/* Keep the chat name', start));
@@ -477,7 +478,7 @@ describe('assistant turn file summary', () => {
   });
 
   it('keeps involved file summary text on neutral readable colors', () => {
-    const styles = readFileSync(join(here, '..', 'styles.css'), 'utf-8');
+    const styles = readAppStyles();
     const paleMessageStrongRule = styles.indexOf('.message summary,\n  .message strong,');
     const readableHeaderRule = styles.indexOf('.message.agent .turnFileSummaryHeader :where(strong, span)');
 
@@ -673,7 +674,7 @@ describe('agent message display sanitizing', () => {
 
 describe('conversation surface contract', () => {
   it('uses semantic chat and involved-file surfaces instead of a pale card stack', () => {
-    const styles = readFileSync(join(here, '..', 'styles.css'), 'utf-8');
+    const styles = readAppStyles();
     const finalContract = styles.slice(styles.lastIndexOf('/* Suanlizi conversation surface contract */'));
 
     expect(finalContract).toContain('.appShell .messageBlock.agent .message.agent');

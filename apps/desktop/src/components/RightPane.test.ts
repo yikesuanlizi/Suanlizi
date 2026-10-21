@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { RightPane } from './RightPane.js';
+import { readAppStyles } from '../styles/readStyleChain.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -182,7 +183,7 @@ describe('RightPane', () => {
 
   it('wraps each workbench tab body in a motion-aware panel', () => {
     const workbenchSource = readFileSync(join(here, 'workbench', 'WorkspaceWorkbench.tsx'), 'utf-8');
-    const styles = readFileSync(join(here, '..', 'styles.css'), 'utf-8');
+    const styles = readAppStyles();
 
     expect(workbenchSource).toContain('function workbenchPanelClassName');
     expect(workbenchSource).toContain("className={workbenchPanelClassName('activity', activeTab)}");
@@ -229,7 +230,7 @@ describe('RightPane', () => {
 
   it('mounts file and browser panels only while their dynamic tabs are open', () => {
     const workbenchSource = readFileSync(join(here, 'workbench', 'WorkspaceWorkbench.tsx'), 'utf-8');
-    const styles = readFileSync(join(here, '..', 'styles.css'), 'utf-8');
+    const styles = readAppStyles();
 
     expect(workbenchSource).toContain("const shouldRenderFilesPanel = hasActiveThread && openUtilityTabs.includes('files');");
     expect(workbenchSource).toContain("const shouldRenderBrowserWorkbench = hasActiveThread && openUtilityTabs.includes('browser');");

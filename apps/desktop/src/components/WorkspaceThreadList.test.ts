@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { ThreadActivityDot, WorkspaceThreadList } from './WorkspaceThreadList.js';
 import type { ThreadMeta } from '../shared/types.js';
+import { readAppStyles } from '../styles/readStyleChain.js';
 
 function thread(threadId: string, workspaceRoot = 'E:/langchain'): ThreadMeta {
   return {
@@ -28,14 +29,14 @@ describe('ThreadActivityDot', () => {
 
 describe('WorkspaceThreadList', () => {
   it('keeps settings pinned to the bottom of the sidebar', () => {
-    const css = readFileSync(resolve(process.cwd(), 'apps/desktop/src/styles.css'), 'utf8');
+    const css = readAppStyles();
     expect(css).toMatch(/\.threadListPanel\s*\{[^}]*flex-col/s);
     expect(css).toMatch(/\.threadListScroll\s*\{[^}]*flex-1/s);
     expect(css).toMatch(/\.threadListFooter\s*\{[^}]*mt-auto/s);
   });
 
   it('keeps the search launcher as a full-width sidebar row', () => {
-    const css = readFileSync(resolve(process.cwd(), 'apps/desktop/src/styles.css'), 'utf8');
+    const css = readAppStyles();
     expect(css).toMatch(/\.workspaceThreadsHeader\s*\{[^}]*w-full/s);
     expect(css).toMatch(/\.searchLauncher\s*\{[^}]*w-full/s);
     expect(css).toMatch(/\.searchLauncher span\s*\{[^}]*flex-1/s);
@@ -43,7 +44,7 @@ describe('WorkspaceThreadList', () => {
 
   it('gives the conversation title priority over a compact, single-line timestamp', () => {
     const source = readFileSync(resolve(process.cwd(), 'apps/desktop/src/components/WorkspaceThreadList.tsx'), 'utf8');
-    const css = readFileSync(resolve(process.cwd(), 'apps/desktop/src/styles.css'), 'utf8');
+    const css = readAppStyles();
     expect(source).toContain('className="workspaceThreadTimestamp"');
     expect(css).toContain('.appShell .workspaceThreadTimestamp');
     expect(css).toContain('white-space: nowrap');
@@ -64,7 +65,7 @@ describe('WorkspaceThreadList', () => {
 
   it('keeps the sidebar collapse control visible and points it left', () => {
     const source = readFileSync(resolve(process.cwd(), 'apps/desktop/src/components/WorkspaceThreadList.tsx'), 'utf8');
-    const css = readFileSync(resolve(process.cwd(), 'apps/desktop/src/styles.css'), 'utf8');
+    const css = readAppStyles();
     expect(source).toContain('<Icon className="icon" name="chevron" />');
     expect(css).toContain('.appShell .workspaceThreadsHeader > .miniIconButton');
     expect(css).toContain('visibility: visible');

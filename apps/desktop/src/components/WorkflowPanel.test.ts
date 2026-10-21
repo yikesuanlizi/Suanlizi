@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { WorkflowPanel } from './WorkflowPanel.js';
 import type { WorkflowComponentDefinition, WorkflowPlanDraft, WorkflowSnapshot } from '../features/workflow/workflow.js';
+import { readAppStyles } from '../styles/readStyleChain.js';
 
 const workflow: WorkflowSnapshot = {
   definition: {
@@ -283,7 +284,7 @@ describe('WorkflowPanel', () => {
   });
 
   it('keeps workflow styles theme-aware instead of shipping hard-coded white panels', () => {
-    const css = readFileSync(resolve(process.cwd(), 'apps/desktop/src/styles.css'), 'utf8');
+    const css = readAppStyles();
     const workflowStart = css.indexOf('.workflowCanvasStage');
     const workflowCss = workflowStart === -1 ? css : css.slice(workflowStart);
 

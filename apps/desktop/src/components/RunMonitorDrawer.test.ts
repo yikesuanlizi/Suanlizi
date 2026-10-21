@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { RunMonitorDrawer } from './RunMonitorDrawer.js';
 import type { RunTraceCategory, RunTraceEnvelope } from '@suanlizi/protocol';
 import type { RunEvent, RunRecord, ThreadWithRuns } from '../shared/types.js';
+import { readAppStyles } from '../styles/readStyleChain.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -221,7 +222,7 @@ describe('RunMonitorDrawer', () => {
 
   it('scrolls the selected trace row into view after selection', () => {
     const timelineSource = readFileSync(join(here, 'monitor', 'TraceTimeline.tsx'), 'utf-8');
-    const styles = readFileSync(join(here, '..', 'styles.css'), 'utf-8');
+    const styles = readAppStyles();
 
     expect(timelineSource).toContain('selectedRowRef');
     expect(timelineSource).toContain("scrollIntoView({ block: 'center', behavior: 'smooth' })");
@@ -233,7 +234,7 @@ describe('RunMonitorDrawer', () => {
   });
 
   it('uses compact monitor typography and spacing', () => {
-    const styles = readFileSync(join(here, '..', 'styles.css'), 'utf-8');
+    const styles = readAppStyles();
 
     expect(styles).toContain('/* Run monitor compact density + jump target affordance. */');
     expect(styles).toContain('.runMonitorPanel {\n  font-size: 12px;');
@@ -244,7 +245,7 @@ describe('RunMonitorDrawer', () => {
   });
 
   it('ships desktop V2 monitor layout styles instead of falling back to raw DOM flow', () => {
-    const styles = readFileSync(join(here, '..', 'styles.css'), 'utf-8').replace(/\r\n/g, '\n');
+    const styles = readAppStyles();
     const guardStart = styles.lastIndexOf('/* Desktop shell regression guard */');
     const guard = styles.slice(guardStart);
 
@@ -261,7 +262,7 @@ describe('RunMonitorDrawer', () => {
   });
 
   it('keeps the desktop monitor responsive at reduced window widths', () => {
-    const styles = readFileSync(join(here, '..', 'styles.css'), 'utf-8').replace(/\r\n/g, '\n');
+    const styles = readAppStyles();
     const guard = styles.slice(styles.lastIndexOf('/* Desktop shell regression guard */'));
 
     expect(guard).toContain('max-width: calc(100vw - 24px);');
@@ -273,7 +274,7 @@ describe('RunMonitorDrawer', () => {
   });
 
   it('covers monitor V2 internals in desktop dark mode', () => {
-    const styles = readFileSync(join(here, '..', 'styles.css'), 'utf-8').replace(/\r\n/g, '\n');
+    const styles = readAppStyles();
     const guard = styles.slice(styles.lastIndexOf('/* Desktop shell regression guard */'));
 
     expect(guard).toContain('.appShell.theme-dark .runMonitorPanel');

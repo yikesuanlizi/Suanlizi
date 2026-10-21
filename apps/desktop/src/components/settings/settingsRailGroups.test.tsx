@@ -90,10 +90,12 @@ describe('设置外壳左导航 · 分组小标题', () => {
     expect(railGroups(html)).toEqual(['智能体']);
   });
 
-  it('rail 底部有整宽关闭按钮，与顶栏关闭共用同一个取消路径', () => {
+  /* 左下角那枚整宽「关闭」钮已删除（用户反馈多余）：关闭只留顶栏右侧那一枚。
+     这里改为守住新契约 —— rail 不再有底部操作区，顶栏关闭仍在。 */
+  it('rail 底部不再挂关闭按钮，关闭只走顶栏那一枚', () => {
     const html = renderShell();
-    expect(html).toContain('settingsRailFoot');
-    expect(html).toMatch(/class="settingsRailFoot"><button[^>]*>.*?关闭<\/button>/);
+    expect(html).not.toContain('settingsRailFoot');
+    expect(html).toMatch(/aria-label="Close settings"/);
   });
 });
 

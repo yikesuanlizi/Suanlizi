@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { defaultConfig } from '../config/defaults.js';
 import { ComposerBar } from './ComposerBar.js';
+import { readAppStyles } from '../styles/readStyleChain.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -167,7 +168,7 @@ describe('ComposerBar', () => {
   });
 
   it('uses a solid semantic send control for idle and busy states', () => {
-    const styles = readFileSync(join(here, '..', 'styles.css'), 'utf-8');
+    const styles = readAppStyles();
     const finalContract = styles.slice(styles.lastIndexOf('/* Suanlizi conversation surface contract */'));
 
     expect(finalContract).toContain('.appShell .sendButton');
@@ -183,7 +184,7 @@ describe('ComposerBar', () => {
     const opsHtml = renderComposer({ executionMode: 'ops' });
     const workflowHtml = renderComposer({ thinkingMode: 'workflow' });
     const source = readFileSync(join(here, 'ComposerBar.tsx'), 'utf-8');
-    const styles = readFileSync(join(here, '..', 'styles.css'), 'utf-8');
+    const styles = readAppStyles();
     const mainSource = readFileSync(join(here, '..', 'main.tsx'), 'utf-8');
 
     expect(chatHtml).not.toContain('对话');
@@ -222,7 +223,7 @@ describe('ComposerBar', () => {
   });
 
   it('keeps narrow columns from overflowing the composer controls', () => {
-    const source = readFileSync(join(here, '..', 'styles.css'), 'utf-8');
+    const source = readAppStyles();
 
     expect(source).toContain('.composerBottom:not(.workflowMode)');
     expect(source).toContain('flex-wrap: wrap !important;');
