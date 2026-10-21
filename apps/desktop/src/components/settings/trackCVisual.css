@@ -742,6 +742,10 @@
   padding: 0 11px;
   font: inherit;
   font-size: 11.5px;
+  /* 行高默认 1.5 上下，文字的行盒比 11.5px 的字高出一截，居中时字与图标
+     就对不齐（用户反馈两个保存按钮没中心对齐）。压成 1 之后文字行盒等于
+     字号，与图标同一个中心。 */
+  line-height: 1;
   color: #fff;
   border: 1px solid var(--sl-plum);
   border-radius: var(--sl-radius-sm);
@@ -767,6 +771,9 @@
 .settingsLayer .settingsSaveAll svg {
   width: 14px;
   height: 14px;
+  /* 图标不参与收缩，作为 flex item 与文字同一中心。 */
+  flex: 0 0 14px;
+  display: block;
 }
 
 /* 分隔线 */

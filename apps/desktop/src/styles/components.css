@@ -2373,8 +2373,11 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     @apply grid-rows-[auto_auto_minmax(0,1fr)];
   }
 
+  /* 预览面板只有预览本身了：内部那层多文件 tab 条已经去掉
+     （多文件由顶部标签条承担），所以这里只有一行。
+     — Chinese: the inner file-tab strip is gone, so the pane is a single row. */
   .workspacePreviewPane {
-    @apply grid-rows-[auto_minmax(0,1fr)];
+    @apply grid-rows-[minmax(0,1fr)];
   }
 
   .workspacePreviewPane.noPreviewTabs {
@@ -2501,9 +2504,11 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   /* 原型 new-ui.html:875-876：.filePane 是两行 grid、白底、无圆角无边框。
      之前的 rounded-lg + border 是自己加的边框装饰。
-     — Chinese: the prototype preview pane has no radius or border. */
+     现在是三行：文件名 / 元数据（地址+切换）/ 正文。
+     — Chinese: the prototype preview pane has no radius or border; the rows
+       are now name / meta / body. */
   .workspacePreview {
-    @apply grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden border-0 bg-white;
+    @apply grid h-full min-h-0 grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden border-0 bg-white;
     border-radius: 0;
     min-width: 0;
     min-height: 0;
@@ -5069,6 +5074,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .dropdownOption {
     @apply grid min-h-8 gap-0.5 rounded-xl border-0 bg-transparent px-2.5 py-1.5 text-left text-xs text-slate-600 shadow-none;
+    /* 每个 option 外面套着一个没有 class 的 div，grid 里被拉伸的是那个 div，
+       按钮本身按内容收缩 —— 于是下拉里是一排宽度不一的药丸、参差不齐
+       （用户截图：模型提供方下拉）。让按钮撑满所在格，选项就成整齐的整行。 */
+    width: 100%;
   }
 
   .dropdownOption span {
@@ -5085,6 +5094,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .dropdownOption.active {
     @apply text-slate-950;
+    background: color-mix(in srgb, var(--sl-plum) 10%, transparent);
   }
 
   .modeSelect .dropdownButton {
@@ -14059,6 +14069,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
    — Chinese: file name on one line, regular weight, no wrapping. */
 .workspacePreviewFileName {
   min-width: 0;
+  max-width: 100%;
   flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -14066,6 +14077,69 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   color: var(--sl-ink);
   font-size: 12px;
   font-weight: 400;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: default;
+}
+
+/* 第二行：文件地址 + 右侧的视图切换。整行不换行，地址过长时从中间省略。
+   — Chinese: one non-wrapping row — path on the left, view toggle on the right. */
+.workspacePreviewMetaRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 12px 6px;
+  border-bottom: 1px solid var(--sl-border);
+}
+
+.workspacePreviewPath {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+  color: var(--sl-ink-faint);
+  font-size: 10.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* 视图切换：只留一枚按钮，点了之后换成另一枚。 */
+.workspacePreviewModeToggle {
+  flex: 0 0 auto;
+  color: var(--sl-ink-faint);
+}
+.workspacePreviewModeToggle:hover:not(:disabled) {
+  color: var(--sl-ink);
+}
+.workspacePreviewModeToggle svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* 正文区：复制按钮浮在正文右上角。 */
+.workspacePreviewBody {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.workspacePreviewBody .workspacePreviewCopyButton {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 2;
+  margin-left: 0;
+  background: color-mix(in srgb, var(--sl-card) 88%, transparent);
+  backdrop-filter: blur(4px);
+}
+.workspacePreviewBody .workspacePreviewCopyButton:disabled {
+  opacity: .35;
+  cursor: not-allowed;
 }
 
 /* 复制路径按钮跟在视图切换之后、同样贴右；只有切换不存在时它才占首位。 */

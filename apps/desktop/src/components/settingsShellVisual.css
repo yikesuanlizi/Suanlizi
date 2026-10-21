@@ -361,6 +361,7 @@
   width: 13px !important;
   height: 13px !important;
   flex: 0 0 13px !important;
+  display: block !important;
   stroke-width: 1.6 !important;
 }
 

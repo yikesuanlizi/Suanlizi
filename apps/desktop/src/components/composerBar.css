@@ -975,6 +975,21 @@
   .appShell .composerBottom .chip {
     white-space: nowrap !important;
   }
+  /* 「不生成记忆」这枚 chip 不会被压窄。
+     上面的通用规则给工具行每个子项 `flex: 0 1 auto; min-width: 0`，
+     行里挤不下时 chip 就被压到只剩图标宽，里面的文字随即换行、
+     图标压在上一行上（用户截图）。这枚 chip 宁可整枚换行到下一行，
+     也不该被压扁。 */
+  .appShell .composerBottom .memoryChip {
+    flex: 0 0 auto !important;
+    min-width: 0 !important;
+    white-space: nowrap !important;
+  }
+  .appShell .composerBottom .memoryChip.on {
+    border-color: var(--sl-plum) !important;
+    color: var(--sl-plum) !important;
+    background: color-mix(in srgb, var(--sl-plum) 10%, var(--sl-card)) !important;
+  }
   /* 原型 new-ui.html:585：`.chip svg{width:12px;height:12px}` 尺寸固定，
      不随 Icon 组件的 16px 默认值走。 */
   .appShell .composerBottom .remoteAssistantPicker .remoteBindingRobot,

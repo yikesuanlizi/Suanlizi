@@ -515,6 +515,19 @@
   cursor: not-allowed !important;
 }
 
+/* 按钮里的图标必须显式收小：全局 svg 是 18px，压在 26px 高、line-height:1
+   的按钮里，图标比文字大一圈、基线也对不齐（用户反馈「保存修改按钮文字
+   图标没对齐」）。原型 .setGhost svg 是 13px。
+   — English: the ghost button's icon needs an explicit 13px; without it the
+     global 18px svg dwarfs the 11.5px label and breaks the baseline. */
+.settingsLayer .settingsDrawer .setGhost svg,
+.settingsLayer .settingsDrawer .setGhostBtn svg {
+  width: 13px !important;
+  height: 13px !important;
+  flex: 0 0 13px !important;
+  display: block !important;
+}
+
 .settingsLayer .settingsDrawer .setIcon {
   display: grid !important;
   place-items: center !important;

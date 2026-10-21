@@ -694,7 +694,7 @@ export const ComposerBar = memo(function ComposerBar({
               aria-label={config.locale === 'zh' ? '此线程不生成记忆' : 'Exclude from memory'}
               onClick={() => onToggleMemoryExcluded(!memoryExcluded)}
             >
-              <Icon name="memoryChip" />
+              <Icon name="eyeOff" />
               <span>{config.locale === 'zh' ? '不生成记忆' : 'No memory'}</span>
             </button>
           ) : null}
