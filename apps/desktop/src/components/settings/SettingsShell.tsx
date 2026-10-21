@@ -416,12 +416,6 @@ export function SettingsShell({
                 </div>
               ))}
             </nav>
-            <div className="settingsRailFoot">
-              <button className="settingsRailClose" type="button" onClick={handleCancel} title={closeLabel}>
-                <Icon name="x" />
-                {locale === 'zh' ? '关闭' : 'Close'}
-              </button>
-            </div>
           </aside>
 
           <div className={`settingsContent ${pluginMode ? 'pluginContentMode' : ''}`}>

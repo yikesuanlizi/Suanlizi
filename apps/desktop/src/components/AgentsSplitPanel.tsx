@@ -2,13 +2,21 @@
 // new-ui.html:2679-2691 (.agSplit) and new-ui.html:2664-2678 (.agCard).
 // Replaces the earlier robot stage cards, which had no counterpart in the prototype.
 // Chinese: 智能体面板分栏，左列表右聊天，对齐原型 new-ui.html 的 .agSplit。
+//
+// 两点与原型刻意不同（用户要求）：
+//   1. 主 Agent 不在这里重复渲染对话 —— 中间主栏本来就是它的对话。
+//      选中主 Agent 时右栏只给一句去处提示。
+//   2. 子 Agent 名单默认折叠，点主 Agent 或「子 Agent」组头才展开。
+// — English: the main agent's transcript is not duplicated here (the main
+//   column already shows it), and the sub-agent list starts collapsed.
 
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import type { Locale } from '../config/config.js';
 import type { ThreadItem } from '../shared/types.js';
 import type { AgentWorkbenchNode, AgentNodeStatus } from '../features/agents/agentWorkbenchModel.js';
 import { PxAgentIcon } from '../features/agents/pxAgentIcons.js';
 import { isChildActivityItem } from '../features/agents/subagentActivity.js';
+import { Icon } from './Icon.js';
 import './agentsPanel.css';
 
 /** Status -> badge label + tone, matching the prototype AGENT_STATUS_TONE. */
@@ -50,6 +58,8 @@ export function AgentsSplitPanel({
   tokenBudget: number;
 }) {
   const zh = locale === 'zh';
+  /* 子 Agent 默认不展开 —— 用户要求「默认不显示，点击才显示」。 */
+  const [childrenOpen, setChildrenOpen] = useState(false);
 
   const selectedNode = selectedThreadId
     ? (selectedThreadId === mainNode.threadId
@@ -65,7 +75,7 @@ export function AgentsSplitPanel({
       <div className="agList">
         <div className="agGroup">
           <div className="agGroupHead">
-            <PxAgentIcon kind="main" size={15} />
+            <PxAgentIcon kind="main" size={18} />
             {zh ? '主 Agent' : 'Main Agent'}
             <span className="r">Suanlizi</span>
           </div>
@@ -75,61 +85,95 @@ export function AgentsSplitPanel({
               zh={zh}
               selected={selectedThreadId === mainNode.threadId}
               tokenBudget={tokenBudget}
-              onSelect={() => onSelectAgent(mainNode.threadId)}
+              onSelect={() => {
+                onSelectAgent(mainNode.threadId);
+                // 点主 Agent 顺带把子智能体名单展开（用户要求：点击才显示）。
+                setChildrenOpen(true);
+              }}
             />
           </div>
         </div>
 
         <div className="agGroup">
-          <div className="agGroupHead">
-            <PxAgentIcon kind="agents" size={15} />
+          <button
+            type="button"
+            className="agGroupHead agGroupToggle"
+            aria-expanded={childrenOpen}
+            onClick={() => setChildrenOpen((open) => !open)}
+          >
+            <PxAgentIcon kind="agents" size={18} />
             {zh ? '子 Agent' : 'Sub Agents'}
             <span className="r">
               {childNodes.length}{zh ? ' 个' : ''}
               {runningChildren > 0 ? ` · ${runningChildren} ${zh ? '进行中' : 'running'}` : ''}
             </span>
-          </div>
-          <div className="agGroupBody">
-            {childNodes.length === 0 ? (
-              <span className="agChatTitle">{zh ? '暂无子 Agent' : 'No sub-agents'}</span>
-            ) : childNodes.map((node) => (
-              <AgentCard
-                key={node.threadId}
-                node={node}
-                zh={zh}
-                selected={selectedThreadId === node.threadId}
-                tokenBudget={tokenBudget}
-                onSelect={() => onSelectAgent(node.threadId)}
-              />
-            ))}
-          </div>
+            <Icon name={childrenOpen ? 'chevronDown' : 'chevronRight'} />
+          </button>
+          {childrenOpen ? (
+            <div className="agGroupBody">
+              {childNodes.length === 0 ? (
+                <span className="agChatTitle">{zh ? '暂无子 Agent' : 'No sub-agents'}</span>
+              ) : childNodes.map((node) => (
+                <AgentCard
+                  key={node.threadId}
+                  node={node}
+                  zh={zh}
+                  selected={selectedThreadId === node.threadId}
+                  tokenBudget={tokenBudget}
+                  onSelect={() => onSelectAgent(node.threadId)}
+                />
+              ))}
+            </div>
+          ) : null}
         </div>
       </div>
 
       <div className="agChatCol">
-        <div className="agGroup agChat">
-          <div className="agGroupHead">
-            <PxAgentIcon kind={selectedIsMain ? 'main' : selectedNode.role} size={15} />
-            {selectedIsMain ? (zh ? '主 Agent' : 'Main Agent') : (zh ? '子 Agent' : 'Sub Agent')}
-            <span className="r">{selectedNode.threadId}</span>
-          </div>
-          <div className="agGroupBody">
-            <div className="agChatTitle">{selectedNode.role}</div>
-            {chatLines.length === 0 ? (
+        {selectedIsMain ? (
+          /* 主 Agent 的对话在中间主栏，这里不再抄一遍（用户要求）。
+             只留一句去处提示，避免右栏空成一块白板。 */
+          <div className="agGroup agChat">
+            <div className="agGroupHead">
+              <PxAgentIcon kind="main" size={18} />
+              {zh ? '主 Agent' : 'Main Agent'}
+              <span className="r">Suanlizi</span>
+            </div>
+            <div className="agGroupBody">
               <div className="agMsg agMsg--s">
                 <span className="agMsgWho">{zh ? '系统' : 'system'}</span>
                 <span className="agMsgText">
-                  {zh ? '该 Agent 暂无对话记录' : 'No conversation yet'}
+                  {zh
+                    ? '主 Agent 的对话就在中间主栏。点开子 Agent 可查看各自的记录。'
+                    : 'The main agent conversation is the centre column. Open a sub-agent to read its log.'}
                 </span>
               </div>
-            ) : chatLines.map((line, index) => (
-              <div className={`agMsg agMsg--${line.who}`} key={`${index}-${line.who}`}>
-                <span className="agMsgWho">{speakerLabel(line, selectedNode, zh)}</span>
-                <span className="agMsgText">{line.text}</span>
-              </div>
-            ))}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="agGroup agChat">
+            <div className="agGroupHead">
+              <PxAgentIcon kind={selectedNode.threadId} size={18} />
+              {zh ? '子 Agent' : 'Sub Agent'}
+              <span className="r">{selectedNode.threadId}</span>
+            </div>
+            <div className="agGroupBody">
+              <div className="agChatTitle">{selectedNode.role}</div>
+              {chatLines.length === 0 ? (
+                <div className="agMsg agMsg--s">
+                  <span className="agMsgWho">{zh ? '系统' : 'system'}</span>
+                  <span className="agMsgText">
+                    {zh ? '该 Agent 暂无对话记录' : 'No conversation yet'}
+                  </span>
+                </div>
+              ) : chatLines.map((line, index) => (
+                <div className={`agMsg agMsg--${line.who}`} key={`${index}-${line.who}`}>
+                  <span className="agMsgWho">{speakerLabel(line, selectedNode, zh)}</span>
+                  <span className="agMsgText">{line.text}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -152,6 +196,9 @@ function AgentCard({
   const status = STATUS_TONE[node.status] ?? STATUS_TONE.idle;
   const pct = tokenBudget > 0 ? Math.min(100, Math.round(node.tokens / tokenBudget * 100)) : 0;
   const action = node.currentItem?.label || (zh ? '等待指令' : 'Awaiting command');
+  /* 主 Agent 用固定徽记；子 Agent 按 threadId 取图，保证每个子智能体拿到
+     自己那枚头像（按 role 取的话同名任务会撞成同一枚）。 */
+  const badgeKind = node.depth === 0 ? 'main' : node.threadId;
 
   return (
     <button
@@ -162,7 +209,7 @@ function AgentCard({
       title={zh ? `打开 ${node.role}` : `Open ${node.role}`}
       aria-current={selected || undefined}
     >
-      <PxAgentIcon kind={node.depth === 0 ? 'main' : node.role} size={18} />
+      <PxAgentIcon kind={badgeKind} size={22} />
       <span>
         <span className="agTop">
           <span className="agTitle">{node.role}</span>

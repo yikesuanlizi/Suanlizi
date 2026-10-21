@@ -752,7 +752,7 @@ main.appShell .workspace .contentGrid aside.workbenchPane .workbenchTabs button[
    — Chinese: Desc span stands in for the prototype kbd; this restores the
    prototype 10px size that trackCVisual.css would otherwise override. */
 .appShell .workbenchNewTabItem .workbenchNewTabItemDesc {
-  font-size: 10px;
+  font-size: 11px;
 }
 
 /* 中文注释：T4 新标签页补 DOM —— 原型 .ntAddr / .ntSec h3 / .ntRec 全套，

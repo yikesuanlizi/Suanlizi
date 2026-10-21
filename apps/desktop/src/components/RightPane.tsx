@@ -36,7 +36,6 @@ export function RightPane({
   workspaceRoot,
   terminalWorkspaceRoot,
   onTabChange,
-  onToggleMemoryExcluded,
   externalPreviewRequest,
   taskRuntimeState,
   runtimeItems = [],
@@ -134,9 +133,10 @@ export function RightPane({
     // Chinese: 工具列表里的常驻标签是旧版本重复渲染留下的脏数据，读取时清掉。
     const merged = [...new Set([...stored.openUtilityTabs, ...initialUtility])]
       .filter((tab) => !isResidentWorkbenchTab(tab));
-    // 没有已打开的工具标签时显示“新标签页”占位，而不是默认打开活动页。
-    // — English: show the new-tab placeholder instead of auto-opening activity.
-    return merged.length > 0 ? merged : [createNewTabWorkbenchTab()];
+    /* 用户要求：不要默认塞一枚「新标签页」进去 —— 标签条默认只列常驻标签，
+       需要新标签时点右上角 ＋。此前这里无打开项时回落成 createNewTabWorkbenchTab()，
+       于是每次进对话都白挂一个空标签。 */
+    return merged;
   });
   const contextKey = `${activeThreadId}::${workspaceRoot}::${terminalWorkspaceRoot ?? ''}`;
   const previousContextKeyRef = useRef<string | null>(null);
@@ -156,7 +156,8 @@ export function RightPane({
     const stored = threadScope
       ? readStoredWorkbenchState(threadScope)
       : { activeTab: 'activity' as RightPaneTab, openUtilityTabs: [] as UtilityWorkbenchTab[] };
-    const storedTabs = stored.openUtilityTabs.length > 0 ? stored.openUtilityTabs : [createNewTabWorkbenchTab()] as UtilityWorkbenchTab[];
+    /* 同上：切换对话时也不补一枚空的新标签页。 */
+    const storedTabs = stored.openUtilityTabs as UtilityWorkbenchTab[];
     setActiveTab(stored.activeTab);
     setOpenUtilityTabs(storedTabs);
     onTabChange?.(stored.activeTab);
@@ -294,7 +295,6 @@ export function RightPane({
       onInterrupt={onInterrupt}
       onResume={onResume}
       onRollback={onRollback}
-      onToggleMemoryExcluded={onToggleMemoryExcluded}
       responsiveMode={responsiveMode}
       onCloseRequest={onCloseRequest}
       agentDetailRequest={agentDetailRequest}

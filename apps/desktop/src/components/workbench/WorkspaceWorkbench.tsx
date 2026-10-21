@@ -50,7 +50,6 @@ export function WorkspaceWorkbench({
   onInterrupt,
   onResume,
   onRollback,
-  onToggleMemoryExcluded,
   onOpenSystemLocation,
   onAddFileToConversation,
   responsiveMode,
@@ -96,7 +95,6 @@ export function WorkspaceWorkbench({
   onInterrupt?(): void;
   onResume?(): void;
   onRollback?(checkpointId?: string): void;
-  onToggleMemoryExcluded?(excluded: boolean): void;
   onOpenSystemLocation?(path: string): void;
   onAddFileToConversation?(path: string): void;
   responsiveMode?: 'side' | 'overlay' | 'sheet';
@@ -252,7 +250,6 @@ export function WorkspaceWorkbench({
   }, [selectedAgentId, mainAgentThreadId, runtimeItems, threadChildren]);
 
 
-  const memoryExcluded = activeThread?.tags?.memoryExcluded === 'true';
   /* 用户指示：活动栏一点没改、右侧只见「新建标签页」。
      根因：选中对话后 openUtilityTabs 从空数组回退成一个
      createNewTabWorkbenchTab()，而活动面板的渲染条件要求
@@ -561,31 +558,10 @@ export function WorkspaceWorkbench({
         ))}
       </div>
 
-      {activeThread && onToggleMemoryExcluded ? (
-        <div className="workbenchFooter">
-          <label className="toggle">
-            <input
-              checked={memoryExcluded}
-              onChange={(event) => onToggleMemoryExcluded(event.target.checked)}
-              type="checkbox"
-            />
-            <span className="settingRow">
-              <span className="settingLabel">
-                {zh ? '此线程不生成记忆' : 'Exclude from memory'}
-                <span className="settingHelpIcon">
-                  <Icon name="question" />
-                </span>
-              </span>
-              <span className="settingTooltip">
-                <strong>{zh ? '此线程不生成记忆' : 'Exclude from memory extraction'}</strong>
-                {zh
-                  ? '开启后，这个对话的内容不会被提取到长期记忆库里。'
-                  : 'When enabled, this conversation won\'t be saved to long-term memory.'}
-              </span>
-            </span>
-          </label>
-        </div>
-      ) : null}
+      {/* 「此线程不生成记忆」已挪到输入框下方的工具行（ComposerBar 的 chip），
+          原先挂在这里的 workbenchFooter 是一枚孤立复选框，和标签条挤在一起、
+          样式也乱（用户反馈）。 — English: the exclude-from-memory toggle now
+          lives in the composer tool row. */}
     </aside>
   );
 }

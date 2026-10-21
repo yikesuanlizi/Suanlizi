@@ -117,6 +117,8 @@ export const ComposerBar = memo(function ComposerBar({
   workflowPlanning = false,
   workspaceRoot = '',
   usageStrip,
+  memoryExcluded = false,
+  onToggleMemoryExcluded,
 }: {
   activeSlashOption: SlashCommandOption | null;
   activeThreadId: string;
@@ -155,6 +157,9 @@ export const ComposerBar = memo(function ComposerBar({
   setDraggingImage: (dragging: boolean) => void;
   setInput: (value: string) => void;
   slashVisible: boolean;
+  /** 当前对话是否标记为「不生成记忆」；缺省时不渲染这枚 chip。 */
+  memoryExcluded?: boolean;
+  onToggleMemoryExcluded?: (next: boolean) => void;
   stopTurn: () => Promise<void>;
   submitComposer: () => Promise<boolean | void>;
   /** 输入栏的用户创建入口；与线程历史模式无关。 */
@@ -652,13 +657,17 @@ export const ComposerBar = memo(function ComposerBar({
             <Icon name="plus" />
             <span>{config.locale === 'zh' ? '添加文件' : 'Attach file'}</span>
           </button>
-          {/* 命令入口：原型 new-ui.html:2599 的 chip，文案是一个斜杠。 */}
+          {/* 命令入口：原型 new-ui.html:2599 的 chip，文案是一个斜杠。
+              命令面板由「输入框以 / 开头」触发（App.tsx 的 shouldShowSlashList），
+              此前这个按钮只聚焦输入框、什么都不插，面板永远不弹（用户反馈
+              「输入框下的斜杠命令按钮功能触发有点问题」）。
+              现在插入 / 并聚焦，面板随即打开。 */}
           <button className="commandChip chip" type="button"
             title={config.locale === 'zh' ? '命令' : 'Command'}
             aria-label={config.locale === 'zh' ? '命令' : 'Command'}
             onClick={() => {
-              const ta = document.querySelector<HTMLTextAreaElement>('.composerInner textarea, .composerBox textarea');
-              ta?.focus();
+              if (!input.startsWith('/')) setInput('/');
+              composerInputRef.current?.focus();
             }}
           >
             {/* 原型 new-ui.html:2599：图标（三横线菜单）+ 斜杠文字，chip 宽 42px。
@@ -671,6 +680,24 @@ export const ComposerBar = memo(function ComposerBar({
             </svg>
             <span>/</span>
           </button>
+          {/* 「此线程不生成记忆」：从工作台底部挪到这里，做成和其它入口一致的 chip。
+              开启时用 plum 高亮，悬停给完整说明。
+              — English: the exclude-from-memory toggle as a composer chip. */}
+          {onToggleMemoryExcluded ? (
+            <button
+              className={`memoryChip chip${memoryExcluded ? ' on' : ''}`}
+              type="button"
+              aria-pressed={memoryExcluded}
+              title={config.locale === 'zh'
+                ? '此线程不生成记忆：开启后这段对话不会被提取到长期记忆库'
+                : 'Exclude from memory: this conversation will not be saved to long-term memory'}
+              aria-label={config.locale === 'zh' ? '此线程不生成记忆' : 'Exclude from memory'}
+              onClick={() => onToggleMemoryExcluded(!memoryExcluded)}
+            >
+              <Icon name="memoryChip" />
+              <span>{config.locale === 'zh' ? '不生成记忆' : 'No memory'}</span>
+            </button>
+          ) : null}
           <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} hidden />
           {/* 执行模式：四个模式收成一枚胶囊，点开才选。 */}
           <ExecutionModePill locale={config.locale} mode={executionMode} onChange={(mode) => onExecutionModeChange(mode)} />

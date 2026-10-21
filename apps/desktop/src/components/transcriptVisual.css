@@ -154,7 +154,11 @@
   font-size: 10px;
   line-height: normal;
   color: var(--sl-ink-faint);
-  margin-left: auto;
+  /* 用户要求：「N 次工具调用」跟着名字走，不要甩到整行最右。
+     原先 margin-left:auto 把它推到行尾，与 Suanlizi 隔着整片空白。
+     现在紧跟名字（rail 自身的 gap:8px 已经是间距）。
+     — English: the tool-count summary sits next to the agent name now. */
+  margin-left: 0;
   display: flex;
   align-items: center;
   gap: 8px;

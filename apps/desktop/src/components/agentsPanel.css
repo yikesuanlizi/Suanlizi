@@ -93,9 +93,40 @@
 }
 
 .appShell .workbenchAgents .agGroupHead .pxAgent {
-  width: 15px;
-  height: 15px;
-  flex: 0 0 15px;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}
+
+/* 子 Agent 组头改成可点开的折叠钮：默认收起，点一下才展开名单。
+   视觉沿用组头，只是把 button 的默认外观抹平。
+   — English: the sub-agent group head doubles as a collapse toggle. */
+.appShell .workbenchAgents .agGroupToggle {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--sl-border);
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  color: var(--sl-ink);
+  cursor: pointer;
+}
+
+.appShell .workbenchAgents .agGroupToggle:hover {
+  background: color-mix(in srgb, var(--sl-ink) 4%, transparent);
+}
+
+.appShell .workbenchAgents .agGroupToggle:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+}
+
+.appShell .workbenchAgents .agGroupToggle > svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  margin-left: 2px;
+  color: var(--sl-ink-faint);
 }
 
 .appShell .workbenchAgents .agGroupHead .r {

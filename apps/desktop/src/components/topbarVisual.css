@@ -227,6 +227,19 @@ body.electron-shell .appShell.theme-dark .topbar {
     height: 30px !important;
     border-radius: var(--sl-radius-sm) !important;
   }
+
+  /* 但「⋯」下拉菜单也开在 .actions 里，于是它的 role=menuitem 按钮被上一条
+     一并压成 30px 宽；菜单项没有 nowrap，中文标题（压缩上下文 / 任务监控 /
+     运行观察 / 设置说明）在 30px 里被挤成一列单字、彼此叠住（用户截图）。
+     这里用更高权重把菜单项恢复成整行宽度。
+     — English: the overflow menu lives inside .actions, so the 30px icon
+       button rule collapsed its items to one CJK char per line. */
+  .appShell .topbar .actions .topbarMenu button {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 30px !important;
+    white-space: nowrap !important;
+  }
 }
 
 /* ══════════════════════════════════════════════════════════════

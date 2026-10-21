@@ -202,6 +202,84 @@ function PreBlock({ value, maxBytes = 2048 }: { value: unknown; maxBytes?: numbe
   return <pre className="inspectorPre">{display}</pre>;
 }
 
+/**
+ * 把散落的参数摊成一行一个的键值对。
+ * 此前 argsSummary / resultSummary 直接以 JSON 块呈现，读的时候得自己在
+ * 脑子里拆键；拆成行后才看得出「哪个参数是什么」。
+ * — English: scattered arguments become one key per row instead of a JSON blob.
+ */
+function ParamRows({ value }: { value: unknown }) {
+  if (value == null) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) return <PreBlock value={value} />;
+  const entries = Object.entries(value as Record<string, unknown>);
+  if (entries.length === 0) return <PreBlock value={value} />;
+  return (
+    <div className="inspectorParamRows">
+      {entries.map(([key, raw]) => (
+        <div className="inspectorParamRow" key={key}>
+          <span className="inspectorParamKey">{key}</span>
+          <span className="inspectorParamValue">
+            {typeof raw === 'string' ? raw : JSON.stringify(raw)}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * 从载荷里拼出可读的命令行。
+ * 载荷是散落的（command 与 args 分开、或者 command 藏在 argsSummary 里），
+ * 这里尽量还原成一条能直接复制执行的命令；找不到就返回 null。
+ * — English: rebuild a copy-pasteable command out of the scattered payload.
+ */
+function commandLineOf(payload: Record<string, unknown>): string | null {
+  const pick = (value: unknown): string | null => {
+    if (typeof value === 'string') return value.trim() || null;
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      const obj = value as Record<string, unknown>;
+      for (const key of ['command', 'cmd', 'commandLine', 'script', 'args']) {
+        const raw = obj[key];
+        if (typeof raw === 'string' && raw.trim()) return raw.trim();
+      }
+    }
+    return null;
+  };
+
+  const fromArgs = pick(payload.argsSummary);
+  if (fromArgs) return fromArgs;
+
+  const head = typeof payload.command === 'string' ? payload.command.trim() : '';
+  if (!head) return null;
+  const tail = pick(payload.args);
+  return tail ? `${head} ${tail}` : head;
+}
+
+/** 命令行块：等宽、可整段复制；这是右栏里最该一眼看到的东西。 */
+function CommandBlock({ command, zh }: { command: string; zh: boolean }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="inspectorField inspectorField--full inspectorCommand">
+      <span className="inspectorField__label inspectorField__label--zh">
+        {zh ? '命令行' : 'Command'}
+        <button
+          type="button"
+          className="inspectorInlineCopy"
+          onClick={() => {
+            void navigator.clipboard?.writeText(command).then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1200);
+            });
+          }}
+        >
+          {copied ? (zh ? '已复制' : 'Copied') : (zh ? '复制' : 'Copy')}
+        </button>
+      </span>
+      <pre className="inspectorPre inspectorPre--cmd">{command}</pre>
+    </div>
+  );
+}
+
 function TypedFields({ trace, zh, fieldLabel }: {
   trace: RunTraceEnvelope;
   zh: boolean;
@@ -234,8 +312,12 @@ function TypedFields({ trace, zh, fieldLabel }: {
       const decision = p.decision as string | undefined;
       const decisionTone = decision === 'allow' ? 'success' : decision === 'deny' ? 'danger' : decision === 'approval_required' ? 'warning' : 'neutral';
       const resource = traceResourceDetails(trace);
+      /* 命令类事件（resourceKind: 'shell' 或 shell_command）先给一条还原好的命令行，
+         再列参数 —— 用户要的「散落参数 + 合起来的命令」两种形态并存。 */
+      const commandLine = commandLineOf(p);
       return (
         <div className="inspectorGrid">
+          {commandLine ? <CommandBlock command={commandLine} zh={zh} /> : null}
           {resource ? <Field label={fieldLabel('resourceKind')} value="" badge={resource.kind} badgeTone={resource.kind === 'MCP' ? 'info' : resource.kind === 'Skill' ? 'success' : 'neutral'} /> : null}
           {resource?.server ? <Field label={fieldLabel('server')} value={resource.server} /> : null}
           {resource?.tool ? <Field label={fieldLabel('tool')} value={resource.tool} /> : null}
@@ -252,13 +334,13 @@ function TypedFields({ trace, zh, fieldLabel }: {
           {has('argsSummary') ? (
             <div className="inspectorField inspectorField--full">
               <span className="inspectorField__label inspectorField__label--zh">{zh ? '参数' : 'args'}</span>
-              <PreBlock value={p.argsSummary} />
+              <ParamRows value={p.argsSummary} />
             </div>
           ) : null}
           {has('resultSummary') ? (
             <div className="inspectorField inspectorField--full">
               <span className="inspectorField__label inspectorField__label--zh">{zh ? '结果' : 'result'}</span>
-              <PreBlock value={p.resultSummary} />
+              <ParamRows value={p.resultSummary} />
             </div>
           ) : null}
         </div>

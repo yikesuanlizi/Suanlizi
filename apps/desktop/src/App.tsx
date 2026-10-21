@@ -2301,6 +2301,14 @@ export function App() {
                   scrollerRef={(element) => { transcriptScrollParentRef.current = element as HTMLElement | null; }}
                   data={transcriptGroups}
                   initialTopMostItemIndex={Math.max(0, transcriptGroups.length - 1)}
+                  /* initialTopMostItemIndex 是把「最后一条」对齐到视口**顶部**。
+                     对话只有一两轮时，顶部对齐会把前面的轮次顶到视口外，
+                     只剩一条边露着（用户截图：当前对话就一轮，顶部却被遮住）。
+                     alignToBottom 让「内容不足一屏」时贴着底排布，早先的轮次
+                     完整可见；内容超过一屏时仍由 initialTopMostItemIndex 定位到底部。
+                     — English: align short transcripts to the bottom so early
+                       turns are not pushed out of view. */
+                  alignToBottom
                   followOutput={(isAtBottom: boolean) => (isAtBottom || transcriptFollowRef.current.following ? 'auto' : false)}
                   atBottomStateChange={(atBottom: boolean) => {
                     if (atBottom && !transcriptFollowRef.current.following) {
@@ -2429,7 +2437,6 @@ export function App() {
                   onToggleWidth={toggleRightPaneWidth}
                   onTabChange={(tab) => setRightPaneSizingMode(rightPaneSizingModeForTab(tab))}
                   onJumpToMonitor={jumpToMonitor}
-                  onToggleMemoryExcluded={(excluded) => void toggleThreadMemoryExcluded(excluded)}
                   onAddFileToConversation={addWorkspaceFileToComposer}
                   traceSummary={hasActiveThread ? workbenchTraceSummary as Parameters<typeof RightPane>[0]['traceSummary'] : null}
                   currentRunId={hasActiveThread ? workbenchCurrentRunId : undefined}
@@ -2463,7 +2470,7 @@ export function App() {
               )}
             </>
           ) : null}
-          <ComposerBar activeSlashOption={activeSlashOption} activeThreadId={threadId} actionBusy={actionBusy} addFileReference={addWorkspaceFileToComposer} applyModelPreset={applyModelPreset} botConfig={botConfig} botStatus={botStatus} busy={busy} composerInputRef={composerInputRef} config={config} executionMode={executionMode} thinkingMode={thinkingMode} onThinkingModeChange={(mode) => { void selectThinkingMode(mode).catch(reportThinkingModeError); }} onClearExecutionMode={clearExecutionMode} draggingImage={draggingImage} filteredSlashOptions={filteredSlashOptions} handleDrop={handleDrop} handleFileSelect={handleFileSelect} pickComposerFiles={pickLocalComposerFiles} handlePaste={handlePaste} images={images} input={input} fileReferences={composerFileReferences} composerTextFiles={composerTextFiles} composerTextPreview={composerTextPreview} onOpenTextFile={(file) => { void openComposerTextFile(file); }} onRemoveTextFile={removeComposerTextFile} modelPresets={modelPresets} providers={providers} openRemoteAssistants={openRemoteAssistants} persistThreadConfigOverrides={saveThreadModelOverrides} saveDraftText={saveComposerDraftText} saveDraftImages={saveComposerDraftImages} saveDraftFileReferences={saveComposerDraftFileReferences} removeImage={removeImage} removeFileReference={(path) => { const next = composerDraftFileReferencesRef.current.filter((item) => item !== path); setComposerFileReferences(next); saveComposerDraftFileReferences(next); }} rightPaneVisible={showRightPane} selectSlashOption={selectSlashOption} setActiveSlashOption={setActiveSlashOption} setConfig={setConfig} setDraggingImage={setDraggingImage} setInput={setInput} slashVisible={slashVisible} stopTurn={() => stopTurn(sendMessageHooks)} submitComposer={submitComposer} workflowMode={workspaceView === 'workflow'} workflowPlanning={workflowPlanning} workspaceRoot={activeWorkspaceRoot} usageStrip={hasActiveThread && usagePanelVisible ? (
+          <ComposerBar activeSlashOption={activeSlashOption} activeThreadId={threadId} actionBusy={actionBusy} addFileReference={addWorkspaceFileToComposer} applyModelPreset={applyModelPreset} botConfig={botConfig} botStatus={botStatus} busy={busy} composerInputRef={composerInputRef} config={config} executionMode={executionMode} thinkingMode={thinkingMode} onThinkingModeChange={(mode) => { void selectThinkingMode(mode).catch(reportThinkingModeError); }} onClearExecutionMode={clearExecutionMode} draggingImage={draggingImage} filteredSlashOptions={filteredSlashOptions} handleDrop={handleDrop} handleFileSelect={handleFileSelect} pickComposerFiles={pickLocalComposerFiles} handlePaste={handlePaste} images={images} input={input} fileReferences={composerFileReferences} composerTextFiles={composerTextFiles} composerTextPreview={composerTextPreview} onOpenTextFile={(file) => { void openComposerTextFile(file); }} onRemoveTextFile={removeComposerTextFile} modelPresets={modelPresets} providers={providers} openRemoteAssistants={openRemoteAssistants} persistThreadConfigOverrides={saveThreadModelOverrides} saveDraftText={saveComposerDraftText} saveDraftImages={saveComposerDraftImages} saveDraftFileReferences={saveComposerDraftFileReferences} removeImage={removeImage} removeFileReference={(path) => { const next = composerDraftFileReferencesRef.current.filter((item) => item !== path); setComposerFileReferences(next); saveComposerDraftFileReferences(next); }} rightPaneVisible={showRightPane} selectSlashOption={selectSlashOption} setActiveSlashOption={setActiveSlashOption} setConfig={setConfig} setDraggingImage={setDraggingImage} setInput={setInput} slashVisible={slashVisible} memoryExcluded={activeThread?.tags?.memoryExcluded === 'true'} onToggleMemoryExcluded={(excluded) => void toggleThreadMemoryExcluded(excluded)} stopTurn={() => stopTurn(sendMessageHooks)} submitComposer={submitComposer} workflowMode={workspaceView === 'workflow'} workflowPlanning={workflowPlanning} workspaceRoot={activeWorkspaceRoot} usageStrip={hasActiveThread && usagePanelVisible ? (
               <div className="usage-strip" title={buildTokenTooltip(tokenUsage, displayCompactionPressure, config.locale)}>
                 <button className="usageClose" type="button" title={config.locale === 'zh' ? '关闭' : 'Close'} aria-label={config.locale === 'zh' ? '关闭' : 'Close'} onClick={() => setUsagePanelVisible(false)}>×</button>
                 <span className={["usage-item", "cache", tokenUsage?.cacheReported !== true ? "unknown" : ""].filter(Boolean).join(' ')}>

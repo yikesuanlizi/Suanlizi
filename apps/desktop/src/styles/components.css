@@ -15295,6 +15295,68 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   line-height: 1.55;
 }
 
+/* 运行监控右栏：散落参数摊成一行一个的键值对，而不是一整块 JSON。
+   — Chinese: scattered arguments as one key per row. */
+.inspectorParamRows {
+  display: grid;
+  gap: 4px;
+}
+
+.inspectorParamRow {
+  display: grid;
+  grid-template-columns: minmax(72px, auto) minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  padding: 3px 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.inspectorParamRow:last-child {
+  border-bottom: 0;
+}
+
+.inspectorParamKey {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--sl-ink-faint);
+  white-space: nowrap;
+}
+
+.inspectorParamValue {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--sl-ink);
+}
+
+/* 命令行块：右栏里最该一眼看到的一行，给它更明确的边界。 */
+.inspectorPre--cmd {
+  max-height: 200px;
+  background: color-mix(in srgb, var(--sl-plum) 8%, rgba(15, 23, 42, 0.04));
+  border: 1px solid color-mix(in srgb, var(--sl-plum) 22%, transparent);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.inspectorInlineCopy {
+  margin-left: auto;
+  padding: 1px 6px;
+  border: 1px solid var(--sl-border);
+  border-radius: 5px;
+  background: var(--sl-card);
+  color: var(--sl-ink-muted);
+  font: inherit;
+  font-size: 10px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.inspectorInlineCopy:hover {
+  border-color: var(--sl-azure);
+  color: var(--sl-azure);
+}
+
 .traceInspector__json {
   display: grid;
   gap: 8px;
@@ -22933,8 +22995,15 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   overflow: visible;
 }
 
+/* 动态标签（终端实例 / 新标签页）紧挨着常驻标签排，不要被推到面板右侧。
+   此前这里是 flex:1 1 0%（占满剩余宽度），标签条被撑开，动态标签被顶到
+   最右、与左边的常驻标签隔了一大片空白（用户截图）。
+   现在改成 0 1 auto：宽度按内容，能横向滚动（标签多时仍可划），
+   而右端的 ＋ / 宽度档按钮用 margin-left:auto 顶到最右。
+   — English: dynamic tabs sit next to the resident strip; the trailing
+     actions are pushed to the far right with margin-left:auto. */
 .appShell .workbenchTabsScrollable {
-  flex: 1 1 0%;
+  flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
   overflow-x: auto;
@@ -23017,6 +23086,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .workbenchUtilityActions {
   display: flex;
   flex: 0 0 auto;
+  /* 动态标签不再占满剩余宽度，右端这组按钮改由 margin-left:auto 顶到最右。 */
+  margin-left: auto;
   align-items: center;
   margin-left: 4px;
 }
@@ -27847,18 +27918,23 @@ html, body, #root {
 
 /* 中文注释：原型 .ntCard（new-ui.html:834-838）横向行布局、单行截断。
    — Chinese: prototype .ntCard — horizontal row layout with single-line ellipsis. */
+/* 工具卡（变更/智能体/浏览器/文件/终端）：原型 .ntCard 是「图标 + 文字 + 右端 kbd」
+   的横排，文字贴着左边、右端挂一个灰底小药丸（用户反馈：文字太靠左、灰底突兀）。
+   这里改成竖排居中：图标在上、标题居中、说明作浅灰小字跟在下面，去掉药丸底色。
+   — English: the tool cards are centred columns now; the grey kbd pill is gone. */
 .appShell .workbenchNewTabItem {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   align-items: center;
-  gap: 9px;
-  padding: 11px 12px;
+  justify-content: center;
+  gap: 7px;
+  padding: 14px 12px;
   border: 1px solid var(--sl-border);
   border-radius: 9px;
   background: var(--sl-card);
   color: var(--sl-ink);
   cursor: pointer;
-  text-align: left;
+  text-align: center;
   height: auto;
   min-height: auto;
   transition: border-color var(--sl-motion-fast) var(--sl-ease),
@@ -27901,9 +27977,12 @@ html, body, #root {
 }
 
 /* 中文注释：原型 .ntCard span（new-ui.html:844）12.5px、单行省略。
-   — Chinese: prototype .ntCard span — 12.5px, single-line ellipsis. */
+   竖排居中后标题改为不省略（短词），说明另起一行。
+   — Chinese: prototype .ntCard span — 12.5px; the centred column lets the
+     short title wrap-free while the description moves to its own line. */
 .appShell .workbenchNewTabItemLabel {
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -27913,20 +27992,21 @@ html, body, #root {
   color: var(--sl-ink);
 }
 
-/* 中文注释：原型 .ntCard kbd（new-ui.html:845-847）靠右自动留白。
-   现有 .workbenchNewTabItemDesc 承担同一位置的角色，按原型 kbd 外观取值。
-   — Chinese: the existing Desc span occupies the prototype kbd slot; styled to match it. */
+/* 说明文字：不再做原型 kbd 那枚灰底药丸（用户反馈「别写灰色背景」），
+   改成标题下方的浅灰小字。
+   — English: the description is plain faint text now, not a grey kbd pill. */
 .appShell .workbenchNewTabItemDesc {
-  margin-left: auto;
-  flex: 0 0 auto;
-  padding: 2px 6px;
-  border: 1px solid var(--sl-border);
-  border-radius: 4px;
-  background: var(--sl-panel);
+  margin-left: 0;
+  flex: 0 1 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
   color: var(--sl-ink-faint);
   font: inherit;
-  font-size: 10px;
-  line-height: normal;
+  font-size: 10.5px;
+  line-height: 1.35;
+  white-space: normal;
 }
 
 /* ===== 强制修复：overlay/sheet 浮层必须显示（覆盖一切媒体查询） ===== */
