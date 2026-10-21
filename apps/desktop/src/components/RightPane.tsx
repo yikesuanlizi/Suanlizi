@@ -6,8 +6,12 @@ import type { RunControlCapabilities, RunTraceEnvelope, RunTraceSummary } from '
 import type { ExternalPreviewRequest } from './WorkspaceFilesPanel.js';
 import { WorkspaceWorkbench } from './workbench/WorkspaceWorkbench.js';
 import {
+  createFilesUtilityWorkbenchTab,
   createNewTabWorkbenchTab,
   createTerminalUtilityWorkbenchTab,
+  filesUtilityWorkbenchTabName,
+  filesUtilityWorkbenchTabPath,
+  isFilesUtilityWorkbenchTab,
   isNewTabWorkbenchTab,
   isUtilityWorkbenchTab,
   isResidentWorkbenchTab,
@@ -138,6 +142,11 @@ export function RightPane({
        于是每次进对话都白挂一个空标签。 */
     return merged;
   });
+  /* 常驻「文件」标签当前预览的文件。文件标签的路径存在标签 id 里
+     （files:<路径>），常驻那枚没有 id 可存，单独放一份。
+     — Chinese: the resident Files tab's previewed file; a files:<path> tab
+       keeps its own path inside its id. */
+  const [filesPreviewPath, setFilesPreviewPath] = useState<string | null>(null);
   const contextKey = `${activeThreadId}::${workspaceRoot}::${terminalWorkspaceRoot ?? ''}`;
   const previousContextKeyRef = useRef<string | null>(null);
   const contextChanged = previousContextKeyRef.current !== null && previousContextKeyRef.current !== contextKey;
@@ -160,6 +169,7 @@ export function RightPane({
     const storedTabs = stored.openUtilityTabs as UtilityWorkbenchTab[];
     setActiveTab(stored.activeTab);
     setOpenUtilityTabs(storedTabs);
+    setFilesPreviewPath(null);
     onTabChange?.(stored.activeTab);
   }, [contextKey, onTabChange, threadScope]);
 
@@ -199,6 +209,53 @@ export function RightPane({
     }, threadScope);
     onTabChange?.(tab);
   }, [hasActiveThread, onTabChange, threadScope]);
+
+  /* 单击一个文件：把「当前标签」的预览换成这个文件。
+     当前标签是文件标签（files:<路径>）→ 就地换掉它的路径（标签随之改名，
+     位置不变）；当前标签是常驻「文件」→ 记在 filesPreviewPath 上，
+     常驻那枚也改名。
+     — Chinese: a single click replaces the current tab's preview. */
+  const handleSelectWorkspaceFile = useCallback((path: string | null) => {
+    if (!hasActiveThread) return;
+    if (isFilesUtilityWorkbenchTab(activeTab)) {
+      const previousTab = activeTab;
+      const nextTab = path ? createFilesUtilityWorkbenchTab(path) : null;
+      /* 就地替换：标签的位置不变（用户要求「把当前 tab 预览替换」，
+         标签跑到末尾去就变成另一回事了）。
+         — Chinese: replace in place; the tab keeps its position. */
+      setOpenUtilityTabs((tabs) => {
+        const withoutPrevious = tabs.filter((item) => item !== previousTab);
+        if (!nextTab) return withoutPrevious;
+        if (withoutPrevious.includes(nextTab)) return withoutPrevious;
+        const index = tabs.indexOf(previousTab);
+        const next = [...withoutPrevious];
+        next.splice(index < 0 ? next.length : index, 0, nextTab);
+        return next;
+      });
+      const stored = readStoredWorkbenchState(threadScope);
+      const storedBase = stored.openUtilityTabs.filter((item) => item !== previousTab);
+      writeStoredWorkbenchState({
+        activeTab: nextTab ?? 'files',
+        openUtilityTabs: nextTab ? [...new Set([...storedBase, nextTab])] : storedBase,
+      }, threadScope);
+      if (nextTab) {
+        setActiveTab(nextTab);
+        onTabChange?.(nextTab);
+      }
+      return;
+    }
+    setFilesPreviewPath(path);
+    if (path && activeTab !== 'files') handleTabChange('files');
+  }, [activeTab, hasActiveThread, handleTabChange, onTabChange, threadScope]);
+
+  /* 当前标签预览哪个文件：文件标签的路径存在 id 里，常驻那枚存在状态里。 */
+  const activeFilePath = isFilesUtilityWorkbenchTab(activeTab)
+    ? filesUtilityWorkbenchTabPath(activeTab)
+    : activeTab === 'files'
+      ? filesPreviewPath ?? undefined
+      : undefined;
+  /* 常驻「文件」标签的名字：预览了文件就显示文件名。 */
+  const filesTabLabel = filesPreviewPath ? filesUtilityWorkbenchTabName(filesPreviewPath) : undefined;
 
 
   useEffect(() => {
@@ -250,6 +307,12 @@ export function RightPane({
     onTabChange?.(tab);
     return tab;
   }, [hasActiveThread, onTabChange, threadScope]);
+
+  /* 双击一个文件：在顶部标签条上新开一枚文件标签。 */
+  const handleOpenWorkspaceFileTab = useCallback((path: string) => {
+    if (!hasActiveThread) return;
+    handleOpenUtilityTab(createFilesUtilityWorkbenchTab(path));
+  }, [handleOpenUtilityTab, hasActiveThread]);
 
   const handleCloseUtilityTab = useCallback((tab: UtilityWorkbenchTab) => {
     if (!hasActiveThread || !threadScope) return;
@@ -309,6 +372,11 @@ export function RightPane({
       suspendBrowser={suspendBrowser}
       showOps={opsVisible}
       wide={wide}
+      activeFilePath={activeFilePath}
+      onSelectFile={handleSelectWorkspaceFile}
+      onOpenFileTab={handleOpenWorkspaceFileTab}
+      onRestoreFile={(path) => setFilesPreviewPath(path)}
+      filesTabLabel={filesTabLabel}
       onToggleWidth={onToggleWidth}
       opsTask={opsTask}
       opsTaskEvents={opsTaskEvents}

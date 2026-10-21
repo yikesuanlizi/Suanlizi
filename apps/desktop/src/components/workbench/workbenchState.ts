@@ -1,4 +1,5 @@
 import {
+  isFilesUtilityWorkbenchTab,
   isNewTabWorkbenchTab,
   isTerminalUtilityWorkbenchTab,
   type UtilityWorkbenchTab,
@@ -49,7 +50,12 @@ const DEFAULT_STATE: PersistedWorkbenchState = {
 
 function normalizeUtilityTab(tab: unknown): UtilityWorkbenchTab | null {
   if (tab === 'activity' || tab === 'agents' || tab === 'files' || tab === 'browser') return tab;
-  return typeof tab === 'string' && (isTerminalUtilityWorkbenchTab(tab) || isNewTabWorkbenchTab(tab)) ? tab : null;
+  /* 文件预览标签（files:<路径>）也要能落盘 —— 刷新后双击开出的文件标签
+     不该丢。 — English: file preview tabs survive a reload too. */
+  return typeof tab === 'string'
+    && (isTerminalUtilityWorkbenchTab(tab) || isNewTabWorkbenchTab(tab) || isFilesUtilityWorkbenchTab(tab))
+    ? tab
+    : null;
 }
 
 export function readStoredWorkbenchState(scope?: string): PersistedWorkbenchState {

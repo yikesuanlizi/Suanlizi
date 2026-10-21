@@ -9,7 +9,6 @@ import { buildAgentWorkbench } from '../../features/agents/agentWorkbenchModel.j
 import { buildSubagentStatusRows } from '../../features/agents/subagents.js';
 import {
   createFilesUtilityWorkbenchTab,
-  filesUtilityWorkbenchTabPath,
   isFilesUtilityWorkbenchTab,
   isNewTabWorkbenchTab,
   isTerminalUtilityWorkbenchTab,
@@ -62,6 +61,11 @@ export function WorkspaceWorkbench({
   suspendBrowser = false,
   showOps = false,
   wide = false,
+  activeFilePath,
+  onSelectFile,
+  onOpenFileTab,
+  onRestoreFile,
+  filesTabLabel,
   onToggleWidth,
   opsTask = null,
   opsTaskEvents = [],
@@ -112,6 +116,16 @@ export function WorkspaceWorkbench({
   showOps?: boolean;
   /** 侧边栏档位：紧凑（1 倍）/ 宽（2.5 倍）。 */
   wide?: boolean;
+  /** 当前标签预览的文件路径（文件标签的路径存在 id 里，常驻那枚由上层给）。 */
+  activeFilePath?: string;
+  /** 单击一个文件：替换当前标签的预览。 */
+  onSelectFile?(path: string | null): void;
+  /** 双击一个文件：新开一枚文件标签。 */
+  onOpenFileTab?(path: string): void;
+  /** 恢复上次预览的文件（只影响常驻「文件」标签）。 */
+  onRestoreFile?(path: string | null): void;
+  /** 常驻「文件」标签的名字（预览了文件就显示文件名）。 */
+  filesTabLabel?: string;
   onToggleWidth?(): void;
   opsTask?: OpsTaskSession | null;
   opsTaskEvents?: OpsTaskTimelineEvent[];
@@ -288,7 +302,8 @@ export function WorkspaceWorkbench({
   }, [activeTab]);
   const residentMounted = (id: UtilityWorkbenchTab): boolean => visitedResidentTabs.has(id);
   const shouldRenderAgentsPanel = hasActiveThread && residentMounted('agents');
-  const shouldRenderFilesPanel = hasActiveThread && residentMounted('files');
+  const shouldRenderFilesPanel = hasActiveThread
+    && (residentMounted('files') || openUtilityTabs.some(isFilesUtilityWorkbenchTab));
   /* files:<路径> 是文件面板的动态标签，与 'files' 共用同一块面板。 */
   const filesPanelActive = activeTab === 'files' || isFilesUtilityWorkbenchTab(activeTab);
   const shouldRenderBrowserWorkbench = hasActiveThread && residentMounted('browser');
@@ -327,6 +342,7 @@ export function WorkspaceWorkbench({
         utilitiesEnabled={hasActiveThread}
         showOps={opsVisible}
         wide={wide}
+        filesTabLabel={filesTabLabel}
         onToggleWidth={onToggleWidth}
         locale={locale}
       />
@@ -452,8 +468,10 @@ export function WorkspaceWorkbench({
               locale={locale}
               workspaceRoot={hasActiveThread ? workspaceRoot : ''}
               externalPreviewRequest={externalPreviewRequest}
-              activeFilePath={isFilesUtilityWorkbenchTab(activeTab) ? filesUtilityWorkbenchTabPath(activeTab) : undefined}
-              onOpenFileTab={(path) => onOpenUtilityTab(createFilesUtilityWorkbenchTab(path))}
+              activeFilePath={activeFilePath}
+              onSelectFile={onSelectFile}
+              onRestoreFile={onRestoreFile}
+              onOpenFileTab={onOpenFileTab ?? ((path) => onOpenUtilityTab(createFilesUtilityWorkbenchTab(path)))}
               onOpenTerminalAt={handleOpenTerminalAt}
               onOpenSystemLocation={onOpenSystemLocation}
               onOpenHtmlInBrowser={handleOpenHtmlInBrowser}
@@ -590,7 +608,15 @@ function workbenchPanelClassName(tab: WorkbenchTab, activeTab: WorkbenchTab): st
      — Chinese: a files:<path> tab opens the file panel too. */
   const isFiles = tab === 'files' || isFilesUtilityWorkbenchTab(tab);
   const base = tab === 'activity' ? 'workbenchActivity' : tab === 'agents' ? 'workbenchAgents' : tab === 'ops' ? 'workbenchOps' : tab === 'browser' ? 'workbenchBrowser' : isTerminal ? 'workbenchTerminal' : isNewTabWorkbenchTab(tab) ? 'workbenchNewTab' : isFiles ? 'workbenchFiles' : 'workbenchFiles';
-  return `${base} workbenchPanel${tab === activeTab ? ' active' : ' inactive'}`;
+  /* 文件面板是共享的一块：'files' 与 files:<路径> 都指向它。激活态按
+     「同一个面板」判定，不能按 id 字符串比 —— 否则 files:<路径> 激活时
+     面板被判成 inactive（opacity:0），新标签不显示任何内容
+     （用户反馈：双击新建的标签是空的，当前标签却显示新点击的文件）。
+     — English: the files pane is shared; activeness compares panels, not ids. */
+  const active = isFiles && (activeTab === 'files' || isFilesUtilityWorkbenchTab(activeTab))
+    ? true
+    : tab === activeTab;
+  return `${base} workbenchPanel${active ? ' active' : ' inactive'}`;
 }
 
 /** Build a local file URL so the Electron WebContentsView can resolve relative assets. */

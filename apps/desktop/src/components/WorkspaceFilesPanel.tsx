@@ -400,6 +400,8 @@ export function WorkspaceFilesPanel({
   workspaceRoot,
   externalPreviewRequest,
   activeFilePath,
+  onSelectFile,
+  onRestoreFile,
   onOpenFileTab,
   onOpenTerminalAt,
   onOpenSystemLocation,
@@ -411,11 +413,17 @@ export function WorkspaceFilesPanel({
   /** 外部预览请求 — 从对话条目点击"预览"时传入，自动加载该文件 */
   // — Chinese: external preview request — passed in when clicking "preview" from a chat item
   externalPreviewRequest?: ExternalPreviewRequest | null;
-  /** 当前文件标签（files:<路径>）里那个文件的路径；没有则只显示文件树。 */
-  // — Chinese: the path of the file shown by the active files:<path> tab.
+  /** 当前文件标签所预览的文件路径。标签是权威来源，面板只照着显示。 */
+  // — Chinese: the path the active file tab previews; the tab is the source of truth.
   activeFilePath?: string;
-  /** 在顶部标签条上开一枚文件标签（多文件由顶部标签承担）。 */
-  // — Chinese: open a file tab on the top strip; multi-file lives up there.
+  /** 单击一个文件：把当前标签的预览换成这个文件（标签随之改名）。 */
+  // — Chinese: a single click replaces the current tab's preview.
+  onSelectFile?(path: string | null): void;
+  /** 恢复上次预览的文件（面板挂载时）。只影响常驻的「文件」标签。 */
+  // — Chinese: restore the last previewed file; affects the resident Files tab.
+  onRestoreFile?(path: string | null): void;
+  /** 双击一个文件：在顶部标签条上新建一枚文件标签。 */
+  // — Chinese: a double click opens a new file tab on the top strip.
   onOpenFileTab?(path: string): void;
   onOpenTerminalAt?(directory: string): void;
   onOpenSystemLocation?(path: string): void;
@@ -458,35 +466,43 @@ export function WorkspaceFilesPanel({
     setRevealedPath(null);
     setSpotlightPath('');
     fileRowRefs.current = {};
+    /* 恢复上次预览的文件：交给上层写回「文件」标签，标签名与预览才对得上。
+       面板自己不再直接 setPreview —— 预览一律由「当前文件标签」决定。
+       — Chinese: the restored path goes back to the tab; the panel never
+         sets the preview on its own. */
     const restored = readStoredWorkspaceFileSession();
     if (!restored || restored.workspaceRoot !== workspaceRoot || !restored.previewPath || externalPreviewRequest?.path) return;
-    void fetchJson<WorkspaceFilePreview>(`/api/workspaces/preview?root=${encodeURIComponent(workspaceRoot)}&path=${encodeURIComponent(restored.previewPath)}`)
-      .then(async (data) => {
-        setPreview(data);
-        setPreviewMode(workspaceDefaultPreviewMode(data));
-        await loadDirectoryChainForTarget(workspaceRelativePathForTree(data.path, workspaceRoot), 'file');
-        setError('');
-      })
-      .catch(() => undefined);
+    onRestoreFile?.(restored.previewPath);
+    void loadDirectoryChainForTarget(workspaceRelativePathForTree(restored.previewPath, workspaceRoot), 'file');
   }, [externalPreviewRequest?.path, workspaceRoot]);
 
-  /* 当前文件标签（files:<路径>）指向哪个文件，就预览哪个。
-     顶部标签条每多开一个文件，这里就换一个预览。
-     — Chinese: the active files:<path> tab decides what is previewed. */
+  /* 预览内容完全由「当前文件标签」决定：activeFilePath 是唯一权威来源。
+     点击文件不再直接改这里的 preview 状态 —— 那会把当前标签的预览抢走
+     （用户反馈：双击新建的标签不显示内容，当前标签却显示新点击的文件）。
+     标签变了 → activeFilePath 变了 → 预览再跟着变。
+     — Chinese: the tab decides what is previewed. */
+  const loadedPathRef = useRef('');
   useEffect(() => {
-    if (!activeFilePath || !workspaceRoot) return;
-    if (preview?.path === activeFilePath) return;
+    if (!activeFilePath || !workspaceRoot) {
+      loadedPathRef.current = '';
+      setPreview(null);
+      return;
+    }
+    if (loadedPathRef.current === activeFilePath) return;
+    loadedPathRef.current = activeFilePath;
     let cancelled = false;
     void fetchJson<WorkspaceFilePreview>(`/api/workspaces/preview?root=${encodeURIComponent(workspaceRoot)}&path=${encodeURIComponent(activeFilePath)}`)
       .then((data) => {
         if (cancelled) return;
         setPreview(data);
         setPreviewMode(workspaceDefaultPreviewMode(data));
+        /* 记住最后预览的文件，下次进面板能恢复。 */
+        writeStoredWorkspaceFileSession({ workspaceRoot, previewPath: data.path, openedBy: 'user' });
         setError('');
       })
       .catch(() => undefined);
     return () => { cancelled = true; };
-  }, [activeFilePath, workspaceRoot, preview?.path]);
+  }, [activeFilePath, workspaceRoot]);
 
   useEffect(() => () => {
     if (copyPreviewPathTimerRef.current) window.clearTimeout(copyPreviewPathTimerRef.current);
@@ -549,9 +565,11 @@ export function WorkspaceFilesPanel({
       try {
         // 先尝试当作文件预览 — English: try as file preview first
         const data = await fetchJson<WorkspaceFilePreview>(`/api/workspaces/preview?root=${encodeURIComponent(workspaceRoot)}&path=${encodeURIComponent(requestPath)}`);
-        setPreview(data);
         writeStoredWorkspaceFileSession({ workspaceRoot, previewPath: data.path, openedBy: externalPreviewRequest.openedBy ?? 'user' });
-        setPreviewMode(workspaceDefaultPreviewMode(data));
+        /* 交给标签：预览一律由「当前文件标签」决定，这里不直接 setPreview ——
+           否则会与标签抢预览（用户反馈：双击新建的标签不显示内容）。
+           — Chinese: the tab owns the preview; never set it from here. */
+        onSelectFile?.(data.path);
         const relPath = workspaceRelativePathForTree(data.path, workspaceRoot);
         await loadDirectoryChainForTarget(relPath, 'file');
         setRevealedPath({ path: relPath, nonce: revealNonceRef.current += 1 });
@@ -563,7 +581,6 @@ export function WorkspaceFilesPanel({
           try {
             const relPath = workspaceRelativePathForTree(requestPath, workspaceRoot);
             await loadDirectoryChainForTarget(relPath, 'directory');
-            setPreview(null);
             setRevealedPath({ path: relPath, nonce: revealNonceRef.current += 1 });
             setError('');
           } catch (dirError) {
@@ -574,7 +591,7 @@ export function WorkspaceFilesPanel({
         }
       }
     })();
-  }, [externalPreviewRequest?.nonce, externalPreviewRequest?.path, externalPreviewRequest?.pin, workspaceRoot]);
+  }, [externalPreviewRequest?.nonce, externalPreviewRequest?.path, externalPreviewRequest?.pin, onSelectFile, workspaceRoot]);
 
   async function fetchDirectory(path = ''): Promise<WorkspaceFileEntry[]> {
     const data = await fetchJson<{ entries: WorkspaceFileEntry[] }>(`/api/workspaces/files?root=${encodeURIComponent(workspaceRoot)}&path=${encodeURIComponent(path)}`);
@@ -716,28 +733,38 @@ export function WorkspaceFilesPanel({
     }
   }
 
-  /* 点文件树里的一个文件：优先在顶部标签条上开一枚 files:<路径> 标签
-     （多文件由顶部承担），没有该入口时退回面板内直接预览。
-     — Chinese: a file click opens a top-level files:<path> tab when possible. */
-  /* 单击只在面板内预览；双击才在顶部标签条上开一枚文件标签。
-     用户反馈：文件栏里点一个文件就直接开了新标签页 —— 那时并没有
-     任何文件在预览，用户的意图是在这个面板里看看这个文件。
-     多开文件（顶部多枚标签）交给双击。
-     — Chinese: a single click previews in place; double-click opens a
-       top-level file tab. */
-  function openFile(entry: WorkspaceFileEntry) {
+  /* 点文件树里的一个文件。
+     规则（用户明确指定）：单击 = 把当前标签的预览替换成这个文件；
+     双击 = 新建一枚文件标签。浏览器的双击序列是 click(detail=1) →
+     click(detail=2) → dblclick，若单击立刻生效，双击时当前标签的预览
+     已经被改掉了 —— 正是用户反馈的「当前标签显示新点击的文件内容」。
+     所以单击延迟一拍执行，双击时取消它。
+     — English: a single click replaces the current tab's preview; a double
+       click opens a new tab. The single click is deferred so a double click
+       can cancel it. */
+  const selectFileTimerRef = useRef<number | undefined>(undefined);
+  function handleFileRowClick(event: React.MouseEvent<HTMLButtonElement>, entry: WorkspaceFileEntry) {
     if (entry.kind !== 'file') return;
-    void previewFile(entry);
-  }
-
-  function openFileInTab(entry: WorkspaceFileEntry) {
-    if (entry.kind !== 'file') return;
-    if (onOpenFileTab) {
-      onOpenFileTab(entry.path);
+    if (selectFileTimerRef.current) {
+      window.clearTimeout(selectFileTimerRef.current);
+      selectFileTimerRef.current = undefined;
+    }
+    if (event.detail >= 2) {
+      /* 双击：直接开新标签，当前标签的预览保持不变。 */
+      if (onOpenFileTab) onOpenFileTab(entry.path);
+      else void previewFile(entry);
       return;
     }
-    void previewFile(entry);
+    selectFileTimerRef.current = window.setTimeout(() => {
+      selectFileTimerRef.current = undefined;
+      if (onSelectFile) onSelectFile(entry.path);
+      else void previewFile(entry);
+    }, 200);
   }
+
+  useEffect(() => () => {
+    if (selectFileTimerRef.current) window.clearTimeout(selectFileTimerRef.current);
+  }, []);
 
   /* 复制文件内容（正文右上角那枚按钮）。用户要求它复制内容而不是地址。 */
   async function copyPreviewContent(file: WorkspaceFilePreview) {
@@ -914,8 +941,7 @@ export function WorkspaceFilesPanel({
                   }}
                   className={rowClassName}
                   title={workspaceFileRowTitle(entry, workspaceRoot)}
-                  onClick={() => entry.kind === 'directory' ? toggleDirectory(entry) : openFile(entry)}
-                  onDoubleClick={() => entry.kind === 'file' ? openFileInTab(entry) : undefined}
+                  onClick={(event) => entry.kind === 'directory' ? toggleDirectory(entry) : handleFileRowClick(event, entry)}
                   onContextMenu={(event) => {
                     event.preventDefault();
                     setContextMenu({ entry, x: event.clientX, y: event.clientY });

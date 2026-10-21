@@ -1,6 +1,5 @@
 import { useRef, useState, type ComponentProps, type WheelEvent } from 'react';
 import type { Locale } from '../../config/config.js';
-import { isPinnedWideWorkbenchTab } from '../../shared/uiState.js';
 import { Icon } from '../Icon.js';
 
 export type PrimaryWorkbenchTab = 'ops';
@@ -58,6 +57,11 @@ export function filesUtilityWorkbenchTabPath(tab: FilesUtilityWorkbenchTab): str
   return tab.slice('files:'.length);
 }
 
+/** 文件标签的标题：取文件名（不含目录）。 */
+export function filesUtilityWorkbenchTabName(path: string): string {
+  return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
+}
+
 export function isUtilityWorkbenchTab(tab: WorkbenchTab): tab is UtilityWorkbenchTab {
   return tab === 'activity' || tab === 'agents' || tab === 'files' || tab === 'browser' || isTerminalUtilityWorkbenchTab(tab) || isNewTabWorkbenchTab(tab) || isFilesUtilityWorkbenchTab(tab);
 }
@@ -113,6 +117,7 @@ export function WorkbenchTabs({
   utilitiesEnabled = true,
   showOps = false,
   wide = false,
+  filesTabLabel,
   onToggleWidth,
   locale,
 }: {
@@ -126,13 +131,13 @@ export function WorkbenchTabs({
   showOps?: boolean;
   /** 侧边栏当前档位：紧凑（1 倍）/ 宽（2.5 倍）。 */
   wide?: boolean;
+  /** 常驻「文件」标签当前预览的文件名。预览了文件就改名，没预览时是「文件」。
+   *  — English: the resident Files tab renames to the file it previews. */
+  filesTabLabel?: string;
   onToggleWidth?: () => void;
   locale: Locale;
 }) {
   const zh = locale === 'zh';
-  /* 浏览器 / 文件预览 / 终端这三个面板永远停在 2.5 倍宽，宽度档按钮锁住。
-     — English: these three panes are pinned to the 2.5x tier. */
-  const widthLocked = isPinnedWideWorkbenchTab(activeTab);
   const dynamicTabsScrollerRef = useRef<HTMLDivElement | null>(null);
   /* 用户指示：所有标签都要有关闭按钮，不只动态标签。
      常驻标签关闭后从标签条隐去，可从 ＋ 新标签页重新打开
@@ -156,7 +161,7 @@ export function WorkbenchTabs({
     { id: 'activity' as PrimaryWorkbenchTab, icon: 'pulse', label: zh ? '活动' : 'Activity' },
     { id: 'agents' as PrimaryWorkbenchTab, icon: 'agentGroup', label: zh ? '智能体' : 'Agents' },
     { id: 'browser' as PrimaryWorkbenchTab, icon: 'browser', label: zh ? '浏览器' : 'Browser' },
-    { id: 'files' as PrimaryWorkbenchTab, icon: 'folderOpen', label: zh ? '文件' : 'Files' },
+    { id: 'files' as PrimaryWorkbenchTab, icon: 'folderOpen', label: filesTabLabel ?? (zh ? '文件' : 'Files') },
     { id: 'terminal' as PrimaryWorkbenchTab, icon: 'terminal', label: zh ? '终端' : 'Terminal' },
     ...(showOps ? [{ id: 'ops' as const, icon: 'monitor' as const, label: zh ? '运维' : 'Ops' }] : []),
   ];
@@ -274,11 +279,7 @@ export function WorkbenchTabs({
           className="workbenchWidthToggle"
           aria-label={wide ? (zh ? '切换为窄侧边栏' : 'Narrow pane') : (zh ? '切换为宽侧边栏' : 'Wide pane')}
           aria-pressed={wide}
-          /* 浏览器 / 文件预览 / 终端永远停在 2.5 倍，宽度开关锁住。 */
-          disabled={widthLocked}
-          title={widthLocked
-            ? (zh ? '此面板固定为 2.5 倍宽' : 'This pane is fixed at 2.5x')
-            : wide ? (zh ? '窄（1 倍）' : 'Narrow (1x)') : (zh ? '宽（2.5 倍）' : 'Wide (2.5x)')}
+          title={wide ? (zh ? '窄（1 倍）' : 'Narrow (1x)') : (zh ? '宽（2.5 倍）' : 'Wide (2.5x)')}
           onClick={() => onToggleWidth?.()}
         >
           <Icon name="panel" />
