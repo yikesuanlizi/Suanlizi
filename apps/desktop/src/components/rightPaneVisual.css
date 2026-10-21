@@ -34,20 +34,12 @@
 }
 /* 固定标签条是「不滚动」的那一段：原型只给 .tabScroller 滚动能力。
    原型只有一枚 tabScroller，五枚常驻标签与动态标签一起滚动，所以窄栏时
-   .tab 统一收成纯图标（new-ui.html:719）。本组件把常驻标签拆成了独立的
-   .workbenchPrimaryTabs（overflow:hidden，不可滚），在 1× 档
-   （原型 .grid 默认 --rp:300px）五枚标签合计 342px，最右侧的「终端」
-   会被裁掉——标签条显得杂乱的主因。这里保留原型的做法：右栏不够宽时，
-   常驻标签先收成纯图标（下方容器查询），而不是被裁掉一半。
-   ── English: prototype collapses tabs to icons when narrow; without that
-     here the fifth resident tab is clipped and invisible. */
-.appShell .workbenchPrimaryTabs {
-  flex: 0 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
+   .tab 统一收成纯图标（new-ui.html:719）。此前本组件把常驻标签拆成了独立的
+   .workbenchPrimaryTabs（overflow:hidden，不可滚），既让两排标签永远对不齐
+   一条基线，又在 1× 档（原型 .grid 默认 --rp:300px）把「终端」裁掉。
+   现在常驻标签与动态标签同处 .workbenchUtilityTabs 一行，一起滚动、
+   共享基线；窄栏时统一收成纯图标（下方容器查询）。
+   ── English: resident and dynamic tabs now share one scroller. */
 
 /* 「+」与右侧操作组不被滚动裁掉 */
 .appShell .workbenchUtilityTabs,
@@ -359,26 +351,15 @@ main.appShell .workspace .contentGrid aside.workbenchPane .workbenchTabs button[
      放不下的标签横向滑出，而不是被裁掉或被抹掉文字。
      原型是单一 tabScroller 装全部标签，这里把常驻段也做成可滚动容器。
      — Chinese: the fixed strip scrolls instead of collapsing to icons. */
-  .appShell .workbenchPane .workbenchTabs .workbenchPrimaryTabs {
-    flex: 1 1 auto !important;
-    min-width: 0 !important;
-    overflow-x: auto !important;
-    overflow-y: hidden !important;
-    overscroll-behavior-inline: contain;
-    scrollbar-width: none;
-  }
-  .appShell .workbenchPane .workbenchTabs .workbenchPrimaryTabs::-webkit-scrollbar {
-    display: none !important;
-  }
-  .appShell .workbenchPane .workbenchTabs .workbenchPrimaryTabs .workbenchPrimaryTabWrap {
+  .appShell .workbenchPane .workbenchTabs .workbenchPrimaryTabWrap {
     flex: 0 0 auto !important;
   }
-  /* components.css:18598 在同一个 @container workbench-pane (max-width:360px)
+  /* components.css:19048 在同一个 @container workbench-pane (max-width:360px)
      里把常驻标签钉成 `flex/width/min-width:34px`，那是「窄栏只留图标」的旧方案，
      会把文字压成 0 宽、关闭键挤出标签外。反制：宽度交回内容，并解除 overflow:hidden，
      否则标签内容被裁、关闭键点不到。 */
-  .appShell .workbenchPane .workbenchTabs .workbenchPrimaryTabs .workbenchPrimaryTabWrap,
-  .appShell .workbenchPane .workbenchTabs .workbenchPrimaryTabs .workbenchPrimaryTabWrap > button {
+  .appShell .workbenchPane .workbenchTabs .workbenchUtilityTabs .workbenchPrimaryTabWrap,
+  .appShell .workbenchPane .workbenchTabs .workbenchUtilityTabs .workbenchPrimaryTabWrap > button {
     flex: 0 0 auto !important;
     width: auto !important;
     min-width: 0 !important;

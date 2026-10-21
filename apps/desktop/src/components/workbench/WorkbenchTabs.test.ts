@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { WorkbenchTabs } from './WorkbenchTabs.js';
+import { readAppStyles } from '../../styles/readStyleChain.js';
 
 describe('WorkbenchTabs', () => {
   const baseProps = {
@@ -21,8 +22,7 @@ describe('WorkbenchTabs', () => {
 
     expect(chat).not.toContain('运维');
     expect(ops).toContain('运维');
-    expect(ops).toContain('workbenchPrimaryTabs');
-    expect(ops).not.toContain('workbenchDynamicTab');
+    expect(ops).toContain('workbenchPrimaryTabWrap');
     expect(ops).not.toContain('知识库');
   });
 
@@ -36,34 +36,35 @@ describe('WorkbenchTabs', () => {
     expect(html).not.toContain('role="menu"');
   });
 
-  it('keeps utility tabs in the scrolling region while Ops remains fixed', () => {
+  it('puts resident and dynamic tabs in one scrolling row so they share a baseline', () => {
     const html = renderToStaticMarkup(React.createElement(WorkbenchTabs, {
       ...baseProps,
       showOps: true,
       openUtilityTabs: ['files', 'browser'],
     }));
 
-    expect(html).toContain('workbenchPrimaryTabs');
+    // 常驻标签与动态标签现在同处 .workbenchUtilityTabs 一行。
+    // 分成两个容器时它们各居各的、永远对不齐一条基线（用户截图）。
+    // — English: one row, so every tab shares one baseline.
     expect(html).toContain('workbenchTabsScrollable');
+    expect(html).toContain('workbenchUtilityTabs');
+    expect(html).toContain('workbenchPrimaryTabWrap');
+    expect(html).not.toContain('workbenchPrimaryTabs');
     expect(html).toContain('运维');
     expect(html).toContain('文件');
     expect(html).toContain('浏览器');
   });
 
-  it('keeps the fixed primary strip scrollable so no tab is clipped away', () => {
-    const styles = readFileSync(new URL('../../styles.css', import.meta.url), 'utf8');
+  it('keeps the whole strip scrollable so no tab is clipped away', () => {
     const pane = readFileSync(new URL('../rightPaneVisual.css', import.meta.url), 'utf8');
+    const styles = readAppStyles();
 
-    expect(styles).toContain('@import "./components/rightPaneVisual.css";');
-    expect(pane).toContain('.appShell .workbenchPrimaryTabs {');
-    // 五枚常驻标签都带关闭键后，「图标 + 文字 + ×」约 82px/枚，
-    // 1× 档（--rp:300px）放不下五枚 —— 固定段必须能横向滚动，
-    // 放不下的标签滑出，而不是被裁掉或被抹掉文字。
-    expect(pane).toMatch(/workbenchPrimaryTabs\s*\{[^}]*overflow-x: auto !important;/s);
     expect(pane).toContain('.appShell .workbenchTabsScrollable {');
     expect(pane).toContain('min-width: 0;');
     expect(pane).toContain('overscroll-behavior-x: contain;');
     expect(pane).toContain('.appShell .workbenchUtilityActions {');
+    // 常驻标签的包裹层按内容宽度排，不再 flex-grow 摊开。
+    expect(styles).toMatch(/\.appShell \.workbenchPrimaryTabWrap\s*\{[^}]*flex: 0 0 auto !important;/s);
   });
 
   it('drops the border on the tab close button and keeps its icon at 10px', () => {

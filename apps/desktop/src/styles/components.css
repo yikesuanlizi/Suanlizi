@@ -94,7 +94,10 @@
   position: relative;
   display: flex;
   align-items: center;
-  flex: 1 1 0 !important;
+  /* 常驻标签与动态标签同处一行后，包裹层不再「占满剩余宽度」——
+     此前 flex-grow:1 把五枚标签摊开，和右边那排动态标签分属两个容器，
+     永远对不齐一条基线。现在按内容宽度排。 */
+  flex: 0 0 auto !important;
   min-width: 0 !important;
 }
 
@@ -19038,15 +19041,15 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     padding-inline: 6px !important;
   }
 
-  .appShell .workbenchPane .workbenchPrimaryTabs {
+  .appShell .workbenchPane .workbenchUtilityTabs {
     flex: 0 0 auto !important;
     min-width: 0 !important;
     max-width: none !important;
     gap: 2px !important;
   }
 
-  .appShell .workbenchPane .workbenchPrimaryTabs .workbenchPrimaryTabWrap,
-  .appShell .workbenchPane .workbenchPrimaryTabs .workbenchPrimaryTabWrap > button {
+  .appShell .workbenchPane .workbenchUtilityTabs .workbenchPrimaryTabWrap,
+  .appShell .workbenchPane .workbenchUtilityTabs .workbenchPrimaryTabWrap > button {
     flex: 0 0 34px !important;
     width: 34px !important;
     min-width: 34px !important;
@@ -23098,7 +23101,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   padding-right: 46px;
 }
 
-.appShell .workbenchPrimaryTabs,
 .appShell .workbenchUtilityTabs {
   display: flex;
   align-items: center;
@@ -23106,13 +23108,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   min-width: 0;
 }
 
-.appShell .workbenchPrimaryTabs {
-  flex: 0 0 auto;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.appShell .workbenchPrimaryTabs button {
+/* 常驻标签与动态标签现在同处 .workbenchUtilityTabs 这一行，
+   样式挂在 .workbenchPrimaryTabWrap 上（容器本身已不存在）。
+   — English: resident and dynamic tabs share one row now. */
+.appShell .workbenchUtilityTabs .workbenchPrimaryTabWrap > button {
   min-width: 0;
   flex: 0 0 auto;
   padding-inline: 7px;
@@ -23128,14 +23127,14 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
    这里补齐尺寸，线宽保持全局的 1.3（与原型 svg 默认一致）。
    — English: without the explicit 13px the icons fall back to the global
      18px and read as heavy grey blobs inside 26px tabs. */
-.appShell .workbenchPrimaryTabs button > svg,
+.appShell .workbenchUtilityTabs .workbenchPrimaryTabWrap > button > svg,
 .appShell .workbenchUtilityTabs button > svg {
   width: 13px;
   height: 13px;
   flex: 0 0 13px;
 }
 
-.appShell .workbenchPrimaryTabs button > span:not(.workbenchTabBadge) {
+.appShell .workbenchUtilityTabs .workbenchPrimaryTabWrap > button > span:not(.workbenchTabBadge) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -23144,10 +23143,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .workbenchUtilityActions {
   flex: 0 0 auto;
-}
-
-.appShell .workbenchPrimaryTabs {
-  gap: 3px;
 }
 
 .appShell .workbenchUtilityTabs {
@@ -23195,12 +23190,20 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .workbenchDynamicTab {
   display: flex;
+  align-items: center;
   flex: 0 0 auto;
   min-width: 0;
-  height: 31px;
+  /* 与常驻标签按钮同高（26px）。两排标签同处一行后必须等高 ——
+     此前动态标签的外框是 31px、常驻标签按钮是 26px，一行里垂直居中
+     会把两者的文字基线错开（用户截图：文件标签比左边那排低一截）。 */
+  height: 26px;
   border: 1px solid var(--sl-border);
   border-radius: 6px;
   background: var(--nx-surface-raised);
+}
+
+.appShell .workbenchDynamicTab > button {
+  height: 100%;
 }
 
 .appShell .workbenchDynamicTab.active {

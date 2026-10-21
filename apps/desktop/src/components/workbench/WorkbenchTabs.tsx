@@ -195,40 +195,46 @@ export function WorkbenchTabs({
 
   return (
     <div className="workbenchTabs" role="tablist" aria-label={zh ? '工作台' : 'Workbench'}>
-      <div className="workbenchPrimaryTabs">
-        {tabs.map(tab => (
-          <span className={`workbenchPrimaryTabWrap${closedResidentTabs.has(tab.id) ? ' closed' : ''}`} key={tab.id}>
-            {closedResidentTabs.has(tab.id) ? null : (
-              <button
-                type="button"
-                role="tab"
-                className={activeTab === tab.id ? 'active' : ''}
-                aria-selected={activeTab === tab.id}
-                aria-label={tab.label}
-                title={tab.label}
-                onClick={() => onTabChange(tab.id)}
-              >
-                <Icon name={tab.icon} />
-                <span className="workbenchTabLabel">{tab.label}</span>
-                {tab.badge != null ? <span className="workbenchTabBadge">{tab.badge}</span> : null}
-                <TabClose
-                  label={tab.label}
-                  zh={zh}
-                  onClose={() => onCloseResidentTab(tab.id)}
-                />
-              </button>
-            )}
-          </span>
-        ))}
-      </div>
+      {/* 常驻标签与动态标签放进同一个容器（.workbenchUtilityTabs）。
+          此前分成 .workbenchPrimaryTabs 与 .workbenchTabsScrollable 两块，
+          两个独立的 flex 容器各居各的，永远对不齐一条基线（用户截图：
+          文件标签比左边那排低一截）。而且分开的理由是「常驻五枚要固定在
+          左边、动态的横向滚动」—— 可如今每枚标签都带关闭键、常驻标签也
+          能关掉，固定与动态的区分早已名存实亡。
+          现在合成一行，天然同一条基线，横向滚动时一起滚。
+          — English: one container for every tab, so they share a baseline. */}
       <div ref={dynamicTabsScrollerRef} className="workbenchTabsScrollable" onWheel={handleWheel}>
         <div className="workbenchUtilityTabs">
-          {/* Resident tabs are already drawn in workbenchPrimaryTabs above. Listing
+          {tabs.map(tab => (
+            <span className={`workbenchPrimaryTabWrap${closedResidentTabs.has(tab.id) ? ' closed' : ''}`} key={tab.id}>
+              {closedResidentTabs.has(tab.id) ? null : (
+                <button
+                  type="button"
+                  role="tab"
+                  className={activeTab === tab.id ? 'active' : ''}
+                  aria-selected={activeTab === tab.id}
+                  aria-label={tab.label}
+                  title={tab.label}
+                  onClick={() => onTabChange(tab.id)}
+                >
+                  <Icon name={tab.icon} />
+                  <span className="workbenchTabLabel">{tab.label}</span>
+                  {tab.badge != null ? <span className="workbenchTabBadge">{tab.badge}</span> : null}
+                  <TabClose
+                    label={tab.label}
+                    zh={zh}
+                    onClose={() => onCloseResidentTab(tab.id)}
+                  />
+                </button>
+              )}
+            </span>
+          ))}
+          {/* Resident tabs are already drawn above. Listing
               them again here rendered a second copy of the same id in the dynamic
               strip (user screenshot: two 智能体 tabs, the right one highlighted).
               Fix them by filter, not by mutating the list, so the parent's
               openUtilityTabs stays the source of truth.
-              Chinese: 常驻标签已在固定区画过一遍，动态区再画一次就会出现重复副本；
+              Chinese: 常驻标签已在上方画过一遍，动态区再画一次就会出现重复副本；
                 这里只过滤显示，不改父级状态。 */}
           {openUtilityTabs.filter((tabId) => !isResidentWorkbenchTab(tabId)).map((tabId) => {
             const label = getTabLabel(tabId);
