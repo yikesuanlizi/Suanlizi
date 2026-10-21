@@ -95,7 +95,7 @@ describe('设置外壳左导航 · 分组小标题', () => {
   it('rail 底部不再挂关闭按钮，关闭只走顶栏那一枚', () => {
     const html = renderShell();
     expect(html).not.toContain('settingsRailFoot');
-    expect(html).toMatch(/aria-label="Close settings"/);
+    expect(html).toMatch(/class="iconButton settingsTopIcon"[\s\S]*?aria-label="关闭设置"/);
   });
 });
 

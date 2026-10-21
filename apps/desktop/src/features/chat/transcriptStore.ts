@@ -25,6 +25,9 @@ export type TranscriptState = {
   threadChildren: ThreadChildInfo[];
   runningTurnIds: Set<string>;
   status: string;
+  /** 对话正在载入（切换对话、快照还没落地）。空态要避开这段时间，
+   *  否则切对话时会先闪一下「未选择对话」的背景。 */
+  loading: boolean;
   transcriptFollow: TranscriptFollowState;
   threads: ThreadMeta[];
   threadFilter: string;
@@ -37,6 +40,7 @@ export type TranscriptState = {
   setThreadChildren: Setter<ThreadChildInfo[]>;
   setRunningTurnIds: Setter<Set<string>>;
   setStatus: Setter<string>;
+  setLoading: Setter<boolean>;
   setTranscriptFollow: Setter<TranscriptFollowState>;
   setThreads: Setter<ThreadMeta[]>;
   setThreadFilter: Setter<string>;
@@ -55,6 +59,7 @@ export const useTranscriptStore = create<TranscriptState>()((set) => ({
   threadChildren: [],
   runningTurnIds: new Set<string>(),
   status: 'Idle',
+  loading: false,
   transcriptFollow: { following: true, showReturnToBottom: false },
   threads: [],
   threadFilter: '',
@@ -67,6 +72,7 @@ export const useTranscriptStore = create<TranscriptState>()((set) => ({
   setThreadChildren: setter<ThreadChildInfo[]>(set, 'threadChildren'),
   setRunningTurnIds: setter<Set<string>>(set, 'runningTurnIds'),
   setStatus: setter<string>(set, 'status'),
+  setLoading: setter<boolean>(set, 'loading'),
   setTranscriptFollow: setter<TranscriptFollowState>(set, 'transcriptFollow'),
   setThreads: setter<ThreadMeta[]>(set, 'threads'),
   setThreadFilter: setter<string>(set, 'threadFilter'),

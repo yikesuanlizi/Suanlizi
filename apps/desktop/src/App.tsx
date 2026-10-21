@@ -115,6 +115,7 @@ export function App() {
   const threadId = useTranscriptStore((s) => s.threadId); const setThreadId = useTranscriptStore((s) => s.setThreadId);
   const turns = useTranscriptStore((s) => s.turns); const setTurns = useTranscriptStore((s) => s.setTurns);
   const items = useTranscriptStore((s) => s.items); const setItems = useTranscriptStore((s) => s.setItems);
+  const transcriptLoading = useTranscriptStore((s) => s.loading);
   threadIdRef.current = threadId;
   const threadUsage = useTranscriptStore((s) => s.threadUsage); const setThreadUsage = useTranscriptStore((s) => s.setThreadUsage);
   const compactionPressure = useTranscriptStore((s) => s.compactionPressure); const setCompactionPressure = useTranscriptStore((s) => s.setCompactionPressure);
@@ -2281,12 +2282,12 @@ export function App() {
                 叠在空态之上，不属于空态视觉。
                 — Chinese: unify the empty state to the prototype's single idle
                 view; the previous text-only branch made it look different. */}
-            {!hasActiveThread || (items.length === 0 && preparingTurn?.threadId !== threadId) ? (
+            {!hasActiveThread || (!transcriptLoading && items.length === 0 && preparingTurn?.threadId !== threadId) ? (
               <>
                 <ConversationIdleAnimation showLeaf={config.idleAnimationLeaf !== false} showPetal={config.idleAnimationPetal === true} theme={shortcutThemeMode === 'light' ? 'light' : 'dark'} />
                 {hasActiveThread && currentOpsTaskAnchor ? <OpsTaskAnchorCard locale={config.locale} task={currentOpsTaskAnchor} busy={opsTaskAnchorBusy} onAction={handleOpsTaskAction} /> : null}
               </>
-            ) : items.length === 0 && preparingTurn?.threadId !== threadId ? (
+            ) : !transcriptLoading && items.length === 0 && preparingTurn?.threadId !== threadId ? (
               <>
                 <div className="empty">{workspaceView === 'workflow'
                   ? (config.locale === 'zh' ? '从下方输入工作流目标，或描述节点修改要求。' : 'Describe a workflow goal or node change below.')

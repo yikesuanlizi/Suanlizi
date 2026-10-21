@@ -140,7 +140,7 @@ export async function reloadThreadSnapshot(id: string, guard?: ThreadSnapshotGua
     if (error instanceof DOMException && error.name === 'AbortError') return;
     throw error;
   }
-  if (!response.ok) return;
+  if (!response.ok) { useTranscriptStore.getState().setLoading(false); return; }
   if (guard && !guard.isCurrent()) return;
   const data = (await response.json()) as {
     thread?: ThreadMeta;
@@ -196,6 +196,8 @@ export async function reloadThreadSnapshot(id: string, guard?: ThreadSnapshotGua
     );
     return mergeIncomingItems(snapshotItems, visibleErrors);
   });
+  /* 快照落地，对话不再是「正在载入」，空态可以正常显示了。 */
+  useTranscriptStore.getState().setLoading(false);
   useShellStore.getState().setPendingDecision(runtimeState?.decisionRequest ?? null);
   const busyDecision = resolveSnapshotBusy({
     turns: data.turns ?? [],
@@ -279,6 +281,9 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
         cancelAnimationFrame(eventStreamRafRef.current);
         eventStreamRafRef.current = null;
       }
+      /* 切换对话时先标「正在载入」：快照落地前对话区 items 可能还是空的，
+         若直接按空态渲染，切过去会先闪一下「未选择对话」的背景。 */
+      if (threadIdRef.current !== id) useTranscriptStore.getState().setLoading(true);
       useTranscriptStore.getState().setThreadId(id);
       threadIdRef.current = id;
       useWorkflowStore.getState().setWorkflowPlanDraft(null);
