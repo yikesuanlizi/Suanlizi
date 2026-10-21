@@ -2355,6 +2355,25 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     @apply grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-2 overflow-hidden;
   }
 
+  /* 顶部整行：左边是当前预览的文件名，右边是文件树的搜索框。
+     这一行横跨整个面板宽度（一直到最右侧），文件树从它下面开始
+     （用户要求：文件名那行不要只占预览列，要延伸到最右侧）。
+     — Chinese: one full-width top row — file name on the left, the file
+       search on the right; the tree starts below it. */
+  .workspaceFileTopRow {
+    @apply flex min-w-0 items-center gap-3;
+    padding: 0 12px;
+    min-height: 34px;
+  }
+
+  /* 这里按 > label 选中顶部那枚搜索框，而不是复用文件树那条规则的类名：
+     同名子串会打乱样式链的切片顺序。
+     — English: select by tag so this rule cannot collide with the tree's. */
+  .workspaceFileTopRow > label {
+    flex: 0 1 220px;
+    min-width: 0;
+  }
+
   /* 文件面板的头部行已整行删除（用户要求去掉项数与刷新，让正文顶上去），
      .workspaceFilesHeader / h2 / p 这几条已无对应元素，一并移除，
      避免以后被误认为还在用。 */
@@ -2373,7 +2392,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .workspaceFileTreePane {
-    @apply grid-rows-[auto_auto_minmax(0,1fr)];
+    /* 搜索框已提到面板顶部整行，这里只剩「错误提示 + 文件列表」两行。 */
+    @apply grid-rows-[auto_minmax(0,1fr)];
   }
 
   /* 预览面板只有预览本身了：内部那层多文件 tab 条已经去掉
@@ -2511,7 +2531,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
      — Chinese: the prototype preview pane has no radius or border; the rows
        are now name / meta / body. */
   .workspacePreview {
-    @apply grid h-full min-h-0 grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden border-0 bg-white;
+    /* 文件名那一行已提到面板顶部整行，这里只剩「元数据 + 正文」两行。 */
+    @apply grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden border-0 bg-white;
     border-radius: 0;
     min-width: 0;
     min-height: 0;
@@ -14067,9 +14088,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   background: #f8fafc;
 }
 
-/* 预览头部的文件名：单行、省略。与右侧的大小·时间同一基线，
-   整体保持一行，不加粗（原型头部是常规字重的路径文字）。
-   — Chinese: file name on one line, regular weight, no wrapping. */
+/* 预览头部的文件名：单行、省略。它现在位于面板顶部整行的左侧。
+   — Chinese: the file name sits on the left of the panel's top row. */
 .workspacePreviewFileName {
   min-width: 0;
   max-width: 100%;
@@ -14087,14 +14107,23 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   cursor: default;
 }
 
+/* 没有预览时的占位，与文件名同样的行高，顶部整行不会跳。 */
+.workspacePreviewFileName.placeholder {
+  display: block;
+  min-width: 40px;
+}
+
 /* 第二行：文件地址 + 右侧的视图切换。整行不换行，地址过长时从中间省略。
-   — Chinese: one non-wrapping row — path on the left, view toggle on the right. */
+   行高固定 —— 有的文件有切换按钮、有的没有，若让高度跟着内容走，
+   两种文件的这一行就一高一低（用户反馈）。
+   — Chinese: one non-wrapping row of fixed height. */
 .workspacePreviewMetaRow {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 0 12px 6px;
+  height: 28px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--sl-border);
 }
 
@@ -14115,6 +14144,12 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .workspacePreviewModeToggle {
   flex: 0 0 auto;
   color: var(--sl-ink-faint);
+}
+/* 没有切换按钮时的等宽占位，让这一行的高度与有按钮时一致。 */
+.workspacePreviewModeToggleSpacer {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
 }
 .workspacePreviewModeToggle:hover:not(:disabled) {
   color: var(--sl-ink);

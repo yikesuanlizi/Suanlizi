@@ -852,96 +852,25 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* 轨道现在只是一块定位区域：轨道底、填充段、粒子、手柄全部由 canvas
+     绘制（移植自 tmp/thinking-capsules/10-project-capsule.html 的「涌向」）。
+     高度 16px —— 参考实现是 8px，这里按要求加倍。
+     — English: the canvas draws the track, fill, particles and handle. */
   .appShell .effTrack {
     position: relative;
     display: block;
     width: 84px;
-    /* 原型是 8px 的细轨（new-ui.html:216），填充只到半透明 azure。
-       上一版把它做成 12px 实心渐变 + 外发光，视觉上「充实」、也脱离了
-       主题（用户反馈「太丑了，怎么又做成了这种充实风格的」）。
-       这里回到原型的细轨浅填充，只把粒子加粗。 */
-    height: 8px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--sl-ink, #16181c) 8%, transparent);
+    height: 16px;
   }
 
-  /* 已选中的那段：随档位变宽变亮。保持原型的浅 azure 渐变。 */
-  .appShell .effFill {
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 50%;
-    border-radius: 999px;
-    background: linear-gradient(90deg,
-      color-mix(in srgb, var(--sl-azure, #5b8dd6) 55%, transparent),
-      var(--sl-azure, #5b8dd6));
-    transition: width var(--sl-motion-fast, 120ms) var(--sl-ease, cubic-bezier(.2, .8, .2, 1));
-  }
-
-  /* 粒子：数量随档位，跑得也随档位变快。 */
-  .appShell .effParticles {
+  .appShell .effCanvas {
     position: absolute;
     inset: 0;
-    border-radius: 999px;
-    overflow: hidden;
+    display: block;
     pointer-events: none;
   }
 
-  .appShell .effParticles i {
-    position: absolute;
-    top: 50%;
-    width: 5px;
-    height: 5px;
-    margin-top: -2.5px;
-    border-radius: 50%;
-    /* 白点 + 一点 azure 辉光：比原型的 3px 醒目，但仍留在主题里。 */
-    background: #fff;
-    box-shadow: 0 0 5px color-mix(in srgb, var(--sl-azure, #5b8dd6) 70%, transparent);
-    opacity: .95;
-    animation: effRun var(--eff-dur, 1.6s) linear infinite;
-    animation-delay: var(--eff-delay, 0s);
-  }
-
-  @keyframes effRun {
-    from { transform: translateX(-8px); }
-    to { transform: translateX(88px); }
-  }
-
-  .appShell .effHandle {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 14px;
-    height: 14px;
-    /* 原型的居中靠 margin -7px；本仓库 Tailwind 的 `*{margin:0}` 重置
-       会把它清掉，手柄于是整体右偏 7px、看起来「歪」。逐条 !important 落定。 */
-    margin-top: -7px !important;
-    margin-right: 0 !important;
-    margin-bottom: 0 !important;
-    margin-left: -7px !important;
-    border-radius: 50%;
-    /* 原型是白底 + azure 描边（new-ui.html:228-229）。 */
-    background: #fff;
-    border: 1px solid var(--sl-azure, #5b8dd6);
-    box-shadow: 0 1px 4px color-mix(in srgb, var(--sl-ink, #16181c) 22%, transparent);
-    transition:
-      left var(--sl-motion-fast, 120ms) var(--sl-ease, cubic-bezier(.2, .8, .2, 1)),
-      box-shadow var(--sl-motion-fast, 120ms) var(--sl-ease, cubic-bezier(.2, .8, .2, 1));
-  }
-
-  .appShell .effSlider:hover .effHandle,
-  .appShell .effSlider.dragging .effHandle {
-    box-shadow:
-      0 0 0 5px color-mix(in srgb, var(--sl-azure, #5b8dd6) 18%, transparent),
-      0 1px 4px color-mix(in srgb, var(--sl-ink, #16181c) 22%, transparent);
-  }
-
   .appShell .effSlider.dragging .effTrack { cursor: grabbing; }
-
-  /* 拖动时关掉过渡，手柄跟手 */
-  .appShell .effSlider.dragging .effFill,
-  .appShell .effSlider.dragging .effHandle { transition: none; }
 
   /* ══ 输入区工具条 ════════════════════════════════════════
      flex-wrap + 不收缩 + 不换行，三者缺一就会出现破碎排版。 */

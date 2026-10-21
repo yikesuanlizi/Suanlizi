@@ -839,36 +839,48 @@ export function WorkspaceFilesPanel({
           用户明确要求删掉这一行（含项数与刷新按钮），让正文直接顶上去。
           — Chinese: no header row at all — the user asked to remove it so the
             content starts immediately. */}
+      {/* 顶部整行：左边是当前预览的文件名，右边是文件树的搜索框。
+          这一行横跨整个面板宽度（一直到最右侧），文件树从它下面开始
+          （用户要求：文件名那行不要只占预览列，要延伸到最右侧）。
+          — Chinese: one full-width top row — the file name on the left, the
+            file search on the right; the tree starts below it. */}
+      <div className="workspaceFileTopRow">
+        {preview ? (
+          <button
+            type="button"
+            className="workspacePreviewFileName"
+            title={`${preview.name} · ${formatBytes(preview.size)} · ${formatTimestamp(preview.updatedAt, locale)}`}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setPreviewMenu({ preview, x: event.clientX, y: event.clientY });
+            }}
+          >
+            {preview.name}
+          </button>
+        ) : <span className="workspacePreviewFileName placeholder" aria-hidden="true" />}
+        <label className="workspaceFileSearch">
+          <Icon name="search" />
+          <input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={locale === 'zh' ? '搜索文件...' : 'Search files...'} />
+          {searchingFiles ? (
+            <span className="workspaceSearchSpinner" role="status" aria-label={locale === 'zh' ? '正在搜索文件' : 'Searching files'} />
+          ) : null}
+        </label>
+      </div>
       <div className="workspaceFileBody" ref={bodyRef} style={{ gridTemplateColumns: `minmax(0, 1fr) 7px minmax(180px, ${treeWidth}%)` }}>
         <section className="workspacePreviewPane noPreviewTabs">
           <div className="workspacePreview">
             {preview ? (
               <>
-                {/* 第一行：文件名做成标签的样子。大小与修改时间不再单列一行，
-                    改为悬浮文件名时的提示（用户要求）。
-                    右键这个文件名可以复制地址 / 复制名字 / 关闭预览。
-                    — Chinese: row 1 is the file name as a tab; size and mtime move
-                      into its tooltip; right-click opens a small menu. */}
-                <div className="workspacePreviewHeader">
-                  <button
-                    type="button"
-                    className="workspacePreviewFileName"
-                    title={`${preview.name} · ${formatBytes(preview.size)} · ${formatTimestamp(preview.updatedAt, locale)}`}
-                    onContextMenu={(event) => {
-                      event.preventDefault();
-                      setPreviewMenu({ preview, x: event.clientX, y: event.clientY });
-                    }}
-                  >
-                    {preview.name}
-                  </button>
-                </div>
-                {/* 第二行：文件地址 + 右侧的视图切换。整行不换行，地址过长时
-                    从中间省略（两端都留着）。 — Chinese: one non-wrapping row:
-                    the path, and the view toggle on the right. */}
+                {/* 元数据行：文件地址 + 右侧的视图切换。整行不换行，地址过长时
+                    从中间省略（两端都留着）。行高固定 —— 有的文件有切换按钮、
+                    有的没有，若让高度跟着内容走，两种文件的这一行就一高一低
+                    （用户反馈）。 — Chinese: one non-wrapping row of fixed
+                      height: the path, and the view toggle on the right. */}
                 <div className="workspacePreviewMetaRow">
                   <span className="workspacePreviewPath" title={previewPath}>
                     {middleTruncate(previewPath, 56)}
                   </span>
+                  {/* 没有切换按钮时留一个等宽的占位，行高才不会跳。 */}
                   {workspaceSupportsDualPreview(preview) ? (
                     /* 渲染 / 源码不再并排两枚：只留一枚，点了之后换成另一枚。
                        源码那枚用 </> 字形（用户要求）。 */
@@ -885,7 +897,7 @@ export function WorkspaceFilesPanel({
                     >
                       <Icon name={previewMode === 'rendered' ? 'code' : 'eye'} />
                     </button>
-                  ) : null}
+                  ) : <span className="workspacePreviewModeToggleSpacer" aria-hidden="true" />}
                 </div>
                 {/* 正文区：复制按钮放在正文右上角，复制的是文件内容（不是地址）。
                     — Chinese: the copy button lives on the body's top-right and
@@ -913,13 +925,6 @@ export function WorkspaceFilesPanel({
         </section>
         <button className="workspaceFileDivider" type="button" aria-label={locale === 'zh' ? '调整文件面板宽度' : 'Resize file panes'} onPointerDown={startResize} />
         <section className="workspaceFileTreePane">
-          <label className="workspaceFileSearch">
-            <Icon name="search" />
-            <input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={locale === 'zh' ? '搜索文件...' : 'Search files...'} />
-            {searchingFiles ? (
-              <span className="workspaceSearchSpinner" role="status" aria-label={locale === 'zh' ? '正在搜索文件' : 'Searching files'} />
-            ) : null}
-          </label>
           {error ? <p className="workspaceFileError">{error}</p> : null}
           <div className="workspaceFileList" aria-busy={loadingPaths.size > 0}>
             {loadingPaths.has('') ? <p>{locale === 'zh' ? '读取中...' : 'Loading...'}</p> : null}
