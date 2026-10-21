@@ -257,6 +257,20 @@ export function RightPane({
   /* 常驻「文件」标签的名字：预览了文件就显示文件名。 */
   const filesTabLabel = filesPreviewPath ? filesUtilityWorkbenchTabName(filesPreviewPath) : undefined;
 
+  /* 已打开的文件标签（文件面板自己那一行里的 tab）。
+     文件标签不再出现在顶部的动态导航条上，改由文件面板的第一行承载
+     （用户要求）。 — Chinese: the open file tabs, rendered in the file
+       panel's own first row instead of the top navigation strip. */
+  const fileTabPaths = openUtilityTabs
+    .filter(isFilesUtilityWorkbenchTab)
+    .map(filesUtilityWorkbenchTabPath);
+
+  /* 切到某个文件标签。 */
+  const handleSelectFileTab = useCallback((path: string) => {
+    const tab = createFilesUtilityWorkbenchTab(path);
+    handleTabChange(tab);
+  }, [handleTabChange]);
+
 
   useEffect(() => {
     if (browserRequestVersion === 0 || browserRequestVersion === handledBrowserRequestVersion.current) return;
@@ -338,6 +352,11 @@ export function RightPane({
     onTabChange?.(nextActiveTab);
   }, [activeTab, hasActiveThread, onTabChange, openUtilityTabs, threadScope]);
 
+  /* 关掉某个文件标签（文件面板自己那一行里的 tab）。 */
+  const handleCloseFileTab = useCallback((path: string) => {
+    handleCloseUtilityTab(createFilesUtilityWorkbenchTab(path));
+  }, [handleCloseUtilityTab]);
+
   return (
     <WorkspaceWorkbench
       activeThread={activeThread}
@@ -373,6 +392,9 @@ export function RightPane({
       showOps={opsVisible}
       wide={wide}
       activeFilePath={activeFilePath}
+      fileTabPaths={fileTabPaths}
+      onSelectFileTab={handleSelectFileTab}
+      onCloseFileTab={handleCloseFileTab}
       onSelectFile={handleSelectWorkspaceFile}
       onOpenFileTab={handleOpenWorkspaceFileTab}
       onRestoreFile={(path) => setFilesPreviewPath(path)}

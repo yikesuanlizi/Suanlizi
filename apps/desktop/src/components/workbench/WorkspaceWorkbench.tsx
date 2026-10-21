@@ -62,6 +62,9 @@ export function WorkspaceWorkbench({
   showOps = false,
   wide = false,
   activeFilePath,
+  fileTabPaths,
+  onSelectFileTab,
+  onCloseFileTab,
   onSelectFile,
   onOpenFileTab,
   onRestoreFile,
@@ -118,6 +121,12 @@ export function WorkspaceWorkbench({
   wide?: boolean;
   /** 当前标签预览的文件路径（文件标签的路径存在 id 里，常驻那枚由上层给）。 */
   activeFilePath?: string;
+  /** 已打开的文件标签（文件面板自己那一行里的 tab）。 */
+  fileTabPaths?: readonly string[];
+  /** 切到某个文件标签。 */
+  onSelectFileTab?(path: string): void;
+  /** 关掉某个文件标签。 */
+  onCloseFileTab?(path: string): void;
   /** 单击一个文件：替换当前标签的预览。 */
   onSelectFile?(path: string | null): void;
   /** 双击一个文件：新开一枚文件标签。 */
@@ -469,6 +478,9 @@ export function WorkspaceWorkbench({
               workspaceRoot={hasActiveThread ? workspaceRoot : ''}
               externalPreviewRequest={externalPreviewRequest}
               activeFilePath={activeFilePath}
+              fileTabPaths={fileTabPaths}
+              onSelectFileTab={onSelectFileTab}
+              onCloseFileTab={onCloseFileTab}
               onSelectFile={onSelectFile}
               onRestoreFile={onRestoreFile}
               onOpenFileTab={onOpenFileTab ?? ((path) => onOpenUtilityTab(createFilesUtilityWorkbenchTab(path)))}

@@ -1596,22 +1596,37 @@
 }
 
 /* 第 3 档：权限与模型 chip 只剩图标。模型名本来就是最长的可变文本，
-   优先牺牲它，模式胶囊与思考滑轨保持完整（有状态含义）。 */
+   优先牺牲它，模式胶囊与思考滑轨保持完整（有状态含义）。
+   收成图标后必须把箭头也藏掉：按钮只有 26px，而「图标 12 + 间距 5 +
+   箭头 12」要 29px，箭头会被挤出按钮、图标被压扁（用户截图：权限那枚
+   变成半个圆环，模型那枚的 logo 被裁掉）。
+   — Chinese: in icon-only mode the chevron must go too — 12+5+12 does
+     not fit in 26px, so the arrow spills out and the icon gets squashed. */
 @container composerBar (max-width: 430px) {
   .appShell .composerBottom .permissionSelect .dropdownButton,
   .appShell .composerBottom .modelThinkingCapsule .dropdownButton {
     width: 26px !important;
     padding: 0 !important;
+    gap: 0 !important;
     justify-content: center;
   }
 
   .appShell .composerBottom .permissionSelect .dropdownButton .dropdownSelectedValue > span:last-child,
-  .appShell .composerBottom .modelThinkingCapsule .dropdownSelectedValue > span:last-child {
+  .appShell .composerBottom .modelThinkingCapsule .dropdownSelectedValue > span:last-child,
+  .appShell .composerBottom .permissionSelect .dropdownButton > svg,
+  .appShell .composerBottom .modelThinkingCapsule .dropdownButton > svg {
     display: none !important;
   }
 
-  .appShell .composerBottom .permissionSelect .dropdownButton > svg,
-  .appShell .composerBottom .modelThinkingCapsule .dropdownButton > svg {
+  /* 图标独占按钮，居中。 */
+  .appShell .composerBottom .permissionSelect .dropdownButton .dropdownIcon,
+  .appShell .composerBottom .modelThinkingCapsule .dropdownButton .dropdownIcon {
     margin: 0 auto;
+  }
+
+  /* 模型胶囊的左右内距在只剩图标时收掉，避免 26px 的按钮外还挂着 18px
+     的留白，视觉上像两枚框。 */
+  .appShell .composerBottom .modelThinkingCapsule {
+    padding: 0 4px !important;
   }
 }

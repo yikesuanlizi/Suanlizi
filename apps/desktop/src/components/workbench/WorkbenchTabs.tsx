@@ -202,6 +202,16 @@ export function WorkbenchTabs({
     return utilityTabs.find((item) => item.id === tabId)?.icon ?? 'folderOpen';
   };
 
+  /* 文件标签搬到了文件面板自己的第一行（用户要求），顶部标签条里不再
+     单独列它们。但那枚常驻「文件」按钮在文件标签激活时仍要点亮 ——
+     否则用户看着顶栏没有任何高亮，不知道当前在看文件。
+     — Chinese: file tabs moved into the file panel's own first row; the
+       resident Files button still lights up when one of them is active. */
+  const isTabActive = (tabId: string): boolean => (
+    activeTab === tabId
+    || (tabId === 'files' && isFilesUtilityWorkbenchTab(activeTab))
+  );
+
   return (
     <div className="workbenchTabs" role="tablist" aria-label={zh ? '工作台' : 'Workbench'}>
       {/* 常驻标签与动态标签放进同一个容器（.workbenchUtilityTabs）。
@@ -220,8 +230,8 @@ export function WorkbenchTabs({
                 <button
                   type="button"
                   role="tab"
-                  className={activeTab === tab.id ? 'active' : ''}
-                  aria-selected={activeTab === tab.id}
+                  className={isTabActive(tab.id) ? 'active' : ''}
+                  aria-selected={isTabActive(tab.id)}
                   aria-label={tab.label}
                   title={tab.label}
                   onClick={() => onTabChange(tab.id)}
@@ -245,7 +255,7 @@ export function WorkbenchTabs({
               openUtilityTabs stays the source of truth.
               Chinese: 常驻标签已在上方画过一遍，动态区再画一次就会出现重复副本；
                 这里只过滤显示，不改父级状态。 */}
-          {openUtilityTabs.filter((tabId) => !isResidentWorkbenchTab(tabId)).map((tabId) => {
+          {openUtilityTabs.filter((tabId) => !isResidentWorkbenchTab(tabId) && !isFilesUtilityWorkbenchTab(tabId)).map((tabId) => {
             const label = getTabLabel(tabId);
             const icon = getTabIcon(tabId);
             const badge = tabId === 'agents' && runningAgentCount > 0 ? runningAgentCount : null;

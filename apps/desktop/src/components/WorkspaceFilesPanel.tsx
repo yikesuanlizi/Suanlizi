@@ -221,6 +221,11 @@ function middleTruncate(text: string, max: number): string {
   return `${text.slice(0, head)}…${text.slice(text.length - tail)}`;
 }
 
+/** 文件 tab 的标题：取文件名（不含目录）。 */
+function workspaceFileTabName(path: string): string {
+  return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
+}
+
 export function workspaceHtmlPreviewDocument(html: string, theme: 'light' | 'dark' = 'light'): string {
   const dark = theme === 'dark';
   const previewBackground = dark ? '#17191c' : '#ffffff';
@@ -400,6 +405,9 @@ export function WorkspaceFilesPanel({
   workspaceRoot,
   externalPreviewRequest,
   activeFilePath,
+  fileTabPaths,
+  onSelectFileTab,
+  onCloseFileTab,
   onSelectFile,
   onRestoreFile,
   onOpenFileTab,
@@ -416,6 +424,14 @@ export function WorkspaceFilesPanel({
   /** 当前文件标签所预览的文件路径。标签是权威来源，面板只照着显示。 */
   // — Chinese: the path the active file tab previews; the tab is the source of truth.
   activeFilePath?: string;
+  /** 已打开的文件标签（文件面板自己那一行里的 tab）。
+   *  文件标签不再出现在顶部的动态导航条上，改由这里承载（用户要求：
+   *  第一行放多个文件 tab，横跨在预览列与文件树列上方）。 */
+  fileTabPaths?: readonly string[];
+  /** 切到某个文件标签。 */
+  onSelectFileTab?(path: string): void;
+  /** 关掉某个文件标签。 */
+  onCloseFileTab?(path: string): void;
   /** 单击一个文件：把当前标签的预览换成这个文件（标签随之改名）。 */
   // — Chinese: a single click replaces the current tab's preview.
   onSelectFile?(path: string | null): void;
@@ -699,6 +715,10 @@ export function WorkspaceFilesPanel({
   /* 元数据行里显示的完整地址（与右键「复制文件地址」复制的是同一串）。 */
   const previewPath = preview ? workspacePreviewCopyPath(preview, workspaceRoot) : '';
 
+  /* 已打开的文件标签。文件标签不再出现在顶部的动态导航条上，改由文件
+     面板自己的第一行承载（用户要求）。 */
+  const fileTabs = fileTabPaths ?? [];
+
   useEffect(() => {
     if (!revealedPath?.path) return;
     const target = fileRowRefs.current[revealedPath.path];
@@ -839,26 +859,49 @@ export function WorkspaceFilesPanel({
           用户明确要求删掉这一行（含项数与刷新按钮），让正文直接顶上去。
           — Chinese: no header row at all — the user asked to remove it so the
             content starts immediately. */}
-      {/* 顶部整行：当前预览的文件名，横跨整个面板宽度（一直到最右侧）。
-          搜索框不在这一行 —— 它属于文件树，留在文件树自己那栏的顶上
-          （用户反馈：「搜索框直接跑到第一行里面去了，不是应该在下面吗，
-          它属于文件树啊」）。
-          — Chinese: one full-width top row for the file name; the search box
-            stays at the top of the tree pane, where it belongs. */}
-      <div className="workspaceFileTopRow">
-        {preview ? (
-          <button
-            type="button"
-            className="workspacePreviewFileName"
-            title={`${preview.name} · ${formatBytes(preview.size)} · ${formatTimestamp(preview.updatedAt, locale)}`}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              setPreviewMenu({ preview, x: event.clientX, y: event.clientY });
-            }}
-          >
-            {preview.name}
-          </button>
-        ) : <span className="workspacePreviewFileName placeholder" aria-hidden="true" />}
+      {/* 第一行：文件 tab 条。文件名当 tab，可以放多个，横跨在预览列与
+          文件树列**上方**（用户明确要求：「第一行放置多个文件 tab，也就
+          是第一行文件名字当作 tab 而且可以放置多个」「文件 tab 不再
+          多于显示在最顶部的动态导航 tab」）。
+          搜索框不在这一行 —— 它属于文件树，留在文件树自己那栏的顶上。
+          — Chinese: the first row is a strip of file tabs, spanning both
+            columns above them. The search box stays in the tree pane. */}
+      <div className="workspaceFileTabStrip" role="tablist" aria-label={locale === 'zh' ? '已打开的文件' : 'Open files'}>
+        {fileTabs.map((path) => (
+          <span className={`workspaceFileTab${path === activeFilePath ? ' active' : ''}`} key={path}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={path === activeFilePath}
+              className="workspaceFileTabButton"
+              title={path}
+              onClick={() => onSelectFileTab?.(path)}
+              onContextMenu={(event) => {
+                if (!preview) return;
+                event.preventDefault();
+                setPreviewMenu({ preview, x: event.clientX, y: event.clientY });
+              }}
+            >
+              <Icon name="file" />
+              <span className="workspaceFileTabLabel">{workspaceFileTabName(path)}</span>
+            </button>
+            <span
+              className="workspaceFileTabClose"
+              role="button"
+              tabIndex={-1}
+              aria-label={locale === 'zh' ? `关闭 ${workspaceFileTabName(path)}` : `Close ${workspaceFileTabName(path)}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onCloseFileTab?.(path);
+              }}
+            >
+              <Icon name="x" />
+            </span>
+          </span>
+        ))}
+        {fileTabs.length === 0 ? (
+          <span className="workspacePreviewFileName placeholder" aria-hidden="true" />
+        ) : null}
       </div>
       <div className="workspaceFileBody" ref={bodyRef} style={{ gridTemplateColumns: `minmax(0, 1fr) 7px minmax(180px, ${treeWidth}%)` }}>
         <section className="workspacePreviewPane noPreviewTabs">
