@@ -839,11 +839,12 @@ export function WorkspaceFilesPanel({
           用户明确要求删掉这一行（含项数与刷新按钮），让正文直接顶上去。
           — Chinese: no header row at all — the user asked to remove it so the
             content starts immediately. */}
-      {/* 顶部整行：左边是当前预览的文件名，右边是文件树的搜索框。
-          这一行横跨整个面板宽度（一直到最右侧），文件树从它下面开始
-          （用户要求：文件名那行不要只占预览列，要延伸到最右侧）。
-          — Chinese: one full-width top row — the file name on the left, the
-            file search on the right; the tree starts below it. */}
+      {/* 顶部整行：当前预览的文件名，横跨整个面板宽度（一直到最右侧）。
+          搜索框不在这一行 —— 它属于文件树，留在文件树自己那栏的顶上
+          （用户反馈：「搜索框直接跑到第一行里面去了，不是应该在下面吗，
+          它属于文件树啊」）。
+          — Chinese: one full-width top row for the file name; the search box
+            stays at the top of the tree pane, where it belongs. */}
       <div className="workspaceFileTopRow">
         {preview ? (
           <button
@@ -858,13 +859,6 @@ export function WorkspaceFilesPanel({
             {preview.name}
           </button>
         ) : <span className="workspacePreviewFileName placeholder" aria-hidden="true" />}
-        <label className="workspaceFileSearch">
-          <Icon name="search" />
-          <input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={locale === 'zh' ? '搜索文件...' : 'Search files...'} />
-          {searchingFiles ? (
-            <span className="workspaceSearchSpinner" role="status" aria-label={locale === 'zh' ? '正在搜索文件' : 'Searching files'} />
-          ) : null}
-        </label>
       </div>
       <div className="workspaceFileBody" ref={bodyRef} style={{ gridTemplateColumns: `minmax(0, 1fr) 7px minmax(180px, ${treeWidth}%)` }}>
         <section className="workspacePreviewPane noPreviewTabs">
@@ -925,6 +919,15 @@ export function WorkspaceFilesPanel({
         </section>
         <button className="workspaceFileDivider" type="button" aria-label={locale === 'zh' ? '调整文件面板宽度' : 'Resize file panes'} onPointerDown={startResize} />
         <section className="workspaceFileTreePane">
+          {/* 搜索框属于文件树：留在自己这栏的顶上，不上移到整行那一条。
+              — Chinese: the search box belongs to the tree pane. */}
+          <label className="workspaceFileSearch">
+            <Icon name="search" />
+            <input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={locale === 'zh' ? '搜索文件...' : 'Search files...'} />
+            {searchingFiles ? (
+              <span className="workspaceSearchSpinner" role="status" aria-label={locale === 'zh' ? '正在搜索文件' : 'Searching files'} />
+            ) : null}
+          </label>
           {error ? <p className="workspaceFileError">{error}</p> : null}
           <div className="workspaceFileList" aria-busy={loadingPaths.size > 0}>
             {loadingPaths.has('') ? <p>{locale === 'zh' ? '读取中...' : 'Loading...'}</p> : null}

@@ -19,6 +19,8 @@ const LEVELS: Array<{ value: ComposerThinkingMode; label: string }> = [
 /** 拖动一步的把手位移，粒子位移与之无关（粒子跑满整条轨道）。 */
 const HANDLE_TRAVEL = 84;
 const HANDLE_RADIUS = 7;
+/** 手柄直径。CSS 与 canvas 必须用同一个值来算手柄位置。 */
+export const HANDLE_DIAMETER = HANDLE_RADIUS * 2;
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -46,102 +48,60 @@ export function effortSliderPointerRatio(track: HTMLElement, clientX: number): n
 }
 
 /* ══════════════════════════════════════════════════════════════
-   「涌向」粒子引擎
-   移植自 tmp/thinking-capsules/10-project-capsule.html 的 surgeTo：
-   粒子沿轨匀加速冲向手柄，落在填充段里的更亮、近端白热。
+   粒子物理
+   移植自旧版 ThinkingEffortSelect（3bec59e，UI 对齐原型之前）——
+   那版才是用户要的「Claude Code 式加速」：粒子从轨道左端不断生成，
+   越靠近手柄加速越猛（二次方），拖尾长度随速度变长，于是墨迹密度
+   从左到右逐渐变高，像火箭尾焰在喷口处收紧。
+   之前那版 canvas「涌向」画得不对：速度随位置递减、填充段压到近乎
+   透明，右侧虽然密了但整体寡淡，完全不是这个样子。
 
-   两处微调（用户要求）：
-   1) 密度从左到右逐渐变高，像火箭尾部火焰的加速。做法是给速度加一个
-      「位置相关的下限」：右侧速度远高于左侧，而密度 ∝ 1/v，于是右侧更密。
-   2) 轨道高度加倍：参考实现的 TRACK_H 是 8px，这里用 16px，粒子随之放大。
+   密度从左到右升高有三个来源：
+   1) 拖尾长度 ∝ 速度 —— 右侧的粒子拖着更长的亮尾；
+   2) 亮度 ∝ 进度 —— 越靠近手柄越白热；
+   3) 二次方加速 —— 粒子在右侧跑得又快又亮，堆出的墨迹更重。
    ══════════════════════════════════════════════════════════════ */
 
-/** 轨道高度（px）。参考实现是 8px，这里加倍。 */
+/** 轨道高度（px）。原型是 8px 的细轨，这里按要求加倍。 */
 export const EFFORT_TRACK_HEIGHT = 16;
 
-interface EffortParticle {
-  /** 横向位置（px，相对轨道左端） */
-  x: number;
-  /** 纵向分层（0..1，相对轨道高度） */
-  lane: number;
-  /** 横向速度（px/帧基准） */
-  vx: number;
-  /** 半径系数 */
-  size: number;
-  /** 上一帧位置，用于画拖尾 */
-  px: number;
-  py: number;
-}
-
-/**
- * 初始粒子群。位置与分层用确定性公式散开（不用随机），
- * 这样同一档位每次挂载的分布一致，便于测试。
- * 数量随档位增长。
- */
-export function effortParticles(index: number): EffortParticle[] {
+/** 粒子数量随档位增长：最高档跑得最多。 */
+export function effortParticleCount(index: number): number {
   const level = index / (LEVELS.length - 1);
-  const count = 14 + Math.round(level * 10);
-  return Array.from({ length: count }, (_, i) => ({
-    x: (i / count) * 100,
-    /* 黄金比例散开：相邻粒子的纵向位置不会重复。 */
-    lane: 0.16 + ((i * 0.6180339887) % 1) * 0.68,
-    vx: 0.3 + ((i * 0.37) % 1) * 0.36,
-    size: 1.4 + ((i * 0.53) % 1) * 1.2,
-    px: 0,
-    py: 0,
-  }));
+  return 16 + Math.round(level * 30);
 }
 
 /**
- * 位置相关的速度。
- *
- * 与直觉相反：速度随位置**递减**。稳态下粒子密度 ∝ 1/v，于是右侧
- * （靠近手柄）堆积得更多 —— 就是用户要的「从左到右密集度逐渐变高，
- * 像火箭尾部火焰的加速效果」。
- * 只靠恒定加速的话右侧跑得太快、停留时间短，密度反而是左高右低
- * （实测 left=78829 / right=12781，与期望相反）。
+ * 粒子的加速度。进度越接近手柄，加速度越大（二次方），
+ * 所以右侧的粒子明显更快 —— 就是「加速」的字面意思。
  */
-export function effortSpeedFloor(x: number): number {
-  return 1.15 - x * 0.0085;
-}
-
-/** 粒子向中线收拢的强度：越靠近手柄收得越紧，右侧的墨迹因此更密。 */
-export function effortConverge(x: number, handleX: number): number {
-  if (handleX <= 0) return 0;
-  return Math.min(1, x / handleX);
-}
-
-/** 粒子的纵向坐标（px，相对轨道顶端）。 */
-export function effortLaneY(lane: number, height: number): number {
-  return 2.5 + lane * (height - 5);
+export function effortAcceleration(progress: number, level: number): number {
+  return (0.055 + level * 0.2) * (0.28 + progress * progress * 3.1);
 }
 
 /**
- * 一颗粒子此刻的亮度与尺寸。
- *
- * 密度从左到右逐渐变高（用户要求「像火箭尾部火焰的加速效果」）：
- * 位置越靠右，粒子越大越亮，拖尾也越长。
- * 落在填充段（手柄左侧）里的更亮，靠近手柄的一段近乎白热。
+ * 拖尾长度（px）：随速度变长，上限 48。
+ * 这是密度从左到右升高的主因 —— 右侧的粒子拖着更长的亮尾。
  */
-export function effortParticleLook(
-  x: number,
-  handleX: number,
-  size: number,
-  trackWidth: number,
-): { alpha: number; radius: number; white: number; hot: number; trail: number } {
-  const t = trackWidth > 0 ? Math.min(1, Math.max(0, x / trackWidth)) : 0;
-  const inFill = x <= handleX;
-  const progress = inFill ? Math.min(1, x / Math.max(1, handleX)) : 0;
-  return {
-    /* 越靠右越亮 —— 尾焰堆积带来的墨迹密度。 */
-    alpha: 0.14 + t * 0.42 + (inFill ? progress * 0.2 : 0),
-    radius: size * (0.5 + t * 0.45 + progress * 0.3),
-    white: 0.05 + t * 0.22 + (inFill ? progress * 0.4 : 0),
-    /* 拖尾长度：右侧更长，像被拉开的尾焰。 */
-    trail: 3 + t * 9,
-    /* 进度过半才出现白热内核，越靠近手柄越强。 */
-    hot: progress > 0.5 ? (progress - 0.5) * 2 : 0,
-  };
+export function effortTrailLength(velocity: number, level: number): number {
+  return Math.min(48, 7 + velocity * (3.6 + level * 8.5));
+}
+
+/** 粒子的纵向位置：在轨道内分层，不排成一条直线。 */
+export function effortParticleY(lane: number, height: number): number {
+  return height * (0.22 + lane * 0.56);
+}
+
+/** 粒子的亮度：越靠近手柄越白热。 */
+export function effortParticleAlpha(progress: number, bright: number, fade: number, darkSpark: boolean): number {
+  const base = darkSpark ? 0.58 + bright * 0.38 : 0.32 + bright * 0.4;
+  return base * fade * (0.42 + progress * 0.58);
+}
+
+/** 靠近手柄时淡出，避免粒子在手柄上糊成一块。 */
+export function effortFade(x: number, handleX: number): number {
+  if (x <= handleX - 16) return 1;
+  return Math.max(0, (handleX + 2 - x) / 18);
 }
 
 export const EFFORT_LEVEL_COUNT = LEVELS.length;
@@ -168,15 +128,12 @@ function mixWhite(color: Rgb, amount: number): Rgb {
   };
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  const rr = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rr, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rr);
-  ctx.arcTo(x + w, y + h, x, y + h, rr);
-  ctx.arcTo(x, y + h, x, y, rr);
-  ctx.arcTo(x, y, x + w, y, rr);
-  ctx.closePath();
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  size: number;
+  bright: number;
 }
 
 export const ThinkingEffortSlider = memo(function ThinkingEffortSlider({
@@ -201,7 +158,7 @@ export const ThinkingEffortSlider = memo(function ThinkingEffortSlider({
     if (pending !== null && pending === value) setPending(null);
   }, [pending, value]);
 
-  /* 动画循环：粒子持续涌向手柄。 */
+  /* 粒子动画：粒子从左端生成，向手柄二次方加速，越过手柄即销毁。 */
   React.useEffect(() => {
     const canvas = canvasRef.current;
     const track = trackRef.current;
@@ -210,134 +167,118 @@ export const ThinkingEffortSlider = memo(function ThinkingEffortSlider({
     if (!ctx) return undefined;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const width = track.clientWidth || HANDLE_TRAVEL;
+    const trackWidth = track.clientWidth || HANDLE_TRAVEL;
     const height = EFFORT_TRACK_HEIGHT;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
+    /* 手柄中心在轨道上的位置，也是粒子加速冲向的目标。
+       必须与 CSS 里 .effHandle 的定位公式完全一致，否则粒子会冲向一个
+       并不存在的地方（此前两套公式差 7px）。
+       — Chinese: the handle position must match the CSS formula exactly. */
+    const handleX = ratio * Math.max(1, trackWidth - HANDLE_DIAMETER) + HANDLE_RADIUS;
+    /* 画布裁到填充段（旧版 .thinkingEffortField 的做法）：粒子只活在
+       已选中的那一段里，轨道右侧留白。
+       — Chinese: the canvas is clipped to the filled part. */
+    const width = ratio * Math.max(1, trackWidth - HANDLE_DIAMETER) + HANDLE_DIAMETER;
+    canvas.width = Math.max(1, Math.floor(width * dpr));
+    canvas.height = Math.max(1, Math.floor(height * dpr));
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.lineCap = 'round';
 
-    const particles = effortParticles(index);
-    /* 初始 x 铺满整条轨，之后各自加速涌向手柄。 */
-    particles.forEach((particle) => {
-      particle.x = particle.x / 100 * width;
-      particle.px = particle.x;
-      particle.py = effortLaneY(particle.lane, height);
-    });
-
+    const particles: Particle[] = [];
     let frame = 0;
-    let last = performance.now();
-    const sparkle = { r: 91, g: 141, b: 214 };
+    let stopped = false;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const draw = (now: number): void => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      const level = index / (LEVELS.length - 1);
-      const handleX = HANDLE_RADIUS + ratio * Math.max(1, width - HANDLE_RADIUS * 2);
-      const boost = 0.5 + level * 1.1;
+    const level = index / (LEVELS.length - 1);
+    const styles = getComputedStyle(track);
+    const spark = parseRgb(styles.getPropertyValue('--eff-spark'), { r: 61, g: 108, b: 140 });
+    const luminance = (spark.r * 0.2126 + spark.g * 0.7152 + spark.b * 0.0722) / 255;
+    const darkSpark = luminance < 0.55;
+    const headMix = darkSpark ? 0.72 : 0.42;
 
-      ctx.clearRect(0, 0, width, height);
-
-      /* 轨道底 + 填充段（与参考实现 drawTrack 一致）。
-         填充段刻意压得很淡：实心的填充条是「充实风格」的元凶（用户反馈
-         「怎么又做成了这种充实风格的」），它把粒子的墨迹完全压住了 ——
-         实测填充段的 alpha 累加高达 3646/列，而粒子只有 300~1000/列。
-         这里让填充只作一个淡淡的底，粒子的疏密才是画面的主角。
-         — Chinese: the fill is deliberately faint — a solid bar drowns the
-           particles and reads as the "filled" style the user disliked. */
-      const styles = getComputedStyle(track);
-      const ink = parseRgb(styles.getPropertyValue('--sl-ink'), { r: 22, g: 24, b: 28 });
-      const azure = parseRgb(styles.getPropertyValue('--sl-azure'), sparkle);
-      ctx.fillStyle = `rgba(${ink.r},${ink.g},${ink.b},0.08)`;
-      roundRect(ctx, 0, 0, width, height, height / 2);
-      ctx.fill();
-      if (handleX > 1) {
-        const grad = ctx.createLinearGradient(0, 0, handleX, 0);
-        grad.addColorStop(0, `rgba(${azure.r},${azure.g},${azure.b},0.1)`);
-        grad.addColorStop(1, `rgba(${azure.r},${azure.g},${azure.b},0.42)`);
-        ctx.fillStyle = grad;
-        roundRect(ctx, 0, 0, handleX, height, height / 2);
-        ctx.fill();
-      }
-
-      /* 粒子：先更新，再画。 */
-      for (const particle of particles) {
-        particle.px = particle.x;
-        /* 向中线收拢：越靠近手柄收得越紧，右侧的墨迹因此更密。 */
-        const converge = effortConverge(particle.x, handleX);
-        particle.lane += (0.5 - particle.lane) * Math.min(1, converge * 0.9 * dt * 60);
-        const y = effortLaneY(particle.lane, height);
-        particle.py = y;
-        /* 速度随位置递减：稳态密度 ∝ 1/v，右侧（靠近手柄）堆积得更多 ——
-           就是火箭尾焰在喷口处收紧变密的感觉。
-           — English: velocity decreases with position, so the steady-state
-             density (∝ 1/v) rises toward the handle. */
-        particle.vx = effortSpeedFloor(particle.x) * boost;
-        particle.x += particle.vx * dt * 60;
-        if (particle.x > width + 4) {
-          particle.x = -4;
-          /* 回到左侧时散开，恢复纵向层次。 */
-          particle.lane = 0.16 + ((particle.lane * 7.3) % 1) * 0.68;
-        }
-      }
-
-      for (const particle of particles) {
-        const look = effortParticleLook(particle.x, handleX, particle.size, width);
-        const color = mixWhite(sparkle, look.white);
-        const y = effortLaneY(particle.lane, height);
-        /* 拖尾：固定像素长度，从粒子往左延伸并渐隐。右侧的尾迹更长 ——
-           尾焰收紧的感觉。
-           — Chinese: a fixed-length trail trailing to the left; longer on the
-             right, like a flame narrowing at the nozzle. */
-        const segments = 6;
-        for (let i = 1; i <= segments; i += 1) {
-          const t0 = (i - 1) / segments;
-          const t1 = i / segments;
-          const alpha = look.alpha * (1 - t0) * 0.55;
-          if (alpha < 0.012) continue;
-          ctx.strokeStyle = `rgba(${color.r},${color.g},${color.b},${alpha.toFixed(3)})`;
-          ctx.lineWidth = (0.6 + look.white * 0.8) * (1 - t0 * 0.6);
-          ctx.beginPath();
-          ctx.moveTo(particle.x - look.trail * t0, y);
-          ctx.lineTo(particle.x - look.trail * t1, y);
-          ctx.stroke();
-        }
-        ctx.fillStyle = `rgba(${color.r},${color.g},${color.b},${Math.min(1, look.alpha + 0.2)})`;
-        ctx.beginPath();
-        ctx.arc(particle.x, y, look.radius, 0, Math.PI * 2);
-        ctx.fill();
-        if (look.hot > 0) {
-          const hot = mixWhite(sparkle, 0.85);
-          ctx.fillStyle = `rgba(${hot.r},${hot.g},${hot.b},${Math.min(1, look.hot * (0.4 + level * 0.55))})`;
-          ctx.beginPath();
-          ctx.arc(particle.x, y, look.radius * 0.45, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
-      /* 手柄：白底 + azure 描边（与参考实现 drawHandle 一致）。 */
-      const radius = HANDLE_RADIUS - 1;
-      ctx.save();
-      ctx.shadowColor = `rgba(${ink.r},${ink.g},${ink.b},0.22)`;
-      ctx.shadowBlur = 4;
-      ctx.shadowOffsetY = 1;
-      ctx.beginPath();
-      ctx.arc(handleX, height / 2, radius, 0, Math.PI * 2);
-      ctx.fillStyle = '#fff';
-      ctx.fill();
-      ctx.restore();
-      ctx.beginPath();
-      ctx.arc(handleX, height / 2, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(${azure.r},${azure.g},${azure.b},1)`;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      frame = window.requestAnimationFrame(draw);
+    const spawn = (): void => {
+      particles.push({
+        x: 1 + Math.random() * 5,
+        y: height * (0.28 + Math.random() * 0.44),
+        vx: 0.32 + Math.random() * 0.28 + level * 0.18,
+        size: 0.8 + Math.random() * 1.2,
+        bright: Math.random(),
+      });
     };
-    frame = window.requestAnimationFrame(draw);
-    return () => window.cancelAnimationFrame(frame);
+
+    const draw = (): void => {
+      ctx.clearRect(0, 0, width, height);
+      /* 维持粒子数：档位越高越多。 */
+      const target = effortParticleCount(index);
+      if (particles.length < target) spawn();
+
+      for (let i = particles.length - 1; i >= 0; i -= 1) {
+        const particle = particles[i]!;
+        const progress = Math.min(1, particle.x / Math.max(12, handleX));
+        particle.vx += effortAcceleration(progress, level);
+        const trail = effortTrailLength(particle.vx, level);
+        particle.x += particle.vx;
+        /* 越过手柄即回收 —— 粒子只活在填充段里（旧版 ThinkingEffortSelect
+           的做法）。密度从左到右升高靠的不是粒子堆积，而是**拖尾随速度
+           变长、随进度变亮**：越靠近手柄，拖尾越长越亮，墨迹越重。
+           — Chinese: particles live inside the filled part; the rising
+             density comes from trails that lengthen and brighten toward
+             the handle, not from piling up particles. */
+        if (particle.x > handleX + 2) {
+          particles.splice(i, 1);
+          continue;
+        }
+        const fade = effortFade(particle.x, handleX);
+        const alpha = effortParticleAlpha(progress, particle.bright, fade, darkSpark);
+        const head = mixWhite(spark, headMix);
+        /* 拖尾：蓝色 → 亮蓝 → 近白的三段渐变。 */
+        const start = Math.max(0, particle.x - trail);
+        const gradient = ctx.createLinearGradient(start, particle.y, particle.x, particle.y);
+        gradient.addColorStop(0, `rgba(${spark.r},${spark.g},${spark.b},0)`);
+        gradient.addColorStop(0.62, `rgba(${spark.r},${spark.g},${spark.b},${(alpha * 0.45).toFixed(3)})`);
+        gradient.addColorStop(1, `rgba(${spark.r},${spark.g},${spark.b},${alpha.toFixed(3)})`);
+        ctx.strokeStyle = gradient;
+        ctx.lineWidth = particle.size * (0.7 + progress * 0.65);
+        ctx.beginPath();
+        ctx.moveTo(start, particle.y);
+        ctx.lineTo(particle.x, particle.y);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(${head.r},${head.g},${head.b},${Math.min(1, alpha + 0.3).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size * (0.55 + progress * 0.28), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+
+    /* 预热：把粒子撒在填充段里（旧版 ThinkingEffortSelect 的 seed）。
+       初速度按 progress² 给 —— 越靠右的粒子一开始就快，拖尾立刻就是长的，
+       于是右侧从一开始就有密实的墨迹（旧版实测曲线是从左端稀疏一路爬升
+       到 500，再在 300~450 的高位带上保持到手柄）。
+       若漏掉这条、初速度一律给小值，右侧就会塌成稀稀拉拉 ——
+       实测曲线是 [70,200,327,452,653,1230,1171,1109,1087,711,702,542,...]，
+       中段直接掉下去。
+       — Chinese: seeded particles get a progress² initial velocity, so the
+         right side is dense from the start, like the original. */
+    for (let i = 0; i < effortParticleCount(index); i += 1) {
+      spawn();
+      const particle = particles[particles.length - 1]!;
+      particle.x = Math.random() * Math.max(12, handleX * 0.96);
+      const progress = particle.x / Math.max(12, handleX);
+      particle.vx = 0.4 + progress * progress * (1.1 + level * 2.2);
+    }
+
+    draw();
+    const loop = (): void => {
+      if (stopped) return;
+      draw();
+      frame = window.requestAnimationFrame(loop);
+    };
+    if (!reduced) frame = window.requestAnimationFrame(loop);
+    return () => {
+      stopped = true;
+      window.cancelAnimationFrame(frame);
+    };
   }, [index, ratio]);
 
   function commit(next: ComposerThinkingMode): void {
@@ -401,7 +342,13 @@ export const ThinkingEffortSlider = memo(function ThinkingEffortSlider({
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
       >
+        {/* 填充段与画布都止于手柄右缘；手柄中心 = ratio×(宽-14)+7。
+            这套公式与 CSS 里的 .effFill / .effHandle 一致，粒子加速的目标
+            才是真正的手柄位置。
+            — Chinese: the fill and canvas end at the handle's right edge. */}
+        <span className="effFill" style={{ width: `calc(${ratio} * (100% - ${HANDLE_DIAMETER}px) + ${HANDLE_DIAMETER}px)` }} />
         <canvas className="effCanvas" ref={canvasRef} aria-hidden="true" />
+        <span className="effHandle" aria-hidden="true" style={{ left: `calc(${ratio} * (100% - ${HANDLE_DIAMETER}px) + ${HANDLE_RADIUS}px)` }} />
       </div>
     </div>
   );

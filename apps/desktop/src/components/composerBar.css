@@ -852,23 +852,84 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* 轨道现在只是一块定位区域：轨道底、填充段、粒子、手柄全部由 canvas
-     绘制（移植自 tmp/thinking-capsules/10-project-capsule.html 的「涌向」）。
-     高度 16px —— 参考实现是 8px，这里按要求加倍。
-     — English: the canvas draws the track, fill, particles and handle. */
+  /* 轨道：轨道底 + 蓝色渐变填充 + 粒子画布 + 白色手柄。
+     视觉移植自旧版 ThinkingEffortSelect（3bec59e，UI 对齐原型之前）——
+     那版是钢青蓝渐变 + 粒子从左端生成、向手柄二次方加速，拖尾长度随
+     速度变长，于是密度从左到右逐渐变高（用户要的 Claude Code 式加速）。
+     轨道高度 16px（原型 8px，按要求加倍）。
+     — English: the track is a blue gradient with particles streaming from
+       the left and accelerating toward the handle. */
   .appShell .effTrack {
     position: relative;
     display: block;
     width: 84px;
     height: 16px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--sl-ink, #16181c) 10%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sl-ink, #16181c) 10%, transparent);
+    overflow: hidden;
+  }
+
+  /* 粒子颜色：钢青蓝（深色主题用亮一点的钢青）。 */
+  .appShell .effTrack {
+    --eff-spark: #8eacbf;
+  }
+  .appShell.theme-light .effTrack {
+    --eff-spark: #3d6c8c;
+  }
+
+  /* 已选中的那段：蓝色渐变（旧版的 #d5e3ee → #6f97b3，深色主题更亮）。
+     宽度由 JS 用与手柄同一套公式算出（calc(ratio × (100% - 14px) + 14px)），
+     与粒子画布的裁切宽度完全一致。 */
+  .appShell .effFill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #d5e3ee 0%, #6f97b3 100%);
+    transition: width 160ms cubic-bezier(.32, .72, .32, 1);
+  }
+  .appShell.theme-dark .effFill {
+    background: linear-gradient(90deg, #24313c 0%, #5f849c 100%);
   }
 
   .appShell .effCanvas {
     position: absolute;
-    inset: 0;
+    inset: 0 auto 0 0;
     display: block;
     pointer-events: none;
   }
+
+  /* 手柄：白色圆钮 + 蓝边（旧版的 thinkingEffortThumb）。 */
+  .appShell .effHandle {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    z-index: 2;
+    width: 14px;
+    height: 14px;
+    margin-top: -7px !important;
+    margin-right: 0 !important;
+    margin-bottom: 0 !important;
+    margin-left: -7px !important;
+    border-radius: 50%;
+    background: #fff;
+    border: 1px solid var(--sl-azure, #5b8dd6);
+    box-shadow: 0 1px 4px color-mix(in srgb, var(--sl-ink, #16181c) 26%, transparent);
+    pointer-events: none;
+    transition: left 160ms cubic-bezier(.32, .72, .32, 1);
+  }
+
+  .appShell .effSlider:hover .effHandle,
+  .appShell .effSlider.dragging .effHandle {
+    box-shadow:
+      0 0 0 4px color-mix(in srgb, var(--sl-azure, #5b8dd6) 18%, transparent),
+      0 1px 4px color-mix(in srgb, var(--sl-ink, #16181c) 26%, transparent);
+  }
+
+  .appShell .effSlider.dragging .effFill,
+  .appShell .effSlider.dragging .effHandle { transition: none; }
 
   .appShell .effSlider.dragging .effTrack { cursor: grabbing; }
 

@@ -2355,23 +2355,14 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     @apply grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-2 overflow-hidden;
   }
 
-  /* 顶部整行：左边是当前预览的文件名，右边是文件树的搜索框。
-     这一行横跨整个面板宽度（一直到最右侧），文件树从它下面开始
-     （用户要求：文件名那行不要只占预览列，要延伸到最右侧）。
-     — Chinese: one full-width top row — file name on the left, the file
-       search on the right; the tree starts below it. */
+  /* 顶部整行：当前预览的文件名，横跨整个面板宽度一直到最右侧。
+     搜索框不在这一行 —— 它属于文件树，留在文件树自己那栏的顶上。
+     — Chinese: one full-width top row for the file name; the search box
+       stays at the top of the tree pane, where it belongs. */
   .workspaceFileTopRow {
     @apply flex min-w-0 items-center gap-3;
     padding: 0 12px;
     min-height: 34px;
-  }
-
-  /* 这里按 > label 选中顶部那枚搜索框，而不是复用文件树那条规则的类名：
-     同名子串会打乱样式链的切片顺序。
-     — English: select by tag so this rule cannot collide with the tree's. */
-  .workspaceFileTopRow > label {
-    flex: 0 1 220px;
-    min-width: 0;
   }
 
   /* 文件面板的头部行已整行删除（用户要求去掉项数与刷新，让正文顶上去），
@@ -2392,8 +2383,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .workspaceFileTreePane {
-    /* 搜索框已提到面板顶部整行，这里只剩「错误提示 + 文件列表」两行。 */
-    @apply grid-rows-[auto_minmax(0,1fr)];
+    /* 搜索框留在文件树自己这栏的顶上，所以是「搜索 + 错误提示 + 列表」三行。 */
+    @apply grid-rows-[auto_auto_minmax(0,1fr)];
   }
 
   /* 预览面板只有预览本身了：内部那层多文件 tab 条已经去掉
