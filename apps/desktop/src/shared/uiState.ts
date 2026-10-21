@@ -11,6 +11,15 @@ export type RightPaneSizingMode = 'standard' | 'wide' | 'files' | 'browser' | 't
 /** 宽档倍率：宽档 = 紧凑档 × 该系数。 */
 export const RIGHT_PANE_WIDE_FACTOR = 2.5;
 
+/** 永远用 2.5 倍宽的面板：浏览器、文件预览、终端。 */
+const PINNED_WIDE_TABS = new Set(['browser', 'files', 'terminal']);
+
+export function isPinnedWideWorkbenchTab(tab: string): boolean {
+  if (PINNED_WIDE_TABS.has(tab)) return true;
+  /* 动态实例：files:<路径> / terminal:<id>。 */
+  return tab.startsWith('files:') || tab.startsWith('terminal:');
+}
+
 /** 各工具标签的「紧凑档」需求宽度。侧边栏宽度取已开启标签里最宽的一个，
  *  这样打开终端再打开文件时，面板不会因为先开的窄而把后开的宽内容挤扁。
  *  — English: each tab declares a compact width; the pane adopts the widest
@@ -29,6 +38,13 @@ export const RIGHT_PANE_TAB_WIDTH: Record<'activity' | 'agents' | 'files' | 'bro
   browser: 640,
   terminal: 700,
 };
+
+/** 宽档的固定宽度：紧凑档 300px × 2.5 = 750px。
+ *  原型 new-ui.html:440 的 .grid.wide 写死 --rp:720px，也是固定值 ——
+ *  宽档不是「基准宽 × 倍率」而是「一个更大的固定档」。
+ *  浏览器 / 文件预览 / 终端这三个面板永远停在这一档（用户要求）。
+ *  — English: the wide tier is a fixed 750px, like the prototype's 720px. */
+export const RIGHT_PANE_WIDE_WIDTH = Math.round(RIGHT_PANE_TAB_WIDTH.activity * RIGHT_PANE_WIDE_FACTOR);
 
 export function compactWidthForOpenTabs(tabs: readonly string[], viewportWidth: number): number {
   let widest = RIGHT_PANE_TAB_WIDTH.activity;
@@ -91,8 +107,13 @@ export function useRightPaneSizing(
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
   const wide = mode === 'wide';
   const base = Math.max(STANDARD_RIGHT_PANE_MIN, compactWidth ?? RIGHT_PANE_TAB_WIDTH.activity);
+  /* 宽档是固定宽度（750px），但不得窄于「已开标签里最宽的那个需求宽度」——
+     智能体要 900px（原型 .grid.wideAgents），否则会被裁。
+     — English: the wide tier is a fixed 750px, floored by the widest open
+       tab's requirement so the 900px agents pane is never clipped. */
+  const wideBase = Math.max(RIGHT_PANE_WIDE_WIDTH, base);
   const [manualWidth, setManualWidth] = useState<{ wide: boolean; width: number } | null>(null);
-  const width = manualWidth && manualWidth.wide === wide ? manualWidth.width : Math.round(base * (wide ? RIGHT_PANE_WIDE_FACTOR : 1));
+  const width = manualWidth && manualWidth.wide === wide ? manualWidth.width : Math.round(wideBase);
 
   useEffect(() => {
     const updateViewport = () => setViewportWidth(window.innerWidth);
@@ -136,7 +157,7 @@ export function useRightPaneSizing(
   })();
   const effectiveWidth = storedManual && storedManual.wide === wide
     ? storedManual.width
-    : Math.round(base * (wide ? RIGHT_PANE_WIDE_FACTOR : 1));
+    : Math.round(wideBase);
   const layout = rightPaneLayoutForViewport(effectiveWidth, viewportWidth);
 
   return {

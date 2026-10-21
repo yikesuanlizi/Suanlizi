@@ -32,7 +32,7 @@ import { TaskCenterDrawer } from './components/tasks/TaskCenterDrawer.js';
 import { WorkspaceThreadList } from './components/WorkspaceThreadList.js';
 import { useBotControls, type WeixinLoginState } from './api/botClient.js';
 import { resizeTextareaToContent } from './shared/composer.js';
-import { useRightPaneSizing, useToastNotice, compactWidthForOpenTabs } from './shared/uiState.js';
+import { useRightPaneSizing, useToastNotice, compactWidthForOpenTabs, isPinnedWideWorkbenchTab } from './shared/uiState.js';
 import { defaultConfig, defaultMcps } from './config/defaults.js';
 import { saveGlobalDefaults } from './features/settings/settingsClient.js';
 import { contextTokensForSelectedModel } from './api/modelContextReferencesClient.js';
@@ -2592,10 +2592,10 @@ export function App() {
 /** 侧边栏只有两档宽度：紧凑（1 倍）与宽（2.5 倍）。标签类型不再决定档位——
  *  基准宽度由「已开启标签里最宽的那个」提供（见 compactWidthForOpenTabs），
  *  档位只由用户显式选择。保留旧标签名分支只为读取历史存储时兼容。
- *  — English: two tiers only. The tab no longer picks a tier; the base width
- *  comes from the widest open tab and the tier is the user's choice. */
-function rightPaneSizingModeForTab(tab: string): 'standard' {
-  void tab;
-  return 'standard';
+ *  例外：浏览器 / 文件预览 / 终端这三个面板永远停在 2.5 倍（用户要求），
+ *  它们的宽度开关是锁住的。
+ *  — English: two tiers, but browser/files/terminal are pinned to 2.5x. */
+function rightPaneSizingModeForTab(tab: string): 'standard' | 'wide' {
+  return isPinnedWideWorkbenchTab(tab) ? 'wide' : 'standard';
 }
 

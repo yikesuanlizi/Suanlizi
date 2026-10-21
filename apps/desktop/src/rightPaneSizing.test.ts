@@ -49,10 +49,15 @@ describe('right pane sizing', () => {
 
     expect(workbench).toContain("data-state={activeTab === 'activity' ? 'active' : 'inactive'}");
     expect(workbench).toContain("data-state={activeTab === 'agents' ? 'active' : 'inactive'}");
-    expect(workbench).toContain("data-state={activeTab === 'files' ? 'active' : 'inactive'}");
+    /* files:<路径> 是文件面板的动态标签，与 'files' 共用同一块面板 ——
+       激活态判成 filesPanelActive，否则面板被 inert、预览区点不动。
+       — English: a files:<path> tab shares the files panel, so it shares its
+         active state too. */
+    expect(workbench).toContain('const filesPanelActive = activeTab === \'files\' || isFilesUtilityWorkbenchTab(activeTab);');
+    expect(workbench).toContain("data-state={filesPanelActive ? 'active' : 'inactive'}");
+    expect(workbench).toContain('inert={!filesPanelActive}');
     expect(workbench).toContain("inert={activeTab !== 'activity'}");
     expect(workbench).toContain("inert={activeTab !== 'agents'}");
-    expect(workbench).toContain("inert={activeTab !== 'files'}");
     expect(workbench).not.toContain("{activeTab === 'activity' ? (");
     expect(workbench).not.toContain("{activeTab === 'agents' ? (");
     expect(styles).toMatch(/\.workbenchPanel\s*\{[\s\S]*?transition: opacity var\(--nx-motion-fast\), transform var\(--nx-motion-fast\);/);

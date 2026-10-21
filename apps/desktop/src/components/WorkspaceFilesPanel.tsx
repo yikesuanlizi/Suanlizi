@@ -719,7 +719,18 @@ export function WorkspaceFilesPanel({
   /* 点文件树里的一个文件：优先在顶部标签条上开一枚 files:<路径> 标签
      （多文件由顶部承担），没有该入口时退回面板内直接预览。
      — Chinese: a file click opens a top-level files:<path> tab when possible. */
+  /* 单击只在面板内预览；双击才在顶部标签条上开一枚文件标签。
+     用户反馈：文件栏里点一个文件就直接开了新标签页 —— 那时并没有
+     任何文件在预览，用户的意图是在这个面板里看看这个文件。
+     多开文件（顶部多枚标签）交给双击。
+     — Chinese: a single click previews in place; double-click opens a
+       top-level file tab. */
   function openFile(entry: WorkspaceFileEntry) {
+    if (entry.kind !== 'file') return;
+    void previewFile(entry);
+  }
+
+  function openFileInTab(entry: WorkspaceFileEntry) {
     if (entry.kind !== 'file') return;
     if (onOpenFileTab) {
       onOpenFileTab(entry.path);
@@ -904,7 +915,7 @@ export function WorkspaceFilesPanel({
                   className={rowClassName}
                   title={workspaceFileRowTitle(entry, workspaceRoot)}
                   onClick={() => entry.kind === 'directory' ? toggleDirectory(entry) : openFile(entry)}
-                  onDoubleClick={() => undefined}
+                  onDoubleClick={() => entry.kind === 'file' ? openFileInTab(entry) : undefined}
                   onContextMenu={(event) => {
                     event.preventDefault();
                     setContextMenu({ entry, x: event.clientX, y: event.clientY });

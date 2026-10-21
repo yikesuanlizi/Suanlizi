@@ -242,13 +242,34 @@
 /* 标签文字与关闭按钮：截断 + 渐隐，不硬截断也不互相遮挡 */
 .appShell .workbenchDynamicTab button > span:first-of-type,
 .appShell .workbenchDynamicTab > button > span:first-of-type {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* 标签名过长时截断，隐藏后面的部分（用户要求：文件名或其他 tab 名字
+   也长就隐藏后面的）。常驻标签与动态标签各有一个上限：文件名比
+   「活动 / 智能体」长得多，同一上限会让常驻标签显得局促。
+   — English: long tab names are truncated with an ellipsis. */
 .appShell .workbenchDynamicTab {
   max-width: 150px;
+}
+
+.appShell .workbenchPrimaryTabWrap {
+  max-width: 150px;
+}
+
+.appShell .workbenchPrimaryTabWrap > button {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.appShell .workbenchTabLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .appShell .workbenchDynamicTabClose {

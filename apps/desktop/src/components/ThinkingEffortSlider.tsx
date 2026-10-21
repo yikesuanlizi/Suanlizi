@@ -46,12 +46,17 @@ export function effortSliderPointerRatio(track: HTMLElement, clientX: number): n
 }
 
 /** 粒子数量与速度随档位增长：最高档跑得最快、跑得最多。 */
-export function effortParticles(index: number): Array<{ delay: number; duration: number }> {
+export function effortParticles(index: number): Array<{ delay: number; duration: number; lane: number }> {
   const count = 2 + Math.round((index / (LEVELS.length - 1)) * 4);
   const duration = 1.9 - (index / (LEVELS.length - 1)) * 0.9;
   return Array.from({ length: count }, (_, i) => ({
     delay: -((i + 1) * (duration / (count + 1))),
     duration,
+    /* 纵向分层：原型把所有粒子钉在 top:50%，于是它们排成一条直线
+       （用户反馈「粒子依旧是排队这么一行」）。这里让每颗落在不同的
+       高度上，轨道内散开成星尘。轨道只有 8px，分层幅度不能大，
+       否则粒子被 overflow:hidden 裁掉。 */
+    lane: (i % 3) - 1,
   }));
 }
 
@@ -144,6 +149,8 @@ export const ThinkingEffortSlider = memo(function ThinkingEffortSlider({
               key={i}
               style={{
                 left: `${(i * 100) / all.length}%`,
+                /* 纵向分层：每颗粒子落在不同的水平线上，不再排成一条直线。 */
+                top: `calc(50% + ${particle.lane}px)`,
                 ['--eff-delay' as string]: `${particle.delay}s`,
                 ['--eff-dur' as string]: `${particle.duration}s`,
               }}

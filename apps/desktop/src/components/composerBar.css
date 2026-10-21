@@ -856,18 +856,16 @@
     position: relative;
     display: block;
     width: 84px;
-    /* 原型是 8px 的细轨，粒子只有 3px 白点 —— 用户反馈「太细了，粒子动画
-       显得太垃圾」。轨道加粗到 12px，粒子加粗到 6px 并做成带拖尾的彗星，
-       填色换成多段渐变 + 流光。 */
-    height: 12px;
+    /* 原型是 8px 的细轨（new-ui.html:216），填充只到半透明 azure。
+       上一版把它做成 12px 实心渐变 + 外发光，视觉上「充实」、也脱离了
+       主题（用户反馈「太丑了，怎么又做成了这种充实风格的」）。
+       这里回到原型的细轨浅填充，只把粒子加粗。 */
+    height: 8px;
     border-radius: 999px;
-    background: linear-gradient(180deg,
-      color-mix(in srgb, var(--sl-ink, #16181c) 13%, transparent),
-      color-mix(in srgb, var(--sl-ink, #16181c) 5%, transparent));
-    box-shadow: inset 0 1px 2px color-mix(in srgb, var(--sl-ink, #16181c) 20%, transparent);
+    background: color-mix(in srgb, var(--sl-ink, #16181c) 8%, transparent);
   }
 
-  /* 已选中的那段：随档位变宽变亮。多段渐变 + 外发光 + 一道扫过的流光。 */
+  /* 已选中的那段：随档位变宽变亮。保持原型的浅 azure 渐变。 */
   .appShell .effFill {
     position: absolute;
     left: 0;
@@ -875,30 +873,10 @@
     bottom: 0;
     width: 50%;
     border-radius: 999px;
-    overflow: hidden;
     background: linear-gradient(90deg,
-      color-mix(in srgb, var(--sl-plum, #7a3ea8) 88%, transparent),
-      var(--sl-azure, #5b8dd6) 52%,
-      color-mix(in srgb, #38bdf8 92%, var(--sl-azure, #5b8dd6)));
-    box-shadow: 0 0 14px color-mix(in srgb, var(--sl-azure, #5b8dd6) 48%, transparent);
+      color-mix(in srgb, var(--sl-azure, #5b8dd6) 55%, transparent),
+      var(--sl-azure, #5b8dd6));
     transition: width var(--sl-motion-fast, 120ms) var(--sl-ease, cubic-bezier(.2, .8, .2, 1));
-  }
-
-  /* 流光：一条斜向高光带沿已选段扫过。 */
-  .appShell .effFill::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(105deg,
-      transparent 32%,
-      rgba(255, 255, 255, .85) 50%,
-      transparent 68%);
-    animation: effSheen 2.6s linear infinite;
-  }
-
-  @keyframes effSheen {
-    from { transform: translateX(-130%); }
-    to { transform: translateX(130%); }
   }
 
   /* 粒子：数量随档位，跑得也随档位变快。 */
@@ -913,36 +891,16 @@
   .appShell .effParticles i {
     position: absolute;
     top: 50%;
-    width: 6px;
-    height: 6px;
-    margin-top: -3px;
+    width: 5px;
+    height: 5px;
+    margin-top: -2.5px;
     border-radius: 50%;
-    /* 高光核心：左上偏亮的径向渐变，像一颗小彗星的头部。 */
-    background: radial-gradient(circle at 34% 30%,
-      #ffffff 0%,
-      color-mix(in srgb, #dbeafe 70%, #ffffff) 32%,
-      var(--sl-azure, #5b8dd6) 72%,
-      color-mix(in srgb, var(--sl-azure, #5b8dd6) 55%, transparent) 100%);
-    box-shadow:
-      0 0 8px color-mix(in srgb, var(--sl-azure, #5b8dd6) 85%, transparent),
-      0 0 18px color-mix(in srgb, var(--sl-azure, #5b8dd6) 40%, transparent);
+    /* 白点 + 一点 azure 辉光：比原型的 3px 醒目，但仍留在主题里。 */
+    background: #fff;
+    box-shadow: 0 0 5px color-mix(in srgb, var(--sl-azure, #5b8dd6) 70%, transparent);
+    opacity: .95;
     animation: effRun var(--eff-dur, 1.6s) linear infinite;
     animation-delay: var(--eff-delay, 0s);
-  }
-
-  /* 彗尾：拖在粒子后面的一道渐隐光带。 */
-  .appShell .effParticles i::after {
-    content: '';
-    position: absolute;
-    right: 100%;
-    top: 50%;
-    width: 18px;
-    height: 3px;
-    margin-top: -1.5px;
-    border-radius: 999px;
-    background: linear-gradient(90deg,
-      transparent,
-      color-mix(in srgb, var(--sl-azure, #5b8dd6) 72%, transparent));
   }
 
   @keyframes effRun {
@@ -954,25 +912,19 @@
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
     /* 原型的居中靠 margin -7px；本仓库 Tailwind 的 `*{margin:0}` 重置
        会把它清掉，手柄于是整体右偏 7px、看起来「歪」。逐条 !important 落定。 */
-    margin-top: -8px !important;
+    margin-top: -7px !important;
     margin-right: 0 !important;
     margin-bottom: 0 !important;
-    margin-left: -8px !important;
+    margin-left: -7px !important;
     border-radius: 50%;
-    /* 珍珠质感：左上高光、右下收边。 */
-    background: radial-gradient(circle at 32% 26%,
-      #ffffff 0%,
-      #eef4ff 38%,
-      var(--sl-azure, #5b8dd6) 100%);
-    border: 1px solid color-mix(in srgb, var(--sl-azure, #5b8dd6) 72%, #ffffff);
-    box-shadow:
-      0 0 0 3px color-mix(in srgb, var(--sl-azure, #5b8dd6) 15%, transparent),
-      0 0 14px color-mix(in srgb, var(--sl-azure, #5b8dd6) 50%, transparent),
-      0 2px 6px color-mix(in srgb, var(--sl-ink, #16181c) 24%, transparent);
+    /* 原型是白底 + azure 描边（new-ui.html:228-229）。 */
+    background: #fff;
+    border: 1px solid var(--sl-azure, #5b8dd6);
+    box-shadow: 0 1px 4px color-mix(in srgb, var(--sl-ink, #16181c) 22%, transparent);
     transition:
       left var(--sl-motion-fast, 120ms) var(--sl-ease, cubic-bezier(.2, .8, .2, 1)),
       box-shadow var(--sl-motion-fast, 120ms) var(--sl-ease, cubic-bezier(.2, .8, .2, 1));
@@ -981,9 +933,8 @@
   .appShell .effSlider:hover .effHandle,
   .appShell .effSlider.dragging .effHandle {
     box-shadow:
-      0 0 0 6px color-mix(in srgb, var(--sl-azure, #5b8dd6) 20%, transparent),
-      0 0 20px color-mix(in srgb, var(--sl-azure, #5b8dd6) 65%, transparent),
-      0 2px 6px color-mix(in srgb, var(--sl-ink, #16181c) 24%, transparent);
+      0 0 0 5px color-mix(in srgb, var(--sl-azure, #5b8dd6) 18%, transparent),
+      0 1px 4px color-mix(in srgb, var(--sl-ink, #16181c) 22%, transparent);
   }
 
   .appShell .effSlider.dragging .effTrack { cursor: grabbing; }

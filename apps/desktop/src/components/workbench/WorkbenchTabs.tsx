@@ -1,5 +1,6 @@
 import { useRef, useState, type ComponentProps, type WheelEvent } from 'react';
 import type { Locale } from '../../config/config.js';
+import { isPinnedWideWorkbenchTab } from '../../shared/uiState.js';
 import { Icon } from '../Icon.js';
 
 export type PrimaryWorkbenchTab = 'ops';
@@ -129,6 +130,9 @@ export function WorkbenchTabs({
   locale: Locale;
 }) {
   const zh = locale === 'zh';
+  /* 浏览器 / 文件预览 / 终端这三个面板永远停在 2.5 倍宽，宽度档按钮锁住。
+     — English: these three panes are pinned to the 2.5x tier. */
+  const widthLocked = isPinnedWideWorkbenchTab(activeTab);
   const dynamicTabsScrollerRef = useRef<HTMLDivElement | null>(null);
   /* 用户指示：所有标签都要有关闭按钮，不只动态标签。
      常驻标签关闭后从标签条隐去，可从 ＋ 新标签页重新打开
@@ -270,7 +274,11 @@ export function WorkbenchTabs({
           className="workbenchWidthToggle"
           aria-label={wide ? (zh ? '切换为窄侧边栏' : 'Narrow pane') : (zh ? '切换为宽侧边栏' : 'Wide pane')}
           aria-pressed={wide}
-          title={wide ? (zh ? '窄（1 倍）' : 'Narrow (1x)') : (zh ? '宽（2.5 倍）' : 'Wide (2.5x)')}
+          /* 浏览器 / 文件预览 / 终端永远停在 2.5 倍，宽度开关锁住。 */
+          disabled={widthLocked}
+          title={widthLocked
+            ? (zh ? '此面板固定为 2.5 倍宽' : 'This pane is fixed at 2.5x')
+            : wide ? (zh ? '窄（1 倍）' : 'Narrow (1x)') : (zh ? '宽（2.5 倍）' : 'Wide (2.5x)')}
           onClick={() => onToggleWidth?.()}
         >
           <Icon name="panel" />

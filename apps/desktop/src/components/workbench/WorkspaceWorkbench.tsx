@@ -289,6 +289,8 @@ export function WorkspaceWorkbench({
   const residentMounted = (id: UtilityWorkbenchTab): boolean => visitedResidentTabs.has(id);
   const shouldRenderAgentsPanel = hasActiveThread && residentMounted('agents');
   const shouldRenderFilesPanel = hasActiveThread && residentMounted('files');
+  /* files:<路径> 是文件面板的动态标签，与 'files' 共用同一块面板。 */
+  const filesPanelActive = activeTab === 'files' || isFilesUtilityWorkbenchTab(activeTab);
   const shouldRenderBrowserWorkbench = hasActiveThread && residentMounted('browser');
   /* 终端常驻那枚必须正好是 'terminal'，否则 workbenchPanelClassName 算出的
      class 与 activeTab 对不上，面板停在 inactive（实测 activeCount=0）。
@@ -439,9 +441,12 @@ export function WorkspaceWorkbench({
         {shouldRenderFilesPanel ? (
           <div
             className={workbenchPanelClassName('files', activeTab)}
-            data-state={activeTab === 'files' ? 'active' : 'inactive'}
-            aria-hidden={activeTab !== 'files'}
-            inert={activeTab !== 'files'}
+            /* files:<路径> 标签也是文件面板的激活态：它与 'files' 共用同一块
+               面板，只是预览的文件不同。判成 inactive 的话面板会被 inert、
+               预览区点不动（用户反馈：文件预览打不开）。 */
+            data-state={filesPanelActive ? 'active' : 'inactive'}
+            aria-hidden={!filesPanelActive}
+            inert={!filesPanelActive}
           >
             <WorkspaceFilesPanel
               locale={locale}
