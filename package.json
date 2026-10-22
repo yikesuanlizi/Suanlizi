@@ -13,6 +13,8 @@
     "start": "node scripts/start.mjs",
     "dev": "node scripts/dev.mjs",
     "build": "tsc -b",
+    "promo": "node promo/serve.mjs",
+    "promo:build": "node promo/build-standalone.mjs",
     "desktop:dev": "node scripts/start-desktop.mjs",
     "desktop:build": "npm --workspace @suanlizi/desktop run build",
     "clean": "tsc -b --clean",
