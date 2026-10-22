@@ -19,7 +19,13 @@ describe('dark theme skin', () => {
   it('defines a dark semantic surface contract for semantic component surfaces', () => {
     const contract = readVisualContract();
 
-    expect(contract).toContain('--nx-surface-canvas: #0a0e13;');
+    /* 画布底色不再是第三个独立色值，而是读 --nx-window-bg 这一个真源 ——
+       原生窗口底色必须与页面最外层同色，否则 .electron-shell .appShell 的
+       16px 留边与 16px 圆角处会露出原生色，形成一圈色缝（深色下才看得出）。
+       — English: the canvas reads the single window token; the native
+         window background must match it or the rounded gutter shows a seam. */
+    expect(contract).toContain('--nx-surface-canvas: var(--nx-window-bg, #f5f7fa);');
+    expect(contract).not.toContain('--nx-surface-canvas: #0a0e13;');
     expect(contract).toContain('--nx-surface-raised: #121820;');
     expect(contract).toContain('--nx-surface-panel: #171e27;');
     expect(contract).toContain('--nx-control-bg: #0c1218;');

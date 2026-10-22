@@ -5602,8 +5602,17 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
      the legacy two-column layout; the pane lives in .contentGrid now. */
   .workspace {
     grid-template-columns: minmax(0, 1fr);
-    background:
-      linear-gradient(180deg, #191b1d 0%, #111315 60%, #0d0f11 100%);
+    /* 深色下的工作区底色此前是硬编码的三段渐变（#191b1d → #111315 →
+       #0d0f11），与原生窗口底色 #18191b、:root 的 --sl-canvas #16181b
+       都不相等 —— 而 .electron-shell .appShell 有 16px 留边 + 16px 圆角，
+       那圈留边透出的正是原生底色，于是深色下四角/四边出现色缝
+       （浅色下三者都接近白，所以看不出来）。
+       现在统一读 --nx-window-bg：页面最外层与原生窗口底色同色，
+       留边处无缝。
+       — Chinese: the dark workspace used a hardcoded 3-stop gradient that
+         matched neither the native window background nor the root canvas,
+         so the 16px gutter showed a seam. One token now. */
+    background: var(--nx-window-bg, #18191b);
     color: #e6e8eb;
   }
 
@@ -8703,10 +8712,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   /* suanlizi111 skin: shared web/desktop visual pass. */
   .appShell {
-    --nx-bg: #f5f7fa;
+    --nx-bg: var(--nx-window-bg, #f5f7fa);
     --nx-sidebar: #f1f5f9;
     --nx-panel: #ffffff;
-    --nx-canvas: #f5f7fa;
+    --nx-canvas: var(--nx-window-bg, #f5f7fa);
     --nx-card: #ffffff;
     --nx-soft: #f1f5f9;
     --nx-border: #e2e8f0;
@@ -8733,10 +8742,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .appShell.theme-dark {
-    --nx-bg: #18191b;
+    --nx-bg: var(--nx-window-bg, #18191b);
     --nx-sidebar: #1c1d20;
     --nx-panel: #1e1f22;
-    --nx-canvas: #18191b;
+    --nx-canvas: var(--nx-window-bg, #18191b);
     --nx-card: #25262a;
     --nx-soft: #2a2b30;
     --nx-border: #383a40;
@@ -17772,7 +17781,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 /* Suanlizi visual contract: final semantic surface guard for light and dark clients. */
 :root {
-  --nx-surface-canvas: #0a0e13;
+  --nx-surface-canvas: var(--nx-window-bg, #f5f7fa);
   --nx-surface-raised: #121820;
   --nx-surface-panel: #171e27;
   --nx-surface-overlay: #10171f;
@@ -23821,13 +23830,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 html[data-suanlizi-theme='light'],
 html[data-suanlizi-theme='light'] body.electron-shell,
 html[data-suanlizi-theme='light'] body.electron-shell #root {
-  background: #f5f7fa !important;
+  background: var(--nx-window-bg, #f5f7fa) !important;
 }
 
 html[data-suanlizi-theme='dark'],
 html[data-suanlizi-theme='dark'] body.electron-shell,
 html[data-suanlizi-theme='dark'] body.electron-shell #root {
-  background: #18191b !important;
+  background: var(--nx-window-bg, #18191b) !important;
 }
 
 .electron-shell .appShell {
@@ -23848,7 +23857,11 @@ html[data-suanlizi-theme='dark'] body.electron-shell #root {
 
 .electron-shell .appShell.theme-dark {
   border-color: rgba(120, 155, 168, .24);
-  background: #18191b !important;
+  /* 与原生窗口底色同源：这圈 16px 留边里透出的就是原生底色，
+     两者不等就是深色下的色缝。统一读 --nx-window-bg。
+     — Chinese: the 16px gutter shows the native background; both must
+       come from the same token or a seam appears. */
+  background: var(--nx-window-bg, #18191b) !important;
   box-shadow: 0 16px 40px rgba(0, 0, 0, .26);
 }
 
@@ -24121,10 +24134,18 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 /* Deep grayscale skin: opaque surfaces, one neutral palette across the workspace,
    and no decorative glass/grid treatment in dark mode. */
 .appShell.theme-dark {
-  --nx-bg: #101214;
+  /* 画布底色（--nx-bg / --nx-canvas / --nx-surface-canvas）统一读
+     --nx-window-bg：这三个此前分别是 #101214 / #101214 / #101214，而原生
+     窗口底色是 #18191b —— 两者不等，.electron-shell .appShell 的 16px
+     留边与 16px 圆角处就露出原生色，形成一圈色缝。
+     统一后：页面最外层 = 原生窗口底色 = --nx-window-bg，无缝。
+     内部面板（--nx-panel #17191c 等）保持各自的深浅层次。
+     — Chinese: the three canvas tokens now read the single window token,
+       so the 16px gutter and rounded corners show no seam. */
+  --nx-bg: var(--nx-window-bg, #18191b);
   --nx-sidebar: #141619;
   --nx-panel: #17191c;
-  --nx-canvas: #101214;
+  --nx-canvas: var(--nx-window-bg, #18191b);
   --nx-card: #1d2024;
   --nx-soft: #22262b;
   --nx-border: #30353b;
@@ -24135,7 +24156,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   --nx-accent: #aeb5bd;
   --nx-blue: #aeb5bd;
   --nx-blue-soft: rgba(174, 181, 189, .16);
-  --nx-surface-canvas: #101214;
+  --nx-surface-canvas: var(--nx-window-bg, #18191b);
   --nx-surface-raised: #17191c;
   --nx-surface-panel: #1c1f23;
   --nx-surface-overlay: #22262b;
@@ -24173,7 +24194,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 
 .appShell.theme-dark .workspace,
 .appShell.theme-dark .transcript {
-  background-color: #101214 !important;
+  background-color: var(--nx-window-bg, #18191b) !important;
 }
 
 .appShell.theme-dark .topbar,
@@ -24197,13 +24218,13 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 
 .appShell.theme-dark .workflowGraph,
 .appShell.theme-dark .workflowCanvasShell {
-  background: #101214 !important;
+  background: var(--nx-window-bg, #18191b) !important;
   background-image: none !important;
 }
 
 .settingsLayer.theme-dark,
 .appShell.theme-dark .settingsLayer {
-  background: #101214 !important;
+  background: var(--nx-window-bg, #18191b) !important;
   background-image: none !important;
   backdrop-filter: none !important;
 }
@@ -24280,7 +24301,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   .appShell.theme-dark .transcript,
   .appShell.theme-dark .workflowGraph,
   .appShell.theme-dark .workflowCanvasShell {
-    background-color: #101214 !important;
+    background-color: var(--nx-window-bg, #18191b) !important;
   }
 
   .settingsLayer.theme-dark .settingsDrawer,
@@ -25148,7 +25169,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 
 /* Deep grayscale theme: reserve color for status icons only. */
 .appShell.theme-dark {
-  --nx-surface-canvas: #101214;
+  --nx-surface-canvas: var(--nx-window-bg, #18191b);
   --nx-surface-raised: #17191c;
   --nx-surface-panel: #1c1f23;
   --nx-surface-overlay: #22262b;
@@ -25161,7 +25182,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   --nx-accent-soft: #2a2e33;
   --nx-brand: #aeb5bd;
   --nx-brand-soft: #2a2e33;
-  --nx-chat-canvas: #101214;
+  --nx-chat-canvas: var(--nx-window-bg, #18191b);
   --nx-chat-paper: #17191c;
   --nx-chat-field: rgba(255, 255, 255, .065);
   --nx-chat-ink: #eceff2;
@@ -25258,8 +25279,8 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 
 @layer components {
   .appShell.theme-dark :is(.workspace, .transcript, .workflowGraph, .workflowCanvasShell) {
-    background: #101214 !important;
-    background-color: #101214 !important;
+    background: var(--nx-window-bg, #18191b) !important;
+    background-color: var(--nx-window-bg, #18191b) !important;
     background-image: none !important;
   }
 
@@ -25308,8 +25329,8 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 
 /* 最终深灰主题覆盖：聊天工作区不再暴露旧的蓝黑底色。 */
 .appShell.theme-dark {
-  background: #101214 !important;
-  background-color: #101214 !important;
+  background: var(--nx-window-bg, #18191b) !important;
+  background-color: var(--nx-window-bg, #18191b) !important;
   background-image: none !important;
 }
 
@@ -25348,7 +25369,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 
 /* 全局深色主题收口：设置层、工作台控件和旧兼容样式统一使用深灰，不再泄露蓝黑色。 */
 .appShell.theme-dark {
-  --nx-surface-canvas: #101214;
+  --nx-surface-canvas: var(--nx-window-bg, #18191b);
   --nx-surface-raised: #17191c;
   --nx-surface-panel: #1c1f23;
   --nx-surface-overlay: #22262b;
@@ -25469,8 +25490,8 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 
 /* 覆盖旧蓝色主题规则（提高选择器优先级，避免被兼容层反压）。 */
 main.appShell.theme-dark .settingsLayer.theme-dark {
-  background: #101214 !important;
-  background-color: #101214 !important;
+  background: var(--nx-window-bg, #18191b) !important;
+  background-color: var(--nx-window-bg, #18191b) !important;
   background-image: none !important;
 }
 

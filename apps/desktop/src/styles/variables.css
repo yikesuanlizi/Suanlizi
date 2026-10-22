@@ -29,6 +29,22 @@
     --sl-motion-slow: 280ms;
     --sl-ease: cubic-bezier(.2, .8, .2, 1);
     --sl-ease-spring: cubic-bezier(.16, 1, .3, 1);
+
+    /* 画布底色：整个应用唯一的最外层底色。
+       Electron 的窗口原生底色必须与它一致 —— .electron-shell .appShell
+       有 16px 留边 + 16px 圆角（components.css 的 electron-shell 段），
+       那圈留边里透出的就是原生底色；深色下两者只要不等就是一条色缝
+       （此前深色并存着 7 个底值：#18191b / #1e1f22 / #191b1d / #111315 /
+       #0d0f11 / #16181b / #0a0e13，原生那个跟谁都不相等）。
+       浅色下原生是近白的 #f5f7fa，页面也接近白，所以看不出来。
+       — English: the single outermost canvas colour; the native window
+         background must match it or the 16px gutter shows a seam. */
+    --nx-window-bg: #f5f7fa;
+  }
+
+  html[data-suanlizi-theme='dark'],
+  :root[data-suanlizi-theme='dark'] {
+    --nx-window-bg: #18191b;
   }
 
   html[data-suanlizi-theme='light'],

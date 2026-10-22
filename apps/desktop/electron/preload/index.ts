@@ -52,7 +52,11 @@ export interface SuanliziDesktopApi {
     filePath(file: unknown): string;
   };
   appearance: {
-    setTheme(input: { source: 'light' | 'dark' | 'system'; resolved: 'light' | 'dark' }): Promise<void>;
+    /* canvasColor 是渲染进程解析出的实际画布底色。原生窗口底色必须与它
+       一致 —— Windows 11 的 DWM 圆角裁切处会直接露出原生底色。
+       — English: the renderer resolves the real canvas colour so the
+         native window background matches the page. */
+    setTheme(input: { source: 'light' | 'dark' | 'system'; resolved: 'light' | 'dark'; canvasColor?: string }): Promise<void>;
   };
   menu: {
     setLocale(locale: 'zh' | 'en'): Promise<void>;

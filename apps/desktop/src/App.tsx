@@ -919,12 +919,21 @@ export function App() {
     const appearance = (window as unknown as {
       suanliziDesktop?: {
         appearance?: {
-          setTheme(input: { source: RunConfig['themeMode']; resolved: 'light' | 'dark' }): Promise<void>;
+          setTheme(input: { source: RunConfig['themeMode']; resolved: 'light' | 'dark'; canvasColor?: string }): Promise<void>;
         };
       };
     }).suanliziDesktop?.appearance;
     if (appearance?.setTheme) {
-      void appearance.setTheme({ source: config.themeMode, resolved: visualThemeMode })
+      /* 把页面最终的画布底色发给主进程：原生窗口底色必须与它一致，
+         否则 Windows 11 的 DWM 圆角裁切处会露出原生底色，形成一条色缝
+         （深色下原生是 #18191b，页面可能是 #0d0f11 —— 两者都不相等）。
+         — English: the native window background must match the page, or
+           the DWM-rounded corners show a seam. */
+      void appearance.setTheme({
+        source: config.themeMode,
+        resolved: visualThemeMode,
+        canvasColor: resolveCanvasColor(root),
+      })
         .catch(() => undefined);
     }
     return () => { cancelAnimationFrame(raf); restore(); };
@@ -2624,5 +2633,22 @@ export function App() {
  *  — English: two tiers, but browser/files/terminal are pinned to 2.5x. */
 function rightPaneSizingModeForTab(tab: string): 'standard' | 'wide' {
   return isPinnedWideWorkbenchTab(tab) ? 'wide' : 'standard';
+}
+
+/**
+ * 解析页面最终的画布底色，发给主进程设置原生窗口底色。
+ *
+ * Electron 的窗口原生底色与页面底色必须一致：`.electron-shell .appShell`
+ * 有 16px 留边 + 16px 圆角，那圈留边里透出的就是原生底色；深色下两者
+ * 只要不等就是一条色缝（浅色下都接近白，所以看不出来）。
+ * 此前深色并存着 7 个底值，原生那个跟谁都不相等。
+ *
+ * 读的是 `--nx-window-bg` 这个唯一真源，而不是去猜页面画了什么。
+ * — English: resolve the single canvas token and hand it to the main
+ *   process so the native window background matches the page.
+ */
+function resolveCanvasColor(root: HTMLElement): string | undefined {
+  const value = getComputedStyle(root).getPropertyValue('--nx-window-bg').trim();
+  return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) ? value : undefined;
 }
 

@@ -7,6 +7,7 @@ import { dialog, ipcMain, nativeTheme, shell, type BrowserWindow } from 'electro
 import { readFile, stat } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
 import type { DesktopCapabilitiesContract } from '../contracts/browserTypes.js';
+import { persistCanvasColor } from './lifecycle.js';
 
 export interface DesktopIpcDeps {
   host: BrowserWindow;
@@ -70,9 +71,15 @@ async function readComposerPickedFile(filePath: string): Promise<ComposerPickedF
 //（浅色 #f5f7fa / 深色 #18191b，见 apps/desktop/src/styles.css 主题变量）。
 // 禁止擅自改回旧色值。
 // — English: must match the app shell --nx-bg token.
-function applyWindowAppearance(host: BrowserWindow, visualTheme: VisualTheme): void {
+function applyWindowAppearance(host: BrowserWindow, visualTheme: VisualTheme, canvasColor?: string): void {
   const dark = visualTheme === 'dark';
-  const bg = dark ? '#18191b' : '#f5f7fa';
+  /* 底色由 renderer 解析后发来（它才知道页面上最终画的是什么色）。
+     拿不到时退回主题默认色。原生底色必须与页面底色一致 —— Windows 11
+     的 DWM 圆角裁切处会直接露出它，不一致就是四角的一条色缝。
+     — English: the renderer resolves the real canvas colour; without it
+       fall back to the theme default. It must match the page, or the
+       DWM-rounded corners show a seam. */
+  const bg = canvasColor ?? (dark ? '#18191b' : '#f5f7fa');
   host.setBackgroundColor(bg);
   // 主窗口是 frame:false（无边框，窗口按钮由 React 顶栏渲染），
   // 这种窗口没有原生标题栏，调用 setTitleBarOverlay 会抛
@@ -108,10 +115,14 @@ function capabilities(): DesktopCapabilitiesContract {
 export function registerDesktopIpc(deps: DesktopIpcDeps): void {
   const { host } = deps;
   let appearanceSource: AppearanceSource = 'system';
+  /* renderer 最后一次报上来的画布底色。系统主题变化时用它重设原生底色，
+     免得系统切换后原生底色退回主题默认、与页面不一致。
+     — English: the last canvas colour the renderer reported. */
+  let lastCanvasColor: string | undefined;
 
   nativeTheme.on('updated', () => {
     if (appearanceSource === 'system' && !host.isDestroyed()) {
-      applyWindowAppearance(host, nativeTheme.shouldUseDarkColors ? 'dark' : 'light');
+      applyWindowAppearance(host, nativeTheme.shouldUseDarkColors ? 'dark' : 'light', lastCanvasColor);
     }
   });
 
@@ -180,12 +191,21 @@ export function registerDesktopIpc(deps: DesktopIpcDeps): void {
   });
 
   ipcMain.handle('appearance:setTheme', (_event, input: unknown) => {
-    const value = input as { source?: unknown; resolved?: unknown } | null;
+    const value = input as { source?: unknown; resolved?: unknown; canvasColor?: unknown } | null;
     if (!isAppearanceSource(value?.source) || !isVisualTheme(value?.resolved)) {
       throw new Error('invalid appearance theme');
     }
     appearanceSource = value.source;
     nativeTheme.themeSource = value.source;
-    applyWindowAppearance(host, value.resolved);
+    /* canvasColor 是 renderer 解析出的实际画布底色。只有合法的
+       #rrggbb / #rgb 才用；否则退回主题默认色，绝不把脏值塞给
+       setBackgroundColor。
+       — English: accept only valid hex; otherwise fall back. */
+    const canvasColor = typeof value?.canvasColor === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value.canvasColor)
+      ? value.canvasColor
+      : undefined;
+    lastCanvasColor = canvasColor;
+    if (canvasColor) persistCanvasColor(canvasColor);
+    applyWindowAppearance(host, value.resolved, canvasColor);
   });
 }

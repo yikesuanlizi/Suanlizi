@@ -11,6 +11,12 @@ import { join } from 'node:path';
 interface PersistedWindowState {
   bounds: { x: number; y: number; width: number; height: number };
   maximized: boolean;
+  /* 上次退出时的画布底色。启动时用它给窗口打底，避免「系统浅色 +
+     应用深色」时窗口先闪一下白底（Windows 11 的 DWM 圆角裁切处会
+     直接露出这个原生底色）。
+     — English: the canvas colour from the last run, so the window does
+       not flash a light background before the renderer paints. */
+  canvasColor?: string;
 }
 
 const stateFile = (): string => join(app.getPath('userData'), 'window-state.json');
@@ -34,13 +40,28 @@ export function loadWindowState(): PersistedWindowState {
   }
 }
 
+/** 记住这次的画布底色，下次启动时用它给窗口打底。 */
+export function persistCanvasColor(color: string): void {
+  try {
+    const current = loadWindowState();
+    writeFileSync(
+      stateFile(),
+      JSON.stringify({ ...current, canvasColor: color }),
+      'utf8',
+    );
+  } catch {
+    // 尽力而为：记不住底色不影响运行（只是启动时可能闪一下）
+  }
+}
+
 export function persistWindowState(window: BrowserWindow): void {
   try {
     const maximized = window.isMaximized();
     const bounds = window.getNormalBounds();
+    const canvasColor = (loadWindowState() as { canvasColor?: string }).canvasColor;
     writeFileSync(
       stateFile(),
-      JSON.stringify({ bounds: { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height }, maximized }),
+      JSON.stringify({ bounds: { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height }, maximized, canvasColor }),
       'utf8',
     );
   } catch {
