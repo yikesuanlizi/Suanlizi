@@ -884,19 +884,25 @@ export function WorkspaceFilesPanel({
             >
               <Icon name="file" />
               <span className="workspaceFileTabLabel">{workspaceFileTabName(path)}</span>
+              {/* 关闭键在按钮**内部**（与顶部标签条那排一致）。
+                  此前把它做成 button 的兄弟节点，于是它落在标签的边框
+                  之外，看起来像悬在旁边的另一个东西（用户反馈：「下面的
+                  关闭按钮位置不在标签里面，和上面的不一样」）。
+                  — Chinese: the close key lives inside the tab button, like
+                    the tabs on the top strip. */}
+              <span
+                className="workspaceFileTabClose"
+                role="button"
+                tabIndex={-1}
+                aria-label={locale === 'zh' ? `关闭 ${workspaceFileTabName(path)}` : `Close ${workspaceFileTabName(path)}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onCloseFileTab?.(path);
+                }}
+              >
+                <Icon name="x" />
+              </span>
             </button>
-            <span
-              className="workspaceFileTabClose"
-              role="button"
-              tabIndex={-1}
-              aria-label={locale === 'zh' ? `关闭 ${workspaceFileTabName(path)}` : `Close ${workspaceFileTabName(path)}`}
-              onClick={(event) => {
-                event.stopPropagation();
-                onCloseFileTab?.(path);
-              }}
-            >
-              <Icon name="x" />
-            </span>
           </span>
         ))}
         {fileTabs.length === 0 ? (

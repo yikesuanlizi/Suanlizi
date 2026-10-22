@@ -5,9 +5,15 @@ main.appShell .turnRailAnchor {
   margin-bottom: calc(-1 * var(--turn-rail-viewport-height) - 16px);
 }
 
+/* 梯子落在滚动容器的 20px 左留白里（消息从 256 开始，梯子 236~256）。
+   left 必须是 0：这条 main.appShell 选择器的特异性高于 components.css
+   里的 .appShell .turnRail，写成 8px 会把梯子推进正文 8px。
+   — Chinese: the rail must sit in the 20px gutter; this selector outranks
+     the one in components.css, so left has to be 0 here. */
 main.appShell .turnRail {
   top: 50%;
-  left: -24px;
+  left: 0;
+  width: 20px;
   z-index: 12;
   transform: translateY(-50%);
 }

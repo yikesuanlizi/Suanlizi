@@ -206,6 +206,8 @@ export function App() {
   transcriptFollowRef.current = transcriptFollow;
   const transcriptContentAnchorRef = useRef<number | null>(null);
   const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
+  /* contentGrid 的引用：用来量输入框高度、给「回到底部」按钮定位。 */
+  const contentGridRef = useRef<HTMLDivElement | null>(null);
   const isWorkflowView = workspaceView === 'workflow';
   const showRightPane = rightPaneVisible && hasActiveThread;
   /* 宽度基准取当前已开启标签里最宽的一个，而不是当前激活标签：
@@ -1017,6 +1019,25 @@ export function App() {
     scheduleTranscriptFollow(true);
   }
   useEffect(() => { resizeTextareaToContent(composerInputRef.current); }, [activeSlashOption, images.length, input]);
+  /* 把输入框的高度量出来写进 --composer-h：「回到底部」按钮靠它让出
+     输入框的位置，落在输入框正上方。工具条换行时高度会变，所以用
+     ResizeObserver 跟着量。
+     — Chinese: publish the composer's height so the return-to-bottom button
+       can sit just above it; the tool row wraps, so observe it. */
+  useEffect(() => {
+    const grid = contentGridRef.current;
+    if (!grid) return undefined;
+    const sync = (): void => {
+      const composer = grid.querySelector<HTMLElement>('.composer');
+      if (!composer) return;
+      grid.style.setProperty('--composer-h', `${Math.round(composer.getBoundingClientRect().height)}px`);
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    const composer = grid.querySelector<HTMLElement>('.composer');
+    if (composer) observer.observe(composer);
+    return () => observer.disconnect();
+  }, [threadId, workspaceView]);
   // 窄屏下窗口变宽时自动收起 sidebar 抽屉 — Chinese: auto-close sidebar drawer when resizing to wide
   useEffect(() => {
     function onResize() { if (window.innerWidth >= 768) setSidebarOpen(false); }
@@ -2269,7 +2290,7 @@ export function App() {
             两套三列互相打架——会话区被压到 650px、右栏内的卡片反叠到
             会话区上方。现改为挂在 .contentGrid 上，与原型层级一致。
             — Chinese: the three-column template belongs on .contentGrid, not .workspace. */}
-        <div className="contentGrid" style={{ gridTemplateColumns: rightPaneGridTemplateColumns }}>
+        <div className="contentGrid" ref={contentGridRef} style={{ gridTemplateColumns: rightPaneGridTemplateColumns }}>
           <section className="transcript" ref={transcriptRef}>
             {/* 中文注释：原型的空态只有一种——落叶 canvas + 像素李子 + 文案
                 （new-ui.html:466-470 的 .idle/.idleCopy/.idleBrand/.idleTag/.idleHint/
@@ -2492,13 +2513,19 @@ export function App() {
                 )}
               </div>
             ) : null} />
-        </div>
-        <ApprovalPanel locale={config.locale} approvals={pendingApprovals} onDecision={decideApproval} />
+        {/* 「回到底部」按钮必须挂在 .contentGrid 里：它靠 grid-column:1 /
+            grid-row:1 落在聊天列这一格。此前它挂在 .workspace 下，而
+            .workspace 的第 1 行是顶栏，于是按钮被排到屏幕顶端（实测 y=0），
+            永远看不见（用户反馈：聊天区没有快速回到底部的箭头）。
+            — Chinese: the button must live in .contentGrid so grid-row 1
+              means the chat column, not the topbar row. */}
         {transcriptFollow.showReturnToBottom ? (
           <button type="button" className="returnToBottomButton" onClick={handleReturnToBottom} title={config.locale === 'zh' ? '回到底部' : 'Return to bottom'} aria-label={config.locale === 'zh' ? '回到底部' : 'Return to bottom'}>
             <Icon name="chevronDown" />
           </button>
         ) : null}
+        </div>
+        <ApprovalPanel locale={config.locale} approvals={pendingApprovals} onDecision={decideApproval} />
         {pendingDecision && pendingDecision.threadId === threadId ? (
           <AgentDecisionCard request={pendingDecision} locale={config.locale} busy={actionBusy} onSubmit={submitAgentDecision} />
         ) : null}

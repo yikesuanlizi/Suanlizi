@@ -15,6 +15,9 @@ interface TranscriptTurnRailProps {
 
 const NEIGHBOR_WIDTHS = [17, 15, 13, 11, 10, 9];
 
+/** 梯子最宽的一根线也不能越过消息列的左缘（gutter 只有 20px）。 */
+const HOVERED_LINE_WIDTH = 18;
+
 function displayText(text: string, fallback: string): string {
   const normalized = text.replace(/\s+/g, ' ').trim();
   return normalized || fallback;
@@ -26,28 +29,40 @@ export function TranscriptTurnRail({ entries, transcriptRef, onSelect }: Transcr
   const [currentIndex, setCurrentIndex] = useState(0);
   const hoveredIndex = entries.findIndex((entry) => entry.id === hoveredTurnId);
 
-  useEffect(() => {
+  /* 真正的滚动容器是 Virtuoso 插进来的 [data-virtuoso-scroller]，
+     .transcript 自己从不滚动（实测 scrollHeight === clientHeight）。
+     此前梯子监听 .transcript 的 scroll 事件，于是「当前轮次」指示
+     永远停在第一格（用户反馈：梯子的功能像是被删了）。
+     — Chinese: the scroller is Virtuoso's element, not .transcript; the rail
+       was listening to a container that never scrolls. */
+  const resolveScroller = (): HTMLElement | null => {
     const transcript = transcriptRef.current;
-    if (!transcript) return;
-    const syncHeight = () => setTrackHeight(Math.max(0, transcript.clientHeight - 18));
+    if (!transcript) return null;
+    return transcript.querySelector<HTMLElement>('[data-virtuoso-scroller]') ?? transcript;
+  };
+
+  useEffect(() => {
+    const scroller = resolveScroller();
+    if (!scroller) return;
+    const syncHeight = () => setTrackHeight(Math.max(0, scroller.clientHeight - 18));
     syncHeight();
     const observer = new ResizeObserver(syncHeight);
-    observer.observe(transcript);
+    observer.observe(scroller);
     return () => observer.disconnect();
   }, [transcriptRef]);
 
   useEffect(() => {
-    const transcript = transcriptRef.current;
-    if (!transcript) return;
+    const scroller = resolveScroller();
+    if (!scroller) return;
     const syncCurrentTurn = () => {
-      const scrollRange = transcript.scrollHeight - transcript.clientHeight;
-      const progress = scrollRange > 0 ? transcript.scrollTop / scrollRange : 0;
+      const scrollRange = scroller.scrollHeight - scroller.clientHeight;
+      const progress = scrollRange > 0 ? scroller.scrollTop / scrollRange : 0;
       const nextIndex = Math.min(entries.length - 1, Math.max(0, Math.round(progress * Math.max(entries.length - 1, 0))));
       setCurrentIndex((current) => current === nextIndex ? current : nextIndex);
     };
     syncCurrentTurn();
-    transcript.addEventListener('scroll', syncCurrentTurn, { passive: true });
-    return () => transcript.removeEventListener('scroll', syncCurrentTurn);
+    scroller.addEventListener('scroll', syncCurrentTurn, { passive: true });
+    return () => scroller.removeEventListener('scroll', syncCurrentTurn);
   }, [entries.length, transcriptRef]);
 
   if (entries.length === 0 || trackHeight === 0) return null;
@@ -64,7 +79,7 @@ export function TranscriptTurnRail({ entries, transcriptRef, onSelect }: Transcr
       >
         {entries.map((entry, index) => {
           const distance = hoveredIndex < 0 ? Number.POSITIVE_INFINITY : Math.abs(index - hoveredIndex);
-          const lineWidth = distance === 0 ? 24 : index === currentIndex ? 16 : distance <= NEIGHBOR_WIDTHS.length ? NEIGHBOR_WIDTHS[distance - 1] : 8;
+          const lineWidth = distance === 0 ? HOVERED_LINE_WIDTH : index === currentIndex ? 16 : distance <= NEIGHBOR_WIDTHS.length ? NEIGHBOR_WIDTHS[distance - 1] : 8;
           const top = `${8 + index * markerStep}px`;
           const active = entry.id === hoveredTurnId;
           const current = index === currentIndex;

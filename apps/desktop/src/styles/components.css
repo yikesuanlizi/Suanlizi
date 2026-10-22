@@ -215,11 +215,19 @@
   pointer-events: none;
 }
 
+/* 梯子贴在消息列左缘的**留白里**（gutter 只有 20px）。
+   此前是 left:-24px —— 整个梯子伸到 .transcript 之外，而 .transcript
+   有 overflow:hidden，于是 24px 全部被裁掉，只剩 4px 露在外面，
+   看起来「功能被删了」（用户反馈：「样式改了，但是功能总不能也删除了吧」）。
+   现在贴着左缘、向内占 20px，正好是滚动容器的左内距，线宽不超过 16px
+   就不会压到正文（正文从 256 开始，梯子止于 252）。
+   — Chinese: the rail sits in the 20px gutter; it used to hang outside the
+     clipped transcript and got cropped away. */
 .appShell .turnRail {
   position: absolute;
   top: 50%;
-  left: -24px;
-  width: 28px;
+  left: 0;
+  width: 20px;
   height: var(--turn-rail-height);
   z-index: 12;
   transform: translateY(-50%);
@@ -231,7 +239,7 @@
   left: 0;
   display: flex;
   align-items: center;
-  width: 28px;
+  width: 20px;
   height: 14px;
   margin: 0;
   padding: 0;
@@ -2222,6 +2230,14 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
      下面那条规则把滚动容器的 padding 也清成 0 是**有意为之**，见其注释；
      留白由 .transcript 的 px-5 py-4 承担，两处不能同时开，否则 gutter
      被重复计费（历史上出现过消息比可用宽度宽 50px 的问题）。 */
+  /* 「回到底部」按钮：浮在输入框顶部。
+     .contentGrid 是三列网格，第 1 行第 1 列就是聊天列；输入框是同一格里的
+     另一个网格项（align-self:end，贴底）。所以按钮要靠 margin-bottom 让出
+     输入框的高度，才落在输入框正上方而不是压在它身上。
+     输入框高度是动态的（工具条换行时会变），由 App 用 ResizeObserver
+     量出来写进 --composer-h。
+     — Chinese: float above the composer; the composer's height is measured
+       into --composer-h because the tool row can wrap. */
   .returnToBottomButton {
     position: relative;
     grid-column: 1;
@@ -2239,7 +2255,12 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     background: var(--nx-surface-raised);
     color: var(--sl-ink-muted);
     cursor: pointer;
-    margin: 0 0 8px;
+    /* !important：本仓库未分层的 `*{margin:0}` 重置会压过 @layer components
+       里的同名声明 —— 实测这条 margin 被清成 0px，按钮因此贴在网格底部
+       （落在输入框内部），而不是让开输入框浮在它上方。
+       — Chinese: !important — the unlayered margin reset outranks
+         @layer components and silently zeroed this. */
+    margin: 0 0 calc(var(--composer-h, 120px) + 8px) !important;
     transition: transform .15s ease, opacity .15s ease;
   }
 
@@ -14144,7 +14165,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     color var(--sl-motion-fast) var(--sl-ease),
     border-color var(--sl-motion-fast) var(--sl-ease);
 }
-
 .workspaceFileTabButton:hover {
   color: var(--sl-ink);
   background: color-mix(in srgb, var(--sl-ink) 5%, transparent);
