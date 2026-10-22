@@ -71,7 +71,13 @@ describe('执行模式胶囊', () => {
     const source = readFileSync(path.join(componentRoot, 'ExecutionModePill.tsx'), 'utf-8');
     expect(source).toContain('EXECUTION_MODES.map');
     expect(source).toContain('className="modePill"');
-    expect(source).toContain('role="menuitemradio"');
+    // 模式是单选：菜单项带 menuitemradio 角色。菜单本身已迁到统一的
+    // MenuSurface 组件，角色按条传（aria-checked 因选项而异，不能用
+    // 一份共享的 itemProps），所以断言的是配置里的 role 字段。
+    // — Chinese: the menu moved to the shared MenuSurface, so the radio
+    //   role is now per-item config rather than a literal attribute.
+    expect(source).toContain("role: 'menuitemradio'");
+    expect(source).toContain('ariaChecked: candidate === mode');
     // 只有一枚触发器：不再有 modeSeg / modeBtn 的平铺分段控件。
     expect(source).not.toContain('modeSeg');
     expect(source).not.toContain('modeBtn');

@@ -734,42 +734,13 @@
   }
   .appShell .modePill[data-mode='ops'] .modePillDot { background: var(--sl-ok, #4b9b73); color: var(--sl-ok, #4b9b73); }
 
-  .appShell .modeMenu {
-    position: absolute;
-    left: 0;
-    bottom: calc(100% + 6px);
-    z-index: 6;
-    display: grid;
-    gap: 1px;
-    min-width: 168px;
-    padding: 4px;
-    border: 1px solid var(--sl-border, #e4e7ec);
-    border-radius: var(--sl-radius-md, 8px);
-    background: var(--sl-card, #fff);
-    box-shadow: var(--sl-shadow-pop, 0 12px 32px rgb(15 23 42 / .10));
-  }
-
-  .appShell .modeMenuItem {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 7px 8px;
-    border: 0;
-    border-radius: var(--sl-radius-sm, 6px);
-    background: transparent;
-    color: var(--sl-ink, #16181c);
-    font: inherit;
-    font-size: 12px;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .appShell .modeMenuItem:hover,
-  .appShell .modeMenuItem.on {
-    background: var(--sl-azure-soft, #e8f0fb);
-  }
-
+  /* 模式菜单已迁到统一的 MenuSurface 组件（components/MenuSurface.tsx），
+     样式在 components/menuSurface.css。此前这里的 .modeMenu / .modeMenuItem
+     是独立的一套：背景写成 var(--sl-card, #fff) —— 白色的回退值一旦没解析到
+     就是白底菜单；选项自己有圆角与独立背景，深色下看起来是一叠白药丸。
+     ��在两套并存只会互相干扰，旧的整套删除。
+     — Chinese: the mode menu now uses the shared MenuSurface; the old
+       bespoke rules are removed so the two systems cannot fight. */
   .appShell .modeMenuDot {
     width: 7px;
     height: 7px;
@@ -778,15 +749,9 @@
     background: var(--sl-ink-faint, #8d97a3);
   }
 
-  .appShell .modeMenuItem[data-mode='plan'] .modeMenuDot { background: var(--sl-azure, #5b8dd6); }
-  .appShell .modeMenuItem[data-mode='goal'] .modeMenuDot { background: var(--sl-plum, #6b3f86); }
-  .appShell .modeMenuItem[data-mode='ops'] .modeMenuDot { background: var(--sl-ok, #4b9b73); }
-
-  .appShell .modeMenuItem small {
-    margin-left: auto;
-    font-size: 10.5px;
-    color: var(--sl-ink-faint, #8d97a3);
-  }
+  .appShell .menuSurfaceItem[data-mode='plan'] .modeMenuDot { background: var(--sl-azure, #5b8dd6); }
+  .appShell .menuSurfaceItem[data-mode='goal'] .modeMenuDot { background: var(--sl-plum, #6b3f86); }
+  .appShell .menuSurfaceItem[data-mode='ops'] .modeMenuDot { background: var(--sl-ok, #4b9b73); }
 
   /* 各模式的指示器带一点小动作 */
   .appShell .modeIndicator::before {
@@ -1394,7 +1359,6 @@
   z-index: 30;
 }
 
-.appShell .composerBottom .modeMenu,
 .appShell .composerBottom .remoteAssistantMenu {
   top: auto;
   bottom: calc(100% + 6px);

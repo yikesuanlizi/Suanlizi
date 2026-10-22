@@ -8,6 +8,7 @@ import {
   stepExecutionMode,
 } from '../features/composer/executionMode.js';
 import { Icon } from './Icon.js';
+import { MenuSurface } from './MenuSurface.js';
 
 /**
  * 执行模式的唯一入口。
@@ -90,27 +91,32 @@ export const ExecutionModePill = memo(function ExecutionModePill({
         <Icon className="modePillChevron" name="chevronDown" />
       </button>
       {open ? (
-        <div className="modeMenu" role="menu" aria-label={locale === 'zh' ? '选择执行模式' : 'Select execution mode'}>
-          {EXECUTION_MODES.map((candidate) => (
-            <button
-              type="button"
-              key={candidate}
-              data-mode={candidate}
-              className={candidate === mode ? 'modeMenuItem on' : 'modeMenuItem'}
-              role="menuitemradio"
-              aria-checked={candidate === mode}
-              onClick={() => {
+        <MenuSurface
+          role="menu"
+          ariaLabel={locale === 'zh' ? '选择执行模式' : 'Select execution mode'}
+          placement="top"
+          groups={[{
+            items: EXECUTION_MODES.map((candidate) => ({
+              key: candidate,
+              label: executionModeLabel(candidate, locale),
+              detail: executionModeHint(candidate, locale),
+              selected: candidate === mode,
+              data: { 'data-mode': candidate },
+              icon: <span className="modeMenuDot" aria-hidden="true" />,
+              /* 模式是单选：保留 menuitemradio 语义与 aria-checked ——
+                 菜单换了组件，无障碍角色不能跟着丢。
+                 — Chinese: the menu moved components; its a11y role must not
+                   be lost in the move. */
+              role: 'menuitemradio',
+              ariaChecked: candidate === mode,
+              onSelect: () => {
                 onChange(candidate);
                 setOpen(false);
                 pillRef.current?.focus();
-              }}
-            >
-              <span className="modeMenuDot" aria-hidden="true" />
-              <span>{executionModeLabel(candidate, locale)}</span>
-              <small>{executionModeHint(candidate, locale)}</small>
-            </button>
-          ))}
-        </div>
+              },
+            })),
+          }]}
+        />
       ) : null}
     </div>
   );

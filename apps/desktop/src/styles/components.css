@@ -5090,39 +5090,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     @apply border-slate-400 bg-slate-50 text-slate-950;
   }
 
-  .dropdownMenu {
-    @apply absolute left-0 top-[calc(100%+6px)] z-50 grid max-h-72 w-full min-w-[180px] gap-1 overflow-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-950/15;
-  }
-
-  .dropdownGroup {
-    @apply px-2 pt-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400;
-  }
-
-  .dropdownOption {
-    @apply grid min-h-8 gap-0.5 rounded-xl border-0 bg-transparent px-2.5 py-1.5 text-left text-xs text-slate-600 shadow-none;
-    /* 每个 option 外面套着一个没有 class 的 div，grid 里被拉伸的是那个 div，
-       按钮本身按内容收缩 —— 于是下拉里是一排宽度不一的药丸、参差不齐
-       （用户截图：模型提供方下拉）。让按钮撑满所在格，选项就成整齐的整行。 */
-    width: 100%;
-  }
-
-  .dropdownOption span {
-    @apply truncate font-semibold;
-  }
-
-  .dropdownOption small {
-    @apply truncate text-[10px] text-slate-400;
-  }
-
-  .dropdownOption:hover:not(:disabled) {
-    @apply bg-slate-100 text-slate-950;
-  }
-
-  .dropdownOption.active {
-    @apply text-slate-950;
-    background: color-mix(in srgb, var(--sl-plum) 10%, transparent);
-  }
-
+  /* 下拉菜单已迁到统一的 MenuSurface 组件（components/MenuSurface.tsx），
+     样式在 components/menuSurface.css。此前的基础规则在这里，圆角 16px
+     （rounded-2xl）而选项是 12px（rounded-xl），加上 grid 的 gap-1 与选项
+     自身的 padding，选项看起来是一排独立的药丸而不是一个菜单。
+     现在整套删除，只留触发器按钮与设置页专有的覆盖。
+     — Chinese: the dropdown moved to the shared MenuSurface; only the
+       trigger button and settings-specific overrides remain here. */
   .modeSelect .dropdownButton {
     @apply h-7 w-[72px] px-2 text-[11px];
   }

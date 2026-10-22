@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon.js';
+import { MenuSurface, type MenuSurfaceItem } from './MenuSurface.js';
 
 export interface DropdownOption<T extends string = string> {
   action?: {
@@ -114,12 +115,61 @@ export function DropdownSelect<T extends string>({
         <Icon name="chevronDown" />
       </button>
       {open ? (() => {
+        /* 把扁平的 options 按 group 折叠成 MenuSurface 的分组结构。
+           — Chinese: fold the flat options into MenuSurface groups. */
+        const groups = options.reduce<Array<{ label?: string; items: MenuSurfaceItem[] }>>((acc, option) => {
+          const previous = acc[acc.length - 1];
+          if (option.group && option.group !== previous?.label) {
+            acc.push({ label: option.group, items: [] });
+          } else if (!previous) {
+            acc.push({ label: undefined, items: [] });
+          }
+          acc[acc.length - 1]!.items.push({
+            key: `${option.group ?? 'group'}-${option.value}`,
+            label: option.label,
+            icon: option.icon,
+            badge: option.badge,
+            detail: option.detail,
+            selected: option.value === value,
+            tone: option.tone,
+            onSelect: () => selectOption(option),
+            action: option.action ? (
+              <button
+                aria-label={option.action.ariaLabel}
+                className={['dropdownOptionAction', option.action.className ?? ''].filter(Boolean).join(' ')}
+                disabled={option.action.disabled}
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setOpen(false);
+                  void option.action?.onClick();
+                }}
+                type="button"
+              >
+                {option.action.label}
+              </button>
+            ) : undefined,
+          });
+          return acc;
+        }, []);
+
         const menu = (
-        <div
-          className={portal ? ['dropdownMenu dropdownMenuPortal', className].filter(Boolean).join(' ') : 'dropdownMenu'}
-          id={id}
-          ref={menuRef}
+        <MenuSurface
           role="listbox"
+          id={id}
+          menuRef={menuRef}
+          /* 菜单**不**带触发器的 className：className 是给触发器用的
+             （如 `modeSelect permissionSelect chip--perm`），而
+             `.chip--perm` 是 `display:inline-flex; padding:0` —— 贴在菜单上
+             会把菜单的 grid 布局整个盖掉：实测菜单变透明、padding 归零、
+             选项宽度参差（86 vs 98）。
+             保留 dropdownMenu 这个类名是必要的：设置页有一批针对它的
+             专属覆盖（宽度、内距、模型预设的徽章与行尾动作）。
+             — Chinese: the menu must not inherit the trigger's class — the
+               chip rules collapsed the menu's grid layout. */
+          className={portal ? 'dropdownMenu dropdownMenuPortal' : 'dropdownMenu'}
+          groups={groups}
+          itemProps={{ role: 'option' }}
           style={portal ? {
             bottom: menuPosition?.bottom ?? 'auto',
             left: menuPosition?.left ?? 0,
@@ -129,59 +179,7 @@ export function DropdownSelect<T extends string>({
             width: menuPosition?.width ?? 320,
             zIndex: 2200,
           } : undefined}
-        >
-          {options.map((option, index) => {
-            const previous = options[index - 1];
-            const showGroup = option.group && option.group !== previous?.group;
-            return (
-              <React.Fragment key={`${option.group ?? 'group'}-${option.value}`}>
-                {showGroup ? <div className="dropdownGroup">{option.group}</div> : null}
-                <div className={option.action ? 'dropdownOptionRow' : ''}>
-                  <button
-                    aria-selected={option.value === value}
-                    className={['dropdownOption', option.value === value ? 'active' : '', option.current ? 'current' : '', option.tone ? `tone-${option.tone}` : ''].filter(Boolean).join(' ')}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      selectOption(option);
-                    }}
-                    onMouseDown={(event) => {
-                      event.stopPropagation();
-                    }}
-                    onPointerDown={(event) => {
-                      event.stopPropagation();
-                    }}
-                    role="option"
-                    title={option.title}
-                    type="button"
-                  >
-                    <span className="dropdownOptionLabel">
-                      {option.icon ? <span className="dropdownIcon">{option.icon}</span> : null}
-                      <span>{option.label}</span>
-                      {option.badge ? <em className="dropdownOptionBadge">{option.badge}</em> : null}
-                    </span>
-                    {option.detail ? <small>{option.detail}</small> : null}
-                  </button>
-                  {option.action ? (
-                    <button
-                      aria-label={option.action.ariaLabel}
-                      className={['dropdownOptionAction', option.action.className ?? ''].filter(Boolean).join(' ')}
-                      disabled={option.action.disabled}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        setOpen(false);
-                        void option.action?.onClick();
-                      }}
-                      type="button"
-                    >
-                      {option.action.label}
-                    </button>
-                  ) : null}
-                </div>
-              </React.Fragment>
-            );
-          })}
-        </div>
+        />
         );
         return portal && typeof document !== 'undefined'
           ? createPortal(menu, document.querySelector('.appShell') ?? document.body)

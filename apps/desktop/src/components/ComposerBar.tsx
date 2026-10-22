@@ -9,6 +9,7 @@ import { t } from '../shared/i18n.js';
 import type { ComposerDraftTextFile } from '../api/composerDraftClient.js';
 import { DropdownSelect } from './DropdownSelect.js';
 import { ExecutionModePill } from './ExecutionModePill.js';
+import { MenuSurface } from './MenuSurface.js';
 import { ThinkingEffortSlider } from './ThinkingEffortSlider.js';
 import { ModelThinkingSelect } from './ModelThinkingSelect.js';
 import './composerBar.css';
@@ -632,22 +633,30 @@ export const ComposerBar = memo(function ComposerBar({
               <span className="remoteBindingLabel">{config.locale === 'zh' ? '远程助手' : 'Remote'}</span>
             </button>
             {assistantMenuOpen ? (
-              <div className="remoteAssistantMenu" role="menu" aria-label={config.locale === 'zh' ? '选择远程助手' : 'Select remote assistant'}>
-                <button type="button" role="menuitem" onClick={() => selectRemoteAssistant('weixin')}>
-                  <RemotePlatformIcon platform="weixin" />
-                  <span>
-                    <strong>{config.locale === 'zh' ? '微信' : 'WeChat'}</strong>
-                    <small>{remoteBinding.weixinHint}</small>
-                  </span>
-                </button>
-                <button type="button" role="menuitem" onClick={() => selectRemoteAssistant('dingtalk')}>
-                  <RemotePlatformIcon platform="dingtalk" />
-                  <span>
-                    <strong>{config.locale === 'zh' ? '钉钉' : 'DingTalk'}</strong>
-                    <small>{remoteBinding.dingtalkHint}</small>
-                  </span>
-                </button>
-              </div>
+              <MenuSurface
+                role="menu"
+                ariaLabel={config.locale === 'zh' ? '选择远程助手' : 'Select remote assistant'}
+                placement="top"
+                className="remoteAssistantMenu"
+                groups={[{
+                  items: [
+                    {
+                      key: 'weixin',
+                      label: config.locale === 'zh' ? '微信' : 'WeChat',
+                      detail: remoteBinding.weixinHint,
+                      icon: <RemotePlatformIcon platform="weixin" />,
+                      onSelect: () => selectRemoteAssistant('weixin'),
+                    },
+                    {
+                      key: 'dingtalk',
+                      label: config.locale === 'zh' ? '钉钉' : 'DingTalk',
+                      detail: remoteBinding.dingtalkHint,
+                      icon: <RemotePlatformIcon platform="dingtalk" />,
+                      onSelect: () => selectRemoteAssistant('dingtalk'),
+                    },
+                  ],
+                }]}
+              />
             ) : null}
           </div>
           {/* 中文注释：原型是 .chip 形态——图标 + 「添加文件」文字标签

@@ -1,0 +1,171 @@
+/* 菜单的统一外观（MenuSurface）。
+   刻意**不放在 @layer components 里**：本仓库 Tailwind preflight 的
+   `button{background:var(--color-white)}` 与 `*{border:0;padding:0}` 落在
+   @layer base，会压过 @layer components 里的同名声明 —— 此前模式菜单的
+   选项在深色下就是纯白 rgb(255,255,255)：容器是深色的，每条选项却是
+   白药丸（composerBar.css 末尾已有此自述）。
+   未分层的作者声明胜过任何层内声明，所以这里逐条写死。
+   — English: deliberately unlayered — the preflight's white button
+     background outranks @layer components, which is why menu options
+     rendered as white pills on a dark menu. */
+
+.appShell .menuSurface,
+body .menuSurface {
+  position: absolute;
+  left: 0;
+  z-index: 2200;
+  display: grid;
+  /* 选项之间不留间隙：靠行高与 hover 背景表达层级，像一个菜单而不是
+     一叠药丸。 — Chinese: no gap between rows; hierarchy comes from the
+     hover background, so it reads as one menu. */
+  gap: 0;
+  min-width: 168px;
+  max-height: 320px;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--sl-border, #e4e7ec);
+  border-radius: var(--sl-radius-md, 8px);
+  background: var(--sl-card, #ffffff);
+  box-shadow: var(--sl-shadow-pop, 0 12px 32px rgb(15 23 42 / .10));
+  color: var(--sl-ink, #16181c);
+  font-size: 12px;
+  text-align: left;
+}
+
+.appShell .menuSurfaceBottom,
+body .menuSurfaceBottom {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
+
+/* 输入框固定在屏幕底部，菜单必须朝上弹，否则会落到视口外。
+   — Chinese: the composer is pinned to the bottom, so its menus open up. */
+.appShell .menuSurfaceTop,
+body .menuSurfaceTop {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.appShell .menuSurfaceItem,
+body .menuSurfaceItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 5px 8px;
+  /* 关键：选项自身**不画圆角**，也只有透明底 —— 圆角与底色只在
+     悬停/选中时出现，整条菜单才是一个整体。
+     — Chinese: rows carry no radius of their own; the rounded highlight
+       appears only on hover/selection, so the menu reads as one surface. */
+  border: 0;
+  border-radius: var(--sl-radius-sm, 6px);
+  background: transparent;
+  color: var(--sl-ink, #16181c);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  appearance: none;
+}
+
+.appShell .menuSurfaceItem:hover:not(:disabled),
+body .menuSurfaceItem:hover:not(:disabled),
+.appShell .menuSurfaceItemSelected,
+body .menuSurfaceItemSelected {
+  background: var(--sl-azure-soft, #e8f0fb);
+  color: var(--sl-ink, #16181c);
+}
+
+.appShell .menuSurfaceItem:disabled,
+body .menuSurfaceItem:disabled {
+  color: var(--sl-ink-faint, #8d97a3);
+  cursor: default;
+}
+
+.appShell .menuSurfaceItem-warning,
+body .menuSurfaceItem-warning {
+  color: var(--sl-danger, #c25c62);
+}
+
+/* 图标：统一 14px（此前各处 12px，且 provider 品牌图标不受约束会被裁）。
+   — English: icons are uniformly 14px; provider brand icons were
+     previously unconstrained and got cropped. */
+.appShell .menuSurfaceIcon,
+body .menuSurfaceIcon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  color: var(--sl-ink-muted, #5c6672);
+}
+
+.appShell .menuSurfaceIcon > svg,
+body .menuSurfaceIcon > svg,
+.appShell .menuSurfaceIcon .modelBrandIcon,
+body .menuSurfaceIcon .modelBrandIcon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  object-fit: contain;
+}
+
+.appShell .menuSurfaceItemSelected .menuSurfaceIcon,
+body .menuSurfaceItemSelected .menuSurfaceIcon {
+  color: var(--sl-azure, #5b8dd6);
+}
+
+/* 文字：可截断，主标题占满剩余空间。 */
+.appShell .menuSurfaceLabel,
+body .menuSurfaceLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 右侧次要说明（模式提示、绑定状态等）。 */
+.appShell .menuSurfaceDetail,
+body .menuSurfaceDetail {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--sl-ink-faint, #8d97a3);
+  white-space: nowrap;
+}
+
+.appShell .menuSurfaceBadge,
+body .menuSurfaceBadge {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: 10px;
+  font-style: normal;
+  color: var(--sl-ink-faint, #8d97a3);
+}
+
+.appShell .menuSurfaceAction,
+body .menuSurfaceAction {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.appShell .menuSurfaceGroup,
+body .menuSurfaceGroup {
+  padding: 6px 8px 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  color: var(--sl-ink-faint, #8d97a3);
+}
+
+.appShell .menuSurfaceSeparator,
+body .menuSurfaceSeparator {
+  display: block;
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--sl-border, #e4e7ec);
+}
