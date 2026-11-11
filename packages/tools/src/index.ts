@@ -7,6 +7,8 @@ export type {
   ToolRegistrySchemaFilter,
   ToolSearchMatch,
   ToolSearchOptions,
+  WorkspacePanelRequest,
+  WorkspacePanelTarget,
 } from './registry.js';
 export {
   BUILTIN_TOOLS,
@@ -21,6 +23,7 @@ export {
   applyPatchTool,
   getSystemStatusTool,
   requestUserDecisionTool,
+  openWorkspacePanelTool,
 } from './builtin.js';
 export { artifactRoot } from './fileKnowledge.js';
 export {

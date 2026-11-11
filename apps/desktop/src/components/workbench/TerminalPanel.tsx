@@ -57,9 +57,23 @@ export function TerminalPanel({ locale, workspaceRoot, threadId, active = true }
       if (shell?.classList.contains('theme-light')) return false;
       return window.matchMedia('(prefers-color-scheme: dark)').matches;
     };
+    /**
+     * 读取面板上的颜色变量。
+     *
+     * `getPropertyValue` 返回的是**声明原文**，不是解析后的值 —— 自定义背景下
+     * `--terminal-canvas` 被声明成 `var(--sl-band-solid)`，直接交给 xterm 会得到
+     * 一个非法颜色，画布退回纯白（实测整块终端是白的，和界面带对不上）。
+     * 所以这里把单层 `var(--x)` 引用就地解析一次。
+     * — English: getPropertyValue returns the declared text, so a `var(--x)`
+     * indirection would hand xterm an invalid colour and fall back to white.
+     */
     const readPanelColor = (name: string, fallback: string): string => {
-      const value = panel ? getComputedStyle(panel).getPropertyValue(name).trim() : '';
-      return value || fallback;
+      const read = (key: string): string => (panel ? getComputedStyle(panel).getPropertyValue(key).trim() : '');
+      const raw = read(name);
+      if (!raw) return fallback;
+      const indirect = /^var\(\s*(--[\w-]+)\s*(?:,[^)]*)?\)$/.exec(raw);
+      if (!indirect) return raw;
+      return read(indirect[1]) || fallback;
     };
     const terminal = new Terminal({
       convertEol: true,
@@ -110,7 +124,9 @@ export function TerminalPanel({ locale, workspaceRoot, threadId, active = true }
     const themeObserver = new MutationObserver(applyTheme);
     themeObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['class', 'data-nexus-theme'],
+      /* data-custom-background / -mode 也要监听：切换纯色↔图片时 --terminal-canvas
+         会跟着变，不重算就会留着一块和界面带不一致的旧底色。 */
+      attributeFilter: ['class', 'data-nexus-theme', 'data-custom-background', 'data-custom-background-mode', 'data-suanlizi-theme'],
       subtree: true,
     });
     const themeMedia = window.matchMedia('(prefers-color-scheme: dark)');

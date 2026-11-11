@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Suanlizi — 本地个人 Agent 工作台</title>
+    <meta
+      name="description"
+      content="Suanlizi 是本地优先的 TypeScript + React Agent OS。可接管、可追踪、可恢复的智能体工作流，完全运行在你自己的机器上。"
+    />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23FFF3C4'/%3E%3Ccircle cx='256' cy='248' r='160' fill='%23FACC15'/%3E%3Cpath d='M224 92c-30 78-56 117-89 152-24 25-23 62 3 83 46 38 152 38 198 0 26-21 27-58 3-83-33-35-59-74-89-152z' fill='%23A3E635'/%3E%3Ccircle cx='208' cy='244' r='10' fill='%233F6212'/%3E%3Ccircle cx='304' cy='244' r='10' fill='%233F6212'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./assets/styles.css" />
+  </head>
+  <body>
+    <!-- 全局氛围层 -->
+    <div class="bg-grid" aria-hidden="true"></div>
+    <div class="bg-vignette" aria-hidden="true"></div>
+
+    <!-- 常驻 3D 舞台：整页固定，视角切换时在下方仍可见 -->
+    <canvas id="gl-canvas" class="gl-canvas" aria-hidden="true"></canvas>
+
+    <div id="sweep" class="sweep" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <a class="brand" href="#hero">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 512 512" width="22" height="22">
+            <rect width="512" height="512" rx="112" fill="#FACC15" />
+            <path
+              d="M224 92c-30 78-56 117-89 152-24 25-23 62 3 83 46 38 152 38 198 0 26-21 27-58 3-83-33-35-59-74-89-152z"
+              fill="#A3E635"
+            />
+            <circle cx="208" cy="244" r="10" fill="#3F6212" />
+            <circle cx="304" cy="244" r="10" fill="#3F6212" />
+          </svg>
+        </span>
+        <span class="brand-text">Suanlizi</span>
+        <span class="brand-ver">v1.9.0</span>
+      </a>
+      <nav class="nav" aria-label="主导航">
+        <a class="nav-link" href="#views">视角</a>
+        <a class="nav-link" href="#capabilities">能力</a>
+        <a class="nav-link" href="#architecture">架构</a>
+        <a class="nav-link" href="#start">开始</a>
+      </nav>
+      <a class="btn btn-ghost btn-sm" href="#start">快速开始</a>
+    </header>
+
+    <main>
+      <!-- ============ HERO ============ -->
+      <section id="hero" class="hero">
+        <div class="hero-inner">
+          <div class="hero-copy">
+            <p id="hero-eyebrow" class="eyebrow">
+              <span class="dot"></span>
+              本地优先 · TypeScript + React
+            </p>
+            <h1 id="hero-title" class="hero-title">
+              <span class="ht-line"><span class="ht-char">把</span><span class="ht-char">智</span><span class="ht-char">能</span><span class="ht-char">体</span><span class="ht-char">放</span><span class="ht-char">回</span><span class="ht-char">你</span><span class="ht-char">的</span><span class="ht-char">机</span><span class="ht-char">器</span></span>
+              <span class="ht-line ht-accent"><span class="ht-char">里</span><span class="ht-char">面</span></span>
+            </h1>
+            <p id="hero-sub" class="hero-sub">
+              Suanlizi 是本地优先的 Agent OS。不依赖 ChatGPT 登录，不强制 OpenAI API，
+              不绑定云端任务服务——运行时、工具、记忆与浏览器，全部落在你自己的工作区。
+            </p>
+            <div id="hero-cta" class="hero-cta">
+              <a class="btn btn-primary" href="#start">
+                <span>本地跑起来</span>
+                <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M3 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </a>
+              <a class="btn btn-ghost" href="#views">看看它怎么转</a>
+            </div>
+            <div id="hero-meta" class="hero-meta">
+              <div class="meta-item"><b>13</b><span>运行时包</span></div>
+              <div class="meta-item"><b>3</b><span>权限档位</span></div>
+              <div class="meta-item"><b>0</b><span>云端依赖</span></div>
+              <div class="meta-item"><b>1</b><span>可见浏览器会话</span></div>
+            </div>
+          </div>
+          <div class="hero-gap" aria-hidden="true"></div>
+        </div>
+        <div id="scroll-hint" class="scroll-hint" aria-hidden="true">
+          <span class="sh-line"></span>
+          <span class="sh-text">向下滚动</span>
+        </div>
+      </section>
+
+      <!-- ============ 视角切换 ============ -->
+      <section id="views" class="section views-section">
+        <div class="views-head" data-reveal>
+          <p class="sec-eyebrow">切换视角</p>
+          <h2 class="sec-title" data-split>五个视角，同一套内核</h2>
+          <p class="sec-lede">
+            左侧的粒子会随视角重排形状。运行时是环，工具层是晶格，记忆是星旋，
+            浏览器是层叠视口，技能是缠绕的结。
+          </p>
+        </div>
+
+        <div class="views-grid">
+          <div class="views-stage" aria-hidden="true">
+            <div class="stage-hint">
+              <span class="stage-hint-dot"></span>
+              <span id="stage-shape">sphere</span>
+            </div>
+          </div>
+          <div class="views-content">
+            <div id="view-tabs" class="view-tabs" role="tablist" aria-label="产品视角"></div>
+            <div class="views-body">
+              <div id="view-counter" class="view-counter">
+                <span data-current>01</span>
+                <span class="vc-sep">/</span>
+                <span class="vc-total">05</span>
+                <span class="vc-label" data-label>运行时</span>
+              </div>
+              <p class="views-hint">← → 方向键也可切换</p>
+              <div id="view-panels" class="views-panels"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 能力 ============ -->
+      <section id="capabilities" class="section section-solid">
+        <div class="sec-head" data-reveal>
+          <p class="sec-eyebrow">能力矩阵</p>
+          <h2 class="sec-title" data-split>不是聊天壳，是可执行的系统</h2>
+        </div>
+        <div id="cap-grid" class="cap-grid"></div>
+      </section>
+
+      <!-- ============ 运行时可视化 ============ -->
+      <section id="runtime-viz" class="section viz-section section-solid">
+        <div class="sec-head" data-reveal>
+          <p class="sec-eyebrow">实时视图</p>
+          <h2 class="sec-title" data-split>运行中的样子</h2>
+        </div>
+        <div class="viz-grid">
+          <div class="viz-card" id="epicycle-panel">
+            <div class="viz-head">
+              <h3>推理轨迹</h3>
+              <p>每一轮响应都要经过同一条可折叠的路径</p>
+            </div>
+            <div class="viz-canvas-wrap">
+              <canvas id="epicycle-canvas"></canvas>
+            </div>
+            <div class="viz-foot">
+              <span class="viz-tag">epicycle</span>
+              <span class="viz-note">谐波叠加还原出完整轨迹</span>
+            </div>
+          </div>
+
+          <div class="viz-card" id="thermal-panel">
+            <div class="viz-head">
+              <h3>本地负载</h3>
+              <p>工具调用与上下文编译的实时热区</p>
+            </div>
+            <div class="viz-canvas-wrap">
+              <canvas id="thermal-canvas"></canvas>
+            </div>
+            <div class="viz-foot">
+              <span class="viz-tag">thermal</span>
+              <span class="viz-note">数据全部留在本机</span>
+            </div>
+          </div>
+
+          <div class="viz-card viz-wide" id="flow-panel">
+            <div class="viz-head">
+              <h3>执行流场</h3>
+              <p>把鼠标放上去，粒子会避开你</p>
+            </div>
+            <div class="viz-canvas-wrap">
+              <canvas id="flow-canvas"></canvas>
+            </div>
+            <div class="viz-foot">
+              <span class="viz-tag">curl field</span>
+              <span class="viz-note">约 300 个粒子实时积分</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 架构 ============ -->
+      <section id="architecture" class="section section-solid">
+        <div class="sec-head" data-reveal>
+          <p class="sec-eyebrow">包结构</p>
+          <h2 class="sec-title" data-split>单向依赖，不绕回来</h2>
+          <p class="sec-lede">
+            协议在最底层，存储、上下文、模型网关、工具、运行时依次向上，API 与应用只在最上层。
+            跨层需求通过类型化接口解决。
+          </p>
+        </div>
+        <div id="arch-body" class="arch-body"></div>
+      </section>
+
+      <!-- ============ 快速开始 ============ -->
+      <section id="start" class="section start-section section-solid">
+        <div class="start-grid">
+          <div class="start-copy" data-reveal>
+            <p class="sec-eyebrow">快速开始</p>
+            <h2 class="sec-title" data-split>两条命令</h2>
+            <p class="sec-lede">
+              装好依赖，启动脚本会依次拉起 API、桌面 UI 与 Electron 外壳。
+              首次运行不需要登录任何账号。
+            </p>
+            <div class="start-ports">
+              <div class="port"><b>5177</b><span>Web 控制台</span></div>
+              <div class="port"><b>5178</b><span>桌面 UI</span></div>
+              <div class="port"><b>4127</b><span>本地 API</span></div>
+            </div>
+          </div>
+          <div class="start-console" data-reveal>
+            <div class="console-bar">
+              <span class="cb-dot"></span><span class="cb-dot"></span><span class="cb-dot"></span>
+              <span class="cb-title">terminal</span>
+            </div>
+            <div id="boot-log" class="boot-log"></div>
+            <div class="console-cmd">
+              <span class="prompt">$</span>
+              <code>npm install &amp;&amp; npm start</code>
+              <button class="copy-btn" data-copy="npm install && npm start" type="button">
+                <span class="copy-label">复制</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <span class="brand-text">Suanlizi</span>
+          <span class="footer-tag">本地个人 Agent 工作台</span>
+        </div>
+        <nav class="footer-nav" aria-label="页脚导航">
+          <a href="#hero">顶部</a>
+          <a href="#views">视角</a>
+          <a href="#capabilities">能力</a>
+          <a href="#architecture">架构</a>
+          <a href="#start">快速开始</a>
+        </nav>
+        <p class="footer-note">
+          TypeScript + React · 单用户本地模式 · 数据保存在应用目录 app-data/
+        </p>
+      </div>
+    </footer>
+
+    <script type="module" src="./scripts/main.js"></script>
+  </body>
+</html>

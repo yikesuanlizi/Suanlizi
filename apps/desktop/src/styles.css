@@ -10,3 +10,7 @@
 @import "./components/topbarVisual.css";
 @import "./components/composerBar.css";
 @import "./components/overlayVisual.css";
+/* 自定义背景与切换动画挂在最后：它要在同一 @layer 内压过上面那些
+   `background: var(--nx-chat-canvas) !important` 的容器底色（同权重时后写者胜）。
+   — English: loaded last so it wins within-layer against container canvases above. */
+@import "./styles/customBackground.css";

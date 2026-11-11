@@ -5,6 +5,7 @@
   "main": "./dist/server.js",
   "dependencies": {
     "@suanlizi/bot": "1.9.0",
+    "@suanlizi/context": "1.9.0",
     "@suanlizi/extensions": "1.9.0",
     "@suanlizi/i18n": "1.9.0",
     "@suanlizi/memory": "1.9.0",

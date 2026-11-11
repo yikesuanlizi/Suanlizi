@@ -1,4 +1,5 @@
 import * as path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import {
   buildEpisodePromptBlock,
   buildOrReuseWorkingSet,
@@ -9,12 +10,14 @@ import {
   getOpenEpisodeForThread,
   getThreadWorkingSetSnapshot,
   listEpisodeRecords,
+  mergeEpisodeRecords,
   promoteEpisodeToWarm,
+  saveEpisodeRecord,
   saveThreadWorkingSetSnapshot,
   setEpisodeMemorySettings,
   setMemorySettings,
 } from '@suanlizi/memory';
-import type { EpisodeMemoryMode, ThreadId, UserInput } from '@suanlizi/protocol';
+import type { EpisodeMemoryMode, EpisodeRecord, MemoryRecord, ThreadId, UserInput } from '@suanlizi/protocol';
 import type { ThreadStore } from '@suanlizi/storage';
 import { readJson, sendError, sendJson } from '../shared/http.js';
 import type { AgentRunConfig } from '../config/config.js';
@@ -43,10 +46,17 @@ export async function handleMemoryRoute(options: MemoryRouteOptions): Promise<bo
   // — Chinese: GET /api/memories — return settings + cold records + episodes + workingSet
   if (req.method === 'GET' && pathname === '/api/memories') {
     const config = await options.getDefaultRunConfig();
+    /* 右栏「知识」页可以跨对话查看记忆，也可以按工作区筛选：
+       - workspaceRoot=... 只看该工作区（含全局记录）
+       - allWorkspaces=1 读取全部工作区，供对话导航跨工作区回溯
+       - 都不传时维持旧行为：只读当前配置工作区。 */
+    const workspaceRootParam = url.searchParams.get('workspaceRoot')?.trim() ?? '';
+    const allWorkspaces = url.searchParams.get('allWorkspaces') === '1';
+    const workspaceFilter = workspaceRootParam || (allWorkspaces ? undefined : config.workspaceRoot);
     const records = await store.listMemoryRecords?.({
-      workspaceRoot: config.workspaceRoot,
+      workspaceRoot: workspaceFilter,
     }) ?? [];
-    const episodes = await listEpisodeRecords(store, { workspaceRoot: config.workspaceRoot });
+    const episodes = await listEpisodeRecords(store, { workspaceRoot: workspaceFilter });
     const settings = {
       ...(await getMemorySettings(store)),
       ...(await getEpisodeMemorySettings(store)),
@@ -72,6 +82,68 @@ export async function handleMemoryRoute(options: MemoryRouteOptions): Promise<bo
       episodes,
       workingSet,
     });
+    return true;
+  }
+
+  // POST /api/memories — 手动登记一条记忆（右栏「知识」页的入库入口）
+  // — Chinese: POST /api/memories — register one memory by hand from the knowledge pane
+  if (req.method === 'POST' && pathname === '/api/memories') {
+    const body = await readJson<{
+      text?: unknown;
+      type?: unknown;
+      scope?: unknown;
+      threadId?: unknown;
+      workspaceRoot?: unknown;
+    }>(req);
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    if (!text) {
+      sendError(res, 400, 'Memory text is required');
+      return true;
+    }
+    if (text.length > 4000) {
+      sendError(res, 400, 'Memory text is too long (max 4000 characters)');
+      return true;
+    }
+    const allowedTypes: MemoryRecord['type'][] = [
+      'preference',
+      'project_fact',
+      'workflow_pattern',
+      'failure_lesson',
+      'environment_note',
+    ];
+    const allowedScopes: MemoryRecord['scope'][] = ['global', 'workspace', 'thread'];
+    const type = allowedTypes.includes(body.type as MemoryRecord['type'])
+      ? body.type as MemoryRecord['type']
+      : 'project_fact';
+    const scope = allowedScopes.includes(body.scope as MemoryRecord['scope'])
+      ? body.scope as MemoryRecord['scope']
+      : 'workspace';
+    const config = await options.getDefaultRunConfig();
+    const threadId = typeof body.threadId === 'string' && body.threadId.trim()
+      ? body.threadId.trim() as ThreadId
+      : undefined;
+    const requestedWorkspace = typeof body.workspaceRoot === 'string' && body.workspaceRoot.trim()
+      ? body.workspaceRoot.trim()
+      : config.workspaceRoot;
+    const now = new Date().toISOString();
+    const record: MemoryRecord = {
+      id: `mem_${randomUUID()}`,
+      type,
+      text,
+      status: 'active',
+      scope,
+      sourceThreadId: scope === 'thread' ? threadId : undefined,
+      sourceTurnIds: [],
+      workspaceRoot: scope === 'global' ? undefined : requestedWorkspace,
+      tags: ['manual'],
+      confidence: 1,
+      usageCount: 0,
+      lastUsedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await store.upsertMemoryRecord?.(record);
+    sendJson(res, 200, { ok: true, record });
     return true;
   }
 
@@ -250,6 +322,42 @@ export async function handleMemoryRoute(options: MemoryRouteOptions): Promise<bo
       tags: { ...thread.tags, episodeMemoryMode: body.mode },
     });
     sendJson(res, 200, { ok: true });
+    return true;
+  }
+
+  // POST /api/memories/merge-episodes — 手动合并同 topic 的情景记忆
+  // — Chinese: POST /api/memories/merge-episodes — merge episodes of one topic
+  if (req.method === 'POST' && pathname === '/api/memories/merge-episodes') {
+    const body = await readJson<{ episodeIds?: unknown; topicKey?: unknown }>(req);
+    const requestedIds = Array.isArray(body.episodeIds)
+      ? [...new Set(body.episodeIds.filter((item): item is string => typeof item === 'string' && item.trim().length > 0))]
+      : [];
+    const topicKey = typeof body.topicKey === 'string' && body.topicKey.trim() ? body.topicKey.trim() : undefined;
+    if (requestedIds.length === 0 && !topicKey) {
+      sendError(res, 400, 'episodeIds or topicKey is required');
+      return true;
+    }
+    let records: EpisodeRecord[] = [];
+    if (requestedIds.length > 0) {
+      const loaded = await Promise.all(requestedIds.map((id) => store.getEpisodeRecord?.(id) ?? null));
+      if (loaded.some((record) => record === null)) {
+        sendError(res, 404, 'One or more episodes are unavailable');
+        return true;
+      }
+      records = loaded.filter((record): record is EpisodeRecord => record !== null);
+    } else {
+      records = await listEpisodeRecords(store, { lifecycle: ['open', 'sealed'] });
+    }
+    const result = mergeEpisodeRecords(records, { topicKey });
+    if (!result) {
+      sendError(res, 422, 'Episodes cannot be merged: need at least two records from the same topic');
+      return true;
+    }
+    await saveEpisodeRecord(store, result.merged);
+    for (const source of result.sources) {
+      await saveEpisodeRecord(store, source);
+    }
+    sendJson(res, 200, { ok: true, merged: result.merged, sources: result.sources });
     return true;
   }
 

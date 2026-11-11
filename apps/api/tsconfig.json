@@ -10,6 +10,7 @@
     { "path": "../../packages/protocol" },
     { "path": "../../packages/model-gateway" },
     { "path": "../../packages/sandbox" },
+    { "path": "../../packages/context" },
     { "path": "../../packages/storage" },
     { "path": "../../packages/memory" },
     { "path": "../../packages/extensions" },

@@ -43,6 +43,36 @@ function fakeThread(threadId: ThreadId, patch: Partial<ThreadMeta> = {}): Thread
   };
 }
 
+describe('desktop-local appearance is not persisted as runtime config', () => {
+  it('drops customBackground / transitionAnimations from the default config', async () => {
+    const store = new FakeThreadStore();
+    const repo = createConfigRepository(store as unknown as ThreadStore);
+    await repo.saveDefaultRunConfig({
+      model: 'kept-model',
+      customBackground: { enabled: true, color: '#18191b' },
+      transitionAnimations: { conversation: false },
+    } as never);
+    const stored = store.settings.get(DEFAULT_RUN_CONFIG_KEY) as Record<string, unknown>;
+    expect(stored.model).toBe('kept-model');
+    expect(stored).not.toHaveProperty('customBackground');
+    expect(stored).not.toHaveProperty('transitionAnimations');
+  });
+
+  it('ignores legacy desktop-local appearance already stored on the server', async () => {
+    const store = new FakeThreadStore();
+    await store.setSetting(DEFAULT_RUN_CONFIG_KEY, {
+      model: 'legacy-model',
+      customBackground: { enabled: true, color: '#18191b' },
+      transitionAnimations: { conversation: false },
+    });
+    const repo = createConfigRepository(store as unknown as ThreadStore);
+    const config = await repo.getDefaultRunConfig();
+    expect(config.model).toBe('legacy-model');
+    expect(config).not.toHaveProperty('customBackground');
+    expect(config).not.toHaveProperty('transitionAnimations');
+  });
+});
+
 describe('AgentRunConfig skillsRoot', () => {
   it('defaults skillsRoot to application data', () => {
     expect(defaultConfig.skillsRoot).toBe(path.join(path.resolve('app-data'), 'skills'));

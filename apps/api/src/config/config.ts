@@ -105,6 +105,9 @@ export interface AgentRunConfig {
   toolTimeoutSeconds?: number;
   /** 上下文压缩阈值：占模型上下文窗口的比例（0.3 ~ 0.95）。 */
   compactionThreshold?: number;
+  /** 用户显式选定的开发分支：Agent 只能在这条分支上工作，且不得改动分支本身。 */
+  /** The development branch the user picked; the agent may not mutate it. */
+  developmentBranch?: string;
   /** Codex-style subagent role profiles keyed by agent_type. */
   /** 中文：以 agent_type 为键的 Codex 风格子 Agent 角色档案 */
   agentRoles?: AgentRoleProfiles;
@@ -174,6 +177,15 @@ export const DEFAULT_RUN_CONFIG_KEY = 'runConfig.default';
 export const MODEL_PRESETS_KEY = 'modelPresets';
 export const WEB_PROVIDER_SECRETS_KEY = 'webProvider.secrets.v1';
 export const ACCESS_POLICY_KEY = 'accessPolicy.v1';
+/**
+ * 外观设置的服务端记录键：点号键 → 值 的扁平映射（AppearanceSettingsRecord，
+ * 见 packages/protocol/src/appSettings.ts）。与 DEFAULT_RUN_CONFIG_KEY 分工：
+ * 运行配置是「agent 运行时行为」，本记录是「用户看到的外观」，桌面端轮询到
+ * 差异后即时应用；不含 data URL（背景图/头像图只存客户端 localStorage）。
+ * — English: server-side appearance record (dotted-key flat map); the desktop
+ *   client polls it and applies remote changes live.
+ */
+export const APP_APPEARANCE_KEY = 'app.appearance.v1';
 export const THREAD_CONFIG_KEY_PREFIX = 'thread-config:';
 export const THREAD_CONFIG_OVERRIDES_KEY_PREFIX = 'thread-config-overrides:';
 export const THREAD_ACCESS_POLICY_KEY_PREFIX = 'thread-access-policy:';
@@ -184,7 +196,7 @@ export const A2A_CONFIG_KEY = 'suanlizi.a2aConfig';
 // 否则切换线程时会被全局配置或线程旧快照覆盖。
 export type ThreadConfigOverrides = Pick<
   ThreadRunConfigOverrides,
-  'hasWorkspace' | 'provider' | 'model' | 'baseUrl' | 'modelContextTokens' | 'modelMaxOutputTokens' | 'permissions' | 'reasoningEffort' | 'compactionThreshold'
+  'hasWorkspace' | 'provider' | 'model' | 'baseUrl' | 'modelContextTokens' | 'modelMaxOutputTokens' | 'permissions' | 'reasoningEffort' | 'compactionThreshold' | 'developmentBranch'
 >;
 
 // modelContextTokens/modelMaxOutputTokens are valid only in the dedicated
@@ -197,6 +209,7 @@ const THREAD_TAG_OVERRIDE_KEYS: Array<keyof ThreadConfigOverrides> = [
   'permissions',
   'reasoningEffort',
   'compactionThreshold',
+  'developmentBranch',
 ];
 
 export interface WebProviderSecrets {
@@ -357,6 +370,13 @@ export function resolveConfig(patch: Partial<AgentRunConfig> = {}): AgentRunConf
     merged.webProviderKeySource = defaultConfig.webProviderKeySource;
   }
   merged.reasoningEffort = normalizeReasoningEffort(merged.reasoningEffort) ?? defaultConfig.reasoningEffort;
+  if (typeof merged.developmentBranch === 'string') {
+    const branch = merged.developmentBranch.trim();
+    if (branch) merged.developmentBranch = branch;
+    else delete merged.developmentBranch;
+  } else {
+    delete merged.developmentBranch;
+  }
   const maxIterations = Number(merged.maxIterations);
   merged.maxIterations = Number.isFinite(maxIterations)
     ? Math.max(1, Math.min(1000, Math.floor(maxIterations)))
@@ -549,6 +569,12 @@ function maskSecret(value: string): string {
 
 export function createConfigRepository(store: ThreadStore) {
   const UI_ONLY_FIELDS = ['themeMode', 'userAvatarId', 'customUserAvatarDataUrl'] as const;
+  /* 桌面端本机外观：不属于 agent 运行配置，也不能随线程快照往返。
+     customBackground 的图是 data URL，写进默认配置会撑大存储并被当成
+     「每个对话的背景」；transitionAnimations 同样只是界面偏好。
+     这里刻意不含 themeMode / 头像：Web 端仍靠运行配置持久化那几项。 */
+  // — English: desktop-only appearance; theme/avatar stay for the Web client.
+  const DESKTOP_LOCAL_APPEARANCE_FIELDS = ['customBackground', 'transitionAnimations'] as const;
   // PATCH 请求可能在用户快速切换下拉项时并发到达。按线程串行化读-改-写，
   // 避免后到的局部 patch 把先到的字段覆盖掉。
   const threadConfigOverrideQueues = new Map<string, Promise<ThreadConfigOverrides>>();
@@ -556,7 +582,7 @@ export function createConfigRepository(store: ThreadStore) {
   function stripThreadOnlyGlobalAppearance(config: Partial<AgentRunConfig>): Partial<AgentRunConfig> {
     const { themeMode: _themeMode, ...threadConfig } = config;
     const result = { ...threadConfig } as Record<string, unknown>;
-    for (const field of UI_ONLY_FIELDS) {
+    for (const field of [...UI_ONLY_FIELDS, ...DESKTOP_LOCAL_APPEARANCE_FIELDS]) {
       delete result[field];
     }
     return result as Partial<AgentRunConfig>;
@@ -631,14 +657,26 @@ export function createConfigRepository(store: ThreadStore) {
     return next;
   }
 
+  /** 从任意配置对象里剔掉桌面端本机外观字段（含历史版本写进去的）。 */
+  // — English: strip local-appearance fields, including legacy persisted ones.
+  function withoutUiOnlyFields<T extends Record<string, unknown>>(config: T): Partial<AgentRunConfig> {
+    const result = { ...config };
+    for (const field of DESKTOP_LOCAL_APPEARANCE_FIELDS) delete result[field];
+    return result as Partial<AgentRunConfig>;
+  }
+
   async function getDefaultRunConfig(): Promise<AgentRunConfig> {
-    const stored = await store.getSetting<Partial<AgentRunConfig>>(DEFAULT_RUN_CONFIG_KEY);
-    return resolveConfig(stored ?? {});
+    const stored = await store.getSetting<Record<string, unknown>>(DEFAULT_RUN_CONFIG_KEY);
+    return resolveConfig(withoutUiOnlyFields(stored ?? {}));
   }
 
   async function saveDefaultRunConfig(configPatch: Partial<AgentRunConfig>): Promise<AgentRunConfig> {
-    const current = await getDefaultRunConfig();
-    const next = resolveConfig({ ...current, ...configPatch });
+    // 开发分支只属于线程覆盖；全局默认配置里出现它会串到所有对话。
+    // — English: developmentBranch is thread-scoped, never part of the global default.
+    const { developmentBranch: _patchBranch, ...patchWithoutBranch } = configPatch as Record<string, unknown>;
+    const patch = withoutUiOnlyFields(patchWithoutBranch);
+    const { developmentBranch: _currentBranch, ...current } = await getDefaultRunConfig();
+    const next = resolveConfig({ ...current, ...patch });
     await store.setSetting(DEFAULT_RUN_CONFIG_KEY, publicRunConfig(next));
     return next;
   }
@@ -750,7 +788,18 @@ export function createConfigRepository(store: ThreadStore) {
       await saveThreadAccessPolicy(threadId, configPatch.accessPolicy);
     }
     const base = await getDefaultRunConfig();
-    const current = { ...base, ...(readThreadRunConfig(thread) ?? {}) };
+    /* 开发分支以「线程覆盖」为真源：客户端的回合请求体不该带这个字段
+       （切线程时它可能还残留着上一条线程的值）。这里从覆盖存储里取回，
+       回合配置因此始终是「这个线程选的那条分支」。
+       — English: the thread override store is the source of truth for the
+         branch; the turn payload must not carry it (it could be stale from
+         another thread right after switching). */
+    const overrides = await getThreadConfigOverrides(threadId);
+    const current = {
+      ...base,
+      ...(readThreadRunConfig(thread) ?? {}),
+      ...(overrides.developmentBranch ? { developmentBranch: overrides.developmentBranch } : {}),
+    };
     const safePatch = isPlainChatThread(thread) && configPatch.workspaceRoot === ''
       ? { ...configPatch, workspaceRoot: current.workspaceRoot }
       : configPatch;
@@ -793,6 +842,10 @@ export function createConfigRepository(store: ThreadStore) {
     if (effort) result.reasoningEffort = effort;
     if (typeof input.compactionThreshold === 'number') {
       result.compactionThreshold = normalizeCompactionThreshold(input.compactionThreshold);
+    }
+    if (typeof input.developmentBranch === 'string') {
+      const branch = input.developmentBranch.trim();
+      if (branch) result.developmentBranch = branch;
     }
     return result;
   }

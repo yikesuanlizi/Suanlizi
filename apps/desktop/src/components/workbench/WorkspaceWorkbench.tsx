@@ -25,6 +25,7 @@ import { BrowserWorkbench } from '../BrowserWorkbench.js';
 import { TerminalPanel } from './TerminalPanel.js';
 import { OpsTaskInspector, type OpsTaskTimelineEvent } from './OpsTaskInspector.js';
 import { OpsKnowledgeStatus } from './OpsKnowledgeStatus.js';
+import { KnowledgeWorkbench } from './KnowledgeWorkbench.js';
 import type { KnowledgeScopeSelection } from '../../api/knowledgeClient.js';
 import type { OpsTaskSession } from '@suanlizi/protocol';
 
@@ -68,11 +69,13 @@ export function WorkspaceWorkbench({
   onSelectFile,
   onOpenFileTab,
   onRestoreFile,
-  filesTabLabel,
   onToggleWidth,
   opsTask = null,
   opsTaskEvents = [],
   opsTaskBusy = false,
+  threads = [],
+  onSaveMemorySettings,
+  onToggleThreadMemoryEnabled,
   opsKnowledgeScope = null,
   onOpsKnowledgeScopeChange,
   onOpsTaskAction,
@@ -133,12 +136,13 @@ export function WorkspaceWorkbench({
   onOpenFileTab?(path: string): void;
   /** 恢复上次预览的文件（只影响常驻「文件」标签）。 */
   onRestoreFile?(path: string | null): void;
-  /** 常驻「文件」标签的名字（预览了文件就显示文件名）。 */
-  filesTabLabel?: string;
   onToggleWidth?(): void;
   opsTask?: OpsTaskSession | null;
   opsTaskEvents?: OpsTaskTimelineEvent[];
   opsTaskBusy?: boolean;
+  threads?: ThreadMeta[];
+  onSaveMemorySettings?(patch: Partial<RunConfig>): Promise<void>;
+  onToggleThreadMemoryEnabled?(enabled: boolean): void;
   opsKnowledgeScope?: KnowledgeScopeSelection | null;
   onOpsKnowledgeScopeChange?(selection: KnowledgeScopeSelection | null): void;
   onOpsTaskAction?(action: 'pause' | 'resume' | 'cancel' | 'confirm' | 'reject_continue' | 'propose_patch' | 'approve_patch' | 'reject_patch'): void;
@@ -316,6 +320,10 @@ export function WorkspaceWorkbench({
   /* files:<路径> 是文件面板的动态标签，与 'files' 共用同一块面板。 */
   const filesPanelActive = activeTab === 'files' || isFilesUtilityWorkbenchTab(activeTab);
   const shouldRenderBrowserWorkbench = hasActiveThread && residentMounted('browser');
+  /* 知识不是常驻标签：从新标签页打开后进入 openUtilityTabs，
+     激活或仍开着时保持挂载，关掉即卸载。 */
+  const shouldRenderKnowledgePanel = hasActiveThread
+    && (activeTab === 'knowledge' || openUtilityTabs.includes('knowledge'));
   /* 终端常驻那枚必须正好是 'terminal'，否则 workbenchPanelClassName 算出的
      class 与 activeTab 对不上，面板停在 inactive（实测 activeCount=0）。
      额外开的终端（terminal:<id>）仍由 openUtilityTabs 提供。 */
@@ -351,7 +359,6 @@ export function WorkspaceWorkbench({
         utilitiesEnabled={hasActiveThread}
         showOps={opsVisible}
         wide={wide}
-        filesTabLabel={filesTabLabel}
         onToggleWidth={onToggleWidth}
         locale={locale}
       />
@@ -492,6 +499,26 @@ export function WorkspaceWorkbench({
           </div>
         ) : null}
 
+        {shouldRenderKnowledgePanel ? (
+          <div
+            className={workbenchPanelClassName('knowledge', activeTab)}
+            data-state={activeTab === 'knowledge' ? 'active' : 'inactive'}
+            aria-hidden={activeTab !== 'knowledge'}
+            inert={activeTab !== 'knowledge'}
+          >
+            {runConfig && onSaveMemorySettings && onToggleThreadMemoryEnabled ? (
+              <KnowledgeWorkbench
+                locale={locale}
+                config={runConfig}
+                activeThread={activeThread}
+                threads={threads}
+                onSaveMemorySettings={onSaveMemorySettings}
+                onToggleThreadMemoryEnabled={onToggleThreadMemoryEnabled}
+              />
+            ) : null}
+          </div>
+        ) : null}
+
         {shouldRenderBrowserWorkbench ? (
           <div
             className={workbenchPanelClassName('browser', activeTab)}
@@ -551,6 +578,7 @@ export function WorkspaceWorkbench({
                     { id: 'agents' as const, icon: 'agentGroup' as const, label: zh ? '智能体' : 'Agents', desc: zh ? '子智能体状态与对话' : 'Sub-agent status and chats' },
                     { id: 'browser' as const, icon: 'browser' as const, label: zh ? '浏览器' : 'Browser', desc: zh ? '内置浏览器与页面操作' : 'Built-in browser and pages' },
                     { id: 'files' as const, icon: 'folderOpen' as const, label: zh ? '文件' : 'Files', desc: zh ? '工作区文件与预览' : 'Workspace files and preview' },
+                    { id: 'knowledge' as const, icon: 'knowledge' as const, label: zh ? '知识' : 'Knowledge', desc: zh ? '记忆与个人知识库' : 'Memory and knowledge bases' },
                     { id: 'terminal' as const, icon: 'terminal' as const, label: zh ? '终端' : 'Terminal', desc: zh ? '在工作区打开终端' : 'Open a terminal in workspace' },
                   ]).map((item) => (
                     <button
@@ -619,7 +647,7 @@ function workbenchPanelClassName(tab: WorkbenchTab, activeTab: WorkbenchTab): st
   /* files:<路径> 是文件预览的动态标签，同样落在文件面板上。
      — Chinese: a files:<path> tab opens the file panel too. */
   const isFiles = tab === 'files' || isFilesUtilityWorkbenchTab(tab);
-  const base = tab === 'activity' ? 'workbenchActivity' : tab === 'agents' ? 'workbenchAgents' : tab === 'ops' ? 'workbenchOps' : tab === 'browser' ? 'workbenchBrowser' : isTerminal ? 'workbenchTerminal' : isNewTabWorkbenchTab(tab) ? 'workbenchNewTab' : isFiles ? 'workbenchFiles' : 'workbenchFiles';
+  const base = tab === 'activity' ? 'workbenchActivity' : tab === 'agents' ? 'workbenchAgents' : tab === 'ops' ? 'workbenchOps' : tab === 'browser' ? 'workbenchBrowser' : tab === 'knowledge' ? 'workbenchKnowledge' : isTerminal ? 'workbenchTerminal' : isNewTabWorkbenchTab(tab) ? 'workbenchNewTab' : isFiles ? 'workbenchFiles' : 'workbenchFiles';
   /* 文件面板是共享的一块：'files' 与 files:<路径> 都指向它。激活态按
      「同一个面板」判定，不能按 id 字符串比 —— 否则 files:<路径> 激活时
      面板被判成 inactive（opacity:0），新标签不显示任何内容

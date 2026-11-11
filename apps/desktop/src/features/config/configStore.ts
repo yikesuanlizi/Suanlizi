@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { RUN_CONFIG_STORAGE_KEY, type RunConfig } from '../../config/config.js';
+import { RUN_CONFIG_STORAGE_KEY, normalizeCustomBackground, type RunConfig } from '../../config/config.js';
+import { repairLegacyBackgroundSource } from '../../config/appearanceSync.js';
 import { defaultConfig, defaultMcps } from '../../config/defaults.js';
 import { readStored } from '../../shared/storage.js';
 import { normalizeStoredMcps } from '../settings/mcpConfig.js';
@@ -39,9 +40,31 @@ function setter<T>(set: (fn: (s: ConfigState) => Partial<ConfigState>) => void, 
   return (next) => set((s) => ({ [key]: typeof next === 'function' ? (next as (c: T) => T)(s[key] as T) : next }) as Partial<ConfigState>);
 }
 
+const BACKGROUND_SOURCE_REPAIR_KEY = 'suanlizi.backgroundSourceRepair.v1';
+
 /** 等价于 main.tsx 原 useState 惰性初始化：{ ...defaultConfig, ...readStored(RUN_CONFIG_STORAGE_KEY, {}) }。 */
 function initialConfig(): RunConfig {
-  return { ...defaultConfig, ...readStored<Partial<RunConfig>>(RUN_CONFIG_STORAGE_KEY, {}) };
+  const stored = readStored<Partial<RunConfig>>(RUN_CONFIG_STORAGE_KEY, {});
+  /* 存量配置里的 customBackground 可能没有 `mode` / `imageTint`（旧版是
+     「纯色 + 可选图」的叠加模型），读出来先补齐成当前形状。 */
+  let background = normalizeCustomBackground(stored.customBackground, defaultConfig.customBackground);
+  /* 一次性迁移：旧版外观记录把所有颜色都标成 user，深色主题播种的
+     #18191b 因此不再跟随主题，切到浅色后聊天区仍是黑画布。只跑一次，
+     之后用户明确选的哨兵色不会再被改。 */
+  // — English: one-time repair for legacy "user"-marked sentinel canvases.
+  try {
+    if (!window.localStorage.getItem(BACKGROUND_SOURCE_REPAIR_KEY)) {
+      background = repairLegacyBackgroundSource(background);
+      window.localStorage.setItem(BACKGROUND_SOURCE_REPAIR_KEY, '1');
+    }
+  } catch {
+    // 隐私模式/受限环境：读不到 localStorage 就跳过迁移，不影响启动。
+  }
+  return {
+    ...defaultConfig,
+    ...stored,
+    customBackground: background,
+  };
 }
 
 export const useConfigStore = create<ConfigState>()((set) => ({

@@ -56,6 +56,15 @@ describe('modelPresetConfigFrom', () => {
     });
   });
 
+  it('keeps the selected development branch and drops empty ones', () => {
+    expect(threadRunConfigOverridesFrom({
+      developmentBranch: '  feature/agent-console  ',
+    })).toEqual({ developmentBranch: 'feature/agent-console' });
+
+    // 空串不是有效分支名：清空要走 unset，而不是传空串。
+    expect(threadRunConfigOverridesFrom({ developmentBranch: '   ' })).toEqual({});
+  });
+
   it('rejects a preset without provider or model', () => {
     expect(() => modelPresetConfigFrom({ provider: '', model: '' }))
       .toThrow('provider and model are required');

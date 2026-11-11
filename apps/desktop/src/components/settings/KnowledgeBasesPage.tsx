@@ -26,6 +26,7 @@ import {
   queryKnowledgeBases,
   renameKnowledgeBase,
   syncKnowledgeBase,
+  updateKnowledgeBaseBindings,
   type KnowledgeBaseDetail,
   type KnowledgeDirectoryGrant,
   type KnowledgePageSummary,
@@ -182,6 +183,34 @@ export function KnowledgeBasesPage({ locale }: { locale: Locale }) {
     }
   }
 
+  async function toggleBinding(detail: KnowledgeBaseDetail, mode: 'chat' | 'ops'): Promise<void> {
+    const current: Array<'chat' | 'ops'> = detail.knowledgeBase.bindings?.length
+      ? detail.knowledgeBase.bindings
+      : ['chat', 'ops'];
+    const next = current.includes(mode)
+      ? current.filter((item) => item !== mode)
+      : [...current, mode];
+    if (next.length === 0) {
+      setError(label(locale, '至少保留一个使用通道。', 'Keep at least one channel enabled.'));
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const updated = await updateKnowledgeBaseBindings(detail.knowledgeBase.knowledgeBaseId, next);
+      setEntries((items) => items.map((item) => (
+        item.knowledgeBase.knowledgeBaseId === updated.knowledgeBaseId
+          ? { ...item, knowledgeBase: updated }
+          : item
+      )));
+      setNotice(label(locale, '知识库绑定已更新', 'Knowledge base bindings updated'));
+    } catch {
+      setError(label(locale, '更新知识库绑定失败。', 'Failed to update knowledge base bindings.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function remove(): Promise<void> {
     if (!pendingDelete) return;
     const detail = pendingDelete;
@@ -315,6 +344,27 @@ export function KnowledgeBasesPage({ locale }: { locale: Locale }) {
                           <b>{entry.knowledgeBase.name}</b>
                         )}
                         <span className="setItemMeta">{root} · {status}</span>
+                        <span className="setItemMeta">
+                          {label(locale, '用于：', 'Used by: ')}
+                          {(['chat', 'ops'] as const).map((mode) => {
+                            const active = (entry.knowledgeBase.bindings?.length
+                              ? entry.knowledgeBase.bindings
+                              : ['chat', 'ops'] as const).includes(mode);
+                            return (
+                              <button
+                                key={mode}
+                                className="setBindingChip"
+                                type="button"
+                                aria-pressed={active}
+                                disabled={busy}
+                                title={label(locale, active ? '点击取消绑定' : '点击绑定', active ? 'Click to unbind' : 'Click to bind')}
+                                onClick={() => void toggleBinding(entry, mode)}
+                              >
+                                {mode === 'chat' ? label(locale, '对话', 'Chat') : label(locale, '运维', 'Ops')}
+                              </button>
+                            );
+                          })}
+                        </span>
                       </span>
                     </span>
                     <span className="setItemActs">

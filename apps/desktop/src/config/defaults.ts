@@ -64,6 +64,26 @@ export const defaultConfig: RunConfig = {
   themeMode: 'light',
   density: 'comfortable',
   fontScale: 'normal',
+  /* 默认关闭自定义背景：出厂状态沿用主题内置色板，用户主动选了才生效。
+     两种模式互斥（见 CustomBackgroundConfig）：出厂先落在纯色模式。 */
+  customBackground: {
+    enabled: false,
+    mode: 'solid',
+    color: '#f5f7fa',
+    colorSource: 'theme',
+    image: '',
+    /* 图片模式没有纯色打底，图应该尽量透出来，所以默认可见度比纯色时代高。 */
+    imageOpacity: 0.85,
+    imageFit: 'cover',
+    imageTint: '#f5f7fa',
+  },
+  /* 切换动画默认全开，但幅度克制（见 transitionAnimation 相关 CSS）；
+     系统开启「减少动态效果」时由 prefers-reduced-motion 全局兜底关掉。 */
+  transitionAnimations: {
+    conversation: true,
+    panel: true,
+    theme: true,
+  },
   userAvatarId: 'asteroid',
   customUserAvatarDataUrl: '',
   locale: 'zh',

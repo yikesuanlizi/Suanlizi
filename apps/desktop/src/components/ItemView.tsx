@@ -2,13 +2,13 @@ import type React from 'react';
 import { formatSuanliziErrorMessage } from '@suanlizi/protocol';
 import { ErrorNotice } from '../features/chat/ErrorNotice.js';
 import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Locale } from '../config/config.js';
 import { Icon } from './Icon.js';
 import { formatTimestamp } from '../shared/i18n.js';
 import { itemHeading } from '../features/chat/threadView.js';
-import { normalizeMarkdownForDisplay } from '../features/chat/markdownText.js';
+import { FILE_REFERENCE_SCHEME, parseFileReference, linkifyFileReferences, normalizeMarkdownForDisplay, type FileReference } from '../features/chat/markdownText.js';
 import { buildTurnFileSummary, type TurnChangedFileSummaryEntry, type TurnFileSummaryEntry } from '../features/chat/turnFileSummary.js';
 import type { ThreadItem } from '../shared/types.js';
 import { childActivityForCollabItem, type SubagentDirectoryEntry } from '../features/agents/subagentActivity.js';
@@ -167,7 +167,7 @@ export const ItemView = memo(function ItemView({
         userAvatarId={userAvatarId}
         customUserAvatarDataUrl={customUserAvatarDataUrl}
       >
-        <article className="message user"><RichMessageText text={item.text ?? ''} onCopy={onCopy} /><PersistedAttachments attachments={item.attachments} /></article>
+        <article className="message user"><RichMessageText text={item.text ?? ''} onCopy={onCopy} onPreviewFile={onPreviewFile} /><PersistedAttachments attachments={item.attachments} /></article>
       </MessageFrame>
     );
   }
@@ -184,7 +184,7 @@ export const ItemView = memo(function ItemView({
         onCopy={onCopy}
       >
         <article className="message agent">
-          <RichMessageText showStreamingOutputIcon={item.status === 'in_progress' && Boolean(text.trim())} text={text} onCopy={onCopy} />
+          <RichMessageText showStreamingOutputIcon={item.status === 'in_progress' && Boolean(text.trim())} text={text} onCopy={onCopy} onPreviewFile={onPreviewFile} />
         </article>
       </MessageFrame>
     );
@@ -198,15 +198,15 @@ export const ItemView = memo(function ItemView({
     || item.type === 'context_compaction'
   ) {
     const toolSummary = summarizeToolItem(item, locale);
-  // 完成后的折叠行只保留工具名和状态，不泄露具体命令/路径；展开详情仍可查看完整调用。
-  // — English: collapsed completed rows show the tool label only; details remain expandable.
-  const completedOnly = item.status !== 'in_progress';
-  if (completedOnly) {
-    toolSummary.value = '';
+  // 工具调用默认折叠：运行中只显示工具描述，完成后显示实际命令行/参数。
+  // — English: tool calls are collapsed by default; while running show the
+  //   registry description, and after completion show the actual invocation.
+  if (item.status === 'in_progress') {
+    toolSummary.value = toolSummary.description || (locale === 'zh' ? '正在执行' : 'Running');
     toolSummary.meta = '';
   }
     return (
-      <details className="message tool" open={item.status === 'in_progress' ? true : undefined}>
+      <details className="message tool">
         <summary className="toolSummary">
           {toolSummary.status ? <span className={`toolSummaryStatus ${item.status ?? ''}`} title={locale === 'zh' ? '工具状态' : 'Tool status'} aria-label={locale === 'zh' ? '工具状态' : 'Tool status'}>{toolSummary.status}</span> : null}
           <span className="toolSummaryMain">
@@ -423,6 +423,7 @@ export const AssistantTurnView = memo(function AssistantTurnView({
                 showStreamingOutputIcon={item.id === streamingAgentItemId}
                 text={itemText}
                 onCopy={onCopy}
+                onPreviewFile={onPreviewFile}
               />
             ) : null;
           }
@@ -756,37 +757,40 @@ function CommandExecutionBlock({
     const distanceFromBottom = pre.scrollHeight - pre.scrollTop - pre.clientHeight;
     userScrolledRef.current = distanceFromBottom > 24;
   };
+  const running = item.status === 'in_progress';
   return (
-    <div className={`commandExecBlock${item.status === 'failed' ? ' failed' : ''}`} data-status={item.status ?? undefined}>
-      <div className="commandExecHead">
-        {item.status === 'in_progress'
+    <details className={`commandExecBlock${item.status === 'failed' ? ' failed' : ''}`} data-status={item.status ?? undefined}>
+      <summary className="commandExecHead">
+        {running
           ? <ToolRunningMark label={zh ? '运行中' : 'Running'} />
           : statusLabel ? <span aria-hidden="true" className={`toolSummaryStatus ${item.status ?? ''}`}>{statusLabel}</span> : null}
-        <code className="commandExecCmd" title={command}>{command || (zh ? '(空命令)' : '(empty command)')}</code>
+        {running
+          ? <span className="commandExecCmd commandExecDesc">{zh ? '执行终端命令' : 'Run terminal command'}</span>
+          : <code className="commandExecCmd" title={command}>{command || (zh ? '(空命令)' : '(empty command)')}</code>}
         {elapsedMs !== null ? (
           <span className="toolElapsed">
-            {item.status === 'in_progress'
+            {running
               ? (zh ? `已用时 ${formatElapsed(elapsedMs)}` : `${formatElapsed(elapsedMs)} elapsed`)
               : (zh ? `用时 ${formatElapsed(elapsedMs)}` : formatElapsed(elapsedMs))}
           </span>
         ) : null}
-        {onPreviewCommand && output ? (
+        {onPreviewCommand && output && !running ? (
           <button
             type="button"
             className="commandExecPreviewBtn"
             title={zh ? '在右侧终端面板查看' : 'View in the right terminal pane'}
             aria-label={zh ? '在右侧终端面板查看' : 'View in the right terminal pane'}
-            onClick={() => onPreviewCommand(item.id)}
+            onClick={(event) => { event.preventDefault(); event.stopPropagation(); onPreviewCommand(item.id); }}
           >
             <Icon name="terminal" />
             <span>{zh ? '终端' : 'Terminal'}</span>
           </button>
         ) : null}
-      </div>
+      </summary>
       {failureSummary ? <div className="toolSummaryError" title={failureSummary}>{failureSummary}</div> : null}
       {outputLines.length > 0 ? (
         outputLines.length > COLLAPSED_LINE_COUNT ? (
-          <details className="commandExecOutput" open={item.status === 'in_progress' ? true : undefined}>
+          <details className="commandExecOutput">
             <summary>
               <span>{zh ? `输出 ${outputLines.length} 行` : `${outputLines.length} lines`}</span>
               <span className="commandExecOutputPeek" aria-hidden="true">{outputLines.slice(0, COLLAPSED_LINE_COUNT).join(' ⏎ ')} …</span>
@@ -796,14 +800,14 @@ function CommandExecutionBlock({
         ) : (
           <AnsiOutput className="commandExecOutputShort" output={output} preRef={outputRef} onScroll={handleOutputScroll} />
         )
-      ) : item.status === 'in_progress' ? (
+      ) : running ? (
         <div className="commandExecPending">{zh ? '等待输出…' : 'Waiting for output…'}</div>
       ) : null}
       {item.exitCode != null && item.exitCode !== 0 ? (
         <div className="commandExecExit">{zh ? `退出码 ${item.exitCode}` : `exit code ${item.exitCode}`}</div>
       ) : null}
       <ToolItemActions item={item} locale={locale} onPreviewFile={onPreviewFile} onOpenFile={onOpenFile} />
-    </div>
+    </details>
   );
 }
 
@@ -993,11 +997,13 @@ function findPlainTextToolTagIndex(text: string): number {
 function RichMessageText({
   className,
   onCopy,
+  onPreviewFile,
   showStreamingOutputIcon = false,
   text,
 }: {
   className?: string;
   onCopy?: (text: string) => void;
+  onPreviewFile?: (path: string) => void;
   showStreamingOutputIcon?: boolean;
   text: string;
 }) {
@@ -1006,7 +1012,7 @@ function RichMessageText({
     return (
       <div className={streamingTextClassName(className ?? 'messageText', showStreamingOutputIcon)}>
         {showStreamingOutputIcon ? <StreamingOutputIcon /> : null}
-        <MarkdownMessageText text={text} />
+        <MarkdownMessageText text={text} onPreviewFile={onPreviewFile} />
       </div>
     );
   }
@@ -1027,7 +1033,7 @@ function RichMessageText({
         return part.text ? (
           <div className={streamingTextClassName('messageText', showIcon)} key={`${part.kind}-${index}`}>
             {showIcon ? <StreamingOutputIcon /> : null}
-            <MarkdownMessageText text={part.text} />
+            <MarkdownMessageText text={part.text} onPreviewFile={onPreviewFile} />
           </div>
         ) : null;
       })}
@@ -1035,13 +1041,85 @@ function RichMessageText({
   );
 }
 
-function MarkdownMessageText({ text }: { text: string }) {
+function MarkdownMessageText({ text, onPreviewFile }: { text: string; onPreviewFile?: (path: string) => void }) {
+  /* 文件引用有两类来源：正文里的内联代码路径（预处理器改写成伪协议链接），
+     以及模型自己写的 Markdown 链接。两者都交给 a 渲染器统一成文件卡片。
+     — English: file references arrive either as inline-code paths rewritten to a
+     pseudo-protocol, or as model-authored markdown links; both become chips. */
+  const linked = useMemo(() => linkifyFileReferences(normalizeMarkdownForDisplay(text)), [text]);
   return (
     <div className="markdownMessageText">
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>
-        {normalizeMarkdownForDisplay(text)}
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        /* 文件卡片用私有伪协议；默认 URL 过滤器会把它清空，所以只对这一个协议放行。
+           — English: allow only our file-reference scheme through the default URL
+           sanitiser; every other URL keeps the built-in filtering. */
+        urlTransform={(url) => url.startsWith(FILE_REFERENCE_SCHEME) ? url : defaultUrlTransform(url)}
+        components={{
+          a({ href, children }) {
+            const reference = referenceFromHref(href);
+            if (!reference) {
+              return <a href={href} target="_blank" rel="noreferrer">{children}</a>;
+            }
+            return (
+              <FileReferenceChip
+                reference={reference}
+                label={plainTextOf(children)}
+                onPreviewFile={onPreviewFile}
+              />
+            );
+          },
+        }}
+      >
+        {linked}
       </ReactMarkdown>
     </div>
+  );
+}
+
+function referenceFromHref(href: string | undefined): FileReference | null {
+  if (!href) return null;
+  if (href.startsWith(FILE_REFERENCE_SCHEME)) {
+    const path = decodeURIComponent(href.slice(FILE_REFERENCE_SCHEME.length));
+    return path ? { path } : null;
+  }
+  /* 模型直接写 `[App.tsx](apps/desktop/src/App.tsx)` 时也认；
+     外链、锚点和 mailto 一律保持普通链接。 */
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('#') || href.startsWith('//')) return null;
+  return parseFileReference(href);
+}
+
+function plainTextOf(children: React.ReactNode): string {
+  if (typeof children === 'string') return children;
+  if (typeof children === 'number') return String(children);
+  if (Array.isArray(children)) return children.map((child) => plainTextOf(child)).join('');
+  return '';
+}
+
+function FileReferenceChip({
+  reference,
+  label,
+  onPreviewFile,
+}: {
+  reference: FileReference;
+  label?: string;
+  onPreviewFile?: (path: string) => void;
+}) {
+  const display = (label?.trim() || reference.path).trim();
+  const title = reference.line ? `${reference.path}:${reference.line}` : reference.path;
+  const content = (
+    <>
+      <Icon name="fileOutline" className="fileReferenceChipIcon" />
+      <span className="fileReferenceChipLabel">{display}</span>
+    </>
+  );
+  /* 没有回调时（测试 / 只读渲染）保留同样的视觉，但不假装可点击。 */
+  return onPreviewFile ? (
+    <button type="button" className="fileReferenceChip" title={title} onClick={() => onPreviewFile(reference.path)}>
+      {content}
+    </button>
+  ) : (
+    <span className="fileReferenceChip fileReferenceChipStatic" title={title}>{content}</span>
   );
 }
 
@@ -1186,6 +1264,8 @@ export interface ToolSummary {
   value: string;
   meta: string;
   status: string;
+  /** Tool description from the registry, when the runtime attached one. */
+  description: string;
 }
 
 export function summarizeToolItem(item: ThreadItem, locale: Locale): ToolSummary {
@@ -1197,6 +1277,7 @@ export function summarizeToolItem(item: ThreadItem, locale: Locale): ToolSummary
       value: truncateInline(String(item.command ?? args.command ?? ''), 120),
       meta: typeof args.cwd === 'string' ? truncateInline(args.cwd, 80) : '',
       status,
+      description: '',
     };
   }
   if (item.type === 'mcp_tool_call') {
@@ -1205,6 +1286,7 @@ export function summarizeToolItem(item: ThreadItem, locale: Locale): ToolSummary
       value: truncateInline(firstArgValue(args, ['query', 'pattern', 'url', 'path', 'filePath', 'command', 'name']), 120),
       meta: summarizeRemainingArgs(args, ['query', 'pattern', 'url', 'path', 'filePath', 'command', 'name']),
       status,
+      description: item.description ?? '',
     };
   }
   if (item.type === 'collab_tool_call') {
@@ -1240,6 +1322,7 @@ export function summarizeToolItem(item: ThreadItem, locale: Locale): ToolSummary
       value: truncateInline(String(valueSource), 120),
       meta: truncateInline(String(metaSource), 100),
       status,
+      description: '',
     };
   }
   if (item.type === 'context_compaction') {
@@ -1251,6 +1334,7 @@ export function summarizeToolItem(item: ThreadItem, locale: Locale): ToolSummary
         : `${item.trigger === 'auto' ? 'auto' : 'manual'} · ${turns} turns`,
       meta: `${Number(item.tokensBefore ?? 0)} -> ${Number(item.tokensAfter ?? 0)} tokens`,
       status,
+      description: '',
     };
   }
 
@@ -1265,6 +1349,7 @@ export function summarizeToolItem(item: ThreadItem, locale: Locale): ToolSummary
     value: truncateInline(firstArgValue(args, valueKeys), 120),
     meta: truncateInline(meta || summarizeRemainingArgs(args, valueKeys), 100),
     status,
+    description: item.description ?? '',
   };
 }
 
@@ -1373,8 +1458,12 @@ function ToolDetails({
     );
   }
   const toolSummary = summarizeToolItem(item, locale);
+  if (item.status === 'in_progress') {
+    toolSummary.value = toolSummary.description || (locale === 'zh' ? '正在执行' : 'Running');
+    toolSummary.meta = '';
+  }
   return (
-    <details className={compact ? 'message tool inlineTool' : 'message tool'} open={active ? true : undefined}>
+    <details className={compact ? 'message tool inlineTool' : 'message tool'}>
       <summary className="toolSummary">
         {toolSummary.status ? <span className={`toolSummaryStatus ${item.status ?? ''}`} title={locale === 'zh' ? '工具状态' : 'Tool status'} aria-label={locale === 'zh' ? '工具状态' : 'Tool status'}>{toolSummary.status}</span> : null}
         <span className="toolSummaryMain">

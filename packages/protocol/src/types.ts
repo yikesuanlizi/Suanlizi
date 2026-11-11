@@ -513,7 +513,22 @@ export interface MemorySearchOptions {
 // ─── Episode Memory ─────────────────────────────────────────────────────────
 // Episode（任务段）记忆：把一段连续的回合打包成可检索、可切换的上下文单元
 
-export type EpisodeLifecycle = 'open' | 'sealed' | 'stale' | 'rolled_back';
+export type EpisodeLifecycle = 'open' | 'sealed' | 'stale' | 'rolled_back' | 'merged';
+
+export type MemoryBinding = 'chat' | 'ops';
+
+export interface EpisodeSpan {
+  threadId: ThreadId;
+  turnStartIndex: number;
+  turnEndIndex: number;
+  startedAt: string;
+  endedAt: string;
+}
+
+export interface EpisodeConflict {
+  key: string;
+  values: Array<{ text: string; episodeId: string }>;
+}
 export type EpisodeTemperature = 'warm' | 'cold';
 export type ThreadMemoryMode = 'enabled' | 'disabled' | 'polluted';
 
@@ -544,6 +559,13 @@ export interface EpisodeRecord {
   lastActivatedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Cross-thread/cross-span joins. Old records may omit this and are treated as one span. */
+  spans?: EpisodeSpan[];
+  revision?: number;
+  mergedFrom?: string[];
+  supersedes?: string[];
+  bindings?: MemoryBinding[];
+  conflicts?: EpisodeConflict[];
 }
 
 export interface ThreadWorkingSetSnapshot {
@@ -588,6 +610,8 @@ export interface ToolCallItem {
   type: 'tool_call';
   turnId: TurnId;
   toolName: string;
+  /** Human-readable tool description when the registry provides one. */
+  description?: string;
   arguments: Record<string, unknown>;
   /** Model-provided tool call id; distinct from Suanlizi item id. */
   // 模型返回的 tool call id，不等于 Suanlizi item id
@@ -721,6 +745,8 @@ export interface McpToolCallItem {
   turnId: TurnId;
   server: string;
   tool: string;
+  /** Human-readable MCP tool description when available. */
+  description?: string;
   arguments: unknown;
   modelToolCallId?: string;
   modelToolName?: string;
@@ -980,6 +1006,7 @@ export type ThreadEvent =
   | ChildAgentEvent
   | CacheDiagnosticsEvent
   | ThreadMetadataUpdatedEvent
+  | PanelRequestedEvent
   | HarnessStateUpdatedEvent
   | TaskRuntimeUpdatedEvent
   | TaskRunUpdatedEvent
@@ -1004,6 +1031,28 @@ export interface ThreadStartedEvent {
   threadId: ThreadId;
   thread: ThreadMeta;
 }
+
+/**
+ * Agent 主动请求桌面端打开右侧工作台面板。
+ *
+ * 为什么要走事件而不是工具直接改 UI：工具运行在 runtime 进程，UI 在渲染进程；
+ * 只有把「用户看到什么」显式建模成协议事件，才能做线程隔离、回放与前端的
+ * 主动接管。`openedBy` 固定为 agent，用户点击产生的预览仍标记为 user。
+ * — English: the tool runs in the runtime process and cannot touch the UI; a
+ * protocol event keeps the reveal thread-scoped and replayable.
+ */
+export interface PanelRequestedEvent {
+  type: 'panel.requested';
+  threadId: ThreadId;
+  turnId?: TurnId;
+  panel: WorkspacePanelTarget;
+  /** files 面板要预览的工作区文件（相对或绝对路径）。 */
+  path?: string;
+  openedBy: 'agent';
+}
+
+/** 右侧工作台可被 agent 打开的面板。 */
+export type WorkspacePanelTarget = 'files' | 'browser' | 'terminal';
 
 // 线程元数据更新事件：标题、状态等变更
 export interface ThreadMetadataUpdatedEvent {
@@ -1757,4 +1806,32 @@ export interface HarnessContinuationItem {
   /** P6.3: 关联的 runId，用于 run monitor timeline 严格按 run 过滤 */
   // — Chinese: associated runId for strict run-scoped timeline filtering
   runId?: string;
+}
+
+// ─── Thread detail items window ───────────────────────────────────────────────
+// 线程详情接口的 items 分页元信息：首屏走尾读快路径，之后用 firstSequence
+// 作为 before 游标持续向前加载更早的消息。
+// — Chinese: paging metadata for the thread-detail items window. The first
+// screen uses the tail fast path; `firstSequence` then becomes the `before`
+// cursor for loading earlier messages.
+
+/** items 的读取模式：full 全量 / tail 末尾 N 条 / before 游标向前翻页。 */
+// — Chinese: items read mode: full, tail window, or cursor paging backwards
+export type ThreadItemsMode = 'full' | 'tail' | 'before';
+
+/** GET /api/threads/:id 响应里的 items 窗口元信息。 */
+// — Chinese: items window metadata returned by GET /api/threads/:id
+export interface ThreadItemsWindowMeta {
+  /** 本次实际采用的读取模式。 */
+  itemsMode: ThreadItemsMode;
+  /** 下一次请求的 before 游标；0 表示已到 rollout 开头。 */
+  firstSequence: number;
+  /** 本窗口的排他结束行号；full 模式为 null（未计算行号）。 */
+  lastSequence: number | null;
+  /** 是否还存在更早的行。 */
+  hasEarlier: boolean;
+  /** 本次实际生效的条数上限；full 模式为 null。 */
+  itemsLimit: number | null;
+  /** 查询参数被回退或夹取时的说明，正常请求不出现。 */
+  itemsQueryWarning?: string;
 }

@@ -187,16 +187,59 @@
 }
 .taskErrorState { color: var(--tc-tone-danger); }
 
-/* ── 详情面板 ─────────────────────────────────────────────────────────────── */
-.taskDetail { display: grid; gap: 14px; min-width: 0; }
+/* ── 详情面板 ───────────────────────────────────────────────────────────────
+   结构：标题区（类型 / 状态 / 时间 / 目标）/ 统计条 / 分区导航 / 可滚内容。
+   窄抽屉里必须让「标题固定、内容自滚」，否则目标那段长文本会把运行和证据
+   整块挤出可视区（实测详情高度 1077，可视只有 734）。 */
+.taskDetail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
 
 .taskDetailHeader {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
+  flex: 0 0 auto;
 }
-.taskDetailObjective { font-size: 14px; font-weight: 600; line-height: 1.5; word-break: break-word; margin: 0; min-width: 0; }
+/* 关键：标题块必须能伸缩。此前它是裸 div，被右侧按钮挤成 ~150px 宽的窄柱，
+   整段目标文字竖着排成一条。 */
+.taskDetailTitle { flex: 1 1 auto; min-width: 0; display: grid; gap: 5px; }
+.taskDetailMetaRow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.taskDetailAge { font-size: 11px; color: var(--tc-muted); white-space: nowrap; }
+
+.taskDetailObjective {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--tc-text);
+  word-break: break-word;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.taskDetailObjective.expanded { display: block; -webkit-line-clamp: unset; overflow: visible; }
+
+.taskObjectiveToggle {
+  justify-self: start;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 11px;
+  color: var(--tc-muted);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.taskObjectiveToggle:hover { color: var(--tc-text); }
+
 .taskDetailActions { display: flex; flex: 0 0 auto; gap: 6px; }
 
 .taskJumpButton {
@@ -217,15 +260,74 @@
 .taskDetailStats {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
+  gap: 4px 14px;
   font-size: 12px;
   color: var(--tc-muted);
   border-top: 1px solid var(--tc-border);
   border-bottom: 1px solid var(--tc-border);
-  padding: 8px 0;
+  padding: 7px 0;
+  flex: 0 0 auto;
 }
-.taskDetailStat { display: inline-flex; align-items: center; gap: 5px; }
-.taskDetailStat strong { color: var(--tc-text); font-weight: 600; }
+.taskDetailStat { display: inline-flex; align-items: baseline; gap: 5px; }
+.taskDetailStat strong { color: var(--tc-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* 分区导航：分段控件，点击滚到分区；滚动时反向高亮当前分区。 */
+.taskDetailTabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--tc-border);
+  border-radius: 7px;
+  flex: 0 0 auto;
+}
+.taskDetailTab {
+  flex: 1 1 0;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  color: var(--tc-muted);
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms var(--nx-motion-ease, ease), color 120ms var(--nx-motion-ease, ease);
+}
+.taskDetailTab:hover { color: var(--tc-text); }
+.taskDetailTab.active {
+  background: color-mix(in srgb, var(--tc-text) 8%, transparent);
+  color: var(--tc-text);
+  font-weight: 600;
+}
+.taskDetailTabCount {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tc-text) 10%, transparent);
+  color: inherit;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  line-height: 15px;
+  text-align: center;
+}
+
+.taskDetailScroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 16px;
+  padding-right: 2px;
+  scrollbar-gutter: stable;
+}
+.taskDetailSection { display: grid; gap: 14px; min-width: 0; }
 
 .taskCriteria { display: grid; gap: 4px; }
 .taskCriteriaItem {
@@ -426,21 +528,32 @@
   line-height: 1.5;
   color: var(--tc-text);
 }
-/* 运行观察抽屉始终是窄列：列表与详情按上下阅读，不做中心大弹窗的双栏布局。 */
+/* 运行观察抽屉始终是窄列：列表在上、详情在下，各自独立滚动。
+   ⚠️ 必须显式清掉基础规则里的 `max-width: 40%` —— 它是给双栏布局写的，
+   在单列里会把列表压成 158px 的窄柱（实测「Goal 与动态工作流」标题被挤成两行、
+   任务行只剩一个状态徽标）。 */
 .taskCenter--observer {
+  display: flex;
   flex-direction: column;
   gap: 10px;
+  height: 100%;
+  min-height: 0;
 }
 .taskCenter--observer .taskCenterListPane {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   max-width: none;
-  max-height: 38%;
+  /* 2 行任务卡刚好放得下；再多就滚动，不留半截被切断的行。 */
+  max-height: min(40%, 220px);
   border-right: none;
   border-bottom: 1px solid var(--tc-border);
   padding: 0 0 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .taskCenter--observer .taskCenterDetailPane {
+  flex: 1 1 auto;
   min-height: 0;
+  overflow: hidden;
 }
 .taskCenter--observer .taskList {
   gap: 4px;

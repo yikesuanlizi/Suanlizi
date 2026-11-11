@@ -13,7 +13,11 @@ type Setter<T> = (next: T | ((current: T) => T)) => void;
  *  标签名透传，宽度不再按标签分别存储。 */
 export type RightPaneSizingMode = 'standard' | 'wide' | 'files' | 'browser' | 'terminal';
 export type BrowserRequest = { threadId: string; version: number } | null;
+/** Agent/用户请求打开终端面板；version 自增以触发重复请求。 */
+export type TerminalRequest = { threadId: string; version: number } | null;
 export type AgentDetailRequest = { threadId: string; nonce: number } | null;
+/** Agent 请求打开的右侧面板；threadId 用于丢弃跨线程的迟到请求。 */
+export type AgentPanelRequest = { threadId: string; panel: 'files' | 'browser' | 'terminal'; path?: string; nonce: number } | null;
 export type ResponsiveMode = 'side' | 'overlay' | 'sheet';
 
 /** 等价于 main.tsx 的 readStoredRightPaneSizingMode()：首帧未知线程时固定为 standard。 */
@@ -31,7 +35,9 @@ export type ShellState = {
   rightPaneSizingMode: RightPaneSizingMode;
   previewRequest: ExternalPreviewRequest | null;
   browserRequest: BrowserRequest;
+  terminalRequest: TerminalRequest;
   agentDetailRequest: AgentDetailRequest;
+  agentPanelRequest: AgentPanelRequest;
   taskCenterOpen: boolean;
   responsiveMode: ResponsiveMode;
   pendingApprovals: ApprovalRequest[];
@@ -50,7 +56,9 @@ export type ShellState = {
   setRightPaneSizingMode: Setter<RightPaneSizingMode>;
   setPreviewRequest: Setter<ExternalPreviewRequest | null>;
   setBrowserRequest: Setter<BrowserRequest>;
+  setTerminalRequest: Setter<TerminalRequest>;
   setAgentDetailRequest: Setter<AgentDetailRequest>;
+  setAgentPanelRequest: Setter<AgentPanelRequest>;
   setTaskCenterOpen: Setter<boolean>;
   setResponsiveMode: Setter<ResponsiveMode>;
   setPendingApprovals: Setter<ApprovalRequest[]>;
@@ -78,7 +86,9 @@ export const useShellStore = create<ShellState>()((set) => ({
   rightPaneSizingMode: readStoredRightPaneSizingMode(),
   previewRequest: null,
   browserRequest: null,
+  terminalRequest: null,
   agentDetailRequest: null,
+  agentPanelRequest: null,
   taskCenterOpen: false,
   responsiveMode: 'side',
   pendingApprovals: [],
@@ -98,7 +108,9 @@ export const useShellStore = create<ShellState>()((set) => ({
   setRightPaneSizingMode: setter<RightPaneSizingMode>(set, 'rightPaneSizingMode'),
   setPreviewRequest: setter<ExternalPreviewRequest | null>(set, 'previewRequest'),
   setBrowserRequest: setter<BrowserRequest>(set, 'browserRequest'),
+  setTerminalRequest: setter<TerminalRequest>(set, 'terminalRequest'),
   setAgentDetailRequest: setter<AgentDetailRequest>(set, 'agentDetailRequest'),
+  setAgentPanelRequest: setter<AgentPanelRequest>(set, 'agentPanelRequest'),
   setTaskCenterOpen: setter<boolean>(set, 'taskCenterOpen'),
   setResponsiveMode: setter<ResponsiveMode>(set, 'responsiveMode'),
   setPendingApprovals: setter<ApprovalRequest[]>(set, 'pendingApprovals'),

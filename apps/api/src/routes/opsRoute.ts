@@ -372,6 +372,15 @@ async function resolveKnowledgeScope(
   if (selectedBases.some((base) => !base || base.status === 'deleted')) {
     throw new OpsTaskError('OPS_KNOWLEDGE_NOT_READY', 'One or more selected knowledge bases no longer exists', { knowledgeBaseIds });
   }
+  const opsBoundIds = selectedBases
+    .filter((base) => !base?.bindings?.length || base.bindings.includes('ops'))
+    .map((base) => base?.knowledgeBaseId)
+    .filter((id): id is string => Boolean(id));
+  if (opsBoundIds.length !== selectedBases.length) {
+    throw new OpsTaskError('OPS_KNOWLEDGE_NOT_BOUND', 'One or more selected knowledge bases are not bound to Ops', {
+      knowledgeBaseIds: knowledgeBaseIds.filter((id) => !opsBoundIds.includes(id)),
+    });
+  }
   const snapshotIds = requestedKnowledge?.snapshotIds?.length
     ? requestedKnowledge.snapshotIds
     : selectedBases.map((base) => base?.currentSnapshotId).filter((id): id is string => Boolean(id));

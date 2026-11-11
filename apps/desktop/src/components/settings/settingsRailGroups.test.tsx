@@ -39,7 +39,6 @@ function renderShell(overrides: {
     activeSection: 'agent',
     setActiveSection: vi.fn(),
     saveState: { ...baseSaveState, ...overrides.saveState },
-    onSave: vi.fn(),
     onCancel: vi.fn(),
     visualThemeMode: 'light',
     onToggleTheme: vi.fn(),
@@ -99,34 +98,33 @@ describe('设置外壳左导航 · 分组小标题', () => {
   });
 });
 
-describe('设置外壳顶栏 · 保存态与保存全部', () => {
-  it('未改动时保存态为 clean', () => {
+describe('设置外壳顶栏 · 无保存全部按钮（选择即生效）', () => {
+  /* 顶栏的「保存全部」按钮已删除：它绑的是 useSettingsController.handleSave，
+     而那个函数是空实现 —— 点下去不写任何配置。设置本身都是即时生效的，
+     需要「攒一批再提交」的分区（访问权限 / 知识库 / MCP / Firecrawl Key）
+     把保存按钮放在自己的分组底部。
+     — English: the header save-all button is gone — it was bound to an empty stub
+     and did nothing. Settings apply on change; batch-style sections keep their own
+     save button at the bottom of the group. */
+  it('顶栏不再渲染保存全部按钮与保存态文字', () => {
     const html = renderShell();
-    expect(html).toMatch(/class="settingsSaveState" data-state="clean"/);
-    expect(html).toContain('没有未保存的更改');
+    expect(html).not.toContain('settingsSaveAll');
+    expect(html).not.toContain('保存全部');
+    expect(html).not.toContain('settingsSaveState');
+    expect(html).not.toContain('没有未保存的更改');
+    expect(html).not.toContain('有未保存的改动');
   });
 
-  it('dirty 时保存态切到 dirty 并给出未保存提示', () => {
-    const html = renderShell({ saveState: { dirty: true } });
-    expect(html).toMatch(/class="settingsSaveState" data-state="dirty"/);
-    expect(html).toContain('有未保存的改动');
+  it('未改动 / dirty / saving 都不再改变顶栏结构（没有可禁用的保存按钮）', () => {
+    for (const saveState of [{ dirty: false }, { dirty: true }, { saving: true }]) {
+      const html = renderShell({ saveState });
+      expect(html).not.toContain('settingsSaveAll');
+      expect(html).not.toContain('settingsSaveState');
+    }
   });
 
-  it('刚保存完 2 秒内显示 saved', () => {
-    const html = renderShell({ saveState: { savedToastAt: Date.now() } });
-    expect(html).toMatch(/class="settingsSaveState" data-state="saved"/);
-    expect(html).toContain('已保存');
-  });
-  it('保存中时保存态为 dirty 且保存按钮禁用', () => {
-    const html = renderShell({ saveState: { saving: true } });
-    expect(html).toMatch(/class="settingsSaveState" data-state="dirty"/);
-    expect(html).toMatch(/class="settingsSaveAll"[^>]*disabled=""/);
-  });
-
-  it('顶栏渲染保存全部主按钮、主题切换、关闭三个控件', () => {
+  it('顶栏只保留主题切换与关闭两个图标钮', () => {
     const html = renderShell();
-    expect(html).toContain('settingsSaveAll');
-    expect(html).toContain('保存全部');
     // 原型 new-ui.html:2109-2114 的两个图标钮都是 .setTopIcon；
     // desktop 侧沿用 settingsTopIcon 一个类，旧的 settingsThemeToggle /
     // settingsCloseButton 被 components.css 的 !important 钉在 34x34/r10，故已移除。

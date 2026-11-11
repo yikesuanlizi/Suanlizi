@@ -144,6 +144,17 @@ export function createEpisodeRecord(input: CreateEpisodeInput, now = new Date())
     lastActivatedAt: null,
     createdAt: now.toISOString(),
     updatedAt: now.toISOString(),
+    spans: [{
+      threadId: input.sourceThreadId,
+      turnStartIndex: input.sourceTurnStartIndex,
+      turnEndIndex: input.sourceTurnEndIndex,
+      startedAt: now.toISOString(),
+      endedAt: now.toISOString(),
+    }],
+    revision: 1,
+    mergedFrom: [],
+    supersedes: [],
+    bindings: ['chat'],
   };
   record.topicKey = computeEpisodeTopicKey(record);
   record.fingerprint = computeEpisodeFingerprint(record);

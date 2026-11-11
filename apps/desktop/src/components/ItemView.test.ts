@@ -9,17 +9,13 @@ import { readAppStyles } from '../styles/readStyleChain.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-it('keeps transcript errors visible after dismissal rules', () => {
+it('keeps transcript errors visible instead of applying the dismiss animation', () => {
   const styles = readAppStyles();
-  const selector = '.appShell :is(.message.error, .assistantTurnError, .childActivityError, .workspaceFileError) {';
-  const ruleStart = styles.lastIndexOf(selector);
-  const ruleEnd = styles.indexOf('}', ruleStart);
-  const finalRule = styles.slice(ruleStart, ruleEnd);
-
-  expect(ruleStart).toBeGreaterThan(styles.lastIndexOf('animation: suanliziErrorNoticeDismiss'));
-  expect(finalRule).toContain('animation: none !important;');
-  expect(finalRule).toContain('opacity: 1 !important;');
-  expect(finalRule).toContain('max-height: none !important;');
+  // 错误是可追溯状态：只保留样式和折叠详情，不再挂自动淡出动画。
+  // — English: errors stay visible; only the notice shell and raw-detail toggle remain.
+  expect(styles).not.toMatch(/animation:\s*suanliziErrorNoticeDismiss/);
+  expect(styles).toContain('.appShell :is(.message.error, .assistantTurnError, .childActivityError) {');
+  expect(styles).toContain('background: var(--nx-chat-field) !important;');
 });
 
 describe('agent message avatars', () => {
@@ -57,7 +53,9 @@ describe('agent message avatars', () => {
     expect(source).toContain('messageUserAvatar');
     expect(source).toContain('<UserAvatar avatarId={userAvatarId} customDataUrl={customUserAvatarDataUrl} size="sm" />');
     expect(styles).toContain('.messageBlock.user > .messageUserAvatar');
-    expect(styles).toContain('grid-template-columns: minmax(0, 1fr) 38px;');
+    const avatarRule = styles.slice(styles.indexOf('.messageBlock.user > .messageUserAvatar'));
+    expect(avatarRule).toContain('grid-column: 2;');
+    expect(avatarRule).toContain('width: 38px;');
   });
 });
 
@@ -134,7 +132,7 @@ describe('message markdown rendering', () => {
 
     expect(paleMessageStrongRule).toBeGreaterThan(-1);
     expect(readableMarkdownStrongRule).toBeGreaterThan(paleMessageStrongRule);
-    expect(styles).toMatch(/\.message\.agent \.markdownMessageText :where\(strong, b\)\s*\{\s*color: var\(--nx-text\);\s*\}/);
+    expect(styles).toMatch(/\.message\.agent \.markdownMessageText :where\(strong, b\)\s*\{\s*color: var\(--sl-ink\);\s*\}/);
   });
 });
 
@@ -146,7 +144,7 @@ describe('message action visibility', () => {
     expect(html).toContain('turnPreparingDots');
   });
 
-  it('keeps turn-scoped reasoning and the latest running tool open', () => {
+  it('keeps the live tool batch open while collapsing each running tool row', () => {
     const html = renderToStaticMarkup(
       React.createElement(AssistantTurnView, {
         group: {
@@ -161,13 +159,13 @@ describe('message action visibility', () => {
         locale: 'zh',
       }),
     );
-    expect(html).toContain('<details class="reasoningDetails" data-running="true" open="">');
     expect(html).toMatch(/<details class="toolBatchDetails"[^>]*open=""/);
-    expect(html.match(/<details class="message tool inlineTool"[^>]*open=""/g) ?? []).toHaveLength(1);
+    expect(html.match(/<details class="message tool inlineTool"[^>]*open=""/g) ?? []).toHaveLength(0);
+    expect(html).toContain('正在执行');
   });
 
 
-  it('keeps a streaming reasoning block open even before status arrives', () => {
+  it('keeps a streaming reasoning block collapsed while showing its live summary', () => {
     const html = renderToStaticMarkup(
       React.createElement(AssistantTurnView, {
         group: {
@@ -182,7 +180,9 @@ describe('message action visibility', () => {
     );
 
     expect(html).toContain('data-running="true"');
-    expect(html).toMatch(/open=""/);
+    expect(html).toMatch(/<details class="reasoningDetails"[^>]*data-running="true"[^>]*>/);
+    expect(html).not.toMatch(/<details class="reasoningDetails"[^>]*open=""/);
+    expect(html).toContain('正在思考');
   });
 
   it('keeps a live tool batch open while any child is still running', () => {
@@ -217,12 +217,13 @@ describe('message action visibility', () => {
     );
 
     expect(html).toContain('<details class="reasoningDetails">');
-    // 折叠标题由 CSS 显示为 THINK 小字；summary 内容为思考时长（思考 Ns）。
-    // — English: the fold title is the CSS THINK label; the summary carries the
-    //   thinking-time span.
+    // 折叠标题由 CSS/组件显示为思考语义；summary 内容为思考时长（思考 Ns）。
+    // 原始推理只在用户手动展开后才渲染，默认 HTML 不携带正文。
+    // — English: the fold carries the thinking-time span; raw reasoning is
+    //   rendered only after a manual expand.
     expect(html).toContain('reasoningElapsed');
     expect(html).toContain('思考 ');
-    expect(html).toContain('内部推理文本');
+    expect(html).not.toContain('内部推理文本');
     expect(html).not.toContain('&quot;type&quot;:&quot;reasoning&quot;');
   });
 
@@ -232,7 +233,7 @@ describe('message action visibility', () => {
     const start = styles.lastIndexOf(marker);
     const rule = styles.slice(start, styles.indexOf('/* Keep the chat name', start));
 
-    expect(start).toBeGreaterThan(styles.lastIndexOf('.appShell .reasoningDetails > summary {'));
+    expect(start).toBeGreaterThan(-1);
     expect(rule).toContain('justify-content: flex-start');
     expect(rule).toContain('width: auto');
     expect(rule).not.toContain('width: 100%');
@@ -484,8 +485,8 @@ describe('assistant turn file summary', () => {
 
     expect(paleMessageStrongRule).toBeGreaterThan(-1);
     expect(readableHeaderRule).toBeGreaterThan(paleMessageStrongRule);
-    expect(styles).toMatch(/\.message\.agent \.turnFileSummaryHeader :where\(strong, span\)\s*\{\s*color: var\(--nx-text\);\s*\}/);
-    expect(styles).toMatch(/\.message\.agent \.turnFileSummaryPath\s*\{[\s\S]*?color: var\(--nx-text\);/);
+    expect(styles).toMatch(/\.message\.agent \.turnFileSummaryHeader :where\(strong, span\)\s*\{\s*color: var\(--sl-ink\);\s*\}/);
+    expect(styles).toMatch(/\.message\.agent \.turnFileSummaryPath\s*\{[\s\S]*?color: var\(--sl-ink\);/);
   });
 });
 
@@ -682,5 +683,36 @@ describe('conversation surface contract', () => {
     expect(finalContract).toContain('.appShell .turnFileSummary');
     expect(finalContract).toContain('background: var(--nx-surface-overlay);');
     expect(finalContract).toContain('.appShell .messageActionButton');
+  });
+});
+
+describe('file reference cards', () => {
+  const agentItem = (id: string, text: string) => ({
+    id,
+    type: 'agent_message',
+    turnId: 'turn-1',
+    text,
+    timestamp: '2026-01-01T00:00:00.000Z',
+  });
+
+  it('renders inline-code paths as clickable file chips', () => {
+    const onPreviewFile = vi.fn();
+    const html = renderToStaticMarkup(React.createElement(ItemView, {
+      item: agentItem('item-1', '改好了 `apps/desktop/src/App.tsx:12`。'),
+      locale: 'zh',
+      onPreviewFile,
+    } as never));
+    expect(html).toContain('fileReferenceChip');
+    expect(html).toContain('apps/desktop/src/App.tsx:12');
+    expect(html).toContain('title="apps/desktop/src/App.tsx"');
+  });
+
+  it('keeps fenced code paths as code, not chips', () => {
+    const html = renderToStaticMarkup(React.createElement(ItemView, {
+      item: agentItem('item-2', "示例：\n```ts\nconst p = 'apps/desktop/src/App.tsx';\n```"),
+      locale: 'zh',
+      onPreviewFile: () => undefined,
+    } as never));
+    expect(html).not.toContain('fileReferenceChip');
   });
 });

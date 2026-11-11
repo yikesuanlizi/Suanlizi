@@ -1,0 +1,6 @@
+interface:
+  display_name: "严谨执行"
+  short_description: "调查取证、意图校准与改动复核检查点"
+  default_prompt: "Use $rigorous-execution to investigate thoroughly, confirm ambiguous intent, and review the change before declaring completion."
+policy:
+  allow_implicit_invocation: true

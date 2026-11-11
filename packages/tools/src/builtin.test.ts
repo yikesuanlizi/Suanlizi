@@ -8,6 +8,7 @@ import {
   applyPatchTool,
   currentTimeTool,
   listFilesTool,
+  openWorkspacePanelTool,
   readDocumentTool,
   readFileTool,
   requestUserDecisionTool,
@@ -795,5 +796,44 @@ describe('shellCommandTool', () => {
       status: 'failed',
       error: { code: 'TOOL_CANCELLED' },
     });
+  });
+});
+
+describe('open_workspace_panel', () => {
+  it('delivers a files request with the canonical workspace path', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'suanlizi-panel-'));
+    const seen: Array<{ panel: string; path?: string; reason?: string }> = [];
+    try {
+      const result = await openWorkspacePanelTool.execute(
+        { panel: 'files', path: 'src/app.ts', reason: 'show the change' },
+        {
+          workspaceRoot: root,
+          threadId: 'thread',
+          turnId: 'turn',
+          approved: false,
+          onPanelRequest: (request) => seen.push(request),
+        },
+      );
+      expect(result.status).toBe('completed');
+      expect(seen).toEqual([{ panel: 'files', path: path.join(root, 'src', 'app.ts'), reason: 'show the change' }]);
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects a path on non-file panels and reports a missing workbench', async () => {
+    const invalid = await openWorkspacePanelTool.execute(
+      { panel: 'terminal', path: 'src/app.ts' },
+      { workspaceRoot: process.cwd(), threadId: 'thread', turnId: 'turn', approved: false },
+    );
+    expect(invalid.status).toBe('failed');
+    expect(invalid.error?.code).toBe('INVALID_ARGUMENTS');
+
+    const headless = await openWorkspacePanelTool.execute(
+      { panel: 'browser' },
+      { workspaceRoot: process.cwd(), threadId: 'thread', turnId: 'turn', approved: false },
+    );
+    expect(headless.status).toBe('completed');
+    expect(headless.data).toMatchObject({ panel: 'browser', delivered: false });
   });
 });

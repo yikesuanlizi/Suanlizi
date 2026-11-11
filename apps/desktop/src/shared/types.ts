@@ -85,6 +85,8 @@ export interface ThreadItem {
   turnId?: string;
   text?: string;
   toolName?: string;
+  /** Human-readable tool description when the runtime provides one. */
+  description?: string;
   command?: string;
   aggregatedOutput?: string;
   server?: string;

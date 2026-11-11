@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AccessPolicyConfig, AccessRequest } from '@suanlizi/protocol';
-import { evaluateAccessRequest } from './accessPolicy.js';
+import { buildDelegatedAccessPolicy, evaluateAccessRequest } from './accessPolicy.js';
 
 const baseRequest: AccessRequest = {
   access: 'read',
@@ -103,9 +103,53 @@ describe('evaluateAccessRequest', () => {
     }).decision).toBe('allow');
   });
 
-  it('keeps persistent workspace and thread rules inside their declared scope', () => {
+  it('hard-denies every non-read action in read-only mode', () => {
     const policy: AccessPolicyConfig = {
       mode: 'chat',
+      workspaceRoot: 'E:\\langchain\\Suanlizi',
+      persistentRules: [
+        {
+          id: 'legacy-allow-command',
+          effect: 'allow',
+          access: 'command',
+          target: { kind: 'command', command: 'npm test' },
+          scope: 'thread',
+          threadId: 'thread-1',
+        },
+      ],
+      temporaryGrants: [
+        {
+          id: 'legacy-temporary-write',
+          effect: 'allow',
+          access: 'write',
+          target: { kind: 'path', path: 'E:\\outside' },
+          scope: 'turn',
+          threadId: 'thread-1',
+          turnId: 'turn-1',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    };
+
+    for (const access of ['write', 'command', 'network', 'tool_call'] as const) {
+      const decision = evaluateAccessRequest(policy, {
+        ...baseRequest,
+        access,
+        target: access === 'command'
+          ? { kind: 'command', command: 'npm test' }
+          : access === 'network'
+            ? { kind: 'network', host: 'localhost:5173' }
+            : access === 'tool_call'
+              ? { kind: 'tool', toolName: 'browser_act:click' }
+              : { kind: 'path', path: 'E:\\outside\\file.txt' },
+      });
+      expect(decision).toMatchObject({ decision: 'deny', source: 'default_deny' });
+    }
+  });
+
+  it('keeps persistent workspace and thread rules inside their declared scope', () => {
+    const policy: AccessPolicyConfig = {
+      mode: 'workspace',
       workspaceRoot: 'E:\\langchain\\Suanlizi',
       persistentRules: [
         {
@@ -211,5 +255,67 @@ describe('evaluateAccessRequest', () => {
       const decision = evaluateAccessRequest(policy, { ...baseRequest, access: 'write', target });
       expect(decision).toMatchObject({ decision: 'deny', source: 'hard_deny' });
     }
+  });
+});
+
+describe('buildDelegatedAccessPolicy', () => {
+  it('drops parent elevation, thread grants and temporary approvals', () => {
+    const parent: AccessPolicyConfig = {
+      mode: 'danger_full_access',
+      workspaceRoot: 'E:\\langchain\\Suanlizi',
+      persistentRules: [
+        {
+          id: 'global-deny',
+          effect: 'deny',
+          access: 'command',
+          target: { kind: 'command', command: 'format' },
+          scope: 'global',
+        },
+        {
+          id: 'parent-thread-allow',
+          effect: 'allow',
+          access: 'command',
+          target: { kind: 'command', command: 'npm publish' },
+          scope: 'thread',
+          threadId: 'thread-1',
+        },
+        {
+          id: 'global-allow',
+          effect: 'allow',
+          access: 'network',
+          target: { kind: 'network', host: 'localhost:5173' },
+          scope: 'global',
+        },
+      ],
+      temporaryGrants: [
+        {
+          id: 'parent-temporary-allow',
+          effect: 'allow',
+          access: 'write',
+          target: { kind: 'path', path: 'E:\\outside' },
+          scope: 'turn',
+          threadId: 'thread-1',
+          turnId: 'turn-1',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    };
+
+    const delegated = buildDelegatedAccessPolicy(parent);
+
+    expect(delegated.mode).toBe('workspace');
+    expect(delegated.persistentRules.map((rule) => rule.id)).toEqual(['global-deny']);
+    expect(delegated.temporaryGrants).toEqual([]);
+  });
+
+  it('keeps read-only mode stricter for delegated agents', () => {
+    const delegated = buildDelegatedAccessPolicy({
+      mode: 'chat',
+      workspaceRoot: 'E:\\langchain\\Suanlizi',
+      persistentRules: [],
+      temporaryGrants: [],
+    });
+
+    expect(delegated.mode).toBe('chat');
   });
 });

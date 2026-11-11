@@ -15,6 +15,7 @@ import { useTranscriptStore } from './transcriptStore.js';
 import { useWorkflowStore } from '../workflow/workflowStore.js';
 import type { ApprovalRequest, ThreadChildInfo, ThreadItem, ThreadMeta, ThreadUsage, TurnMeta } from '../../shared/types.js';
 import type { RunConfig } from '../../config/config.js';
+import { mergeThreadSnapshotConfig, pickAppearanceConfig } from '../../config/appearanceSync.js';
 import { mergeIncomingItems } from './threadItems.js';
 import { describeEvent, applyAgentMessageDelta, applyCommandOutputDelta, removeThreadItem, withSyntheticUserMessages, type EventDraft } from './threadView.js';
 import { resolveSnapshotBusy } from '../thread/snapshotBusy.js';
@@ -114,7 +115,78 @@ export type ThreadSnapshotGuard = {
   terminalTurnId?: string;
   reconcileBusy?: boolean;
   requestEpoch?: number;
+  /** 对话切换时由 loadThread 统一释放骨架，避免快照、配置、草稿分几次露出来。 */
+  deferLoadingRelease?: boolean;
 };
+
+/** 首屏载入的 items 条数（服务端 ?tail= 快路径）。 */
+// — English: how many items the first screen loads via the ?tail= fast path
+export const FIRST_PAGE_ITEMS = 120;
+/** 「加载更早消息」每次向前取的条数。 */
+// — English: how many items each "load earlier" step fetches
+export const EARLIER_PAGE_ITEMS = 120;
+
+/**
+ * 向上翻页加载更早的消息。
+ *
+ * 首屏只取了尾部 `FIRST_PAGE_ITEMS` 条，历史靠这里按 `before` 游标逐页补回。
+ * 三件事必须做对：
+ *  1. 用 `withSyntheticUserMessages` 重新生成占位用户消息 —— 分页拿到的片段
+ *     里可能没有 user_message（它属于更早的页），必须按 turns 补齐，否则
+ *     加载更早的消息后会出现「没有用户提问的 Agent 回复」。
+ *  2. 合并到现有 items 的**前面**，不是覆盖，也不是按 id 重排（重排会把
+ *     已经渲染的流式内容顶走）。
+ *  3. 失败时保留旧游标与 `hasEarlier`，让用户可以重试；成功后推进游标。
+ * — English: page backwards through earlier messages. Rebuild the synthetic user
+ * messages for the fetched slice, prepend rather than replace, and keep the old
+ * cursor when the request fails so the user can retry.
+ */
+export async function loadEarlierItems(threadId: string): Promise<void> {
+  const transcript = useTranscriptStore.getState();
+  if (!threadId || threadId !== threadIdRef.current) return;
+  if (!transcript.hasEarlierItems || transcript.loadingEarlier || transcript.earlierCursor <= 0) return;
+  transcript.setLoadingEarlier(true);
+  let response: Response;
+  try {
+    response = await fetch(
+      `/api/threads/${encodeURIComponent(threadId)}?before=${transcript.earlierCursor}&limit=${EARLIER_PAGE_ITEMS}`,
+    );
+  } catch {
+    useTranscriptStore.getState().setLoadingEarlier(false);
+    return;
+  }
+  if (!response.ok) {
+    useTranscriptStore.getState().setLoadingEarlier(false);
+    return;
+  }
+  const data = (await response.json()) as {
+    items?: ThreadItem[];
+    turns?: TurnMeta[];
+    firstSequence?: number;
+    hasEarlier?: boolean;
+  };
+  // 翻页期间用户可能已经切走：绝不能把旧线程的历史写进新线程。
+  if (threadIdRef.current !== threadId) {
+    useTranscriptStore.getState().setLoadingEarlier(false);
+    return;
+  }
+  const pageItems = (data.items ?? []) as ThreadItem[];
+  /* 合并后按 turns 重新排一遍顺序：分页片段里通常没有 user_message（它在更早
+     的页里），必须用 turns 补齐占位用户消息，否则会看到「没有用户提问的回复」。
+     同时这也会把整个列表按 turn 顺序规范一遍，避免「前插的历史排在流式内容后面」。
+     — English: after merging, re-normalise the order against `turns`. The page
+     slice usually has no user_message (it lives on an earlier page), so the
+     placeholder user messages must be rebuilt from turns; this also restores the
+     canonical turn order instead of leaving prepended history out of order. */
+  useTranscriptStore.getState().setItems((current) =>
+    withSyntheticUserMessages(data.turns ?? [], mergeIncomingItems(current, pageItems)) as ThreadItem[],
+  );
+  const nextCursor = typeof data.firstSequence === 'number' ? data.firstSequence : 0;
+  const store = useTranscriptStore.getState();
+  store.setEarlierCursor(nextCursor);
+  store.setHasEarlierItems(data.hasEarlier === true && nextCursor > 0);
+  store.setLoadingEarlier(false);
+}
 
 export function updatePreparingTurnId(eventThreadId: string, turnId: string): void {
   useComposerStore.getState().setPreparingTurn((current) => current && current.threadId === eventThreadId
@@ -133,14 +205,41 @@ export function clearPreparingTurn(eventThreadId: string, eventTurnId?: unknown)
 export async function reloadThreadSnapshot(id: string, guard?: ThreadSnapshotGuard): Promise<void> {
   const transcript = useTranscriptStore.getState();
   const composer = useComposerStore.getState();
+  const signal = guard?.signal ? { signal: guard.signal } : undefined;
+  /* 快照与运行时状态**并行**取。此前两者串行：先等整个 transcript 拉完
+     （服务端要读整个 rollout 文件并逐行 JSON.parse），才发第二个请求 ——
+     每次切对话至少多一个 RTT 的空白等待。两个请求互不依赖，没有理由
+     排队。
+     — English: fetch the snapshot and the runtime state concurrently; they
+       are independent, so serialising them cost a round trip per switch. */
+  let stateAborted = false;
+  const runtimeStatePromise = fetch(`/api/threads/${id}/state`, signal)
+    .then((stateResponse) => (stateResponse.ok
+      ? stateResponse.json() as Promise<{ state?: RuntimeStateSnapshot | null }>
+      : null))
+    .catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === 'AbortError') stateAborted = true;
+      return null;
+    });
   let response: Response;
   try {
-    response = await fetch(`/api/threads/${id}?includeChildren=1`, guard?.signal ? { signal: guard.signal } : undefined);
+    /* 首屏只取尾部一页（`?tail=`）：改造前每次都让服务端全量读 rollout 并逐行
+       JSON.parse，长对话（实测 rollout 可达 14MB+）切过去要等明显一段时间。
+       拿到 `hasEarlier` 后由「加载更早消息」按需向前翻页，历史消息不会丢。
+       — English: the first screen only reads a tail page (`?tail=`). Before, the
+       server re-read the whole rollout and parsed every line — a real 14MB+
+       rollout made thread switching visibly slow. `hasEarlier` drives on-demand
+       paging, so no history is lost. */
+    const snapshotUrl = `/api/threads/${id}?includeChildren=1&tail=${FIRST_PAGE_ITEMS}`;
+    response = await fetch(snapshotUrl, signal);
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') return;
     throw error;
   }
-  if (!response.ok) { useTranscriptStore.getState().setLoading(false); return; }
+  if (!response.ok) {
+    if (!guard?.deferLoadingRelease) useTranscriptStore.getState().setLoading(false);
+    return;
+  }
   if (guard && !guard.isCurrent()) return;
   const data = (await response.json()) as {
     thread?: ThreadMeta;
@@ -148,16 +247,15 @@ export async function reloadThreadSnapshot(id: string, guard?: ThreadSnapshotGua
     items: ThreadItem[];
     config?: RunConfig;
     usage?: ThreadUsage;
+    itemsMode?: 'full' | 'tail' | 'before';
+    firstSequence?: number;
+    hasEarlier?: boolean;
   };
   let runtimeState: RuntimeStateSnapshot | null = null;
-  try {
-    const stateResponse = await fetch(`/api/threads/${id}/state`, guard?.signal ? { signal: guard.signal } : undefined);
-    if (stateResponse.ok) {
-      const stateData = (await stateResponse.json()) as { state?: RuntimeStateSnapshot | null };
-      runtimeState = stateData.state ?? null;
-    }
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') return;
+  {
+    const stateData = await runtimeStatePromise;
+    if (stateAborted) return;
+    runtimeState = stateData?.state ?? null;
   }
   if (guard && !guard.isCurrent()) return;
   // Reconciliation can finish after the user switches away; it must never
@@ -196,8 +294,18 @@ export async function reloadThreadSnapshot(id: string, guard?: ThreadSnapshotGua
     );
     return mergeIncomingItems(snapshotItems, visibleErrors);
   });
-  /* 快照落地，对话不再是「正在载入」，空态可以正常显示了。 */
-  useTranscriptStore.getState().setLoading(false);
+  /* 快照落地。对话切换时先不撤骨架：配置覆盖、草稿和子线程元数据还在路上，
+     等 loadThread 全部落地后一次性放开，避免界面一块块长出来。 */
+  if (!guard?.deferLoadingRelease) useTranscriptStore.getState().setLoading(false);
+  /* 分页游标：后端给了 `firstSequence` 就存下来，作为「加载更早消息」的
+     before 参数；`itemsMode==='full'` 时自然没有更早消息。 */
+  const windowed = data.itemsMode === 'tail' || data.itemsMode === 'before';
+  const earlierCursor = windowed && typeof data.firstSequence === 'number' ? data.firstSequence : 0;
+  const hasEarlier = windowed ? data.hasEarlier === true : false;
+  transcript.setItemsWindowed(windowed);
+  transcript.setEarlierCursor(earlierCursor);
+  transcript.setHasEarlierItems(hasEarlier);
+  transcript.setLoadingEarlier(false);
   useShellStore.getState().setPendingDecision(runtimeState?.decisionRequest ?? null);
   const busyDecision = resolveSnapshotBusy({
     turns: data.turns ?? [],
@@ -213,16 +321,19 @@ export async function reloadThreadSnapshot(id: string, guard?: ThreadSnapshotGua
     composer.setBusy(busyDecision.busy);
     if (busyDecision.clearPreparingTurn) composer.setPreparingTurn(null);
   }
-  if (data.config) {
-    const { themeMode, userAvatarId, customUserAvatarDataUrl, ...threadConfig } = data.config;
-    void themeMode;
-    void userAvatarId;
-    void customUserAvatarDataUrl;
+  const snapshotConfig = data.config;
+  if (snapshotConfig) {
+    /* 线程快照里的配置是运行配置；本机外观（背景/主题/字号等）一律以当前
+       live config 为准。历史版本可能把 customBackground 写进线程配置，直接
+       展开会让背景跟着对话变，并在浅色主题下露出旧的深色画布。 */
+    // — English: thread snapshots must never override local appearance.
+    const live = useConfigStore.getState().config;
+    const merged = mergeThreadSnapshotConfig(globalConfigRef.current, live, snapshotConfig);
+    const hasWorkspace = snapshotConfig.hasWorkspace !== false;
     useConfigStore.getState().setConfig(() => ({
-      ...globalConfigRef.current,
-      ...threadConfig,
-      hasWorkspace: threadConfig.hasWorkspace !== false,
-      workspaceRoot: threadConfig.hasWorkspace === false ? '' : threadConfig.workspaceRoot,
+      ...merged,
+      hasWorkspace,
+      workspaceRoot: hasWorkspace ? snapshotConfig.workspaceRoot ?? merged.workspaceRoot : '',
     }));
   }
   if (guard && !guard.isCurrent()) return;
@@ -267,7 +378,8 @@ export type LoadThreadHooks = {
 };
 
 export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<void> {      if (!id) return;
-      if (threadIdRef.current !== id) {
+      const switchingThread = threadIdRef.current !== id;
+      if (switchingThread) {
         if (opsStartLoadTargetRef.current !== id) opsStartGenerationRef.current += 1;
       }
       const request = threadLoadGuardRef.current.begin();
@@ -281,9 +393,31 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
         cancelAnimationFrame(eventStreamRafRef.current);
         eventStreamRafRef.current = null;
       }
-      /* 切换对话时先标「正在载入」：快照落地前对话区 items 可能还是空的，
-         若直接按空态渲染，切过去会先闪一下「未选择对话」的背景。 */
-      if (threadIdRef.current !== id) useTranscriptStore.getState().setLoading(true);
+      /* 切换对话时立即清掉上一条线程的转录和输入框草稿，再显示骨架。
+         旧实现保留了上一条线程的 items，快照返回前会先看到旧内容；随后
+         turns、items、配置、草稿分几次落地，界面就像一块块加载出来。
+         — English: clear the previous thread immediately and show one buffered
+         skeleton; hold it until the whole snapshot is ready. */
+      if (switchingThread) {
+        useTranscriptStore.setState({
+          loading: true,
+          turns: [],
+          items: [],
+          threadUsage: null,
+          threadChildren: [],
+          runningTurnIds: new Set<string>(),
+          itemsWindowed: false,
+          earlierCursor: 0,
+          hasEarlierItems: false,
+          loadingEarlier: false,
+        });
+        const switchingComposer = useComposerStore.getState();
+        switchingComposer.setInput('');
+        switchingComposer.setImages([]);
+        switchingComposer.setComposerFileReferences([]);
+        switchingComposer.setComposerTextFiles([]);
+        switchingComposer.setComposerTextPreview(null);
+      }
       useTranscriptStore.getState().setThreadId(id);
       threadIdRef.current = id;
       useWorkflowStore.getState().setWorkflowPlanDraft(null);
@@ -344,7 +478,12 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
         void reloadThreadSnapshot(id, { isCurrent, preserveCurrentItems: true }).catch(() => undefined);
       });
       eventSourceRef.current = source;
-      await reloadThreadSnapshot(id, { signal: request.signal, isCurrent });
+      try {
+        await reloadThreadSnapshot(id, { signal: request.signal, isCurrent, deferLoadingRelease: switchingThread });
+      } catch {
+        if (isCurrent()) useTranscriptStore.getState().setLoading(false);
+        return;
+      }
       if (!isCurrent()) return;
       try {
         const overrides = await fetchThreadConfigOverrides(id);
@@ -352,27 +491,36 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
         // Thread overrides are scoped to the selected conversation. Always
         // rebuild from the global snapshot so an older conversation cannot
         // leak its context window into the next one.
-        useConfigStore.getState().setConfig(() => ({ ...globalConfigRef.current, ...overrides }));
+        // 开发分支同理：它只属于当前线程，没选过就必须清空，不能沿用上一条线程。
+        // — Chinese: the branch is thread-scoped; clear it when the thread has none.
+        /* 外观是全局的：从当前 config 取最新值再合并，避免用 globalConfigRef
+           里上一次「无对话」时的旧快照把背景/主题重置回旧状态。
+           — English: appearance is global; carry the live values over so the
+           stale global snapshot cannot reset the background on thread switch. */
+        const live = useConfigStore.getState().config;
+        const merged = mergeThreadSnapshotConfig(globalConfigRef.current, live, overrides as unknown as Partial<RunConfig>);
+        useConfigStore.getState().setConfig(() => ({
+          ...merged,
+          ...pickAppearanceConfig(useConfigStore.getState().config),
+          developmentBranch: overrides.developmentBranch ?? '',
+        }));
       } catch {
         if (!isCurrent()) return;
       }
-      void (async () => {
-        try {
-          const draft = await fetchComposerDraft(id);
-          if (!isCurrent() || threadIdRef.current !== id) return;
-          useComposerStore.getState().setInput(draft.text);
-          useComposerStore.getState().setComposerFileReferences(draft.fileReferences);
-          useComposerStore.getState().setComposerTextFiles(draft.textFiles);
-          void 0;
-          const draftImages = draft.images.map((image) => ({ name: image.name, dataUrl: image.url, draftId: image.id }));
-          void 0;
-          void 0;
-          useComposerStore.getState().setImages(draftImages);
-          window.requestAnimationFrame(() => hooks.resizeComposerInput());
-        } catch {
-          // Draft loading is non-blocking.
-        }
-      })();
+      try {
+        const draft = await fetchComposerDraft(id);
+        if (!isCurrent() || threadIdRef.current !== id) return;
+        useComposerStore.getState().setInput(draft.text);
+        useComposerStore.getState().setComposerFileReferences(draft.fileReferences);
+        useComposerStore.getState().setComposerTextFiles(draft.textFiles);
+        const draftImages = draft.images.map((image) => ({ name: image.name, dataUrl: image.url, draftId: image.id }));
+        useComposerStore.getState().setImages(draftImages);
+        window.requestAnimationFrame(() => hooks.resizeComposerInput());
+      } catch {
+        // Draft loading is non-blocking for the transcript, but it must finish
+        // before the switch buffer is released so the composer appears with
+        // the rest of the thread state instead of popping in later.
+      }
       void (async () => {
         try {
           const response = await fetch(`/api/threads/${id}/context-pressure`, request.signal ? { signal: request.signal } : undefined);
@@ -469,6 +617,22 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
           }
           if (event.type === 'thread.token_usage.updated' && event.usage) {
             useTranscriptStore.getState().setThreadUsage(event.usage as ThreadUsage);
+          }
+          /* Agent 主动打开右侧栏：只接收当前线程的请求，避免旧线程的迟到事件
+             把新对话的面板顶开。真正的 UI 切换由 App 的消费 effect 完成。
+             — English: accept only the current thread's panel request; App owns
+             the actual reveal so thread switching cannot leak a stale panel. */
+          if (
+            event.type === 'panel.requested'
+            && event.threadId === id
+            && (event.panel === 'files' || event.panel === 'browser' || event.panel === 'terminal')
+          ) {
+            useShellStore.getState().setAgentPanelRequest({
+              threadId: id,
+              panel: event.panel,
+              path: typeof event.path === 'string' && event.path ? event.path : undefined,
+              nonce: Date.now(),
+            });
           }
           if (event.type === 'thread.metadata.updated' && typeof event.threadId === 'string') {
             useTranscriptStore.getState().setThreads((current) =>
@@ -649,6 +813,9 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
       // Keep this after the full handler is installed so no lifecycle event is lost.
       const pendingMessages = preSnapshotMessages.splice(0);
       for (const message of pendingMessages) source.onmessage?.(message);
+      /* 所有首屏数据（快照、运行配置、草稿、工作流、子线程）与预订阅事件
+         都已落地，此时才撤掉骨架，切换对话一次成型。 */
+      if (isCurrent() && threadIdRef.current === id) useTranscriptStore.getState().setLoading(false);
 }
 
 

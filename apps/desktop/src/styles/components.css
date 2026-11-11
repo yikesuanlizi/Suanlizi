@@ -71,7 +71,7 @@
   color: var(--sl-ink-faint);
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 10px;
+font-size: var(--nx-text-xs);
 }
 
 .appShell .toolPayloadValue {
@@ -80,7 +80,7 @@
   border: 0;
   background: transparent;
   color: var(--sl-ink);
-  font-size: 11px;
+font-size: var(--nx-text-sm);
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -136,14 +136,14 @@
   color: var(--sl-ink-faint);
 }
 .appShell .workspaceFileLeading > svg:first-child:not(:only-child) {
-  width: 11px;
-  height: 11px;
-  flex: 0 0 11px;
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
 }
 .appShell .workspaceFileIcon {
-  width: 12px;
-  height: 12px;
-  flex: 0 0 12px;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
   stroke-width: 1.8;
 }
 .appShell .workspaceFileIcon.folder { color: #d99a32; }
@@ -315,14 +315,14 @@
 
 .appShell .turnRailTooltipLabel {
   color: var(--sl-ink-faint);
-  font-size: 11px;
+font-size: var(--nx-text-sm);
 }
 
 .appShell .turnRailTooltipText {
   min-width: 0;
   overflow: hidden;
   color: var(--sl-ink);
-  font-size: 12px;
+font-size: var(--nx-text-base);
   text-overflow: clip;
   white-space: nowrap;
   -webkit-mask-image: linear-gradient(to right, #000 0%, #000 78%, transparent 100%);
@@ -1937,8 +1937,8 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .workspaceThreadRow.active {
-    @apply border-slate-200 bg-slate-100;
-    box-shadow: inset 3px 0 #4b7cff;
+    @apply rounded-md bg-slate-100;
+    box-shadow: none;
   }
 
   .workspaceThreadMain {
@@ -2421,7 +2421,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     border-radius: 0;
     background: transparent;
     color: var(--sl-ink);
-    font-size: 12px;
+font-size: var(--nx-text-base);
   }
 
   .workspaceFileSearch {
@@ -2441,6 +2441,15 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .workspaceFileSearch input {
     @apply h-full border-0 bg-transparent p-0 text-xs shadow-none;
+    /* ⚠️ 这里的 `!important` 不是保险，是必需：本仓库 base 层有一条
+       `input, select, textarea { background-color: var(--color-white, #fff) }`，
+       实测会压掉本层这条普通声明 —— 搜索框于是在深色主题下是一块纯白
+       （用户截图实测 rgb(255,255,255)），原型 .fileTreeHead（new-ui.html:905）
+       那种「无底色、无边框」的形态被破坏。
+       composerBar.css:1605 对 preflight 的 `button` 白底记过同一个坑。
+       — English: without !important the base-layer white input rule wins and the
+       search field paints as a white slab in dark theme. */
+    background-color: transparent !important;
   }
 
   .workspaceSearchSpinner {
@@ -2488,13 +2497,14 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     align-items: center;
     gap: 6px;
     min-height: 0;
-    padding: 5px 8px;
+    padding: 6px 8px;
     padding-left: calc(8px + var(--file-depth, 0) * 14px);
     border: 0;
     border-radius: 5px;
     background: transparent;
     color: var(--sl-ink);
-    font-size: 11.5px;
+    /* 用户反馈文件树文字太小；原型 11.5px 在这个密度下确实难读。 */
+    font-size: var(--nx-text-md);
     font-weight: 400;
     text-align: left;
     cursor: pointer;
@@ -2506,7 +2516,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .workspaceFileRow small {
-    @apply text-[10px];
+    @apply text-[11px];
     color: var(--sl-ink-faint);
   }
 
@@ -3222,7 +3232,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     border-radius: var(--sl-radius-md);
     background: var(--sl-azure-soft);
     color: var(--sl-ink);
-    font-size: 13px;
+font-size: var(--nx-text-md);
     line-height: 1.65;
     overflow-wrap: anywhere;
     word-break: break-word;
@@ -5382,7 +5392,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .workspaceThreadRow.active {
     border-color: rgba(122,162,255,.35);
     background: rgba(122,162,255,.12);
-    box-shadow: inset 3px 0 #7aa2ff;
+    box-shadow: none;
   }
 
   .threadListFooter {
@@ -5544,7 +5554,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .workspaceThreadRow.active {
     border-color: rgba(255,255,255,.1);
     background: rgba(255,255,255,.09);
-    box-shadow: inset 3px 0 #5b8dff;
+    box-shadow: none;
   }
 
   .workspaceThreadMain {
@@ -6077,7 +6087,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     border-radius: 13px;
     background: rgba(255,255,255,.075);
     color: #e8ebf0;
-    font-size: 13px;
+font-size: var(--nx-text-md);
     line-height: 1.55;
   }
 
@@ -7022,9 +7032,9 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   }
 
   .appShell.theme-light .workspaceThreadRow.active {
-    border-color: #cbd5e1;
-    background: #eef4ff;
-    box-shadow: inset 3px 0 #4b7cff;
+    border-color: transparent;
+    background: color-mix(in srgb, var(--module-accent, #4b7cff) 14%, transparent);
+    box-shadow: none;
   }
 
   .appShell.theme-light .message,
@@ -9429,7 +9439,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     border-radius: 0;
     background: transparent;
     color: var(--sl-ink);
-    font-size: 13px;
+font-size: var(--nx-text-md);
     line-height: 1.75;
   }
 
@@ -9574,7 +9584,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .persistedAttachmentStrip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .persistedAttachmentStrip img { width: 72px; height: 72px; object-fit: cover; border-radius: 5px; border: 1px solid var(--sl-border); }
-  .persistedAttachmentStrip span { color: var(--sl-ink-muted); font-size: 12px; }
+.persistedAttachmentStrip span { color: var(--sl-ink-muted); font-size: var(--nx-text-base); }
 
   .composerBottom {
     display: flex;
@@ -9907,6 +9917,19 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .appShell.theme-light .slashOption {
     color: #334155;
+  }
+
+  /* 命令码 chip：上面那组深色规则（.slashOptionCommand 的 rgba(255,255,255,.7)）
+     没有 theme-light 反向规则，浅色主题下就是白字压在 9% 白底上 ——
+     实测对比度 1.02:1，命令码完全看不见。这里补浅色版本。 */
+  .appShell.theme-light .slashOptionCommand {
+    background: #f1f5f9;
+    color: #475569;
+  }
+
+  .appShell.theme-light .slashOption:hover:not(:disabled) .slashOptionCommand {
+    background: #e2e8f0;
+    color: #1e293b;
   }
 
   .appShell.theme-light .slashOption strong,
@@ -11075,7 +11098,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+font-size: var(--nx-text-base);
   color: var(--sl-ink);
 }
 
@@ -11088,7 +11111,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border-radius: 8px;
   background: var(--nx-panel);
   color: var(--sl-ink);
-  font-size: 12px;
+font-size: var(--nx-text-base);
   cursor: pointer;
   transition: background-color .12s ease, border-color .12s ease;
 }
@@ -11121,7 +11144,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  font-size: 12px;
+font-size: var(--nx-text-base);
   color: var(--sl-ink-muted);
   list-style: none;
   user-select: none;
@@ -11141,7 +11164,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   margin: 8px 0 0;
   padding-top: 8px;
   border-top: 1px solid var(--sl-border);
-  font-size: 13px;
+font-size: var(--nx-text-md);
   line-height: 1.6;
   color: var(--sl-ink);
   white-space: pre-wrap;
@@ -11748,11 +11771,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     padding: 0;
     cursor: pointer;
   }
-
-  /* 移动端 topbar 菜单按钮（汉堡图标） — Chinese: mobile topbar hamburger menu button */
-  .mobileMenuButton {
-    display: none;
-  }
 }
 
 @layer responsive {
@@ -11824,11 +11842,6 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     /* scrim 仅在 sidebar 打开时显示 — Chinese: scrim visible only when sidebar open */
     .sidebarScrim.mobileOpen {
       display: block;
-    }
-
-    /* 移动端菜单按钮显示 — Chinese: show mobile menu button */
-    .mobileMenuButton {
-      display: inline-flex;
     }
 
     /* 隐藏 topbar 次要按钮：theme 切换、help、panel toggle 在窄屏下进入 settings 或隐藏
@@ -11943,6 +11956,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
   .workbenchActivity,
   .workbenchAgents,
+  .workbenchKnowledge,
   .workbenchOps {
     @apply flex min-h-0 flex-1 flex-col overflow-hidden;
   }
@@ -14083,7 +14097,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--sl-ink);
-  font-size: 12px;
+font-size: var(--nx-text-base);
   font-weight: 400;
   border: 0;
   background: transparent;
@@ -14135,10 +14149,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 26px;
-  max-width: 180px;
+  height: 28px;
+  max-width: 200px;
   padding: 0 4px 0 7px;
-  font-size: 12px;
+  font-size: var(--nx-text-md);
   color: var(--sl-ink-muted);
   border: 1px solid transparent;
   border-radius: var(--sl-radius-sm);
@@ -14363,7 +14377,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   padding: 16px 18px;
   background: #ffffff;
   color: #0f172a;
-  font-size: 13px;
+font-size: var(--nx-text-md);
   line-height: 1.72;
 }
 
@@ -16368,7 +16382,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   align-items: center;
   gap: 8px;
   min-height: 22px;
-  font-size: 12px;
+font-size: var(--nx-text-base);
   line-height: 1.4;
 }
 .appShell .turnPreparingDots {
@@ -16400,7 +16414,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   flex: 0 0 14px;
   width: 14px;
   place-items: center;
-  font-size: 12px !important;
+font-size: var(--nx-text-base) !important;
   font-weight: 700;
   line-height: 1;
 }
@@ -16485,7 +16499,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   padding: 0 5px 4px;
   border-bottom: 1px solid var(--sl-border);
   color: var(--sl-ink-muted);
-  font-size: 11px;
+font-size: var(--nx-text-sm);
   font-weight: 600;
 }
 
@@ -16517,13 +16531,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   min-height: 34px;
   padding: 5px 7px;
   border-radius: 5px;
-  font-size: 13px;
+font-size: var(--nx-text-md);
 }
 
 .appShell .fileMentionPalette > [role="option"] > svg { width: 16px; height: 16px; color: var(--sl-ink-muted); }
 .appShell .fileMentionPalette > [role="option"] > svg:last-child { color: var(--nx-faint); }
-.appShell .fileMentionPalette > [role="option"] strong { font-size: 13px; font-weight: 600; line-height: 1.2; }
-.appShell .fileMentionPalette > [role="option"] small { font-size: 11px; line-height: 1.15; }
+.appShell .fileMentionPalette > [role="option"] strong { font-size: var(--nx-text-md); font-weight: 600; line-height: 1.2; }
+.appShell .fileMentionPalette > [role="option"] small { font-size: var(--nx-text-sm); line-height: 1.15; }
 
 .appShell .commandFileTokenRow {
   display: flex;
@@ -16543,7 +16557,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border-radius: 5px;
   background: color-mix(in srgb, var(--nx-accent) 10%, transparent);
   color: var(--sl-ink);
-  font-size: 12px;
+font-size: var(--nx-text-base);
   line-height: 1.25;
 }
 
@@ -16564,7 +16578,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border-radius: 5px;
   background: color-mix(in srgb, var(--nx-accent) 9%, transparent);
   color: var(--sl-ink);
-  font-size: 12px;
+font-size: var(--nx-text-base);
   line-height: 1.25;
 }
 
@@ -16605,7 +16619,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .composerTextFileButton small {
   flex: 0 0 auto;
   color: var(--sl-ink-muted);
-  font-size: 11px;
+font-size: var(--nx-text-sm);
 }
 
 .appShell .composerTextFileRemove {
@@ -16654,7 +16668,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   min-width: 0;
   overflow: hidden;
   color: var(--sl-ink);
-  font-size: 12px;
+font-size: var(--nx-text-base);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -16691,7 +16705,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   overflow: auto;
   color: var(--nx-chat-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
+font-size: var(--nx-text-base);
   line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -16804,13 +16818,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   background: transparent;
   box-shadow: none;
 }
-.appShell :is(.message.tool, .message.inlineTool) > summary { min-height: 22px; padding: 0; color: var(--sl-ink-muted); font-size: 11px; }
+.appShell :is(.message.tool, .message.inlineTool) > summary { min-height: 22px; padding: 0; color: var(--sl-ink-muted); font-size: var(--nx-text-sm); }
 .appShell .message.tool .toolSummaryValue { color: var(--sl-ink-muted) !important; font-weight: 500; }
 .appShell .message.tool .toolSummaryMeta { color: var(--sl-ink-faint) !important; }
 .appShell .message.tool .toolSummaryStatus:not(.completed):not(.in_progress):not(.failed):not(.cancelled):not(.canceled) {
   color: var(--sl-ink-faint) !important;
 }
-.appShell .message.tool > pre { margin: 4px 0 0; padding: 7px 0 0; border: 0; border-top: 1px solid var(--sl-border); border-radius: 0; background: transparent; font-size: 11px; }
+.appShell .message.tool > pre { margin: 4px 0 0; padding: 7px 0 0; border: 0; border-top: 1px solid var(--sl-border); border-radius: 0; background: transparent; font-size: var(--nx-text-sm); }
 
 .appShell .childActivityReasoning {
   margin: 4px 0;
@@ -16822,13 +16836,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 .appShell .childActivityReasoning > summary { gap: 8px; min-height: 22px; font-size: 0; color: var(--sl-ink-faint); }
 .appShell .childActivityReasoning > summary svg { display: none; }
-.appShell .childActivityReasoning > summary::before { content: 'THINK'; font-size: 10px; letter-spacing: .08em; }
+.appShell .childActivityReasoning > summary::before { content: 'THINK'; font-size: var(--nx-text-xs); letter-spacing: .08em; }
 .appShell .childActivityReasoning > summary::after { width: 3px; height: 3px; border-radius: 50%; background: var(--sl-ink-faint); box-shadow: 6px 0 var(--sl-ink-faint), 12px 0 var(--sl-ink-faint); content: ''; opacity: .45; animation: reasoningPulse 1.2s ease-in-out infinite; }
-.appShell .childActivityReasoningText { margin: 4px 0 0 10px; padding: 0; border: 0; font-size: 12px; line-height: 1.55; color: var(--sl-ink-muted); }
+.appShell .childActivityReasoningText { margin: 4px 0 0 10px; padding: 0; border: 0; font-size: var(--nx-text-base); line-height: 1.55; color: var(--sl-ink-muted); }
 
 .appShell .internalItemDetails { margin: 5px 0; border: 0; border-left: 1px solid var(--sl-border); border-radius: 0; background: transparent; }
-.appShell .internalItemDetails > summary { min-height: 22px; padding: 0 0 0 10px; font-size: 11px; }
-.appShell .internalItemDetails pre { margin: 4px 0 0 10px; padding: 7px 0 0; border: 0; border-top: 1px solid var(--sl-border); background: transparent; font-size: 11px; }
+.appShell .internalItemDetails > summary { min-height: 22px; padding: 0 0 0 10px; font-size: var(--nx-text-sm); }
+.appShell .internalItemDetails pre { margin: 4px 0 0 10px; padding: 7px 0 0; border: 0; border-top: 1px solid var(--sl-border); background: transparent; font-size: var(--nx-text-sm); }
 
 .appShell .workspaceThreadRow.active { box-shadow: none !important; }
 .appShell .threadListBrand .icon,
@@ -16859,7 +16873,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border-left: 1px solid var(--sl-border);
   background: transparent;
 }
-.appShell .toolBatchDetails > summary { display: flex; align-items: center; justify-content: flex-start; gap: 5px; min-height: 22px; padding: 0 8px 0 10px; color: var(--sl-ink-faint); cursor: pointer; font-size: 11px; }
+.appShell .toolBatchDetails > summary { display: flex; align-items: center; justify-content: flex-start; gap: 5px; min-height: 22px; padding: 0 8px 0 10px; color: var(--sl-ink-faint); cursor: pointer; font-size: var(--nx-text-sm); }
 .appShell .toolBatchIcon { display: grid; width: 15px; height: 15px; place-items: center; color: var(--sl-ink-faint); }
 .appShell .toolBatchIcon svg { width: 14px; height: 14px; }
 .appShell .toolBatchDetails > summary::-webkit-details-marker { display: none; }
@@ -16867,19 +16881,19 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .toolBatchChevron { display: grid; width: 14px; height: 14px; place-items: center; color: var(--sl-ink-faint); transition: transform .16s ease; }
 .appShell .toolBatchChevron svg { width: 14px; height: 14px; }
 .appShell .toolBatchDetails[open] .toolBatchChevron { transform: rotate(90deg); }
-.appShell .toolBatchStats { color: var(--sl-ink-faint); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.appShell .toolBatchPeek { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1 1 auto; overflow: hidden; font-size: 11px; }
+.appShell .toolBatchStats { color: var(--sl-ink-faint); font-size: var(--nx-text-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.appShell .toolBatchPeek { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1 1 auto; overflow: hidden; font-size: var(--nx-text-sm); }
 .appShell .toolBatchPeek strong { flex: 0 0 auto; color: var(--sl-ink-muted); font-weight: 600; }
 .appShell .toolBatchPeek span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sl-ink-faint); }
-.appShell .toolElapsed { color: var(--sl-ink-faint); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.appShell .toolElapsed { color: var(--sl-ink-faint); font-size: var(--nx-text-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .appShell .toolBatchItems { display: grid; gap: 2px; margin: 4px 0 0 10px; }
 
 .appShell .codeBlock { margin: 8px 0; overflow: hidden; border: 1px solid var(--sl-border); border-radius: 7px; background: var(--nx-surface-panel); box-shadow: none; }
 .appShell .codeBlock figcaption { height: 28px; border-bottom: 1px solid var(--sl-border); background: var(--sl-panel); padding: 0 9px; }
-.appShell .codeBlock figcaption span { color: var(--sl-ink-faint); font-size: 10px; letter-spacing: .06em; }
+.appShell .codeBlock figcaption span { color: var(--sl-ink-faint); font-size: var(--nx-text-xs); letter-spacing: .06em; }
 .appShell .codeCopyButton { color: var(--sl-ink-faint); }
 .appShell .codeCopyButton:hover:not(:disabled) { background: var(--nx-surface-hover); color: var(--sl-ink); }
-.appShell .codeBlock pre { max-height: 420px; margin: 0; border: 0; border-radius: 0; background: #f6f8fb; color: #273449; padding: 11px 12px; font-size: 12px; line-height: 1.55; }
+.appShell .codeBlock pre { max-height: 420px; margin: 0; border: 0; border-radius: 0; background: #f6f8fb; color: #273449; padding: 11px 12px; font-size: var(--nx-text-base); line-height: 1.55; }
 .appShell .codeBlock code { color: inherit; }
 
 .appShell.theme-dark .codeBlock { border-color: #283645; background: #111a23; }
@@ -16898,10 +16912,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 }
 .appShell .reasoningDetails > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 22px; padding: 0; color: var(--sl-ink-faint); font-size: 0; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
 .appShell .reasoningDetails > summary::-webkit-details-marker { display: none; }
-.appShell .reasoningDetails > summary::before { content: 'THINKING'; font-size: 10px; }
-.appShell .reasoningDetails .reasoningElapsed { font-size: 10px; font-weight: 600; letter-spacing: .02em; text-transform: none; color: var(--sl-ink-faint); font-variant-numeric: tabular-nums; }
+.appShell .reasoningDetails > summary::before { content: 'THINKING'; font-size: var(--nx-text-xs); }
+.appShell .reasoningDetails .reasoningElapsed { font-size: var(--nx-text-xs); font-weight: 600; letter-spacing: .02em; text-transform: none; color: var(--sl-ink-faint); font-variant-numeric: tabular-nums; }
 .appShell .reasoningDetails > summary::after { width: 3px; height: 3px; border-radius: 50%; background: var(--nx-brand); box-shadow: 6px 0 var(--nx-brand), 12px 0 var(--nx-brand); content: ''; opacity: .35; animation: reasoningPulse 1.2s ease-in-out infinite; }
-.appShell .reasoningDetailsBody { margin: 4px 0 0 20px; padding: 0 0 0 10px; border-left: 1px solid var(--sl-border); color: var(--sl-ink-muted); font-size: 12px; }
+.appShell .reasoningDetailsBody { margin: 4px 0 0 20px; padding: 0 0 0 10px; border-left: 1px solid var(--sl-border); color: var(--sl-ink-muted); font-size: var(--nx-text-base); }
 
 .appShell .reasoningDetails {
   margin: 5px 0;
@@ -16923,7 +16937,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   text-transform: uppercase;
 }
 .appShell .reasoningDetails > summary::-webkit-details-marker { display: none; }
-.appShell .reasoningDetails > summary::before { content: 'THINKING'; font-size: 10px; }
+.appShell .reasoningDetails > summary::before { content: 'THINKING'; font-size: var(--nx-text-xs); }
 .appShell .reasoningDetails > summary::after {
   width: 3px;
   height: 3px;
@@ -16939,7 +16953,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   padding: 0 0 0 10px;
   border-left: 1px solid var(--sl-border);
   color: var(--sl-ink-muted);
-  font-size: 12px;
+font-size: var(--nx-text-base);
   /* 思考输出固定比例高度，超出内部滚动，避免把气泡拉得巨长。
      — Chinese: cap the reasoning body height; content scrolls inside. */
   max-height: 180px;
@@ -16949,7 +16963,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .usage-strip { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .appShell .usage-item { display: grid; gap: 4px; min-width: 98px; padding: 7px 9px; border: 1px solid var(--sl-border); border-radius: 7px; background: var(--sl-panel); }
-.appShell .usage-item b { color: var(--sl-ink-muted); font-size: 10px; font-weight: 600; white-space: nowrap; }
+.appShell .usage-item b { color: var(--sl-ink-muted); font-size: var(--nx-text-xs); font-weight: 600; white-space: nowrap; }
 .appShell .usage-item i { display: block; height: 4px; border-radius: 9px; overflow: hidden; background: var(--sl-border); }
 .appShell .usage-item i span { display: block; height: 100%; border-radius: inherit; background: #70a0fb; }
 .appShell .usage-item.cache i span { background: #d79d37; }
@@ -16980,7 +16994,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   text-transform: uppercase;
 }
 .appShell .reasoningDetails > summary::-webkit-details-marker { display: none; }
-.appShell .reasoningDetails > summary::before { content: 'THINKING'; font-size: 10px; }
+.appShell .reasoningDetails > summary::before { content: 'THINKING'; font-size: var(--nx-text-xs); }
 
 /* The expanded rail is deliberately text-led. The compact N is only the
    re-open control after the sidebar has been collapsed. */
@@ -17008,7 +17022,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   padding: 0 0 0 10px;
   border-left: 1px solid var(--sl-border);
   color: var(--sl-ink-muted);
-  font-size: 12px;
+font-size: var(--nx-text-base);
   max-height: 180px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -18267,7 +18281,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   background: transparent;
   color: var(--sl-ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--nx-text-base);
   font-weight: 600;
   cursor: pointer;
 }
@@ -18278,7 +18292,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 
 .appShell .agentNameText {
   flex: 0 0 auto;
-  font-size: 12px;
+  font-size: var(--nx-text-base);
   font-weight: 600;
   color: var(--sl-ink);
 }
@@ -18289,7 +18303,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+font-size: var(--nx-text-sm);
   color: var(--sl-ink-muted);
 }
 
@@ -18299,7 +18313,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border-radius: 999px;
   background: color-mix(in srgb, #ef4444 14%, transparent);
   color: #ef4444;
-  font-size: 10px;
+font-size: var(--nx-text-xs);
   font-weight: 600;
 }
 
@@ -18347,7 +18361,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
+font-size: var(--nx-text-base);
   color: var(--sl-ink);
 }
 
@@ -18357,7 +18371,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   text-overflow: ellipsis;
   white-space: nowrap;
   color: #ef4444;
-  font-size: 11px;
+font-size: var(--nx-text-sm);
 }
 
 .appShell .commandExecOutput {
@@ -18370,7 +18384,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   gap: 8px;
   min-height: 20px;
   color: var(--sl-ink-faint);
-  font-size: 11px;
+font-size: var(--nx-text-sm);
   cursor: pointer;
   list-style: none;
 }
@@ -18394,7 +18408,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border: 0;
   border-top: 1px solid var(--sl-border);
   background: transparent;
-  font-size: 11px;
+font-size: var(--nx-text-sm);
   line-height: 1.55;
   color: var(--sl-ink-muted);
   white-space: pre-wrap;
@@ -18406,13 +18420,13 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .commandExecPending {
   margin: 4px 0 0;
   color: var(--sl-ink-faint);
-  font-size: 11px;
+font-size: var(--nx-text-sm);
 }
 
 .appShell .commandExecExit {
   margin: 3px 0 0;
   color: #ef4444;
-  font-size: 11px;
+font-size: var(--nx-text-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -18420,7 +18434,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   margin: 3px 0 0;
   padding: 0 0 0 10px;
   border-left: 1px solid var(--sl-border);
-  font-size: 11px;
+font-size: var(--nx-text-sm);
 }
 
 .appShell .turnAgentRemoteTrail > summary {
@@ -18911,7 +18925,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border-radius: 6px;
   background: transparent;
   color: var(--sl-ink-muted);
-  font-size: 10px;
+font-size: var(--nx-text-xs);
   cursor: pointer;
 }
 
@@ -22725,7 +22739,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
 .appShell .commandInputRow textarea {
   min-height: 32px;
   padding: 2px;
-  font-size: 13px;
+font-size: var(--nx-text-md);
 }
 
 /* 原型 new-ui.html:562-563：.send 无边框，圆角 --sl-radius-md(8px)，
@@ -22827,28 +22841,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   border-radius: 6px;
   background: var(--nx-surface-raised);
   color: var(--sl-ink-muted);
-  font-size: 10px;
-}
-
-.appShell .composerBottom .modeIndicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 26px;
-  padding: 0 6px;
-  color: var(--sl-ink-muted);
-  font-size: 10px;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.appShell .composerBottom .modeIndicator svg {
-  width: 14px;
-  height: 14px;
-}
-
-.appShell .composerBottom .modeIndicatorOps {
-  color: var(--sl-ink);
+font-size: var(--nx-text-xs);
 }
 
 .appShell .rightPaneDivider {
@@ -23137,7 +23130,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   padding: 0 10px;
   cursor: pointer;
   color: var(--sl-ink-muted);
-  font-size: 12px;
+font-size: var(--nx-text-base);
   font-weight: 600;
 }
 
@@ -23388,7 +23381,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   min-height: 28px;
   padding: 4px 8px;
   border-radius: 7px;
-  font-size: 11px;
+font-size: var(--nx-text-sm);
   white-space: nowrap;
 }
 
@@ -23814,37 +23807,47 @@ html[data-suanlizi-theme='dark'] body.electron-shell #root {
 }
 
 .electron-shell .appShell {
-  height: calc(100vh - 32px) !important;
-  /* 四边 16px 留边（原 8px 加倍）+ 圆角 16px（原 12px 加大）。 */
-  /* — English: 16px gutters on all four sides (doubled from 8px) with a 16px
-     corner radius (up from 12px). */
-  margin: 16px;
-  border: 1px solid rgba(128, 151, 169, .28);
-  border-radius: 16px;
-  overflow: hidden;
-  box-shadow: 0 16px 40px rgba(30, 76, 88, .12);
+  /* 全幅铺满（用户要求"最底下单独一行合并掉"）。
+     原先这里是 `height: calc(100vh - 32px) !important` + `margin: 16px`，
+     打算做四边 16px 留边的浮窗。但 base.css 的 `main.appShell{margin:0 !important}`
+     是无层 !important，把这里不带 !important 的 margin:16px 整条压掉
+     （!important 永远压过普通声明，不看特异性）——留边没了，高度却还是
+     100vh-32px，于是应用贴顶齐左、底部空出 32px 一条窗口底色带
+     （实测：appShell y=0 高 968，视口 1000，elementFromPoint 底部命中
+     body.electron-shell → html）。圆角与投影也被窗口边裁掉。
+     既然留边赢不了，就不再留：应用用满整个窗口，底部那条带随之消失。
+     — English: the 16px gutter lost to base.css's !important margin reset,
+     leaving a 32px dead strip at the bottom (measured). Go full-bleed. */
+  height: 100vh !important;
+  margin: 0 !important;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
+/* 同理必须读 token：写死 #ffffff 时，自定义背景下这一整块会停在纯白，
+   与自选画布色完全脱节（用户实测截图就是这样：侧栏一块白、主区一块蓝）。
+   --nx-surface-panel 在 theme-light 下本来就是 #ffffff，内置主题零变化。
+   — English: read tokens; --nx-surface-panel is already #ffffff in theme-light,
+   so the built-in theme is unchanged while custom backgrounds can take over. */
 .electron-shell .appShell.theme-light {
-  background: #ffffff !important;
+  background: var(--nx-surface-panel, #ffffff) !important;
 }
 
 .electron-shell .appShell.theme-dark {
-  border-color: rgba(120, 155, 168, .24);
-  /* 与原生窗口底色同源：这圈 16px 留边里透出的就是原生底色，
-     两者不等就是深色下的色缝。统一读 --nx-window-bg。
-     — Chinese: the 16px gutter shows the native background; both must
-       come from the same token or a seam appears. */
+  /* 全幅铺满后没有留边也没有外框，底色与原生窗口同源即可：
+     React 挂载前的一瞬由原生底色兜住，不白闪。
+     — Chinese: full-bleed shell; the surface shares the window token so
+       the pre-mount moment shows no flash. */
   background: var(--nx-window-bg, #18191b) !important;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, .26);
 }
 
 .electron-shell .appShell.theme-light :is(.conversationPane, .threadListPanel, .topbar, .eventPane, .workbenchPane) {
-  background: #ffffff !important;
+  background: var(--nx-surface-panel, #ffffff) !important;
 }
 
 .electron-shell .appShell.theme-dark :is(.conversationPane, .threadListPanel, .topbar, .eventPane, .workbenchPane) {
-  background: #1e1f22 !important;
+  background: var(--nx-surface-raised, #1e1f22) !important;
 }
 
 .electron-shell .appShell :is(.workspace, .contentGrid, .transcript) {
@@ -24110,12 +24113,11 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 .appShell.theme-dark {
   /* 画布底色（--nx-bg / --nx-canvas / --nx-surface-canvas）统一读
      --nx-window-bg：这三个此前分别是 #101214 / #101214 / #101214，而原生
-     窗口底色是 #18191b —— 两者不等，.electron-shell .appShell 的 16px
-     留边与 16px 圆角处就露出原生色，形成一圈色缝。
-     统一后：页面最外层 = 原生窗口底色 = --nx-window-bg，无缝。
+     窗口底色是 #18191b。统一后：页面最外层 = 原生窗口底色 =
+     --nx-window-bg，启动瞬间与任何未覆盖处都同色。
      内部面板（--nx-panel #17191c 等）保持各自的深浅层次。
      — Chinese: the three canvas tokens now read the single window token,
-       so the 16px gutter and rounded corners show no seam. */
+       so the page surface and the native window background agree. */
   --nx-bg: var(--nx-window-bg, #18191b);
   --nx-sidebar: #141619;
   --nx-panel: #17191c;
@@ -24700,53 +24702,71 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
 .workspaceFileContextMenu {
   position: fixed;
   z-index: 10000;
-  min-width: 220px;
-  padding: 6px;
-  border: 1px solid var(--border, rgba(148, 163, 184, 0.32));
-  border-radius: 10px;
-  background: var(--surface, #ffffff);
+  width: max-content;
+  min-width: 168px;
+  max-width: 264px;
+  padding: 5px;
+  border: 1px solid var(--sl-border, rgba(148, 163, 184, 0.32));
+  border-radius: 9px;
+  background: var(--sl-card, #ffffff);
   box-shadow: 0 14px 36px rgba(15, 23, 42, 0.24);
-  color: var(--text, #0f172a);
+  color: var(--sl-ink, #0f172a);
 }
 
 .workspaceFileContextMenu button {
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 10px;
-  padding: 9px 11px;
+  gap: 8px;
+  padding: 7px 9px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   color: inherit;
   cursor: pointer;
   font: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
   text-align: left;
 }
 
 .workspaceFileContextMenu button:hover,
 .workspaceFileContextMenu button:focus-visible {
-  background: color-mix(in srgb, var(--accent, #3b82f6) 14%, transparent);
+  background: color-mix(in srgb, var(--sl-azure, #3b82f6) 12%, transparent);
   outline: none;
 }
 
+.workspaceFileContextMenu button:disabled {
+  color: var(--sl-ink-faint, #8d97a3);
+  cursor: default;
+}
+
 .workspaceFileContextMenu svg {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 16px;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
   opacity: 0.82;
 }
 
-.appShell.theme-dark .workspaceFileContextMenu {
-  border-color: #30353b;
-  background: #1c1f23;
-  color: #eceff2;
-  box-shadow: var(--nx-shadow-menu);
+/* 右键菜单通过 portal 挂在 body 上，不在 .appShell 内，
+   所以深色与自定义背景都要按 html 属性写，不能只写 .appShell.theme-dark。 */
+html[data-suanlizi-theme='dark'] .workspaceFileContextMenu {
+  border-color: var(--sl-border, #33363b);
+  background: var(--sl-card, #232528);
+  color: var(--sl-ink, #edeef0);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
 }
 
-.appShell.theme-dark .workspaceFileContextMenu button:hover,
-.appShell.theme-dark .workspaceFileContextMenu button:focus-visible {
-  background: #2a2e33;
+html[data-suanlizi-theme='dark'] .workspaceFileContextMenu button:hover,
+html[data-suanlizi-theme='dark'] .workspaceFileContextMenu button:focus-visible {
+  background: color-mix(in srgb, var(--sl-ink, #edeef0) 10%, transparent);
+}
+
+html[data-custom-background='on'] .workspaceFileContextMenu {
+  border-color: var(--sl-border) !important;
+  background: var(--sl-card) !important;
+  color: var(--sl-ink) !important;
 }
 
 /* Model and credential settings are one configuration unit; presets remain a
@@ -25182,13 +25202,22 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   border-color: transparent !important;
 }
 
-.appShell.theme-dark :is(.topbar .iconButton, .topbar .themeQuickButton, .panelButton, .dropdownButton, .fileButton) {
+/* 深色下顶栏与工具条里的图标按钮去边框、去底色，让它们融进标题栏。
+   ⚠️ `.fileButton` 必须排除 `.chip` 形态：同一个类在输入框工具条里是
+   「图标 + 文字」的 chip（.fileButton.chip，见 composerBar.css），它需要
+   1px --sl-border 边框与 --sl-card 底色。此前这条规则无条件命中 .fileButton，
+   用 !important 把工具条那枚 chip 的边框和底色一起清成透明 —— 深色下
+   「添加文件」看起来没有边框，就是这个原因。
+   — English: strip borders/background from dark-mode icon buttons, but never
+   from `.fileButton.chip` — the composer's attach control is a bordered chip,
+   and this rule used to blank it out with !important. */
+.appShell.theme-dark :is(.topbar .iconButton, .topbar .themeQuickButton, .panelButton, .dropdownButton, .fileButton:not(.chip)) {
   border-color: transparent !important;
   background: transparent !important;
   color: var(--sl-ink-muted) !important;
 }
 
-.appShell.theme-dark :is(.topbar .iconButton, .topbar .themeQuickButton, .panelButton, .dropdownButton, .fileButton):hover:not(:disabled) {
+.appShell.theme-dark :is(.topbar .iconButton, .topbar .themeQuickButton, .panelButton, .dropdownButton, .fileButton:not(.chip)):hover:not(:disabled) {
   border-color: transparent !important;
   background: var(--nx-chat-field) !important;
   color: var(--sl-ink) !important;
@@ -25207,7 +25236,7 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
   background: var(--nx-chat-field) !important;
   color: var(--sl-ink) !important;
   box-shadow: none !important;
-  font-size: 12px;
+font-size: var(--nx-text-base);
   line-height: 1.55;
 }
 
@@ -25258,17 +25287,26 @@ html[data-suanlizi-theme='dark'] .searchDialogInput {
     background-image: none !important;
   }
 
+  /* ⚠️ 这里必须读 token，不能写死色值：自定义背景是把整套派生调色板行内写到
+     .appShell 上的（shared/surfacePalette.ts），只有读 token 的规则才接管得动。
+     写死 #17191c 的后果是用户实测到的那个样子 —— 主区变成自选蓝，侧栏/顶栏/
+     工作台/终端/文件树却全体停在深色主题那一档，像"只改了一块背景"。
+     取值与原先的字面值逐字相同（--nx-surface-raised / --nx-control-border 在
+     .appShell.theme-dark 里就是 #17191c / #30353b），内置主题零视觉变化。
+     — English: read tokens so the custom palette (inlined on .appShell) can take
+     these over. The token values are identical to the previous literals, so the
+     built-in themes are pixel-unchanged. */
   .appShell.theme-dark :is(.conversationPane, .threadListPanel, .topbar, .rail, .eventPane, .workbenchPane, .workbenchContent, .workbenchPanel, .browserWorkbench, .terminalPanel, .workspaceFiles, .workspaceFileTreePane, .workspacePreviewPane, .workspacePreview) {
-    background: #17191c !important;
-    background-color: #17191c !important;
+    background: var(--nx-surface-raised, #17191c) !important;
+    background-color: var(--nx-surface-raised, #17191c) !important;
     background-image: none !important;
-    border-color: #30353b !important;
+    border-color: var(--nx-control-border, #30353b) !important;
   }
 
   .appShell.theme-dark :is(.composer, .workbenchActivityCard, .agentStagePanel, .agentInspector) {
-    background: #17191c !important;
-    background-color: #17191c !important;
-    border-color: #30353b !important;
+    background: var(--nx-surface-raised, #17191c) !important;
+    background-color: var(--nx-surface-raised, #17191c) !important;
+    border-color: var(--nx-control-border, #30353b) !important;
   }
 
   .appShell.theme-dark .commandInputRow {
@@ -25725,7 +25763,7 @@ main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.solidBut
   }
 
   main.appShell.theme-dark .runMonitorBackdrop {
-    background: rgba(0, 0, 0, .52) !important;
+    background: var(--sl-scrim, rgba(0, 0, 0, .56)) !important;
   }
 }
 
@@ -26055,7 +26093,8 @@ main.appShell.theme-dark .commandInputRow.active {
 
 main.appShell.theme-dark .commandChip {
   border-color: rgba(255, 255, 255, .14) !important;
-  background: #1a1e24 !important;
+  /* 读 token（兜底值与原先字面值相同）：自定义背景下否则会留一块硬编码深色。 */
+  background: var(--nx-surface, #1a1e24) !important;
   color: #e7ebf1 !important;
 }
 
@@ -26067,7 +26106,7 @@ main.appShell.theme-light .commandInputRow.active {
 
 main.appShell.theme-light .commandChip {
   border-color: #cbd5e1 !important;
-  background: #f8fafc !important;
+  background: var(--nx-surface, #f8fafc) !important;
   color: #111827 !important;
 }
 .opsClaim{display:grid;grid-template-columns:14px minmax(0,1fr);gap:6px;margin-top:6px;font-size:10px}.opsClaim>span{color:#69c39d}.opsClaim-contradicted>span{color:#d27f7f}.opsClaim-unverified>span{color:#d7ae63}.opsClaim p{margin:0;line-height:1.4}.opsClaim small{color:var(--text-muted,#8d99a8)}.opsInspectorFooter{display:flex;align-items:center;gap:5px;margin-top:10px}.opsInspectorFooter button{color:var(--text-muted,#8d99a8)}.opsInspectorFooter button:last-of-type{margin-left:auto}.opsInspectorFooter button:disabled{opacity:.5;cursor:not-allowed}.opsInspectorEventCount{margin-left:auto;color:var(--text-muted,#8d99a8);font-size:9px}
@@ -26468,44 +26507,6 @@ main.appShell.theme-light .commandChip {
 .appShell .internalItemDetails pre {
   color: var(--sl-ink) !important;
 }
-/* Plan / Goal / Ops 是只读入口状态；Dynamic Workflow 属于思考程度第四档。 */
-.appShell .composerBottom .modeIndicator {
-  pointer-events: auto;
-  user-select: none;
-  border: 0;
-  background: transparent;
-}
-
-.appShell .composerBottom .modeIndicatorIcon,
-.appShell .composerBottom .modeIndicatorDismiss {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.appShell .composerBottom .modeIndicatorDismiss {
-  width: 16px;
-  height: 16px;
-  margin-left: 2px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: currentColor;
-  cursor: pointer;
-}
-
-.appShell .composerBottom .modeIndicatorDismiss:hover,
-.appShell .composerBottom .modeIndicatorDismiss:focus-visible {
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  outline: none;
-}
-
-.appShell .composerBottom .modeIndicatorDismiss svg {
-  width: 12px;
-  height: 12px;
-}
-
 .appShell .composerActions .permissionSelect .dropdownButton.tone-warning,
 .appShell .composerActions .permissionSelect .dropdownButton.tone-warning,
 .appShell .composerActions .permissionSelect .dropdownOption.tone-warning,
@@ -26519,6 +26520,26 @@ main.appShell.theme-light .commandChip {
 .appShell .composerActions .permissionSelect .dropdownButton.tone-warning,
 .appShell .composerActions .permissionSelect .dropdownOption.tone-warning {
   color: #f97316 !important;
+}
+
+/* 只读=紫色、工作区=淡绿色、完全解放=橙色。选中值和下拉项的文字、
+   图标统一继承语义色，避免只染图标或只染文字造成半截配色。 */
+.appShell .composerActions .permissionSelect .dropdownButton.tone-plum,
+.appShell .composerActions .permissionSelect .dropdownOption.tone-plum,
+.appShell .composerActions .permissionSelect .dropdownButton.tone-plum .dropdownSelectedValue > span:not(.dropdownIcon),
+.appShell .composerActions .permissionSelect .dropdownOption.tone-plum .dropdownOptionLabel > span:not(.dropdownIcon),
+.appShell .composerActions .permissionSelect .dropdownButton.tone-plum .dropdownIcon svg,
+.appShell .composerActions .permissionSelect .dropdownOption.tone-plum .dropdownOptionLabel svg {
+  color: #8b5cf6 !important;
+}
+
+.appShell .composerActions .permissionSelect .dropdownButton.tone-success,
+.appShell .composerActions .permissionSelect .dropdownOption.tone-success,
+.appShell .composerActions .permissionSelect .dropdownButton.tone-success .dropdownSelectedValue > span:not(.dropdownIcon),
+.appShell .composerActions .permissionSelect .dropdownOption.tone-success .dropdownOptionLabel > span:not(.dropdownIcon),
+.appShell .composerActions .permissionSelect .dropdownButton.tone-success .dropdownIcon svg,
+.appShell .composerActions .permissionSelect .dropdownOption.tone-success .dropdownOptionLabel svg {
+  color: #2eaf74 !important;
 }
 
 /* 模型配置列表：全部平铺，每行编辑/删除图标；新建在右上角。 */
@@ -26950,7 +26971,7 @@ main.appShell.theme-light .commandChip {
   border-radius: 8px;
   background: color-mix(in srgb, var(--sl-ink) 3%, transparent);
   color: var(--sl-ink);
-  font-size: 11px;
+font-size: var(--nx-text-sm);
   line-height: 1.45;
   white-space: pre-wrap;
   word-break: break-word;
@@ -27147,7 +27168,7 @@ main.appShell.theme-light .miniIconButton svg {
   max-width: min(72ch, 56vw);
   overflow: hidden;
   color: var(--sl-ink-muted);
-  font-size: 11px;
+font-size: var(--nx-text-sm);
   font-weight: 450;
   letter-spacing: normal;
   text-overflow: ellipsis;
@@ -27316,7 +27337,7 @@ main.appShell.theme-light .miniIconButton svg {
   border-radius: 6px;
   background: transparent;
   color: var(--sl-ink);
-  font-size: 15px;
+font-size: var(--nx-text-lg);
   line-height: 1;
   opacity: .5;
   cursor: pointer;
@@ -27448,7 +27469,7 @@ main.appShell.theme-light .miniIconButton svg {
   margin: 6px 0 0;
   padding: 4px 0 0;
   border-top: 1px solid color-mix(in srgb, var(--sl-ink) 8%, transparent);
-  font-size: 10px;
+font-size: var(--nx-text-xs);
   gap: 10px;
 }
 
@@ -27458,7 +27479,7 @@ main.appShell.theme-light .miniIconButton svg {
 }
 
 .appShell .composer .usage-strip .usage-item b {
-  font-size: 10px;
+font-size: var(--nx-text-xs);
   font-weight: 500;
 }
 
@@ -28294,4 +28315,162 @@ main.appShell.theme-dark .sendButton.busy,
 main.appShell.theme-dark .sendButton.planningButton {
   color: #1a1620 !important;
 }
+}
+
+/* ─── 消息里的文件引用卡片 ───────────────────────────────────────────────
+   路径来自模型正文，长度不可控：单行截断 + title 悬浮显示全名，不能换行把
+   一段话撑成多行。颜色全部走表面 token，自定义背景开启时跟着派生色板走。
+   — English: file references are inline chips; they truncate on one line and
+   expose the full path via title, and inherit the derived surface tokens. */
+.markdownMessageText .fileReferenceChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: min(100%, 340px);
+  margin: 1px 2px;
+  padding: 0 7px;
+  border: 1px solid var(--sl-border, #e4e7ec);
+  border-radius: 6px;
+  background: var(--sl-card, #ffffff);
+  color: var(--sl-ink, #16181c);
+  font: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  vertical-align: baseline;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.markdownMessageText .fileReferenceChip:hover:not(.fileReferenceChipStatic) {
+  border-color: var(--sl-border-strong, #cfd4dc);
+  background: var(--nx-surface-hover, rgb(15 23 42 / 6%));
+}
+
+.markdownMessageText .fileReferenceChip:focus-visible {
+  outline: 2px solid var(--sl-azure, #5b8dd6);
+  outline-offset: 1px;
+}
+
+.markdownMessageText .fileReferenceChipStatic { cursor: default; }
+
+.markdownMessageText .fileReferenceChipIcon {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--sl-ink-muted, #5c6672);
+}
+
+.markdownMessageText .fileReferenceChipLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+}
+
+.message.user .markdownMessageText .fileReferenceChip {
+  border-color: rgb(255 255 255 / 28%);
+  background: rgb(255 255 255 / 14%);
+  color: #ffffff;
+}
+
+.message.user .markdownMessageText .fileReferenceChipIcon { color: rgb(255 255 255 / 78%); }
+
+
+/* 涉及文件（turnFileSummary）跟随主题：
+   原先是 --sl-panel 的实心灰面板 + --nx-surface-panel 的灰行，压在浅色/自定义
+   背景上像贴了一块水泥。改成极淡的墨色叠加 + 主题描边，行用半透明卡片色，
+   深色、浅色、自定义背景三种情况都能融进去。 */
+.appShell .turnFileSummary {
+  border: 1px solid var(--sl-border) !important;
+  border-radius: 10px !important;
+  background: color-mix(in srgb, var(--sl-ink) 3%, transparent) !important;
+}
+.appShell .turnFileSummaryRow {
+  border: 1px solid color-mix(in srgb, var(--sl-border) 72%, transparent) !important;
+  border-radius: 7px !important;
+  background: color-mix(in srgb, var(--sl-card) 58%, transparent) !important;
+}
+.appShell .turnFileSummaryRow:hover {
+  background: color-mix(in srgb, var(--sl-card) 76%, transparent) !important;
+}
+html[data-custom-background='on'] .appShell .turnFileSummary {
+  background: color-mix(in srgb, var(--sl-card) 34%, transparent) !important;
+  border-color: var(--sl-border) !important;
+}
+html[data-custom-background='on'] .appShell .turnFileSummaryRow {
+  background: color-mix(in srgb, var(--sl-card) 46%, transparent) !important;
+  border-color: color-mix(in srgb, var(--sl-border) 72%, transparent) !important;
+}
+/* 命令块默认折叠：summary 只显示描述或命令行。 */
+.appShell .commandExecBlock > summary.commandExecHead {
+  cursor: pointer;
+  list-style: none;
+}
+.appShell .commandExecBlock > summary.commandExecHead::-webkit-details-marker {
+  display: none;
+}
+.appShell .commandExecDesc {
+  color: var(--sl-ink-muted);
+}
+
+/* 审批面板：允许本次 + 本对话内「允许类似」下拉。 */
+.approvalAllowSplit {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.approvalAllowSplit > .solidButton {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.approvalAllowMenuBtn {
+  width: 30px;
+  min-width: 30px;
+  padding: 0 8px;
+  border-left-color: color-mix(in srgb, var(--nx-border, #cbd5e1) 70%, transparent);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  font-size: 12px;
+}
+
+.approvalAllowMenu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 90;
+  display: grid;
+  gap: 2px;
+  min-width: 188px;
+  padding: 5px;
+  border: 1px solid var(--nx-border, #dbe4f0);
+  border-radius: 10px;
+  background: var(--nx-card, #ffffff);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18);
+}
+
+.approvalAllowMenu button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--nx-text, #0f172a);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.approvalAllowMenu button:hover,
+.approvalAllowMenu button:focus-visible {
+  background: var(--nx-soft, #f1f5f9);
+  outline: none;
+}
+
+.appShell.theme-dark .approvalAllowMenu {
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
 }

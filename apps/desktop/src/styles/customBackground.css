@@ -1,0 +1,447 @@
+/* 文件用途：自定义背景（纯色 / 背景图）下的画布、界面带与浮层铺设。
+ *
+ * ── 结构（纯色与图片共用同一套，只差半透明度与模糊）────────────────────
+ *  1) `html` 铺用户的画布色（有图时再加图与遮罩）。画布只在界面带的缝隙、
+ *     空态处露出来 —— 那才是「背景」。
+ *  2) `.appShell` 与所有只负责布局的容器让位（透明），否则一块 100% 视口的不透明
+ *     壳层会把画布整片盖死（实测：图片模式下图完全不可见）。
+ *  3) 真正承载内容的**界面带**（顶栏 / 侧栏 / 工作台 / 输入区 / 转录区）用
+ *     `--sl-band`：半透明的卡片色压在画布上。整窗因此是「同一块玻璃盖在背景上」，
+ *     而不是「一块深色 + 一块浅色」—— 这正是纯色背景此前最刺眼的问题。
+ *  4) 卡片 / 气泡 / 设置卡保持不透明（`--sl-card`），正文可读性只依赖它们。
+ *
+ * 表面色由 shared/surfacePalette.ts 派生：画布 = 用户选的原色（不改一个像素），
+ * 面板与卡片以中性基底为主、只掺极少量色相。所以「背景是深绿」不会再变成
+ * 「整套界面都是绿」。
+ *
+ * ⚠️ 层叠现实（实测，不是推测）：用 CDP 查过，本仓库所有规则都在无 @layer
+ * 状态下竞争（layer=-），而 components.css 里大量界面底色写成 `!important`。
+ * `!important` 永远压过普通声明，不看源序也不看特异性 —— 所以本文件里对抗它们的
+ * 规则同样要带 `!important`，并用属性选择器把特异性顶到 (0,4,1) 以上。
+ *
+ * ⚠️ 覆盖类规则必须与 components.css 同处 @layer components：!important 的层叠顺序
+ * 与普通声明相反，已入层的 !important 会压过未入层的 !important。
+ * 例外是文件末尾的切换动画：它们是**普通**声明，而普通声明的层序是「未入层 > 已入层」，
+ * 所以那一段刻意写在层外。
+ *
+ * 关于毛玻璃：AGENTS.md 默认禁止。这里只在**用户自定义背景图**时启用
+ * （`data-background-glass="on"`），因为照片压在实心面板后面既看不见也读不清；
+ * 纯色背景与内置深浅主题一律不启用。
+ * — English: the canvas lives on <html>; the shell and layout-only containers step
+ * aside; content bands paint a translucent card colour on top of it. Solid colours
+ * and images share one structure and differ only in band alpha and blur.
+ */
+@layer components {
+/* ── 1. 画布层 ──────────────────────────────────────────────────────
+   纯色：html 直接铺用户色。图片：再叠「画布色 + 不透明度」遮罩与图。
+   三个变量都由 App 写进行内样式，这里不硬编码色值。 */
+html[data-custom-background='on'] {
+  background-color: var(--nx-custom-bg-color, transparent) !important;
+}
+
+html[data-custom-background='on'][data-background-glass='on'] {
+  background-image:
+    linear-gradient(var(--nx-custom-bg-veil, transparent), var(--nx-custom-bg-veil, transparent)),
+    var(--nx-custom-bg-image, none) !important;
+  background-size: var(--nx-custom-bg-fit, cover), var(--nx-custom-bg-fit, cover) !important;
+  background-position: center, center !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-attachment: fixed, fixed !important;
+}
+
+/* ── 2. 壳层让位 ────────────────────────────────────────────────────
+   `.appShell` 是一整块 100% 视口的不透明层。此前只有图片模式让它透明，纯色模式
+   仍在画主题内置底色 —— 于是自定义背景只在"容器里"生效、看起来像局部。
+   现在两种模式都让位，画布统一由 html 承担。
+   Electron 的祖先链必须单独写：electron-shell 挂在 <body>、appShell 挂在 <main>，
+   两级祖先，照抄 sidebarVisual.css 的写法。 */
+html[data-custom-background='on'] .appShell,
+html[data-custom-background='on'] body.electron-shell .appShell.theme-light,
+html[data-custom-background='on'] body.electron-shell .appShell.theme-dark {
+  background: transparent !important;
+  background-image: none !important;
+}
+
+html[data-custom-background='on'] body.electron-shell,
+html[data-custom-background='on'] body.electron-shell #root {
+  background: transparent !important;
+}
+
+/* ── 3. 布局容器完全让位 ────────────────────────────────────────────
+   ⚠️ 半透明只允许出现在**一层**上。两层嵌套的 74% 叠加后透光率 = 26% × 26% ≈ 6.8%，
+   实测背景图等于看不见。所以只负责布局、不承载视觉面的容器全部透明；
+   真正承载内容的那层才是界面带。 */
+html[data-custom-background='on'] .appShell :is(
+  .workspace,
+  .conversationPane,
+  .contentGrid,
+  .workbenchContent,
+  /* 右侧栏里的 tab 内容容器也是满高卡片（实测 350×610 的 workbenchPanel 铺满整栏），
+     它不透明的话右栏看上去就是"一块纯色"。 */
+  .workbenchPanel,
+  .agentStagePanel,
+  .conversationIdleAnimation,
+  /* 设置抽屉内部：抽屉自己那层已经是浮层带，内部这些「结构性」面再各画一层底色，
+     就会把画布整块挡回去（实测设置面板里左栏仍是实色）。 */
+  .settingsBody,
+  .settingsContent,
+  .settingsRail,
+  .settingsHeader,
+  /* 侧栏底部工具条是 .threadListPanel 的子元素，自己再来一层会叠成 80%
+     —— 视觉上就是"上面透、底部实"的那一条。 */
+  .threadListFooter
+) {
+  background-color: transparent !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+}
+
+/* ── 4. 界面带：唯一一层半透明 ──────────────────────────────────────
+   凡是**横跨整窗的界面带**都必须在名单里，漏一条就是"顶部一条白带"。
+   分两档：内容带（转录区 / 输入区）更实，正文直接排在上面；界面框（顶栏 / 侧栏 /
+   工作台）更透，背景主要从这一圈透出来，同时天然比内容区深一档 —— 层级靠这个差
+   建立，而不是靠给每个容器染不同浓度的背景色。
+   透明度由 surfacePalette.ts 按「纯色 / 图片」「浅色 / 深色」算好，这里只消费。 */
+html[data-custom-background='on'] .appShell :is(
+  .transcript,
+  .composer,
+  /* 右栏工作台装的是内容（活动流 / 文件树 / 终端），不是界面框 ——
+     用界面框那档（70%）时文件树的小字会浮在图上，读起来发飘。 */
+  .workbenchPane,
+  .eventPane
+) {
+  background-color: var(--sl-band) !important;
+  background-image: none !important;
+}
+
+html[data-custom-background='on'] .appShell :is(
+  .topbar,
+  .threadListPanel
+) {
+  background-color: var(--sl-band-panel) !important;
+  background-image: none !important;
+}
+
+/* 顶栏在 Electron 下还有一条 (0,5,1) 的实色规则，只写 .appShell .topbar 会输给它。 */
+html[data-custom-background='on'] body.electron-shell .appShell.theme-light .topbar,
+html[data-custom-background='on'] body.electron-shell .appShell.theme-dark .topbar {
+  background-color: var(--sl-band) !important;
+  background-image: none !important;
+}
+
+/* 浮层（设置抽屉 / 运行监控 / 运行观察）单独一档，比界面带更实：
+   背后正文会"透"进对话框里（实测能看到下层消息文字的虚影），看着发花。 */
+html[data-custom-background='on'] .appShell :is(
+  .settingsDrawer,
+  .runMonitorPanel,
+  .taskObserverPanel
+) {
+  background-color: var(--sl-band-strong) !important;
+  background-image: none !important;
+}
+
+/* 图片模式才加模糊：纯色背景没有需要模糊的内容，加了只是白耗 GPU。 */
+html[data-custom-background='on'][data-background-glass='on'] .appShell :is(
+  .transcript,
+  .workbenchPane,
+  .threadListPanel,
+  .composer,
+  .eventPane,
+  .topbar
+),
+html[data-custom-background='on'][data-background-glass='on'] body.electron-shell .appShell.theme-light .topbar,
+html[data-custom-background='on'][data-background-glass='on'] body.electron-shell .appShell.theme-dark .topbar {
+  backdrop-filter: blur(14px) saturate(120%) !important;
+}
+
+html[data-custom-background='on'][data-background-glass='on'] .appShell :is(
+  .settingsDrawer,
+  .runMonitorPanel,
+  .taskObserverPanel
+) {
+  backdrop-filter: blur(22px) saturate(120%) !important;
+}
+
+/* 系统要求减少动态效果时不模糊：模糊本身也是动效负担，且这类用户更依赖实色高对比底。
+   只针对图片模式 —— 纯色模式本来就没有模糊，这条规则命不命中都一样。 */
+@media (prefers-reduced-motion: reduce) {
+  html[data-custom-background='on'][data-background-glass='on'] .appShell :is(
+    .transcript,
+    .workbenchPane,
+    .threadListPanel,
+    .composer,
+    .eventPane,
+    .topbar,
+    .settingsDrawer,
+    .runMonitorPanel,
+    .taskObserverPanel
+  ) {
+    backdrop-filter: none !important;
+  }
+}
+
+/* ── 5. 空态：把画布完整露出来 ─────────────────────────────────────
+   空态没有正文，只有标题和一句提示 —— 这是「自定义背景」最该被看见的一屏，
+   没必要在它上面盖一层界面带。让转录区整个让位，纯色/图片原样铺满；
+   文字改用按画布算的那一组（--sl-canvas-ink*，见 surfacePalette.ts），
+   黑白自动选，任何背景色都不会读不清。 */
+html[data-custom-background='on'] .appShell .transcript:has(.conversationIdleAnimation) {
+  background-color: transparent !important;
+  backdrop-filter: none !important;
+}
+
+html[data-custom-background='on'] .appShell .conversationIdleTagline,
+html[data-custom-background='on'] .appShell .conversationIdleHint,
+html[data-custom-background='on'] .appShell .conversationIdleAction {
+  color: var(--sl-canvas-ink) !important;
+  opacity: 1 !important;
+}
+
+html[data-custom-background='on'] .appShell .conversationIdleHint,
+html[data-custom-background='on'] .appShell .conversationIdleAction {
+  color: var(--sl-canvas-ink-muted) !important;
+}
+
+/* 图片模式的空态：图完整铺开，文字直接压上去。照片的明暗不可控，所以垫一层
+   径向托底（--sl-canvas-scrim 取文字色的反色）—— 只压暗/提亮文字所在的中区，
+   图本身仍然整张可见。纯色模式不需要：画布色已知，canvasInk 已保证 4.5:1。 */
+html[data-custom-background='on'][data-background-glass='on'] .appShell .conversationIdleCopy {
+  background: radial-gradient(
+    62% 50% at 50% 46%,
+    var(--sl-canvas-scrim) 0%,
+    color-mix(in srgb, var(--sl-canvas-scrim) 60%, transparent) 46%,
+    transparent 78%
+  );
+}
+
+/* ── 6. 硬编码色值的面 ─────────────────────────────────────────────
+   下面这些组件把底色写死成 #fff / #f8fafc / 品牌淡色，完全不吃 token，
+   于是自定义背景下它们是一块块"漏网"的白色或淡紫补丁（实测斜杠命令面板的
+   每一行都是纯白 #fff，搜索框是 #f8fafc，模型列表选中行是 #f3ecf8）。
+   统一重指到卡片色 / 面板色，保留层级差但去掉硬度。 */
+
+/* 斜杠命令面板：面板与每一行都是纯白，压在彩色界面上像贴纸。 */
+html[data-custom-background='on'] .appShell .slashPalette {
+  background: var(--sl-card) !important;
+  border-color: var(--sl-border) !important;
+}
+
+html[data-custom-background='on'] .appShell .slashPaletteHint {
+  background: linear-gradient(180deg, var(--sl-card) 72%, transparent) !important;
+  color: var(--sl-ink-faint) !important;
+}
+
+html[data-custom-background='on'] .appShell .slashOption,
+html[data-custom-background='on'] .appShell .slashOption:hover:not(:disabled) {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--sl-ink-muted) !important;
+}
+
+html[data-custom-background='on'] .appShell .slashOption:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sl-ink) 7%, transparent) !important;
+}
+
+html[data-custom-background='on'] .appShell .slashOption strong,
+html[data-custom-background='on'] .appShell .slashOptionText {
+  background: transparent !important;
+  color: var(--sl-ink) !important;
+}
+
+html[data-custom-background='on'] .appShell .slashOptionCommand {
+  background: color-mix(in srgb, var(--sl-ink) 8%, transparent) !important;
+  color: var(--sl-ink-muted) !important;
+}
+
+html[data-custom-background='on'] .appShell .slashOption:hover:not(:disabled) .slashOptionCommand {
+  background: color-mix(in srgb, var(--sl-ink) 12%, transparent) !important;
+  color: var(--sl-ink) !important;
+}
+
+html[data-custom-background='on'] .appShell .slashPaletteHint kbd {
+  background: var(--sl-panel) !important;
+  border-color: var(--sl-border) !important;
+  color: var(--sl-ink-muted) !important;
+}
+
+/* 思考强度面板：整块写死 #fff。 */
+html[data-custom-background='on'] .appShell .thinkingEffortPanel {
+  background: var(--sl-card) !important;
+  border-color: var(--sl-border) !important;
+}
+
+/* 搜索对话：弹窗自己走 --sl-panel，但输入区被写成了 #f8fafc。 */
+html[data-custom-background='on'] .appShell .searchDialog {
+  background: var(--sl-card) !important;
+  border-color: var(--sl-border) !important;
+}
+
+html[data-custom-background='on'] .appShell .searchDialogInput {
+  background: transparent !important;
+  border-bottom-color: var(--sl-border) !important;
+}
+
+/* 品牌淡色（--sl-plum-soft / #f3ecf8）：模型与插件列表的选中行。
+   它表示"选中"，不是品牌身份，在彩色界面里就是一块淡紫补丁 —— 改指到
+   与背景同调的 azure-soft。 */
+html[data-custom-background='on'] .appShell {
+  --sl-plum-soft: var(--sl-azure-soft);
+}
+
+/* 运行监控 / 运行观察里的硬编码近白面：内部三分栏写死 rgba(248,250,252,.76)，
+   事件行和筛选胶囊写死 rgba(255,255,255,.72/.68)，任务运行时卡片写死
+   rgba(255,255,255,.5) —— 全都不吃 token。这里统一换成「卡片色 + 透明」，
+   保留它们的层级差但去掉硬度。（选中态另有强调色，用 :not 排除。） */
+html[data-custom-background='on'] .appShell :is(
+  .runExplorer,
+  .traceTimeline,
+  .traceInspector
+) {
+  background: transparent !important;
+}
+
+html[data-custom-background='on'] .appShell :is(
+  .taskRuntimePhase,
+  .taskRuntimeChunk,
+  .taskRuntimeGoal,
+  .runEntry,
+  .runThreadGroup__header,
+  .traceChip,
+  .traceRow
+):not(.runEntry--selected):not(.traceChip--active) {
+  background: color-mix(in srgb, var(--sl-card) 72%, transparent) !important;
+}
+
+/* ── 7. 右栏的三个「自带画布」面板 ─────────────────────────────────
+   浏览器 / 文件 / 终端各自把整块底色写成了卡片色（实测 254,252,251 铺满
+   300×610 的整栏），于是右栏一切到这三个 tab 就又变回一块白板 —— 活动与智能体
+   跟了背景，它们没跟。这里统一让位，让工作台的界面带透上来。
+   — English: these three panels each painted the whole surface with the card
+   colour, so switching to them reset the right pane to a white slab. */
+html[data-custom-background='on'] .appShell :is(
+  .browserWorkbench,
+  .browserViewContainer,
+  .browserToolbar,
+  .browserAddress,
+  .workspaceFiles,
+  /* ⚠️ `.workspaceFileBody` 必须留在这份名单里：components.css 里有一条**未入层**的
+     深色规则（`.appShell.theme-dark :is(.workbenchFiles, .workspaceFiles,
+     .workspaceFileBody)`）给这层布局容器写了字面实色 `background: #0f172a`。
+     它上面的 `.workspaceFiles`、下面的 `.workspaceFileTreePane /
+     .workspacePreviewPane` 都已经让位，只剩它一层不透明 —— 文件 tab 于是整块停在
+     那个字面深蓝上（用户实测：文件区精确 rgb(15,23,42)，约 200 万像素，正好从文件
+     标签条下方铺到窗口底），背景图完全透不出来，而活动 / 智能体 tab 是透的。
+     删掉它会静默退回这个缺陷，所以要锁住。
+     — English: the unlayered dark rule paints this single layout wrapper with a
+     literal #0f172a; every other layer of the files panel already steps aside. */
+  .workspaceFileBody,
+  .workspaceFileTreePane,
+  .workspacePreview,
+  .workspacePreviewPane,
+  .terminalOutput
+) {
+  background-color: transparent !important;
+}
+
+/* 终端：xterm 自己画底色（canvas 不认半透明），所以给它一个与界面带等价的
+   不透明色 —— 和相邻的面板看不出接缝。文字色同样接派生 ink。
+   ⚠️ 自定义属性也要带 `!important`：components.css 的 `.terminalPanel` 同样声明了
+   这几个变量，而拼接后它的源序在本文件之后（实测不带 !important 时读到的是
+   #ffffff，终端整块纯白）。 */
+html[data-custom-background='on'] .appShell .terminalPanel {
+  --terminal-canvas: var(--sl-band-solid) !important;
+  --terminal-text: var(--sl-ink) !important;
+  --terminal-muted: var(--sl-ink-muted) !important;
+  background-color: var(--sl-band-solid) !important;
+}
+
+/* 浏览器地址栏与标签行压在带上是「浮起」的一层，用卡片色而不是面板色，
+   否则会比周围的带更暗、看起来像凹下去。 */
+html[data-custom-background='on'] .appShell :is(.browserTab--on, .browserAddress) {
+  background-color: var(--sl-card) !important;
+}
+
+/* ── 8. 设置抽屉的控件色 ───────────────────────────────────────────
+   内置主题里 `--nx-settings-control` / `-overlay` 都指向 `--sl-canvas`
+   （浅色下比卡片略暗一档，用来做输入框的"内凹"感）。自定义背景下 `--sl-canvas`
+   是半透明的界面带，输入框会跟着变"透明洞"，层级反而消失。
+   这两类 token 只在本文件、且仅自定义背景开启时改指面板/卡片色。 */
+html[data-custom-background='on'] .appShell .settingsLayer {
+  --nx-settings-control: var(--sl-panel);
+  --nx-settings-overlay: var(--sl-card);
+}
+
+/* 输入框/下拉框内置是 `background: var(--sl-canvas) !important`
+   （.settingsLayer .settingsDrawer .setField），改指卡片色压深一档，
+   保住"可输入"的内凹感又不跳出色系。 */
+html[data-custom-background='on'] .appShell .settingsDrawer :is(.setField, .dropdownButton) {
+  /* 只压深 6%：18% 会直接混成浅灰（用户截图：整排字段发灰），
+     6% 既保留输入框的层次又不脱出色系。 */
+  background: color-mix(in srgb, var(--sl-card) 94%, var(--sl-ink)) !important;
+}
+}
+
+/* ══ @layer components 到此结束 —— 切换动画必须留在层外 ═══════════════
+   普通声明（不带 !important）的层序是「未入层 > 已入层」，与特异性无关。
+   面板动画原先写在层内，被无层的 `.appShell .workbenchPanel.active`
+   整条压掉：实测算出的永远是既有那条，设置里的开关形同虚设。
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 切换动画 1/3：对话切换 ───────────────────────────────────────────
+   App 在 threadId 变化时给转录区打一次 data-thread-switching，并等动画播完
+   （240ms 定时）才摘掉 —— 属性一消失规则就不再命中、动画会被当场中止。
+   只动 opacity 和 3px 位移，都是合成器友好属性。 */
+html[data-anim-conversation='on'] .transcript[data-thread-switching='true'] {
+  animation: transcriptSwitchIn var(--sl-motion-base) var(--sl-ease) both;
+}
+
+@keyframes transcriptSwitchIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── 切换动画 2/3：面板 / tab 切换 ────────────────────────────────────
+   起始 0.55 而不是 0：面板一直在 DOM 里，全透明再亮起会像闪一下空白。 */
+html[data-anim-panel='on'] .appShell .workbenchPanel[data-state='active'] {
+  animation: panelSwitchIn var(--sl-motion-fast) var(--sl-ease) both;
+}
+
+/* 关掉开关时必须把既有那条入场动画也停掉 —— 否则「关」只是不再追加新动画，
+   面板仍在播 components.css 里 180ms 的 workbenchPanelIn，用户看到的是开关无效。 */
+html[data-anim-panel='off'] .appShell .workbenchPanel.active,
+html[data-anim-panel='off'] .appShell .workbenchPanel[data-state='active'] {
+  animation: none !important;
+}
+
+@keyframes panelSwitchIn {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+/* ── 切换动画 3/3：主题切换 ──────────────────────────────────────────
+   触发属性是 `data-theme-fading`，不是既有的 data-theme-switching：
+   后者被 App 在双 rAF（约 30ms）后就摘掉，复用它会让 120ms 的交叉淡化在 1/4 处被中止。 */
+html[data-anim-theme='on'] .appShell[data-theme-fading='true'] {
+  animation: themeSwitchIn var(--sl-motion-fast) var(--sl-ease) both;
+}
+
+@keyframes themeSwitchIn {
+  from { opacity: 0.85; }
+  to { opacity: 1; }
+}
+
+/* 兜底：系统要求减少动态效果时，无论设置里怎么选都不做动画。 */
+@media (prefers-reduced-motion: reduce) {
+  .transcript[data-thread-switching='true'],
+  .workbenchPanel[data-state='active'],
+  .workbenchPanel.active,
+  .appShell[data-theme-fading='true'] {
+    animation: none !important;
+  }
+}

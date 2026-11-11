@@ -2,7 +2,8 @@ import type { ThreadRunConfigKey, ThreadRunConfigOverrides } from '@suanlizi/pro
 import type { RunConfig } from '../../config/config.js';
 
 export type AppearanceConfig = Pick<RunConfig,
-  'themeMode' | 'density' | 'fontScale' | 'userAvatarId' | 'customUserAvatarDataUrl' | 'monitorPanelVisible'>;
+  | 'themeMode' | 'density' | 'fontScale' | 'userAvatarId' | 'customUserAvatarDataUrl'
+  | 'customBackground' | 'transitionAnimations' | 'monitorPanelVisible'>;
 export type GlobalRuntimeConfig = Omit<RunConfig, keyof AppearanceConfig>;
 
 export interface ConfigState {
@@ -40,6 +41,12 @@ const APPEARANCE_KEYS: Array<keyof AppearanceConfig> = [
   'fontScale',
   'userAvatarId',
   'customUserAvatarDataUrl',
+  /* 背景图是几 MB 的 data URL，且外观只属于本机：漏进全局运行配置会被
+     PATCH 到服务端，再随线程快照回到界面 —— 表现为「一个对话一个背景」和
+     浅色主题下出现深色画布。切换动画同理，只是体积小。 */
+  // — English: local-only appearance must never be PATCHed as runtime config.
+  'customBackground',
+  'transitionAnimations',
   'monitorPanelVisible',
 ];
 
@@ -118,9 +125,17 @@ export function effectiveRunConfig(
   };
 }
 
+/**
+ * 线程级字段不进全局默认：开发分支是「这个对话选的工作分支」，
+ * 写成全局默认会让别的对话莫名继承一条分支。
+ * — English: thread-scoped fields must not leak into the global defaults.
+ */
+const THREAD_ONLY_CONFIG_KEYS = ['developmentBranch'];
+
 export function globalRuntimePayload(config: Partial<RunConfig>): Partial<GlobalRuntimeConfig> {
   const result: Partial<GlobalRuntimeConfig> = {};
   for (const [key, value] of Object.entries(config)) {
+    if (THREAD_ONLY_CONFIG_KEYS.includes(key)) continue;
     if ((key === 'modelContextTokens' || key === 'modelMaxOutputTokens') && value === undefined) {
       // `undefined` is dropped by JSON.stringify; use null so the API can
       // intentionally clear a previously configured model-specific limit.

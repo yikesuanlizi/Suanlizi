@@ -215,7 +215,9 @@
   padding: 0 9px !important;
   border: 1px solid var(--sl-border) !important;
   border-radius: var(--sl-radius-sm) !important;
-  background: var(--sl-canvas) !important;
+  /* 输入框用卡片底而不是 canvas 灰底：canvas 在自定义背景下会被染灰，
+     整排字段像一块块水泥（用户截图）。 */
+  background: var(--sl-card) !important;
   color: var(--sl-ink) !important;
   font: inherit !important;
   font-size: 12px !important;
@@ -245,6 +247,114 @@
 .settingsLayer .settingsDrawer .setField--secret {
   font-family: ui-monospace, Menlo, Consolas, monospace !important;
   letter-spacing: .06em !important;
+}
+
+/* ── 取色行 ─────────────────────────────────────────────────────────────
+   色板按钮与文本框同高同圆角，让它看起来是一行控件而不是两个来源不同的东西。
+   原生 color input 在深色下会用系统配色，和 select 一样要声明 color-scheme。
+   — English: match the swatch to the text field's height/radius so the row reads
+   as one control; declare color-scheme so the native swatch follows the theme. */
+.settingsLayer .settingsDrawer .setColorCtl {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+.settingsLayer .settingsDrawer .setColorInput {
+  width: 44px !important;
+  height: 30px !important;
+  padding: 2px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: var(--sl-canvas) !important;
+  color-scheme: light dark !important;
+  cursor: pointer !important;
+}
+.settingsLayer .settingsDrawer .setColorInput:focus-visible {
+  border-color: var(--sl-azure) !important;
+  box-shadow: var(--sl-azure-focus) !important;
+  outline: none !important;
+}
+.settingsLayer .settingsDrawer .setColorHex {
+  width: 104px !important;
+  font-family: ui-monospace, Menlo, Consolas, monospace !important;
+  text-transform: lowercase !important;
+}
+
+/* ── 滑杆行 ─────────────────────────────────────────────────────────────
+   轨道用 --sl-border、进度与滑块用交互色 --sl-azure（本文件的职责划分：
+   azure 承担全部交互语义）。右侧回显值等宽对齐，避免拖动时数字宽度变化导致
+   整行左右抖动。
+   — English: track uses the border token, progress/thumb the interaction colour;
+   the readout is tabular so dragging doesn't reflow the row. */
+.settingsLayer .settingsDrawer .setRangeCtl {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 230px !important;
+  max-width: 100% !important;
+}
+.settingsLayer .settingsDrawer .setRangeInput {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  height: 30px !important;
+  appearance: none !important;
+  background: transparent !important;
+  cursor: pointer !important;
+}
+.settingsLayer .settingsDrawer .setRangeInput::-webkit-slider-runnable-track {
+  height: 4px !important;
+  border-radius: 999px !important;
+  background: var(--sl-border) !important;
+}
+.settingsLayer .settingsDrawer .setRangeInput::-webkit-slider-thumb {
+  width: 14px !important;
+  height: 14px !important;
+  margin-top: -5px !important;
+  border: 1px solid var(--sl-azure-strong) !important;
+  border-radius: 50% !important;
+  background: var(--sl-azure) !important;
+  appearance: none !important;
+}
+.settingsLayer .settingsDrawer .setRangeInput::-moz-range-track {
+  height: 4px !important;
+  border-radius: 999px !important;
+  background: var(--sl-border) !important;
+}
+.settingsLayer .settingsDrawer .setRangeInput::-moz-range-thumb {
+  width: 14px !important;
+  height: 14px !important;
+  border: 1px solid var(--sl-azure-strong) !important;
+  border-radius: 50% !important;
+  background: var(--sl-azure) !important;
+}
+.settingsLayer .settingsDrawer .setRangeInput:focus-visible {
+  outline: none !important;
+}
+.settingsLayer .settingsDrawer .setRangeInput:focus-visible::-webkit-slider-thumb {
+  box-shadow: var(--sl-azure-focus) !important;
+}
+.settingsLayer .settingsDrawer .setRangeInput:focus-visible::-moz-range-thumb {
+  box-shadow: var(--sl-azure-focus) !important;
+}
+.settingsLayer .settingsDrawer .setRangeValue {
+  flex: 0 0 auto !important;
+  width: 42px !important;
+  text-align: right !important;
+  color: var(--sl-ink-muted) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* 背景图选择要藏掉裸 file input。头像那枚由 components.css 的
+   `.userAvatarUploadInput{display:none}` 收掉；这里刻意用独立类名
+   .backgroundImageInput（同名会让「选背景图」的选择器先命中页面上更早的头像框，
+   实测踩过），所以补一条同规格规则。display:none 是唯一实测有效的写法 ——
+   先前只写 position/opacity/width 时，input 仍占 22×34 并可被点击命中。
+   — English: hide the raw file input. The avatar one is hidden by display:none in
+   components.css; the background picker needs its own class (sharing
+   .userAvatarUploadInput made page-level selectors hit the avatar input first)
+   and display:none is the only form that actually took effect here. */
+.settingsLayer .settingsDrawer .setGhost .backgroundImageInput {
+  display: none !important;
 }
 
 .settingsLayer .settingsDrawer .setSeg {
@@ -277,6 +387,31 @@
   background: var(--sl-plum-soft) !important;
   color: var(--sl-plum) !important;
   box-shadow: none !important;
+}
+
+/* 权限分段的语义色：只读=紫、工作区=淡绿、完全解放=橙。
+   未选中时文字/图标保留语义色，选中后加同色淡底，避免三种模式
+   看起来完全一样。 */
+.settingsLayer .settingsDrawer .setSeg button.tone-plum {
+  color: #8b5cf6 !important;
+}
+.settingsLayer .settingsDrawer .setSeg button.tone-success {
+  color: #2eaf74 !important;
+}
+.settingsLayer .settingsDrawer .setSeg button.tone-warning {
+  color: #f97316 !important;
+}
+.settingsLayer .settingsDrawer .setSeg button.tone-plum[aria-pressed="true"] {
+  background: color-mix(in srgb, #8b5cf6 16%, transparent) !important;
+  color: #8b5cf6 !important;
+}
+.settingsLayer .settingsDrawer .setSeg button.tone-success[aria-pressed="true"] {
+  background: color-mix(in srgb, #2eaf74 16%, transparent) !important;
+  color: #2eaf74 !important;
+}
+.settingsLayer .settingsDrawer .setSeg button.tone-warning[aria-pressed="true"] {
+  background: color-mix(in srgb, #f97316 16%, transparent) !important;
+  color: #f97316 !important;
 }
 .settingsLayer .settingsDrawer .setSeg--2 button {
   min-width: 38px !important;
@@ -645,6 +780,9 @@
 }
 .settingsLayer .settingsDrawer .provM {
   grid-column: 1 / -1 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
   padding: 3px 0 1px 10px !important;
   margin-left: 4px !important;
   border-left: 1px solid var(--sl-border) !important;
@@ -652,15 +790,25 @@
   color: var(--sl-ink-muted) !important;
   cursor: pointer !important;
   overflow: hidden !important;
-  text-overflow: ellipsis !important;
+}
+
+/* 模型名独占剩余宽度，超长时从右往左渐隐；删除按钮固定在行尾，
+   不再被长名字挤到可视区外。 */
+.settingsLayer .settingsDrawer .provMText {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
   white-space: nowrap !important;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent) !important;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent) !important;
 }
 .settingsLayer .settingsDrawer .provM:hover {
   color: var(--sl-azure) !important;
   background: var(--sl-azure-soft) !important;
 }
 .settingsLayer .settingsDrawer .provM em {
-  margin-left: 6px !important;
+  flex: 0 0 auto !important;
+  margin-left: 0 !important;
   padding: 0 5px !important;
   border: 1px solid color-mix(in srgb, var(--sl-azure) 34%, transparent) !important;
   border-radius: 999px !important;
@@ -766,6 +914,28 @@
   align-items: center !important;
   gap: 6px !important;
 }
+.settingsLayer .settingsDrawer .setBindingChip {
+  display: inline-flex !important;
+  align-items: center !important;
+  margin-left: 4px !important;
+  padding: 1px 6px !important;
+  border: 1px solid var(--sl-line) !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: var(--sl-ink-faint) !important;
+  font-size: 10.5px !important;
+  line-height: 1.4 !important;
+  cursor: pointer !important;
+}
+.settingsLayer .settingsDrawer .setBindingChip[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--sl-accent) 45%, var(--sl-line)) !important;
+  background: color-mix(in srgb, var(--sl-accent) 14%, transparent) !important;
+  color: var(--sl-ink) !important;
+}
+.settingsLayer .settingsDrawer .setBindingChip:disabled {
+  opacity: 0.55 !important;
+  cursor: default !important;
+}
 .settingsLayer .settingsDrawer .setItemDel {
   display: grid !important;
   place-items: center !important;
@@ -837,10 +1007,45 @@
 .settingsLayer .settingsDrawer .prov {
   grid-template-columns: minmax(0, 1fr) auto auto !important;
 }
+
+/* 厂商行：图标 + 名称作为第一列，图标缺失时不占用额外空间。 */
+.settingsLayer .settingsDrawer .provName {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+.settingsLayer .settingsDrawer .provIcon {
+  display: inline-grid !important;
+  place-items: center !important;
+  flex: 0 0 16px !important;
+  width: 16px !important;
+  height: 16px !important;
+  overflow: hidden !important;
+}
+.settingsLayer .settingsDrawer .provIcon .modelBrandIcon {
+  width: 16px !important;
+  height: 16px !important;
+  object-fit: contain !important;
+}
 .settingsLayer .settingsDrawer .provActions {
   display: inline-flex !important;
   align-items: center !important;
   gap: 2px !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: opacity var(--sl-motion-fast) var(--sl-ease) !important;
+}
+/* 厂商行的操作按钮只在当前选中的厂商上常显；hover/focus 时临时显示，
+   避免默认状态下每个厂商都挂三个按钮。 */
+.settingsLayer .settingsDrawer .prov--on .provActions,
+.settingsLayer .settingsDrawer .prov:hover .provActions,
+.settingsLayer .settingsDrawer .prov:focus-within .provActions {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
 }
 .settingsLayer .settingsDrawer .provActions .miniIconButton {
   display: inline-grid !important;
@@ -861,18 +1066,36 @@
 .settingsLayer .settingsDrawer .provM .miniIconButton {
   display: inline-grid !important;
   place-items: center !important;
-  width: 18px !important;
-  height: 18px !important;
-  margin-left: 4px !important;
+  flex: 0 0 14px !important;
+  width: 14px !important;
+  height: 14px !important;
+  margin-left: 0 !important;
   padding: 0 !important;
   border: 0 !important;
   background: transparent !important;
   color: inherit !important;
-  opacity: 0.55 !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
   cursor: pointer !important;
   vertical-align: -3px !important;
+  transition: opacity var(--sl-motion-fast) var(--sl-ease) !important;
 }
-.settingsLayer .settingsDrawer .provM .miniIconButton:hover {
+.settingsLayer .settingsDrawer .provM .miniIconButton svg {
+  width: 11px !important;
+  height: 11px !important;
+  stroke-width: 1.15 !important;
+  opacity: 0.75 !important;
+}
+/* 模型行的删除按钮只在悬浮/键盘聚焦该行时出现，不在每行常显。 */
+.settingsLayer .settingsDrawer .provM:hover .miniIconButton,
+.settingsLayer .settingsDrawer .provM:focus-within .miniIconButton {
+  opacity: 0.72 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+.settingsLayer .settingsDrawer .provM:hover .miniIconButton:hover,
+.settingsLayer .settingsDrawer .provM .miniIconButton:focus-visible {
   opacity: 1 !important;
 }
 

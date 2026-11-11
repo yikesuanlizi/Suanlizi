@@ -10,6 +10,7 @@
     "preview:ui": "vite preview --host 127.0.0.1 --port 5178",
     "dev": "npm run electron:dev",
     "build": "npm run build:ui && npm run electron:build && npm run electron:package",
+    "build:icons": "node ../../scripts/build-app-icons.mjs",
     "electron:build": "node scripts/build-electron.mjs",
     "electron:package": "electron-builder --config electron-builder.yml",
     "electron:dev": "npm run electron:build && electron dist-electron/main/index.js"

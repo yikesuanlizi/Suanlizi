@@ -30,7 +30,6 @@ function renderShell(overrides: {
     activeSection: 'agent',
     setActiveSection: vi.fn(),
     saveState: baseSaveState,
-    onSave: vi.fn(),
     onCancel: vi.fn(),
     pluginMode: false,
     visualThemeMode: overrides.visualThemeMode,
@@ -60,9 +59,14 @@ describe('desktop SettingsShell · P2.2 渲染与取消逻辑', () => {
     expect(html).not.toContain('settingsSaveBar');
   });
 
-  it('dirty=true 时显示未保存改动提示', () => {
+  it('dirty=true 时顶栏也不再显示未保存改动提示（选择即生效，无全局保存入口）', () => {
+    // 顶栏的「未保存改动」提示随「保存全部」按钮一起移除：设置都是即时落盘的，
+    // 留着这句话会暗示「你还有东西没存」，与实际行为相反。
+    // — English: the unsaved-changes hint left with the save-all button — settings
+    // apply immediately, so the hint would contradict the real behaviour.
     const html = renderShell({ saveState: { dirty: true } });
-    expect(html).toContain('You have unsaved changes');
+    expect(html).not.toContain('You have unsaved changes');
+    expect(html).not.toContain('settingsSaveState');
   });
 
   it('error 非空时通过 aria-live 暴露错误，不显示底部重试块', () => {

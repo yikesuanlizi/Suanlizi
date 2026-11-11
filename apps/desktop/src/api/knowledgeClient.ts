@@ -4,6 +4,8 @@ export interface KnowledgeBaseSummary {
   name: string;
   status: 'active' | 'syncing' | 'blocked' | 'deleted';
   currentSnapshotId?: string;
+  visibility?: 'workspace' | 'global';
+  bindings?: Array<'chat' | 'ops'>;
   updatedAt: string;
   version: number;
 }
@@ -185,6 +187,20 @@ export async function renameKnowledgeBase(knowledgeBaseId: string, name: string)
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name }),
+  });
+  const data = await readJson<{ knowledgeBase?: KnowledgeBaseSummary }>(response);
+  if (!data.knowledgeBase) throw new Error('Knowledge base response is missing its catalog entry');
+  return data.knowledgeBase;
+}
+
+export async function updateKnowledgeBaseBindings(
+  knowledgeBaseId: string,
+  bindings: Array<'chat' | 'ops'>,
+): Promise<KnowledgeBaseSummary> {
+  const response = await fetch(`/api/knowledge-bases/${encodeURIComponent(knowledgeBaseId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bindings }),
   });
   const data = await readJson<{ knowledgeBase?: KnowledgeBaseSummary }>(response);
   if (!data.knowledgeBase) throw new Error('Knowledge base response is missing its catalog entry');

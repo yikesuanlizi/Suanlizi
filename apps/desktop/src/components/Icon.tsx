@@ -138,7 +138,7 @@ export function SidebarIconSprite() {
   );
 }
 
-export function SidebarIcon({ className, name }: { className: 'icon' | 'row-icon'; name: SidebarIconName }) {
+export function SidebarIcon({ className, name }: { className: string; name: SidebarIconName }) {
   return <svg aria-hidden="true" className={className} viewBox="0 0 16 16"><use href={`#suanlizi-sidebar-${name}`} /></svg>;
 }
 

@@ -117,7 +117,7 @@ export function SetNumberRow(props: {
 export function SetSelectRow(props: {
   label: React.ReactNode;
   value: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; tone?: 'warning' | 'success' | 'plum' }[];
   onChange: (value: string) => void;
   sub?: React.ReactNode;
 }) {
@@ -137,22 +137,23 @@ export function SetSelectRow(props: {
 export function SetSegmentRow(props: {
   label: React.ReactNode;
   value: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; tone?: 'warning' | 'success' | 'plum' }[];
   onChange: (value: string) => void;
   sub?: React.ReactNode;
   ariaLabel?: string;
+  disabled?: boolean;
 }) {
-  const { label, value, options, onChange, sub, ariaLabel } = props;
+  const { label, value, options, onChange, sub, ariaLabel, disabled } = props;
   return (
     <SetRow label={label} sub={sub}>
-      <SetSegment value={value} options={options} onChange={onChange} ariaLabel={ariaLabel} />
+      <SetSegment value={value} options={options} onChange={onChange} ariaLabel={ariaLabel} disabled={disabled} />
     </SetRow>
   );
 }
 
 export function SetSegment(props: {
   value: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; tone?: 'warning' | 'success' | 'plum' }[];
   onChange: (value: string) => void;
   ariaLabel?: string;
   disabled?: boolean;
@@ -164,6 +165,7 @@ export function SetSegment(props: {
         <button
           key={option.value}
           type="button"
+          className={option.tone ? `tone-${option.tone}` : undefined}
           aria-pressed={option.value === value}
           disabled={disabled}
           onClick={() => onChange(option.value)}
@@ -244,5 +246,94 @@ export function SetSubHead(props: { children: React.ReactNode; meta?: React.Reac
       <span>{props.children}</span>
       {props.meta ? <em>{props.meta}</em> : null}
     </div>
+  );
+}
+
+/**
+ * 取色行：原生色板 + 十六进制文本框，双向同步。
+ *
+ * 文本框只在拿到合法 `#rrggbb` 时才回写配置：派生调色板要求严格格式，
+ * 用户边打字边写会一路产生 `#f`、`#fo` 这类非法值，界面会闪。
+ * — English: the hex field only commits valid #rrggbb; typing an intermediate
+ * value would hand the derived palette junk and flash the UI.
+ */
+export function SetColorRow(props: {
+  label: React.ReactNode;
+  value: string;
+  onChange: (value: string) => void;
+  sub?: React.ReactNode;
+  disabled?: boolean;
+}) {
+  const { label, value, onChange, sub, disabled } = props;
+  const valid = /^#[0-9a-fA-F]{6}$/.test(value);
+  const ariaLabel = typeof label === 'string' ? label : undefined;
+  return (
+    <SetRow label={label} sub={sub}>
+      <span className="setColorCtl">
+        <input
+          className="setColorInput"
+          type="color"
+          value={valid ? value : '#000000'}
+          disabled={disabled}
+          aria-label={ariaLabel}
+          onChange={(event) => onChange(event.currentTarget.value)}
+        />
+        <input
+          className="setField setColorHex"
+          type="text"
+          spellCheck={false}
+          autoComplete="off"
+          maxLength={7}
+          value={value}
+          disabled={disabled}
+          aria-label={ariaLabel}
+          onChange={(event) => {
+            const next = event.currentTarget.value;
+            if (/^#[0-9a-fA-F]{6}$/.test(next)) onChange(next.toLowerCase());
+          }}
+        />
+      </span>
+    </SetRow>
+  );
+}
+
+/**
+ * 滑杆行：连续值（背景图不透明度这类）。用原生 range —— 它自带 role=slider
+ * 与方向键操作，自己实现只会少支持一种输入方式。
+ * — English: a native range row; it already ships slider semantics and arrow-key
+ * support, so a custom track would only remove an input path.
+ */
+export function SetRangeRow(props: {
+  label: React.ReactNode;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (value: number) => void;
+  sub?: React.ReactNode;
+  disabled?: boolean;
+  /** 右侧回显格式，默认按百分比。 */
+  format?: (value: number) => string;
+}) {
+  const { label, value, min, max, step, onChange, sub, disabled, format } = props;
+  return (
+    <SetRow label={label} sub={sub}>
+      <span className="setRangeCtl">
+        <input
+          className="setRangeInput"
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          disabled={disabled}
+          aria-label={typeof label === 'string' ? label : undefined}
+          onChange={(event) => onChange(Number(event.currentTarget.value))}
+        />
+        <span className="setRangeValue">
+          {(format ?? ((n: number) => `${Math.round(n * 100)}%`))(value)}
+        </span>
+      </span>
+    </SetRow>
   );
 }

@@ -43,8 +43,8 @@ export interface MenuSurfaceItem {
   action?: React.ReactNode;
   /** 当前选中 */
   selected?: boolean;
-  /** 色调：warning 用于危险选项 */
-  tone?: 'warning';
+  /** 色调：warning 危险 / success 工作区写入 / plum 只读审阅 */
+  tone?: 'warning' | 'success' | 'plum';
   disabled?: boolean;
   /** 该条的无障碍角色（如 menuitemradio 单选语义） */
   role?: string;

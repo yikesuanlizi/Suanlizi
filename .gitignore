@@ -35,3 +35,12 @@ tmp-*.txt
 历史思考功能.txt
 
 agent-slice.txt
+# local scratch artifacts
+/tmp/
+/.tmp-*.cjs
+/.tmp-*.png
+/.nx-play.cjs
+/.claude/worktrees/
+/.claude/settings.local.json
+/promo/.npm-cache/
+/.workbuddy-ai/

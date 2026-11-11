@@ -71,11 +71,10 @@ export function TaskList({ locale, tasks, loading = false, error = null, selecte
               <span className="taskStatusLabel">{taskStatusLabel(task.status, zh)}</span>
             </span>
             <span className="taskListBody">
+              {/* 类型标签挪到元信息行：和目标挤在同一行时，窄抽屉里会把标题压成
+                  三四个字一行（实测 "Dynamic Workflow" 直接把标题挤到换行）。 */}
               <span className="taskListTitleRow">
                 <span className="taskListObjective">{task.objective}</span>
-                <span className={`taskListKind${task.origin === 'explicit_workflow' ? ' taskListKindWorkflow' : ''}`}>
-                  {task.origin === 'explicit_workflow' ? 'Dynamic Workflow' : 'Goal'}
-                </span>
               </span>
               {progressText ? (
                 <span className="taskProgressBar" aria-hidden="true">
@@ -83,6 +82,9 @@ export function TaskList({ locale, tasks, loading = false, error = null, selecte
                 </span>
               ) : null}
               <span className="taskListMeta">
+                <span className={`taskListKind${task.origin === 'explicit_workflow' ? ' taskListKindWorkflow' : ''}`}>
+                  {task.origin === 'explicit_workflow' ? 'Dynamic Workflow' : 'Goal'}
+                </span>
                 {progressText ? <span className="taskListMetaItem">{progressText}</span> : null}
                 <span className="taskListMetaItem">
                   <Icon name="activity" />

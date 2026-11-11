@@ -87,7 +87,7 @@ describe('RightPane', () => {
     expect(html).toContain('等待开始');
   });
 
-  it('renders agents tab content', () => {
+  it('renders agents tab with the split list and main-agent handoff', () => {
     const html = renderToStaticMarkup(React.createElement(RightPane, {
       activeTab: 'agents',
       activeThreadId: 'thread_1',
@@ -108,8 +108,10 @@ describe('RightPane', () => {
       onTabChange: vi.fn(),
     }));
 
-    expect(html).toContain('主控 Agent');
-    expect(html).toContain('查看主 Agent 详情');
+    expect(html).toContain('Suanlizi 主控 Agent');
+    expect(html).toContain('agSplit');
+    expect(html).toContain('子 Agent');
+    expect(html).toContain('主 Agent 的对话就在中间主栏');
     expect(html).not.toContain('在监控中查看');
     expect(html).not.toContain('深度');
   });
@@ -139,38 +141,31 @@ describe('RightPane', () => {
     expect(html).not.toContain('运维');
   });
 
-  it('keeps the agent info button meaningful by showing cards until an agent is selected', () => {
+  it('keeps the agent split panel bound to the main thread and selected agent', () => {
     const workbenchSource = readFileSync(join(here, 'workbench', 'WorkspaceWorkbench.tsx'), 'utf-8');
-    const agentStageSource = readFileSync(join(here, 'AgentStagePanel.tsx'), 'utf-8');
-    const detailSource = readFileSync(join(here, 'workbench', 'AgentConversationView.tsx'), 'utf-8');
+    const splitPanelSource = readFileSync(join(here, 'AgentsSplitPanel.tsx'), 'utf-8');
 
     expect(workbenchSource).toContain("const mainAgentThreadId = activeThreadId || 'main'");
     expect(workbenchSource).toContain('mainThreadId: mainAgentThreadId');
-    expect(workbenchSource).toContain('if (!selectedAgentId) return null');
+    expect(workbenchSource).toContain('if (!selectedAgentId) return [];');
     expect(workbenchSource).toContain('setSelectedAgentId((current) => current === threadId ? null : threadId)');
-    // 卡片视图与详情视图互斥：选中节点才渲染详情，否则渲染卡片
-    // — Chinese: card and detail views are mutually exclusive
-    expect(workbenchSource).toContain('selectedNode ? (');
-    expect(workbenchSource).toContain('<AgentConversationView');
-    expect(workbenchSource).toContain('<AgentStagePanel');
-    expect(workbenchSource).toContain('onBack={() => setSelectedAgentId(null)}');
-    // 主卡片的 info 按钮保留"查看主 Agent 详情"入口
-    // — Chinese: the hero card keeps its info button as the main-agent detail entry
-    expect(agentStageSource).toContain('查看主 Agent 详情');
-    // 详情视图必须提供返回卡片的出口，且为只读（无输入框）
-    // — Chinese: the detail view offers a back button and stays read-only
-    expect(detailSource).toContain('onBack');
-    expect(detailSource).toContain('返回卡片');
-    expect(detailSource).toContain('<ItemView');
-    expect(detailSource).not.toContain('textarea');
+    expect(workbenchSource).toContain('<AgentsSplitPanel');
+    expect(workbenchSource).toContain('selectedThreadId={selectedAgentId}');
+    expect(workbenchSource).toContain('selectedIsMain={selectedAgentId === null || selectedAgentId === mainAgentThreadId}');
+    expect(splitPanelSource).toContain('className="agSplit"');
+    expect(splitPanelSource).toContain('主 Agent 的对话就在中间主栏');
+    expect(splitPanelSource).toContain('selectedIsMain ?');
+    expect(splitPanelSource).not.toContain('textarea');
   });
 
-  it('passes item trace jumps through to monitor instead of transcript-only scrolling', () => {
-    const mainSource = readFileSync(join(here, '..', 'main.tsx'), 'utf-8');
+  it('routes item trace jumps through the monitor with the active thread scope', () => {
+    const appSource = readFileSync(join(here, '..', 'App.tsx'), 'utf-8');
     const workbenchSource = readFileSync(join(here, 'workbench', 'WorkspaceWorkbench.tsx'), 'utf-8');
 
-    expect(mainSource).toContain('if (itemId && !runId && !eventId && !threadId)');
-    expect(workbenchSource).toContain('onJumpToMonitor?.({ itemId: opts.itemId, eventId: opts.eventId, runId: opts.runId, threadId: activeThreadId })');
+    expect(appSource).toContain('const jumpToMonitor = useCallback');
+    expect(appSource).toContain('if (itemId && !runId && !eventId && !threadId)');
+    expect(appSource).toContain('runMonitor.focusTraceTarget({ runId: targetRunId, eventId, itemId })');
+    expect(workbenchSource).toContain('threadId: activeThreadId');
   });
 
   it('does not keep forcing the files tab after the same external preview request was handled', () => {
@@ -203,46 +198,52 @@ describe('RightPane', () => {
     expect(workbenchSource).toContain('opsWorkbenchEmpty');
   });
 
-  it('guards mode writes and Ops task state by thread before rendering or mutating', () => {
-    const mainSource = readFileSync(join(here, '..', 'main.tsx'), 'utf-8');
+  it('guards Ops task state and start generation by thread in the Ops hook', () => {
+    const appSource = readFileSync(join(here, '..', 'App.tsx'), 'utf-8');
+    const opsHookSource = readFileSync(join(here, '..', 'features', 'ops', 'useOpsTask.ts'), 'utf-8');
 
-    expect(mainSource).toContain('opsStartGenerationRef');
-    expect(mainSource).toContain('isCurrentStart');
-    expect(mainSource).toContain('requestThreadId');
-    expect(mainSource).toContain('opsTaskDetail?.task.spec.threadId === threadId');
-    expect(mainSource).toContain('opsTaskAnchor?.threadId === threadId');
-    expect(mainSource).toContain('const opsSessionActive = Boolean(currentOpsTaskDetail || currentOpsTaskAnchor)');
-    expect(mainSource).toContain("Only a live or blocked task reopens the Ops surface");
-    expect(mainSource).toContain("if (!opsKnowledgeScope?.knowledgeBaseIds.length)");
-    expect(mainSource).toContain('setItems((current) => mergeIncomingItems(current, [{ id: `ops_error_');
+    expect(opsHookSource).toContain('opsStartGenerationRef.current');
+    expect(opsHookSource).toContain('const isCurrentStart = (): boolean => (');
+    expect(opsHookSource).toContain('let requestThreadId = threadIdRef.current;');
+    expect(opsHookSource).toContain('opsTaskDetail?.task.spec.threadId === threadId');
+    expect(opsHookSource).toContain('opsTaskAnchor?.threadId === threadId');
+    expect(opsHookSource).toContain('const opsSessionActive = Boolean(currentOpsTaskDetail || currentOpsTaskAnchor)');
+    expect(opsHookSource).toContain('Only a live or blocked task reopens the Ops surface');
+    expect(opsHookSource).toContain('if (!opsKnowledgeScope?.knowledgeBaseIds.length)');
+    expect(opsHookSource).toContain('id: `ops_error_');
+    expect(appSource).toContain('showOps={hasActiveThread && opsSessionActive}');
   });
 
   it('keeps Ops as an explicit composer submission mode rather than a right-pane creation control', () => {
-    const mainSource = readFileSync(join(here, '..', 'main.tsx'), 'utf-8');
+    const mainSource = readFileSync(join(here, '..', 'App.tsx'), 'utf-8');
     const composerSource = readFileSync(join(here, 'ComposerBar.tsx'), 'utf-8');
 
     expect(mainSource).toContain('showOps={hasActiveThread && opsSessionActive}');
-    expect(composerSource).toContain('modeIndicatorOps');
-    expect(composerSource).toContain("executionMode === 'ops'");
+    // Ops 只是一枚执行模式胶囊里的一个选项，不再另画一份指示器。
+    // — Chinese: Ops is one option inside the mode pill, not a second indicator.
+    expect(composerSource).toContain('ExecutionModePill');
+    expect(composerSource).not.toContain('modeIndicator');
     expect(composerSource).not.toContain('executionModeSelect');
     expect(composerSource).not.toContain('onThreadModeChange');
   });
 
-  it('mounts file and browser panels only while their dynamic tabs are open', () => {
+  it('mounts files and browser panels only after their resident tabs are visited', () => {
     const workbenchSource = readFileSync(join(here, 'workbench', 'WorkspaceWorkbench.tsx'), 'utf-8');
     const styles = readAppStyles();
 
-    expect(workbenchSource).toContain("const shouldRenderFilesPanel = hasActiveThread && openUtilityTabs.includes('files');");
-    expect(workbenchSource).toContain("const shouldRenderBrowserWorkbench = hasActiveThread && openUtilityTabs.includes('browser');");
+    expect(workbenchSource).toContain('const shouldRenderFilesPanel = hasActiveThread');
+    expect(workbenchSource).toContain("residentMounted('files') || openUtilityTabs.some(isFilesUtilityWorkbenchTab)");
+    expect(workbenchSource).toContain("const shouldRenderBrowserWorkbench = hasActiveThread && residentMounted('browser');");
+    expect(workbenchSource).toContain('const shouldRenderKnowledgePanel = hasActiveThread');
     expect(workbenchSource).not.toContain('filesPanelMounted');
     expect(workbenchSource).not.toContain('requestIdleCallback');
-    expect(workbenchSource).toContain("aria-hidden={activeTab !== 'files'}");
+    expect(workbenchSource).toContain('aria-hidden={!filesPanelActive}');
     expect(workbenchSource).toContain("aria-hidden={activeTab !== 'browser'}");
-    expect(workbenchSource).toContain("workbenchPanel${tab === activeTab ? ' active' : ' inactive'}");
+    expect(workbenchSource).toContain("workbenchPanel${active ? ' active' : ' inactive'}");
     expect(styles).toContain('.workbenchPanel.inactive');
     expect(styles).toContain('position: absolute;');
     const inactivePanel = styles.slice(styles.lastIndexOf('.workbenchPanel.inactive {'), styles.indexOf('}', styles.lastIndexOf('.workbenchPanel.inactive {')));
-    expect(workbenchSource).toContain("inert={activeTab !== 'files'}");
+    expect(workbenchSource).toContain('inert={!filesPanelActive}');
     expect(inactivePanel).toContain('pointer-events: none;');
     expect(inactivePanel).toContain('transform: translate3d(8px, 0, 0);');
     expect(inactivePanel).not.toContain('visibility: hidden;');
@@ -253,7 +254,7 @@ describe('RightPane', () => {
   });
 
   it('persists dynamic tabs per thread without injecting the previous active tab on scope changes', () => {
-    const mainSource = readFileSync(join(here, '..', 'main.tsx'), 'utf-8');
+    const appSource = readFileSync(join(here, '..', 'App.tsx'), 'utf-8');
     const rightPaneSource = readFileSync(join(here, 'RightPane.tsx'), 'utf-8');
 
     expect(rightPaneSource).toContain('useState<RightPaneTab>');
@@ -261,20 +262,20 @@ describe('RightPane', () => {
     expect(rightPaneSource).toContain('readStoredWorkbenchState(threadScope)');
     expect(rightPaneSource).toContain('writeStoredWorkbenchState({');
     expect(rightPaneSource).toContain('if (previous === contextKey) return;');
-    expect(rightPaneSource).toContain('setOpenUtilityTabs(stored.openUtilityTabs);');
+    expect(rightPaneSource).toContain('setOpenUtilityTabs(storedTabs);');
     const contextSwitchEffect = rightPaneSource.slice(
-      rightPaneSource.indexOf('if (previous === null || previous === contextKey) return;'),
+      rightPaneSource.indexOf('if (previous === contextKey) return;'),
       rightPaneSource.indexOf('useEffect(() => {\n    if (hasActiveThread) return;'),
     );
     expect(contextSwitchEffect).not.toContain('initialUtility');
     expect(rightPaneSource).toContain('const nextActiveTab: RightPaneTab');
     expect(rightPaneSource).toContain('onTabChange?.(nextActiveTab)');
-    expect(mainSource).not.toContain('setRightPaneTab');
-    expect(mainSource).toContain("setRightPaneSizingMode(rightPaneSizingModeForTab(tab))");
-    expect(mainSource).not.toContain('onTabChange={setRightPaneTab}');
-    expect(mainSource).toContain('readStoredWorkbenchVisibility(threadId)');
-    expect(mainSource).toContain('pendingAgentRequestTaskIds()');
-    expect(mainSource).toContain('event.taskId !== threadId');
+    expect(appSource).not.toContain('setRightPaneTab');
+    expect(appSource).toContain('setRightPaneSizingMode(rightPaneSizingModeForTab(tab))');
+    expect(appSource).not.toContain('onTabChange={setRightPaneTab}');
+    expect(appSource).toContain('readStoredWorkbenchVisibility(threadId)');
+    expect(appSource).toContain('pendingAgentRequestTaskIds()');
+    expect(appSource).toContain('event.taskId !== threadId');
   });
 
   /* 回归：右侧栏「新标签页」怎么点 × 都关不掉。

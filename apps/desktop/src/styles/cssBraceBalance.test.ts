@@ -14,7 +14,11 @@ const stylesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
  * surfaces as an opaque Tailwind build error, so check it directly.
  */
 describe('样式文件括号配平', () => {
-  const files = ['variables.css', 'base.css', 'components.css', 'animations.css'];
+  /* customBackground.css 整段包在 @layer components 里，层块的闭合括号最容易
+     漏写或多写（本仓库出过一次删规则留下多余 } 的事故），纳入同一守卫。
+     — English: this file is wrapped in a layer block, so its braces are exactly
+     the kind of slip this guard exists for. */
+  const files = ['variables.css', 'base.css', 'components.css', 'animations.css', 'customBackground.css'];
 
   for (const file of files) {
     it(`${file} 花括号配平`, () => {

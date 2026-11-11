@@ -51,6 +51,9 @@ export interface RunConfig {
   offlineReconnectLimit: number;
   /** 上下文压缩阈值：占模型上下文窗口的比例（0.3 ~ 0.95）。 */
   compactionThreshold?: number;
+  /** 当前线程选定的开发分支；随线程保存，不进本地全局配置。 */
+  /** The development branch selected for the current thread. */
+  developmentBranch?: string;
   memoryEnabled: boolean;
   autoExtractMemories: boolean;
   useColdMemories: boolean;
@@ -93,9 +96,121 @@ export interface RunConfig {
   density: 'compact' | 'comfortable';
   /** 全局正文字号档位，映射到根元素的 font-size 缩放。 */
   fontScale: 'small' | 'normal' | 'large';
+  /**
+   * 自定义背景：纯色 + 可选背景图。
+   *
+   * `mode` 决定是否启用自定义背景；`color` 是画布色，界面表面（侧栏/卡片/边框/
+   * 文字）由它按明度派生，所以只选一个颜色就能整站生效（见 shared/surfacePalette.ts）。
+   * `image` 是背景图（data URL），叠在画布色之上；只在有图时启用毛玻璃，
+   * 因为图片会与内容抢注意力，必须把内容层做成半透明模糊面板才读得清。
+   * — English: custom background — a solid colour, optionally with an image on
+   * top. Surfaces are derived from the colour; the glass effect is only enabled
+   * when an image is present, since a photo behind plain panels is unreadable.
+   */
+  customBackground: CustomBackgroundConfig;
+  /** 界面切换动画范围（对话 / 面板 / 主题）。 */
+  transitionAnimations: TransitionAnimationConfig;
   userAvatarId: UserAvatarId;
   customUserAvatarDataUrl: string;
   locale: Locale;
+}
+
+/** 自定义背景：纯色与图片是两种**独立模式**，互不叠加。 */
+export type CustomBackgroundMode = 'solid' | 'image';
+
+/**
+ * 自定义背景配置。
+ *
+ * ⚠️ `solid` 与 `image` 是互斥模式，不是「纯色 + 可选图」的叠加：
+ * 早期版本把图片叠在纯色上、纯色同时充当图片遮罩，结果是两种背景互相污染 ——
+ * 用户换了图却改不动颜色（颜色仍是遮罩），想要纯色又得先删图。现在按模式分流：
+ *   · `solid`：画布 = `color`，整套界面表面由它派生；
+ *   · `image`：画布 = `image`，界面表面改由 `imageTint`（从图片采样的主色调）
+ *     派生，纯色完全不参与，遮罩是中性色而不是 `color`。
+ * — English: solid and image are mutually exclusive modes, not a stack. The
+ * earlier model layered an image over the solid colour and reused that colour as
+ * the veil, so the two settings polluted each other.
+ */
+export interface CustomBackgroundConfig {
+  /** 是否启用自定义背景（关闭时用主题内置色板）。 */
+  enabled: boolean;
+  /** 背景模式：纯色 / 图片。缺省按是否选了图推断（见 normalizeCustomBackground）。 */
+  mode: CustomBackgroundMode;
+  /** 纯色模式的画布色，`#rrggbb`；图片模式下不参与任何计算。 */
+  color: string;
+  /**
+   * 画布色的来源：`theme` = 首次开启时跟随主题自动播种（切主题应继续跟随），
+   * `user` = 用户/agent 明确选过（切主题不得覆盖）。
+   *
+   * 为什么必须记录来源：只在颜色恰好等于某个主题底色时迁移，会把「用户主动
+   * 选了同一个色值」也当成自动值，同时漏掉历史版本播种后又被别的逻辑改偏的值。
+   * — English: track whether the colour was auto-seeded from the theme or chosen
+   * explicitly; auto-seeded colours follow theme switches, user colours never do.
+   */
+  colorSource: 'theme' | 'user';
+  /** 背景图 data URL（仅图片模式使用）。 */
+  image: string;
+  /** 背景图可见度（0–1）：1 = 图完全透出，0 = 只剩中性遮罩。 */
+  imageOpacity: number;
+  /** 图片铺满方式。 */
+  imageFit: 'cover' | 'contain';
+  /**
+   * 图片模式下用来给界面表面染色的主色调（`#rrggbb`）。
+   * 选图时从图片采样，用户也可以自己改；它**不会**被铺到画布上。
+   */
+  imageTint: string;
+}
+
+/**
+ * 把存量 / 不完整的背景配置补齐成当前形状。
+ *
+ * 老配置没有 `mode`：按"有没有图"推断成图片模式，并让 `imageTint` 退回画布色，
+ * 这样升级后观感最接近原来那张图。缺 `imageTint` 的走同一条兜底。
+ * — English: normalise legacy configs — a missing `mode` is inferred from whether
+ * an image exists, and a missing tint falls back to the old canvas colour.
+ */
+export function normalizeCustomBackground(
+  value: Partial<CustomBackgroundConfig> | undefined,
+  fallback: CustomBackgroundConfig,
+): CustomBackgroundConfig {
+  const image = typeof value?.image === 'string' ? value.image : fallback.image;
+  const color = typeof value?.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(value.color) ? value.color : fallback.color;
+  const mode: CustomBackgroundMode = value?.mode === 'image' || value?.mode === 'solid'
+    ? value.mode
+    : (image ? 'image' : 'solid');
+  return {
+    enabled: value?.enabled ?? fallback.enabled,
+    mode,
+    color,
+    /* 老配置没有来源字段：只有颜色恰好是某套内置画布色时才按自动值处理，
+       其余一律视为用户选过的颜色，避免升级后把用户的配色改掉。 */
+    // — English: legacy configs infer the source from the seeded sentinel colours.
+    colorSource: value?.colorSource === 'user' || value?.colorSource === 'theme'
+      ? value.colorSource
+      : (color.toLowerCase() === THEME_CANVAS_COLOURS.light || color.toLowerCase() === THEME_CANVAS_COLOURS.dark
+        ? 'theme'
+        : 'user'),
+    image,
+    imageOpacity: typeof value?.imageOpacity === 'number' ? value.imageOpacity : fallback.imageOpacity,
+    imageFit: value?.imageFit === 'contain' ? 'contain' : 'cover',
+    imageTint: typeof value?.imageTint === 'string' && /^#[0-9a-fA-F]{6}$/.test(value.imageTint) ? value.imageTint : color,
+  };
+}
+
+/**
+ * 内置主题的画布底色；自定义背景首次开启时用它播种，切主题时用它判断是否跟随。
+ * — English: built-in canvas colours used to seed and follow the theme.
+ */
+export const THEME_CANVAS_COLOURS = { light: '#f5f7fa', dark: '#18191b' } as const;
+
+/** 界面切换动画的三个独立开关。 */
+export interface TransitionAnimationConfig {
+  /** 对话切换：转录区淡入。 */
+  conversation: boolean;
+  /** 右栏面板 / tab 切换。 */
+  panel: boolean;
+  /** 主题（深浅色）切换。 */
+  theme: boolean;
 }
 
 export const RUN_CONFIG_STORAGE_KEY = 'suanlizi.config';
@@ -150,6 +265,11 @@ const USER_FIELDS: Array<keyof RunConfig> = [
   'themeMode',
   'density',
   'fontScale',
+  /* 自定义背景与切换动画是纯本地外观设置，和上面几项同源：既不能从服务器
+     默认值里拿（服务端没有这两个字段），也不能被上一个线程的残留值覆盖。
+     — English: same localStorage-only lineage as the tiers above. */
+  'customBackground',
+  'transitionAnimations',
   'userAvatarId',
   'customUserAvatarDataUrl',
 ];

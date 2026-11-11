@@ -1,0 +1,47 @@
+/* 文件用途：对话加载骨架屏的样式。
+   刻意不用高对比度或位移动画，避免加载状态本身变成视觉噪声；呼吸动画只做
+   opacity，并在 prefers-reduced-motion 下关掉。骨架不套卡片边框、不加阴影，
+   与仓库「无渐变、无光晕、无毛玻璃」的视觉规范一致。
+   — English: quiet placeholder lines for the transcript loading state.
+   Opacity-only breathing, disabled under prefers-reduced-motion. */
+
+/* 不放进 @layer：这一层是组件自带样式，和 components.css 的 @layer components
+   分开，避免同权重选择器被层级顺序牵着走。
+   — English: unlayered so layer order cannot change these rules. */
+.appShell .transcriptSkeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(760px, 100%);
+  margin: 0 auto;
+  padding: 24px 4px;
+}
+
+.appShell .transcriptSkeletonRow {
+  display: flex;
+}
+
+/* 用户消息靠右，与真实转录的左右分布一致，骨架才不像占位块。
+   — English: the user row aligns right, matching the real transcript layout. */
+.appShell .transcriptSkeletonRowUser {
+  justify-content: flex-end;
+}
+
+.appShell .transcriptSkeletonLine {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--sl-panel);
+  animation: transcriptSkeletonBreathe 1.6s ease-in-out infinite;
+}
+
+@keyframes transcriptSkeletonBreathe {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appShell .transcriptSkeletonLine {
+    animation: none;
+  }
+}

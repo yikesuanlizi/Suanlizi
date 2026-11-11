@@ -5,16 +5,18 @@ import path from 'node:path';
 import * as XLSX from 'xlsx';
 import type { ThreadStore } from '@suanlizi/storage';
 import { createStore } from '@suanlizi/storage';
-import { authorizeKnowledgeDirectory, createKnowledgeBase, ensureOpsKnowledgeBase, getKnowledgePage, listKnowledgeBases, queryKnowledge, replayKnowledgeReceipt } from './knowledgeBase.js';
+import { authorizeKnowledgeDirectory, createKnowledgeBase, ensureOpsKnowledgeBase, getKnowledgePage, listKnowledgeBases, loadState, queryKnowledge, replayKnowledgeReceipt, searchContext } from './knowledgeBase.js';
 
 class FakeStore implements Partial<ThreadStore> {
   private readonly settings = new Map<string, unknown>();
+  setSettingCalls = 0;
 
   async getSetting<T = unknown>(key: string): Promise<T | null> {
     return (this.settings.get(key) as T | undefined) ?? null;
   }
 
   async setSetting(key: string, value: unknown): Promise<void> {
+    this.setSettingCalls += 1;
     this.settings.set(key, value);
   }
 }
@@ -64,6 +66,27 @@ describe('workspace knowledge base', () => {
     expect(replay?.hits.map((hit) => hit.chunkId)).toEqual(result.hits.map((hit) => hit.chunkId));
   });
 
+  it('searches without creating a receipt or writing catalog state', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'suanlizi-kb-readonly-'));
+    roots.push(root);
+    await writeFile(path.join(root, 'runbook.md'), '# Restart\nRestart the service only after approval.\n', 'utf8');
+    const store = new FakeStore() as unknown as ThreadStore;
+    const indexed = await createPersonalBase(store, root, '只读手册');
+    (store as unknown as FakeStore).setSettingCalls = 0;
+    const before = await loadState(store);
+
+    const result = await searchContext(store, 'tenant-readonly', {
+      knowledgeBaseIds: [indexed.base.knowledgeBaseId],
+      snapshotIds: [indexed.snapshot.snapshotId],
+      query: 'restart service',
+    });
+
+    expect(result.hits[0]?.relativePath).toBe('runbook.md');
+    expect(result.indexVersion).toBe(indexed.snapshot.indexVersion);
+    expect((store as unknown as FakeStore).setSettingCalls).toBe(0);
+    const after = await loadState(store);
+    expect(Object.keys(after.receipts)).toHaveLength(Object.keys(before.receipts).length);
+  });
   it('persists the wiki catalog and FTS index in the shared SQLite store', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'suanlizi-kb-workspace-'));
     const dataDir = await mkdtemp(path.join(os.tmpdir(), 'suanlizi-kb-data-'));

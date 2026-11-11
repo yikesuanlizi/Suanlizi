@@ -3561,6 +3561,47 @@ describe('AgentLoop message history', () => {
     expect(store.memoryUsages).toEqual([expect.objectContaining({ id: 'mem-cn' })]);
   });
 
+  it('keeps memory usage accounting off the first-token path', async () => {
+    const threadId = 'thread-memory-usage-after-turn';
+    const store = new FakeStore(threadId, 'previous-turn');
+    store.memoryRecords = [{
+      id: 'mem-deferred-usage',
+      type: 'preference',
+      text: '用户偏好：先给结论。',
+      status: 'active',
+      scope: 'global',
+      sourceThreadId: 'source-thread',
+      sourceTurnIds: ['source-turn'],
+      workspaceRoot: process.cwd(),
+      tags: ['style'],
+      confidence: 0.9,
+      usageCount: 0,
+      lastUsedAt: null,
+      createdAt: '2026-06-19T00:00:00.000Z',
+      updatedAt: '2026-06-19T00:00:00.000Z',
+    }];
+    const usageSnapshots: number[] = [];
+    const model = {
+      async *chatStream() {
+        usageSnapshots.push(store.memoryUsages.length);
+        yield { type: 'delta' as const, content: 'ok' };
+        yield { type: 'done' as const };
+      },
+    };
+    const agent = new AgentLoop({
+      workspaceRoot: process.cwd(),
+      sandbox: { level: 'workspace_write', workspaceRoot: process.cwd() },
+      model: model as never,
+      store,
+      memory: { memoryEnabled: true, useColdMemories: true, autoExtractMemories: false, memoryInjectLimit: 4, memoryTokenBudget: 800 },
+    });
+
+    await agent.runTurn(threadId, { type: 'text', text: '先给结论' });
+
+    expect(usageSnapshots[0]).toBe(0);
+    expect(store.memoryUsages).toEqual([expect.objectContaining({ id: 'mem-deferred-usage' })]);
+  });
+
   it('injects flushed light memories into the stable model context', async () => {
     const threadId = 'thread-light-memory';
     const store = new FakeStore(threadId, 'previous-turn');
@@ -4328,6 +4369,9 @@ describe('AgentLoop message history', () => {
       sandbox: { level: 'workspace_write', workspaceRoot: process.cwd() },
       model: model as never,
       store,
+      // 工具输出进入模型前会被确定性裁剪到 8k 字符；用小窗口模型模拟
+      // 真实的中途压缩场景，避免依赖未裁剪的原始输出长度。
+      modelContextTokens: 30_000,
       tools: createLargeOutputToolRegistry(hugeOutput),
       maxRepeatedToolCalls: 10,
     });

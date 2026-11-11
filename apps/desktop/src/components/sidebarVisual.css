@@ -377,7 +377,8 @@
 }
 
 /* ══ 对话行 ══════════════════════════════════════════════════
-   选中态是「淡蓝左边条 + 极浅底」，不是色块。 */
+   选中态是整行圆角淡底，按所属模块取色；不再画左侧竖条。
+   — English: selected rows use a full rounded tint only, no left rail. */
 .appShell .workspaceThreadRow {
   position: relative;
   display: grid;
@@ -387,30 +388,54 @@
   min-width: 0;
   max-width: 100%;
   min-height: 29px;
-  padding: 4px 7px 4px 9px;
+  padding: 4px 8px;
   border: 0;
-  border-left: 2px solid transparent;
-  border-radius: 0 var(--sl-radius-sm) var(--sl-radius-sm) 0;
+  border-radius: var(--sl-radius-sm);
   background: transparent;
   color: var(--sl-ink-muted);
   font-size: 12px;
   transition:
     background-color var(--sl-motion-fast) var(--sl-ease),
-    border-color var(--sl-motion-fast) var(--sl-ease),
     color var(--sl-motion-fast) var(--sl-ease);
 }
 
+/* 三类模块各自取色：工作流=紫、对话=蓝、项目=绿。
+   悬停与选中都只改整行底色，不再出现左侧竖条。
+   — English: per-module accents (workflow/chat/project); no left rail. */
+.appShell [data-module='workflow'] { --module-accent: var(--sl-plum); }
+.appShell [data-module='chat'] { --module-accent: var(--sl-azure); }
+.appShell [data-module='project'] { --module-accent: var(--sl-ok); }
+.appShell .workspaceGroup { --module-accent: var(--sl-ok); }
+
+.appShell .threadModuleToggle .moduleAccentIcon,
+.appShell .workspaceGroupMain .moduleAccentIcon {
+  color: var(--module-accent, var(--sl-ink-muted));
+}
+
 .appShell .workspaceThreadRow:hover {
-  background: color-mix(in srgb, var(--sl-ink) 4%, transparent);
+  background: color-mix(in srgb, var(--module-accent, var(--sl-ink)) 8%, transparent);
   color: var(--sl-ink);
   box-shadow: none;
 }
 
 .appShell .workspaceThreadRow.active {
-  border-left-color: var(--sl-azure);
-  background: var(--sl-azure-soft);
+  border-radius: var(--sl-radius-sm);
+  background: color-mix(in srgb, var(--module-accent, var(--sl-azure)) 14%, transparent);
   color: var(--sl-ink);
   box-shadow: none;
+}
+
+.appShell .workspaceThreadRow.active .workspaceThreadTitle {
+  color: color-mix(in srgb, var(--module-accent, var(--sl-azure)) 76%, var(--sl-ink));
+  font-weight: 500;
+}
+
+/* 模块标题右侧的 + 跟随模块色，不再统一蓝色。 */
+.appShell [data-module] .threadModuleAction:hover:not(:disabled),
+.appShell [data-module] .threadModuleHeader > button:not(.threadModuleToggle):hover:not(:disabled),
+.appShell .workspaceGroup .workspaceGroupActions button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--module-accent, var(--sl-azure)) 14%, transparent);
+  color: var(--module-accent, var(--sl-azure));
 }
 
 .appShell .workspaceThreadMain {
@@ -1251,7 +1276,7 @@ main.appShell.theme-light .miniIconButton:hover:not(:disabled) {
   }
   .appShell .workspaceThreadRow {
     min-height: 29px !important;
-    border-radius: 0 var(--sl-radius-sm) var(--sl-radius-sm) 0 !important;
+    border-radius: var(--sl-radius-sm) !important;
   }
   .appShell .workspaceThreadEmptyRow {
     min-height: 30px !important;
@@ -1405,4 +1430,51 @@ main.appShell .threadListFooter > .miniIconButton:hover,
 main.appShell .threadListFooter > .settingsButton:hover {
   background: var(--sl-azure-soft);
   color: var(--sl-azure);
+}
+
+/* ══ 选中底色按模块三色收口 ═══════════════════════════════════
+   components.css 里 theme-light 的选中规则权重更高（main.appShell.theme-light
+   .workspaceThreadRow.active），这里按模块再提一级权重，确保三类颜色真正生效，
+   同时彻底移除旧的左侧竖条（inset box-shadow / border-left）。
+   — English: module-specific overrides to beat the theme-light selection rules. */
+main.appShell .threadModule[data-module='workflow'] .workspaceThreadRow:hover {
+  background: color-mix(in srgb, var(--sl-plum) 9%, transparent) !important;
+}
+main.appShell .threadModule[data-module='chat'] .workspaceThreadRow:hover {
+  background: color-mix(in srgb, var(--sl-azure) 9%, transparent) !important;
+}
+main.appShell .workspaceGroup .workspaceThreadRow:hover {
+  background: color-mix(in srgb, var(--sl-ok) 9%, transparent) !important;
+}
+main.appShell .threadModule[data-module='workflow'] .workspaceThreadRow.active {
+  border: 0 !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: color-mix(in srgb, var(--sl-plum) 15%, transparent) !important;
+  box-shadow: none !important;
+}
+main.appShell .threadModule[data-module='chat'] .workspaceThreadRow.active {
+  border: 0 !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: color-mix(in srgb, var(--sl-azure) 15%, transparent) !important;
+  box-shadow: none !important;
+}
+main.appShell .workspaceGroup .workspaceThreadRow.active {
+  border: 0 !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: color-mix(in srgb, var(--sl-ok) 15%, transparent) !important;
+  box-shadow: none !important;
+}
+/* 模块标题 + 的三色 hover 需要 !important，才能压过 components.css
+   浅色主题里 main.appShell.theme-light 的灰色 !important 规则。 */
+main.appShell [data-module] .threadModuleAction:hover:not(:disabled),
+main.appShell [data-module] .threadModuleHeader > button:not(.threadModuleToggle):hover:not(:disabled),
+main.appShell .workspaceGroup .workspaceGroupActions button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--module-accent, var(--sl-azure)) 14%, transparent) !important;
+  color: var(--module-accent, var(--sl-azure)) !important;
+}
+
+main.appShell .threadModuleHeader .threadModuleToggle .moduleAccentIcon,
+main.appShell .threadModuleTitle .threadModuleToggle .moduleAccentIcon,
+main.appShell .workspaceGroup .workspaceGroupMain .moduleAccentIcon {
+  color: var(--module-accent, var(--sl-ink-muted)) !important;
 }

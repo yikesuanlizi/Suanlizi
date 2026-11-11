@@ -104,8 +104,18 @@ class FakeStore {
     this.turns.set(turn.threadId, list);
   }
 
-  async listMemoryRecords(): Promise<MemoryRecord[]> {
-    return this.memories.filter((m) => m.status === 'active');
+  async listMemoryRecords(options?: { workspaceRoot?: string }): Promise<MemoryRecord[]> {
+    return this.memories.filter((m) => {
+      if (m.status !== 'active') return false;
+      if (options?.workspaceRoot && m.workspaceRoot && m.workspaceRoot !== options.workspaceRoot) return false;
+      return true;
+    });
+  }
+
+  async upsertMemoryRecord(record: MemoryRecord): Promise<void> {
+    const index = this.memories.findIndex((m) => m.id === record.id);
+    if (index >= 0) this.memories[index] = record;
+    else this.memories.push(record);
   }
 
   async upsertEpisodeRecord(record: EpisodeRecord): Promise<void> {
@@ -203,6 +213,41 @@ describe('memory route', () => {
     });
   });
 
+  it('registers a manual memory and filters records by workspace', async () => {
+    const store = new FakeStore();
+    const created = await route('POST', '/api/memories', {
+      text: '生产环境发布前先跑 smoke 测试',
+      type: 'workflow_pattern',
+      scope: 'workspace',
+      workspaceRoot: process.cwd(),
+    }, store);
+    expect(created.response.status).toBe(200);
+    expect(created.response.body).toMatchObject({
+      record: expect.objectContaining({
+        text: '生产环境发布前先跑 smoke 测试',
+        type: 'workflow_pattern',
+        scope: 'workspace',
+        workspaceRoot: process.cwd(),
+        tags: ['manual'],
+      }),
+    });
+
+    const listed = await route('GET', `/api/memories?workspaceRoot=${encodeURIComponent(process.cwd())}`, undefined, store);
+    expect(listed.response.status).toBe(200);
+    expect(listed.response.body).toMatchObject({
+      records: [expect.objectContaining({ text: '生产环境发布前先跑 smoke 测试' })],
+    });
+
+    const otherWorkspace = await route('GET', `/api/memories?workspaceRoot=${encodeURIComponent(process.cwd() + '-other')}`, undefined, store);
+    expect(otherWorkspace.response.status).toBe(200);
+    expect((otherWorkspace.response.body as { records: MemoryRecord[] }).records).toHaveLength(0);
+  });
+
+  it('rejects empty manual memory text', async () => {
+    const { response } = await route('POST', '/api/memories', { text: '   ' });
+    expect(response.status).toBe(400);
+  });
+
   it('sets and reads episode memory mode on a thread', async () => {
     const store = new FakeStore();
     store.threads.set('thread-mode', makeThread('thread-mode'));
@@ -282,5 +327,94 @@ describe('memory route', () => {
       }),
     });
     expect(store.episodes[0].temperature).toBe('warm');
+  });
+
+  it('merges episodes of one topic and keeps the sources as merged records', async () => {
+    const store = new FakeStore();
+    const now = '2026-06-20T00:00:00.000Z';
+    const makeEpisode = (id: string, updatedAt: string, facts: string[]): EpisodeRecord => ({
+      tenantId: 'default',
+      id,
+      workspaceRoot: process.cwd(),
+      sourceThreadId: 'thread-merge',
+      sourceTurnStart: 'turn-0',
+      sourceTurnEnd: 'turn-1',
+      sourceTurnStartIndex: 0,
+      sourceTurnEndIndex: 1,
+      lifecycle: 'sealed',
+      temperature: 'warm',
+      title: 'Auth service',
+      objective: 'Authentication service',
+      summary: `summary ${id}`,
+      facts,
+      decisions: [],
+      artifacts: [],
+      openTasks: [],
+      entities: [],
+      keywords: [],
+      boundaryReason: 'task_switch',
+      fingerprint: 'fp',
+      topicKey: 'auth',
+      usageCount: 0,
+      lastActivatedAt: null,
+      createdAt: now,
+      updatedAt,
+    });
+    store.episodes.push(
+      makeEpisode('ep-merge-a', '2026-06-20T00:00:00.000Z', ['port: 8080']),
+      makeEpisode('ep-merge-b', '2026-06-21T00:00:00.000Z', ['port: 9090']),
+    );
+
+    const { response } = await route('POST', '/api/memories/merge-episodes', {
+      episodeIds: ['ep-merge-a', 'ep-merge-b'],
+    }, store);
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      merged: expect.objectContaining({
+        topicKey: 'auth',
+        revision: 2,
+        mergedFrom: ['ep-merge-b', 'ep-merge-a'],
+      }),
+    });
+    expect(store.episodes.filter((episode) => episode.lifecycle === 'merged')).toHaveLength(2);
+  });
+
+  it('rejects merging episodes from different topics', async () => {
+    const store = new FakeStore();
+    const now = '2026-06-20T00:00:00.000Z';
+    const base: EpisodeRecord = {
+      tenantId: 'default',
+      id: 'ep-topic-a',
+      workspaceRoot: process.cwd(),
+      sourceThreadId: 'thread-merge',
+      sourceTurnStart: 'turn-0',
+      sourceTurnEnd: 'turn-1',
+      sourceTurnStartIndex: 0,
+      sourceTurnEndIndex: 1,
+      lifecycle: 'sealed',
+      temperature: 'warm',
+      title: 'A',
+      objective: 'A',
+      summary: 'A',
+      facts: [],
+      decisions: [],
+      artifacts: [],
+      openTasks: [],
+      entities: [],
+      keywords: [],
+      boundaryReason: 'task_switch',
+      fingerprint: 'fp',
+      topicKey: 'topic-a',
+      usageCount: 0,
+      lastActivatedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    store.episodes.push(base, { ...base, id: 'ep-topic-b', topicKey: 'topic-b' });
+
+    const { response } = await route('POST', '/api/memories/merge-episodes', {
+      episodeIds: ['ep-topic-a', 'ep-topic-b'],
+    }, store);
+    expect(response.status).toBe(422);
   });
 });

@@ -18,7 +18,7 @@ export interface DropdownOption<T extends string = string> {
   icon?: React.ReactNode;
   label: string;
   title?: string;
-  tone?: 'warning';
+  tone?: 'warning' | 'success' | 'plum';
   value: T;
 }
 
@@ -39,7 +39,7 @@ export function DropdownSelect<T extends string>({
   options: Array<DropdownOption<T>>;
   portal?: boolean;
   title?: string;
-  tone?: 'warning';
+  tone?: 'warning' | 'success' | 'plum';
   value: T;
   onChange(value: T): void;
   disabled?: boolean;

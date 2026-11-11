@@ -81,6 +81,9 @@ export {
 } from './workingSet.js';
 export type { SwitchReason, WorkingSetResult } from './workingSet.js';
 
+export { mergeEpisodeRecords } from './episodeMerge.js';
+export type { EpisodeMergeResult, MergeEpisodeOptions } from './episodeMerge.js';
+
 export { retrieveEpisodesForWorkingSet } from './episodeRetrieval.js';
 export type { RetrievalContext } from './episodeRetrieval.js';
 

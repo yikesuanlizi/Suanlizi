@@ -12,6 +12,25 @@ export function buildRuntimeAccessPolicy(input: Partial<AccessPolicyConfig> = {}
   return normalizeAccessPolicyConfig(input);
 }
 
+export function buildDelegatedAccessPolicy(parentInput: AccessPolicyConfig): AccessPolicyConfig {
+  const parent = normalizeAccessPolicyConfig(parentInput);
+  /* 子智能体不继承父对话的提权结果：
+     - 父级只读时保持只读；
+     - 父级工作区/完全解放时，子级默认回到工作区；
+     - 只保留全局拒绝规则作为硬边界，丢弃会话级/工作区级允许规则和全部临时授权。
+     — English: subagents never inherit the parent's elevation. Read-only stays
+     read-only; workspace/full-access falls back to workspace; only global deny
+     rules survive as hard boundaries. */
+  return {
+    mode: parent.mode === 'chat' ? 'chat' : 'workspace',
+    workspaceRoot: parent.workspaceRoot,
+    persistentRules: parent.persistentRules.filter((rule) =>
+      rule.scope === 'global' && rule.effect === 'deny'
+    ),
+    temporaryGrants: [],
+  };
+}
+
 export function mergePersistentRules(
   globalRules: AccessRule[] = [],
   threadRules: AccessRule[] = [],
@@ -24,6 +43,13 @@ export function evaluateAccessRequest(policyInput: AccessPolicyConfig, request: 
   const hardDeny = hardDenyReason(request);
   if (hardDeny) {
     return decision('deny', request, 'hard_deny', hardDeny);
+  }
+
+  /* 只读是硬边界：任何写入、命令、网络和工具调用都不能通过规则或临时授权提权。
+     — English: read-only is a hard boundary; writes, commands, network and
+     tool calls cannot be elevated by rules or temporary grants. */
+  if (policy.mode === 'chat' && request.access !== 'read') {
+    return decision('deny', request, 'default_deny', '只读模式不允许执行非读取操作');
   }
 
   const persistentDeny = policy.persistentRules.find((rule) => rule.effect === 'deny' && ruleMatches(rule, request));

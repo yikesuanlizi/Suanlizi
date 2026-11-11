@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_BOT_CONFIG } from '../config/botConfig.js';
 import { BOT_CONFIG_KEY } from '../config/botConfig.js';
 import { DINGTALK_TOOL_NAME } from '../services/dingtalkForwardTool.js';
+import {
+  READ_APP_SETTINGS_TOOL_NAME,
+  SEND_CONVERSATION_MESSAGE_TOOL_NAME,
+  UPDATE_APP_SETTINGS_TOOL_NAME,
+} from '../services/agentControlTools.js';
+import { defaultConfig } from '../config/config.js';
 import { createLlamaSlotLeaseManager, createTenantToolRegistry, resolveEffectiveContextTokens } from './tenantRuntime.js';
 
 describe('tenant runtime tools', () => {
@@ -28,6 +34,24 @@ describe('tenant runtime tools', () => {
     expect(registry.get(DINGTALK_TOOL_NAME)).toBeTruthy();
     expect(registry.get('dingtalk_send_group_message')).toBeUndefined();
     expect(registry.get('read_file')).toBeTruthy();
+  });
+
+  it('registers the agent control tools with the runtime callbacks wired in', () => {
+    const store = { async getSetting() { return null; } };
+    const saveDefaultRunConfig = vi.fn(async () => defaultConfig);
+    const registry = createTenantToolRegistry(store as never, 120, {
+      getDefaultRunConfig: async () => defaultConfig,
+      saveDefaultRunConfig,
+      runConversationTurn: async () => ({ ok: true, reply: 'ok' }),
+    });
+
+    expect(registry.get(READ_APP_SETTINGS_TOOL_NAME)).toBeTruthy();
+    expect(registry.get(UPDATE_APP_SETTINGS_TOOL_NAME)?.requiredPolicy).toBe('full');
+    expect(registry.get(SEND_CONVERSATION_MESSAGE_TOOL_NAME)?.requiredPolicy).toBe('workspace_write');
+    // 全局 tool 超时不覆盖长回合工具的自带超时
+    expect(registry.get(SEND_CONVERSATION_MESSAGE_TOOL_NAME)?.timeoutMs).toBe(600_000);
+    // 普通内置工具仍然被全局超时覆盖
+    expect(registry.get('read_file')?.timeoutMs).toBe(120_000);
   });
 });
 

@@ -6,6 +6,58 @@ import { formatSuanliziErrorMessage } from '@suanlizi/protocol';
 export const WORKSPACE_ROOTS_STORAGE_KEY = 'suanlizi.workspaceRoots.v1';
 export const MAX_REMEMBERED_WORKSPACE_ROOTS = 30;
 
+/* 工作区显示名：路径仍是唯一键，名称只是界面标签。
+   留空时回落到文件夹名（不是整条路径）。
+   — English: workspace display names are UI labels keyed by normalized path;
+     an empty name falls back to the folder's base name. */
+export const WORKSPACE_NAMES_STORAGE_KEY = 'suanlizi.workspaceNames.v1';
+
+export type WorkspaceNames = Record<string, string>;
+
+export function readWorkspaceNames(): WorkspaceNames {
+  try {
+    const raw = globalThis.localStorage?.getItem(WORKSPACE_NAMES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const names: WorkspaceNames = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof value === 'string' && value.trim()) names[key] = value.trim();
+    }
+    return names;
+  } catch {
+    return {};
+  }
+}
+
+export function saveWorkspaceNames(names: WorkspaceNames): WorkspaceNames {
+  globalThis.localStorage?.setItem(WORKSPACE_NAMES_STORAGE_KEY, JSON.stringify(names));
+  return names;
+}
+
+/** 设置/清除某个工作区的显示名；空白名称即清除，回落到文件夹名。 */
+export function setWorkspaceName(current: WorkspaceNames, root: string, name: string): WorkspaceNames {
+  const key = workspaceKey(root);
+  if (!key) return current;
+  const next = { ...current };
+  const trimmed = name.trim();
+  if (trimmed) next[key] = trimmed;
+  else delete next[key];
+  return saveWorkspaceNames(next);
+}
+
+export function workspaceBaseName(value: string): string {
+  const normalized = normalizeWorkspaceRoot(value).replace(/[\\/]+$/, '');
+  const parts = normalized.split(/[\\/]/).filter(Boolean);
+  return parts.at(-1) ?? normalized;
+}
+
+export function workspaceDisplayName(value: string, names: WorkspaceNames = {}, locale: Locale = 'zh'): string {
+  const normalized = normalizeWorkspaceRoot(value);
+  if (!normalized) return locale === 'zh' ? '对话' : 'Chats';
+  return names[workspaceKey(normalized)] || workspaceBaseName(normalized) || normalized;
+}
+
 export type ThreadActivityState = 'idle' | 'running' | 'unread';
 
 export interface WorkspaceThreadGroup {
@@ -169,6 +221,7 @@ export function buildWorkspaceThreadGroups(options: {
   rememberedRoots?: string[];
   searchQuery?: string;
   threads: ThreadMeta[];
+  workspaceNames?: WorkspaceNames;
 }): WorkspaceThreadGroup[] {
   const locale = options.locale ?? 'zh';
   const currentRoot = normalizeWorkspaceRoot(options.currentWorkspaceRoot);
@@ -181,7 +234,7 @@ export function buildWorkspaceThreadGroups(options: {
     if (existing) return existing;
     const group = {
       workspaceRoot: normalized,
-      label: workspaceLabelFromPath(normalized, locale),
+      label: workspaceDisplayName(normalized, options.workspaceNames, locale),
       context: '',
       threads: [],
     };

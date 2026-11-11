@@ -9,7 +9,6 @@ import {
   createFilesUtilityWorkbenchTab,
   createNewTabWorkbenchTab,
   createTerminalUtilityWorkbenchTab,
-  filesUtilityWorkbenchTabName,
   filesUtilityWorkbenchTabPath,
   isFilesUtilityWorkbenchTab,
   isNewTabWorkbenchTab,
@@ -57,6 +56,7 @@ export function RightPane({
   onOpenCommandTerminal,
   onAddFileToConversation,
   browserRequestVersion = 0,
+  terminalRequestVersion = 0,
   suspendBrowser = false,
   showOps = false,
   wide = false,
@@ -64,6 +64,9 @@ export function RightPane({
   opsTask = null,
   opsTaskEvents = [],
   opsTaskBusy = false,
+  threads = [],
+  onSaveMemorySettings,
+  onToggleThreadMemoryEnabled,
   opsKnowledgeScope = null,
   onOpsKnowledgeScopeChange,
   onOpsTaskAction,
@@ -103,6 +106,8 @@ export function RightPane({
   onOpenCommandTerminal?(handler: (itemId: string) => void): void;
   onAddFileToConversation?(path: string): void;
   browserRequestVersion?: number;
+  /** 终端面板请求：version 自增即切到终端标签（agent 主动打开 / 用户点击）。 */
+  terminalRequestVersion?: number;
   suspendBrowser?: boolean;
   showOps?: boolean;
   /** 侧边栏档位：紧凑（1 倍）/ 宽（2.5 倍）。 */
@@ -111,6 +116,9 @@ export function RightPane({
   opsTask?: OpsTaskSession | null;
   opsTaskEvents?: OpsTaskTimelineEvent[];
   opsTaskBusy?: boolean;
+  threads?: ThreadMeta[];
+  onSaveMemorySettings?(patch: Partial<RunConfig>): Promise<void>;
+  onToggleThreadMemoryEnabled?(enabled: boolean): void;
   opsKnowledgeScope?: KnowledgeScopeSelection | null;
   onOpsKnowledgeScopeChange?(selection: KnowledgeScopeSelection | null): void;
   onOpsTaskAction?(action: 'pause' | 'resume' | 'cancel' | 'confirm' | 'reject_continue' | 'propose_patch' | 'approve_patch' | 'reject_patch'): void;
@@ -211,9 +219,9 @@ export function RightPane({
   }, [hasActiveThread, onTabChange, threadScope]);
 
   /* 单击一个文件：把「当前标签」的预览换成这个文件。
-     当前标签是文件标签（files:<路径>）→ 就地换掉它的路径（标签随之改名，
-     位置不变）；当前标签是常驻「文件」→ 记在 filesPreviewPath 上，
-     常驻那枚也改名。
+     当前标签是文件标签（files:<路径>）→ 就地换掉它的路径（位置不变，
+     文件名只由文件面板第二行的文件 tab 显示）；当前标签是常驻「文件」→
+     记在 filesPreviewPath 上。
      — Chinese: a single click replaces the current tab's preview. */
   const handleSelectWorkspaceFile = useCallback((path: string | null) => {
     if (!hasActiveThread) return;
@@ -254,16 +262,20 @@ export function RightPane({
     : activeTab === 'files'
       ? filesPreviewPath ?? undefined
       : undefined;
-  /* 常驻「文件」标签的名字：预览了文件就显示文件名。 */
-  const filesTabLabel = filesPreviewPath ? filesUtilityWorkbenchTabName(filesPreviewPath) : undefined;
-
   /* 已打开的文件标签（文件面板自己那一行里的 tab）。
      文件标签不再出现在顶部的动态导航条上，改由文件面板的第一行承载
      （用户要求）。 — Chinese: the open file tabs, rendered in the file
        panel's own first row instead of the top navigation strip. */
-  const fileTabPaths = openUtilityTabs
+  const openFileTabPaths = openUtilityTabs
     .filter(isFilesUtilityWorkbenchTab)
     .map(filesUtilityWorkbenchTabPath);
+  /* 重启后恢复的是「常驻文件标签的预览路径」，它可能还没进 openUtilityTabs；
+     不把 activeFilePath 并进来，文件面板第一行就是空的（用户截图：有预览、无 tab）。
+     — English: after a restart the restored preview path may not be in
+       openUtilityTabs yet; include it so the file tab strip is never empty. */
+  const fileTabPaths = activeFilePath && !openFileTabPaths.includes(activeFilePath)
+    ? [activeFilePath, ...openFileTabPaths]
+    : openFileTabPaths;
 
   /* 切到某个文件标签。 */
   const handleSelectFileTab = useCallback((path: string) => {
@@ -271,6 +283,13 @@ export function RightPane({
     handleTabChange(tab);
   }, [handleTabChange]);
 
+
+  const handledTerminalRequestVersion = useRef(0);
+  useEffect(() => {
+    if (terminalRequestVersion === 0 || terminalRequestVersion === handledTerminalRequestVersion.current) return;
+    handledTerminalRequestVersion.current = terminalRequestVersion;
+    handleTabChange('terminal');
+  }, [terminalRequestVersion, handleTabChange]);
 
   useEffect(() => {
     if (browserRequestVersion === 0 || browserRequestVersion === handledBrowserRequestVersion.current) return;
@@ -398,11 +417,13 @@ export function RightPane({
       onSelectFile={handleSelectWorkspaceFile}
       onOpenFileTab={handleOpenWorkspaceFileTab}
       onRestoreFile={(path) => setFilesPreviewPath(path)}
-      filesTabLabel={filesTabLabel}
       onToggleWidth={onToggleWidth}
       opsTask={opsTask}
       opsTaskEvents={opsTaskEvents}
       opsTaskBusy={opsTaskBusy}
+      threads={threads}
+      onSaveMemorySettings={onSaveMemorySettings}
+      onToggleThreadMemoryEnabled={onToggleThreadMemoryEnabled}
       opsKnowledgeScope={opsKnowledgeScope}
       onOpsKnowledgeScopeChange={onOpsKnowledgeScopeChange}
       onOpsTaskAction={onOpsTaskAction}

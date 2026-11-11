@@ -233,12 +233,21 @@ describe('ComposerBar', () => {
     expect(icons).not.toContain('@fortawesome');
 
     // Web 与 Desktop 输入框图标保持一致
-    for (const semantic of ['hand', 'messageShield', 'shieldAlert', 'plus', 'fileOutline', 'folderOutline', 'listChecks']) {
+    for (const semantic of ['hand', 'messageShield', 'shieldAlert', 'plus', 'fileOutline', 'folderOutline']) {
       expect(source).toContain(semantic);
       expect(desktopSource).toContain(semantic);
       expect(icons).toContain(`${semantic}: <>`);
       expect(desktopIcons).toContain(`${semantic}: <>`);
     }
+    // listChecks 只剩图标库里的映射：Web 的「计划」指示器还在用它，
+    // 桌面端的执行模式已收成一枚胶囊（圆点表状态，不再画图标），
+    // 所以两端的 ComposerBar 不再共用同一个图标。
+    // — English: listChecks stays in the icon library, but the desktop
+    //   composer no longer paints a separate plan indicator. */
+    expect(source).toContain('listChecks');
+    expect(icons).toContain('listChecks: <>');
+    expect(desktopIcons).toContain('listChecks: <>');
+    expect(desktopSource).not.toContain('listChecks');
   });
 
 

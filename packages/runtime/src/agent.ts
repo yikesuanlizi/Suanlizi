@@ -32,6 +32,7 @@ import type {
   AgentDecisionRequest,
   AgentDecisionResponse,
   ThreadExecutionStatus,
+  ContextRecallContext,
 } from '@suanlizi/protocol';
 import { RUN_TRACE_VERSION, estimateMessagesTokens } from '@suanlizi/protocol';
 import { ModelGateway, type AnthropicContentBlock, type ChatMessage, type ToolCall, type LlamaSlotLeaseManager } from '@suanlizi/model-gateway';
@@ -52,9 +53,12 @@ import {
   rollbackTurns,
   searchColdMemories,
   buildOrReuseWorkingSet,
+  demoteColdEpisodes,
   getThreadWorkingSetSnapshot,
   saveThreadWorkingSetSnapshot,
   getOpenEpisodeForThread,
+  promoteEpisodeToWarm,
+  recordEpisodeUsage,
   saveEpisodeRecord,
   sealEpisode,
   updateEpisodeFromTurn,
@@ -64,6 +68,7 @@ import {
   listLightMemories,
   type MemorySettings,
   type EpisodeMemorySettings,
+  type WorkingSetResult,
 } from '@suanlizi/memory';
 import { loadAgentsMd, LocalSkillRegistry, LocalHookRegistry } from '@suanlizi/extensions';
 import type { HookRegistry, SkillRegistry } from '@suanlizi/extensions';
@@ -122,6 +127,10 @@ import {
   type ContextProvider,
   type ExperienceStore,
   type ProjectBrainEnricher,
+  assemblePromptBlocks,
+  createPromptBlock,
+  type PromptBlock,
+  type ContextCardCollection,
 } from '@suanlizi/context';
 import {
   discoverSkills,
@@ -133,7 +142,7 @@ import {
 import { SkillExecutor } from './skillExecutor.js';
 import { createUseSkillTool, USE_SKILL_TOOL_NAME } from './skillTool.js';
 import { RunTraceSession } from './runTraceSession.js';
-import { buildRuntimeAccessPolicy, evaluateAccessRequest } from './accessPolicy.js';
+import { buildDelegatedAccessPolicy, buildRuntimeAccessPolicy, evaluateAccessRequest } from './accessPolicy.js';
 
 const RUNNING_CHECKPOINT_TTL_MS = 30 * 60 * 1000;
 const MAX_WEB_SEARCH_CALLS_PER_TURN = 6;
@@ -255,6 +264,9 @@ export interface AgentConfig {
   // 中文注释：系统提示覆盖。
   /** System prompt override. */
   systemPrompt?: string;
+  // 中文注释：用户显式选定的开发分支。为空表示没有分支约束。
+  /** The development branch the user picked; empty means no branch constraint. */
+  developmentBranch?: string;
   // 中文注释：技能注册表。
   /** Skills registry. */
   skills?: SkillRegistry;
@@ -285,6 +297,13 @@ export interface AgentConfig {
   // 中文注释：用于动态上下文注入的可选事实提供者。
   /** Optional fact provider for dynamic context injection. */
   dynamicContextProvider?: (ctx: RuntimeTurnContext) => Promise<string | string[]>;
+  // 中文注释：是否启用 ProjectBrain 的 before_turn 项目扫描。默认关闭，避免聊天热路径扫目录。
+  /** Enable the ProjectBrain before_turn project scan. Defaults to false for the chat hot path. */
+  projectBrainEnabled?: boolean;
+  /** Unified ContextCard recall entry point assembled by the API composition root. */
+  contextCardsProvider?: (ctx: ContextRecallContext) => Promise<ContextCardCollection>;
+  /** Skip legacy memory prompt injection when ContextCard providers own recall. */
+  contextCardsEnabled?: boolean;
   // 中文注释：每个回合重复执行相同工具调用的最大次数，超过则短路。
   /** Maximum repeated identical tool calls per turn before short-circuiting. */
   maxRepeatedToolCalls?: number;
@@ -354,9 +373,11 @@ export interface AgentConfig {
   skillsDirs?: string[];
 }
 
-type ResolvedAgentConfig = Required<Omit<AgentConfig, 'memory' | 'a2aClientEnabled' | 'a2aRemotes' | 'systemMonitor' | 'experiences' | 'skillsDirs' | 'modelContextTokens' | 'modelMaxOutputTokens' | 'llamaSlotLeaseManager'>> & {
+type ResolvedAgentConfig = Required<Omit<AgentConfig, 'memory' | 'a2aClientEnabled' | 'a2aRemotes' | 'systemMonitor' | 'experiences' | 'skillsDirs' | 'modelContextTokens' | 'modelMaxOutputTokens' | 'llamaSlotLeaseManager' | 'developmentBranch'>> & {
   modelContextTokens?: number;
   modelMaxOutputTokens?: number;
+  /** 用户选定的开发分支；为空表示没有分支约束。 */
+  developmentBranch?: string;
   memory: MemorySettings;
   a2aClientEnabled?: boolean;
   a2aRemotes?: string[];
@@ -381,6 +402,8 @@ export class AgentLoop {
   private eventListeners: Array<(event: ThreadEvent) => void> = [];
   private subagentRuns = new Map<ThreadId, Promise<{ items: ThreadItem[]; usage: Usage | null }>>();
   private promptCacheShapes = new Map<ThreadId, PromptCacheShape>();
+  /** Prompt assembly timings/hashes, flushed only after the run monitor exists. */
+  private promptMetricsByTurn = new Map<TurnId, { durationMs: number; memoryRetrieveMs?: number; contextProviderMs?: number; cardCount?: number; blockCount: number; staticHash: string; stablePrefixHash: string }>();
   private runMonitorSessions = new Map<TurnId, {
     runId: string;
     runKind: RunTraceRunKind;
@@ -408,6 +431,10 @@ export class AgentLoop {
   private agentsMdCache: { path: string; signature: string; text: string | null } | null = null;
   /** Per-thread episode working set snapshot (in-memory cache). */
   private threadWorkingSets = new Map<ThreadId, ThreadWorkingSetSnapshot>();
+  /** Cold-memory ids retrieved during a turn; flushed after the turn so pre-token stays read-only. */
+  private pendingMemoryUsageByThread = new Map<ThreadId, Set<string>>();
+  /** Working set computed before the first token; persisted after the turn. */
+  private pendingWorkingSetByThread = new Map<ThreadId, { result: WorkingSetResult; settings: EpisodeMemorySettings }>();
   /** Per-thread currently open episode (in-memory cache). */
   private threadOpenEpisodes = new Map<ThreadId, EpisodeRecord>();
   /** Per-thread state manager — process-level singleton by default. */
@@ -458,6 +485,9 @@ export class AgentLoop {
     this.config = {
       hasWorkspace: config.hasWorkspace !== false,
       workspaceRoot: config.workspaceRoot,
+      projectBrainEnabled: config.projectBrainEnabled ?? false,
+      contextCardsProvider: config.contextCardsProvider ?? (async () => ({ cards: [], text: '', diagnostics: [] })),
+      contextCardsEnabled: config.contextCardsEnabled ?? Boolean(config.contextCardsProvider),
       sandbox: config.sandbox,
       accessPolicy: buildRuntimeAccessPolicy(config.accessPolicy ?? {
         mode: config.sandbox.preset?.id === 'danger_full_access'
@@ -478,6 +508,7 @@ export class AgentLoop {
       maxIterations: Math.max(1, Math.floor(Number(config.maxIterations ?? 100))) || 100,
       maxActiveTasks: Math.max(1, Math.floor(config.maxActiveTasks ?? 4)),
       systemPrompt: config.systemPrompt ?? this.i18n.t(systemPromptKey(locale)),
+      developmentBranch: config.developmentBranch?.trim() || undefined,
       skills: config.skills ?? new LocalSkillRegistry(),
       hooks: config.hooks ?? new LocalHookRegistry(),
       locale,
@@ -550,7 +581,7 @@ export class AgentLoop {
       this.envContextProvider,
       new ExperienceContextProvider({ experienceEngine: this._experienceEngine }),
     ];
-    if (this.config.workspaceRoot) {
+    if (this.config.workspaceRoot && this.config.projectBrainEnabled) {
       this.projectBrainProvider = new ProjectBrainContextProvider({
         workspaceRoot: this.config.workspaceRoot,
       });
@@ -664,6 +695,7 @@ export class AgentLoop {
         preset: this.preset,
         sandbox: () => this.sandbox,
         governance: this.config.toolGovernance,
+        developmentBranch: this.config.developmentBranch,
       }),
       createDynamicContextMiddleware({
         contextEngine: this._contextEngine,
@@ -1489,7 +1521,7 @@ export class AgentLoop {
 
     const webSearchRecommended = shouldEnableWebSearch(this.config.webSearchMode, userInput);
     const webSearchToolAvailable = this.shouldOfferWebSearchTool();
-    const messages = await this.buildMessages(threadId, userInput, thread, webSearchRecommended);
+    const messages = await this.buildMessages(threadId, userInput, thread, webSearchRecommended, true, turnId);
     let terminalTurnResult: RuntimeTurnResult | null = null;
 
     try {
@@ -2267,6 +2299,7 @@ export class AgentLoop {
         type: 'tool_call',
         turnId,
         toolName: 'read_document',
+        description: 'Read and parse a document from the workspace.',
         arguments: args,
         modelToolName: 'read_document',
         status: 'in_progress',
@@ -2545,6 +2578,8 @@ export class AgentLoop {
     const updateEpisode = options?.updateEpisode ?? true;
 
     const turnId = generateId();
+    this.pendingMemoryUsageByThread.delete(threadId);
+    this.pendingWorkingSetByThread.delete(threadId);
     const turnIndex = thread.turnCount;
     const turn: TurnMeta = {
       turnId,
@@ -2612,7 +2647,7 @@ export class AgentLoop {
       // 构建消息
       const webSearchRecommended = shouldEnableWebSearch(this.config.webSearchMode, userInput);
       const webSearchToolAvailable = this.shouldOfferWebSearchTool();
-      const messages = await this.buildMessages(threadId, userInput, refreshedThread, webSearchRecommended);
+      const messages = await this.buildMessages(threadId, userInput, refreshedThread, webSearchRecommended, true, turnId);
       const recentKnowledgeItems = await this.config.store.getRecentItems(threadId, 80);
 
       runtimeContext = await this.createRuntimeTurnContext(
@@ -2963,6 +2998,7 @@ export class AgentLoop {
     recentKnowledgeItems: ThreadItem[],
   ): Promise<{ items: ThreadItem[]; usage: Usage | null }> {
     let iteration = 0;
+    let toolRounds = 0;
     let plainTextToolPlaceholderRetries = 0;
     let usage: Usage | null = null;
     let webSearchDisabled = false;
@@ -3090,6 +3126,12 @@ export class AgentLoop {
           });
           continue;
         }
+        await this.appendRunMonitorEvent(turnId, {
+          category: 'tool',
+          type: 'tool.rounds',
+          message: 'Tool rounds completed',
+          metadata: { toolRounds, iterations: iteration },
+        });
         return { items: collectedItems, usage };
       }
 
@@ -3260,6 +3302,23 @@ export class AgentLoop {
         toolCount: modelRequest.tools?.length ?? 0,
       },
     });
+    this.flushPromptMetrics(turnId);
+    const streamStartedAt = Date.now();
+    let firstTokenMs: number | undefined;
+    let firstTokenReported = false;
+    const reportFirstToken = () => {
+      if (firstTokenReported) return;
+      firstTokenReported = true;
+      firstTokenMs = Date.now() - streamStartedAt;
+      void this.appendRunMonitorEvent(turnId, {
+        category: 'model',
+        type: 'provider.first_token_ms',
+        message: 'First provider token received',
+        model: providerDiagnostics.model,
+        durationMs: firstTokenMs,
+        metadata: { messageCount: modelRequest.messages.length },
+      });
+    };
     let response: { message: ChatMessage; usage: Usage | null };
     try {
       response = await this.runtimeMiddleware.wrapModel(runtimeContext, modelRequest, async (request) => {
@@ -3786,6 +3845,20 @@ export class AgentLoop {
       // — Chinese: inject system monitor reference so tools can query host status
       systemMonitor: this._systemMonitor ?? undefined,
       requestUserDecision: (input) => this.waitForUserDecision(threadId, input),
+      /* Agent 主动打开右侧工作台：工具层只表达「用户该看到什么」，由这里翻成
+         线程事件。带上 threadId，前端才能拒绝把旧线程的请求落到新对话上。
+         — English: the tool expresses what the user should see; the runtime turns
+         it into a thread-scoped event so a stale thread cannot reveal a panel. */
+      onPanelRequest: (request) => {
+        this.emit({
+          type: 'panel.requested',
+          threadId,
+          turnId,
+          panel: request.panel,
+          ...(request.path ? { path: request.path } : {}),
+          openedBy: 'agent',
+        });
+      },
     };
 
     // Check sandbox policy
@@ -3877,6 +3950,7 @@ export class AgentLoop {
       type: 'tool_call',
       turnId,
       toolName,
+      description: typeof toolDef?.description === 'string' ? toolDef.description : undefined,
       arguments: args,
       modelToolCallId: toolCall.id,
       modelToolName: toolCall.function.name,
@@ -4033,6 +4107,7 @@ export class AgentLoop {
             toolName,
             arguments: args,
           }),
+      description: typeof toolDef?.description === 'string' ? toolDef.description : undefined,
       modelToolCallId: toolCall.id,
       modelToolName: toolCall.function.name,
       providerToolCall: {
@@ -5127,11 +5202,12 @@ export class AgentLoop {
         maxIterations: this.config.maxIterations,
         maxActiveTasks: this.config.maxActiveTasks,
         systemPrompt: `${this.config.systemPrompt}\n\n${roleLine}${roleProfileLine}${envelopeLine}`,
+        developmentBranch: this.config.developmentBranch,
         skills: scopedSkillsForRole(this.config.skills, activeRoleProfile),
         hooks: this.config.hooks,
         locale: this.config.locale,
         webSearchMode: this.config.webSearchMode,
-          accessPolicy: this.runtimeAccessPolicy,
+        accessPolicy: buildDelegatedAccessPolicy(this.runtimeAccessPolicy),
         maxSubagents: activeRoleProfile?.maxSubagents ?? this.config.maxSubagents,
         maxSubagentDepth: activeRoleProfile?.maxSubagentDepth ?? this.config.maxSubagentDepth,
         spawnModelFactory: this.config.spawnModelFactory,
@@ -5175,12 +5251,13 @@ export class AgentLoop {
     thread: ThreadMeta,
     webSearchRecommended = false,
     includeCurrentUserInput = true,
+    turnId?: TurnId,
   ): Promise<ChatMessage[]> {
     const messages: ChatMessage[] = [];
 
     // System prompt
     // 系统提示
-    const systemPrompt = await this.buildSystemPrompt(thread, userInput);
+    const systemPrompt = await this.buildSystemPrompt(thread, userInput, turnId);
     messages.push({ role: 'system', content: systemPrompt });
     const turnInstruction = this.buildTurnInstructionPrompt(userInput, webSearchRecommended);
 
@@ -5277,50 +5354,159 @@ export class AgentLoop {
     return text;
   }
 
-  private async buildSystemPrompt(thread: ThreadMeta, userInput?: UserInput): Promise<string> {
-    let prompt = this.config.systemPrompt;
+  private async buildSystemPrompt(thread: ThreadMeta, userInput?: UserInput, turnId?: TurnId): Promise<string> {
+    const startedAt = Date.now();
+    const blocks: PromptBlock[] = [
+      createPromptBlock('base-rules', 'static', this.config.systemPrompt),
+    ];
 
-    // Inject AGENTS.md
-    // 注入 AGENTS.md
+    // 选定的开发分支是用户给的硬约束：既要在提示词里讲清楚，也要在工具
+    // 治理里挡住改分支的命令（见 toolGovernance.ts）。提示词负责「怎么工作」，
+    // 治理负责「不许绕过」。
+    // — English: the selected branch is a hard constraint: the prompt shapes
+    //   behaviour, the tool governance blocks branch-mutating commands.
+    if (this.config.developmentBranch) {
+      blocks.push(createPromptBlock('development-branch', 'session', `## Selected Development Branch
+The user explicitly selected the development branch ${JSON.stringify(this.config.developmentBranch)}.
+- Work only on this branch. Treat it as the single source of truth for the current work.
+- Do not create, switch, delete, rename, merge or otherwise mutate any Git branch.
+- Do not stash, reset, discard or commit the user's existing changes unless the user explicitly asks.
+- Before editing files, verify the current branch and the working-tree state; if the branch does not match the selected one, stop and report it instead of switching branches yourself.`));
+    }
+
     const agentsMd = await this.loadAgentsMdCached();
     if (agentsMd) {
-      prompt += `\n\n## Project Rules (AGENTS.md)\n${agentsMd}`;
+      blocks.push(createPromptBlock('agents-md', 'session', `## Project Rules (AGENTS.md)\n${agentsMd}`));
     }
 
-    // Inject skills
-    // 注入技能
     const skillsText = this.config.skills.toPromptText();
     if (skillsText) {
-      prompt += `\n\n${skillsText}`;
+      blocks.push(createPromptBlock('skills', 'session', skillsText));
     }
 
+    // Session-stable blocks first, so the cacheable prefix does not include
+    // per-turn retrieval results.
+    if (thread.status === 'compacted' && thread.tags?.compactedSummary) {
+      blocks.push(createPromptBlock('compaction-summary', 'session', `## Previous Conversation Summary\n${thread.tags.compactedSummary}`));
+    }
+
+    const workingSet = this.threadWorkingSets.get(thread.threadId);
+    if (workingSet?.frozenPromptBlock) {
+      blocks.push(createPromptBlock('episode-working-set', 'session', workingSet.frozenPromptBlock));
+    }
+
+    // Turn-level blocks last: all retrieval results and volatile status live
+    // here so the provider cache prefix stays stable across turns.
+    let memoryRetrieveMs: number | undefined;
+    let contextProviderMs: number | undefined;
+    let cardCount: number | undefined;
     if (userInput) {
-      const memoryContext = await this.buildMemoryContext(thread, userInput);
-      if (memoryContext) {
-        prompt += `\n\n${memoryContext}`;
+      if (this.config.contextCardsEnabled) {
+        const contextStartedAt = Date.now();
+        const collection = await this.config.contextCardsProvider(this.createContextRecallContext(thread, userInput, turnId)).catch(() => ({
+          cards: [],
+          text: '',
+          diagnostics: [],
+        }));
+        contextProviderMs = Date.now() - contextStartedAt;
+        cardCount = collection.cards.length;
+        if (collection.text) {
+          blocks.push(createPromptBlock('context-cards', 'turn', collection.text));
+        }
+        // Memory usage is accounted after the turn; the first-token path stays read-only.
+        const pending = this.pendingMemoryUsageByThread.get(thread.threadId) ?? new Set<string>();
+        for (const card of collection.cards) {
+          for (const ref of card.sourceRefs) {
+            if (ref.store === 'memory') pending.add(ref.id);
+          }
+        }
+        if (pending.size > 0) this.pendingMemoryUsageByThread.set(thread.threadId, pending);
+      } else {
+        const memoryStartedAt = Date.now();
+        const memoryContext = await this.buildMemoryContext(thread, userInput);
+        memoryRetrieveMs = Date.now() - memoryStartedAt;
+        if (memoryContext) {
+          blocks.push(createPromptBlock('cold-memories', 'turn', memoryContext));
+        }
+        const lightMemoryContext = await this.buildLightMemoryContext(thread);
+        if (lightMemoryContext) {
+          blocks.push(createPromptBlock('light-memories', 'turn', lightMemoryContext));
+        }
       }
     }
 
-    const lightMemoryContext = await this.buildLightMemoryContext(thread);
-    if (lightMemoryContext) {
-      prompt += `\n\n${lightMemoryContext}`;
+    const assembled = assemblePromptBlocks(blocks);
+    if (turnId) {
+      this.promptMetricsByTurn.set(turnId, {
+        durationMs: Date.now() - startedAt,
+        memoryRetrieveMs,
+        contextProviderMs,
+        cardCount,
+        blockCount: assembled.blocks.length,
+        staticHash: assembled.staticHash,
+        stablePrefixHash: assembled.stablePrefixHash,
+      });
     }
-
-    // Inject episode working set (after cold memory, before compacted summary).
-    const workingSet = this.threadWorkingSets.get(thread.threadId);
-    if (workingSet?.frozenPromptBlock) {
-      prompt += `\n\n${workingSet.frozenPromptBlock}`;
-    }
-
-    // Inject compacted summary
-    // 注入压缩摘要
-    if (thread.status === 'compacted' && thread.tags?.compactedSummary) {
-      prompt += `\n\n## Previous Conversation Summary\n${thread.tags.compactedSummary}`;
-    }
-
-    return prompt;
+    return assembled.text;
   }
 
+  private createContextRecallContext(
+    thread: ThreadMeta,
+    userInput: UserInput,
+    turnId?: TurnId,
+  ): ContextRecallContext {
+    const pinnedPaths = splitTaggedValues(thread.tags?.pinnedFiles);
+    const selectedArtifacts = splitTaggedValues(thread.tags?.selectedArtifacts);
+    return {
+      threadId: thread.threadId,
+      turnId,
+      workspaceRoot: thread.workspaceRoot || this.config.workspaceRoot,
+      mode: thread.mode === 'ops' ? 'ops' : 'chat',
+      userInput: userInputToText(userInput),
+      pinnedPaths: [...new Set([...pinnedPaths, ...selectedArtifacts])],
+      knowledgeBaseIds: splitTaggedValues(thread.tags?.knowledgeBaseIds),
+      activeGoal: thread.tags?.activeGoal,
+      selectedArtifacts,
+    };
+  }
+
+  private flushPromptMetrics(turnId: TurnId): void {
+    const metrics = this.promptMetricsByTurn.get(turnId);
+    if (!metrics) return;
+    this.promptMetricsByTurn.delete(turnId);
+    void this.appendRunMonitorEvent(turnId, {
+      category: 'middleware',
+      type: 'prompt.build_ms',
+      message: 'Prompt assembled',
+      durationMs: metrics.durationMs,
+      metadata: {
+        blockCount: metrics.blockCount,
+        staticHash: metrics.staticHash,
+        stablePrefixHash: metrics.stablePrefixHash,
+      },
+    });
+    if (metrics.memoryRetrieveMs !== undefined) {
+      void this.appendRunMonitorEvent(turnId, {
+        category: 'memory',
+        type: 'memory.retrieve_ms',
+        message: 'Cold memory retrieval completed',
+        durationMs: metrics.memoryRetrieveMs,
+        metadata: { stablePrefixHash: metrics.stablePrefixHash },
+      });
+    }
+    if (metrics.contextProviderMs !== undefined) {
+      void this.appendRunMonitorEvent(turnId, {
+        category: 'middleware',
+        type: 'context.provider_ms',
+        message: 'Context cards recalled',
+        durationMs: metrics.contextProviderMs,
+        metadata: {
+          cardCount: metrics.cardCount ?? 0,
+          stablePrefixHash: metrics.stablePrefixHash,
+        },
+      });
+    }
+  }
   private async buildMemoryContext(thread: ThreadMeta, userInput: UserInput): Promise<string> {
     const settings = this.config.memory;
     if (!settings.memoryEnabled || !settings.useColdMemories) return '';
@@ -5335,21 +5521,10 @@ export class AgentLoop {
     });
     if (results.length === 0) return '';
 
-    const usedAt = new Date().toISOString();
-    // 每条记录各自有 try/catch、互不影响，可以并行写用量。
-    await Promise.all(results.map(async (result) => {
-      try {
-        await this.config.store.recordMemoryUsage?.(result.record.id, usedAt);
-      } catch (err) {
-        await this.appendRunMonitorEvent('memory-context', {
-          category: 'memory',
-          type: 'memory.usage_record_failed',
-          level: 'warning',
-          message: err instanceof Error ? err.message : String(err),
-          metadata: { memoryId: result.record.id },
-        });
-      }
-    }));
+    // Pre-token path is read-only: collect ids here and flush after the turn.
+    const pending = this.pendingMemoryUsageByThread.get(thread.threadId) ?? new Set<string>();
+    for (const result of results) pending.add(result.record.id);
+    this.pendingMemoryUsageByThread.set(thread.threadId, pending);
 
     const lines = results.map((result) => {
       const record = result.record;
@@ -5362,6 +5537,30 @@ export class AgentLoop {
       'Persistent memories retrieved for this turn. Use them only when relevant; each entry is source-marked for audit.',
       ...lines,
     ].join('\n');
+  }
+
+  private async flushMemoryUsage(threadId: ThreadId, turnId: TurnId): Promise<void> {
+    const pending = this.pendingMemoryUsageByThread.get(threadId);
+    if (!pending || pending.size === 0) return;
+    this.pendingMemoryUsageByThread.delete(threadId);
+    const usedAt = new Date().toISOString();
+    await Promise.all([...pending].map(async (memoryId) => {
+      try {
+        await this.config.store.recordMemoryUsage?.(memoryId, usedAt);
+      } catch (err) {
+        try {
+          await this.appendRunMonitorEvent(turnId, {
+            category: 'memory',
+            type: 'memory.usage_record_failed',
+            level: 'warning',
+            message: err instanceof Error ? err.message : String(err),
+            metadata: { memoryId },
+          });
+        } catch {
+          // Usage accounting must never change the turn outcome.
+        }
+      }
+    }));
   }
 
   private async buildLightMemoryContext(thread: ThreadMeta): Promise<string> {
@@ -5508,7 +5707,6 @@ export class AgentLoop {
     if (!settings.episodeMemoryEnabled) return;
 
     try {
-      const previousOpenEpisode = this.threadOpenEpisodes.get(thread.threadId) ?? null;
       const openEpisode = await getOpenEpisodeForThread(this.config.store, thread.threadId);
       if (openEpisode) {
         this.threadOpenEpisodes.set(thread.threadId, openEpisode);
@@ -5534,6 +5732,7 @@ export class AgentLoop {
         settings,
         activeGoal,
         selectedArtifacts,
+        { persist: false },
       );
 
       this.threadWorkingSets.set(thread.threadId, result.snapshot);
@@ -5542,21 +5741,7 @@ export class AgentLoop {
       }
 
       if (result.rebuilt) {
-        try {
-          await saveThreadWorkingSetSnapshot(this.config.store, result.snapshot);
-          if (result.openEpisode && result.openEpisode.id !== previousOpenEpisode?.id) {
-            await saveEpisodeRecord(this.config.store, result.openEpisode);
-          }
-        } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          await this.appendRunMonitorEvent(turnId, {
-            category: 'memory',
-            type: 'episode.working_set_save_failed',
-            level: 'warning',
-            message: `Failed to save rebuilt working set: ${message}`,
-          });
-        }
-
+        this.pendingWorkingSetByThread.set(thread.threadId, { result, settings });
         this.emit({
           type: 'episode.working_set_rebuilt',
           threadId: thread.threadId,
@@ -5595,6 +5780,38 @@ export class AgentLoop {
         type: 'episode.working_set_failed',
         level: 'warning',
         message: `Episode working set preparation failed: ${message}`,
+      });
+    }
+  }
+
+  private async persistPendingWorkingSet(threadId: ThreadId, turnId: TurnId): Promise<void> {
+    const pending = this.pendingWorkingSetByThread.get(threadId);
+    if (!pending) return;
+    this.pendingWorkingSetByThread.delete(threadId);
+    const { result, settings } = pending;
+    try {
+      if (result.sealedEpisode) {
+        await saveEpisodeRecord(this.config.store, result.sealedEpisode);
+      }
+      if (result.openEpisode) {
+        await saveEpisodeRecord(this.config.store, result.openEpisode);
+      }
+      const now = new Date().toISOString();
+      for (const episode of result.activeEpisodes) {
+        if (episode.temperature === 'cold') {
+          await promoteEpisodeToWarm(this.config.store, episode.id, new Date(now));
+        }
+        await recordEpisodeUsage(this.config.store, episode.id, now);
+      }
+      await saveThreadWorkingSetSnapshot(this.config.store, result.snapshot);
+      await demoteColdEpisodes(this.config.store, settings.episodeColdAfterDays);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      await this.appendRunMonitorEvent(turnId, {
+        category: 'memory',
+        type: 'episode.working_set_save_failed',
+        level: 'warning',
+        message: `Failed to persist rebuilt working set after turn: ${message}`,
       });
     }
   }
@@ -5987,6 +6204,16 @@ export class AgentLoop {
       } catch (err) {
         lifecycleError ??= err;
       }
+      try {
+        await this.flushMemoryUsage(runtimeContext.threadId, runtimeContext.turnId);
+      } catch {
+        // Usage accounting must never change the turn outcome.
+      }
+      try {
+        await this.persistPendingWorkingSet(runtimeContext.threadId, runtimeContext.turnId);
+      } catch {
+        // Memory persistence must never change the turn outcome.
+      }
     }
     if (lifecycleError) throw lifecycleError;
   }
@@ -6362,6 +6589,11 @@ function summarizeToolResultForMonitor(result: unknown): unknown {
     return result;
   }
   return result;
+}
+
+function splitTaggedValues(value: string | undefined): string[] {
+  if (!value?.trim()) return [];
+  return uniqueStrings(value.split(/[,;\n]/));
 }
 
 function uniqueStrings(values: string[]): string[] {

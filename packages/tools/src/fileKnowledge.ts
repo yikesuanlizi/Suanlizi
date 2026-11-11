@@ -68,7 +68,7 @@ export function artifactRoot(workspaceRoot: string): string {
   const configured = process.env.SUANLIZI_DATA_DIR?.trim();
   return configured
     ? path.join(configured, 'artifacts', path.basename(path.resolve(workspaceRoot)) || 'default')
-    : path.join(os.tmpdir(), 'suanlizi', path.basename(path.resolve(workspaceRoot)) || 'default', 'artifacts');
+    : path.join(path.resolve(workspaceRoot), '.suanlizi', 'artifacts');
 }
 
 export function artifactDocumentsDir(workspaceRoot: string): string {

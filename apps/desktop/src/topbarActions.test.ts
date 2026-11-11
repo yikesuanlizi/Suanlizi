@@ -42,7 +42,8 @@ describe('topbar actions', () => {
     const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
     const topbar = source.match(/<header className="topbar">([\s\S]*?)<\/header>/)?.[1] ?? '';
 
-    expect(topbar).toContain('mobileMenuButton');
+    /* 汉堡按钮已移除：窄屏不再提供第二条侧栏开关入口。 */
+    expect(topbar).not.toContain('mobileMenuButton');
     expect(topbar).toContain('helpButton');
     expect(topbar).toContain('openUnifiedMonitor');
     expect(topbar).toContain('rightPaneToggleButton');

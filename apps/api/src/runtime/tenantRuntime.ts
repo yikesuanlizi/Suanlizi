@@ -10,7 +10,15 @@ import { resolveModelCapabilities, type SystemMonitorStatus, type ThreadEvent } 
 import type { ThreadStore } from '@suanlizi/storage';
 import { BUILTIN_TOOLS, ToolRegistry } from '@suanlizi/tools';
 import { createDynamicContextProvider } from '../services/dynamicContext.js';
+import { createPersonalContextRegistry } from '../services/contextRegistry.js';
 import { createDingtalkForwardToolsForStore, dingtalkForwardingSystemPrompt } from '../services/dingtalkForwardTool.js';
+import {
+  CONVERSATION_TURN_TIMEOUT_MS,
+  SEND_CONVERSATION_MESSAGE_TOOL_NAME,
+  agentControlSystemPrompt,
+  createAgentControlToolsForStore,
+  type ConversationTurnOutcome,
+} from '../services/agentControlTools.js';
 import { resolveAppDataRoot } from '../config/appData.js';
 import {
   WEB_PROVIDER_SECRETS_KEY,
@@ -339,8 +347,7 @@ export function createTenantRuntime(options: TenantRuntimeOptions): TenantRuntim
   async function createAgent(
     configPatch: AgentCreateConfig = {},
     _tenantContext: TenantContext = defaultTenantContext,
-  ): Promise<{ agent: AgentLoop; model: ModelGateway; config: AgentRunConfig }> {
-    const tenantStore = options.rootStore;
+  ): Promise<{ agent: AgentLoop; model: ModelGateway; config: AgentRunConfig }> {    const tenantStore = options.rootStore;
     const tenantRepo = configRepo;
     const base = await tenantRepo.getDefaultRunConfig();
     const config = resolveConfig({ ...base, ...configPatch });
@@ -367,7 +374,9 @@ export function createTenantRuntime(options: TenantRuntimeOptions): TenantRuntim
         : `${defaultSystemPrompt}\n\n${connectorPrompt}`)}
 
 ## Managed temporary files
-For one-off scripts and disposable caches, use the application-managed tmp directory. Do not create runtime data folders or disposable caches in the project workspace. Application-managed tmp files may be removed after seven days; durable user-requested work belongs in the selected workspace.`;
+For one-off scripts and disposable caches, use the application-managed tmp directory. Do not create runtime data folders or disposable caches in the project workspace. Application-managed tmp files may be removed after seven days; durable user-requested work belongs in the selected workspace.
+
+${agentControlSystemPrompt(config.locale ?? 'zh')}`;
     if (config.hasWorkspace && config.workspaceRoot === hiddenChatWorkspaceRoot(config.dataDir)) {
       fs.mkdirSync(config.workspaceRoot, { recursive: true });
     }
@@ -420,6 +429,11 @@ For one-off scripts and disposable caches, use the application-managed tmp direc
     };
     const skills = await skillCache.loadFromDirectory(config.skillsRoot);
     const hooks = new LocalHookRegistry();
+    const contextRegistry = createPersonalContextRegistry({
+      store: tenantStore,
+      tenantId: DEFAULT_TENANT_ID,
+      workspaceRoot: config.workspaceRoot,
+    });
     const webProviderSecrets = await tenantStore.getSetting<WebProviderSecrets>(WEB_PROVIDER_SECRETS_KEY) ?? {};
     const webProvider = resolveWebProviderRuntimeConfig(config, webProviderSecrets);
     await mcpManager.configure(await tenantRepo.listMcpServers(), { startEnabled: false });
@@ -449,9 +463,19 @@ For one-off scripts and disposable caches, use the application-managed tmp direc
       modelMaxOutputTokens: modelConfig.maxTokens,
       agentRoles: config.agentRoles,
       systemPrompt: runtimeSystemPrompt,
-      tools: configPatch.tools ?? createTenantToolRegistry(tenantStore, config.toolTimeoutSeconds),
+      // 用户选定的开发分支：提示词与工具治理都据此约束 Agent 的工作范围。
+      // — Chinese: the branch the user picked constrains both the prompt and
+      //   the tool governance layer.
+      developmentBranch: config.developmentBranch,
+      tools: configPatch.tools ?? createTenantToolRegistry(tenantStore, config.toolTimeoutSeconds, {
+        getDefaultRunConfig: () => configRepo.getDefaultRunConfig(),
+        saveDefaultRunConfig: (patch) => saveDefaultRunConfig(patch, defaultTenantContext),
+        runConversationTurn: (threadId, message) => runConversationTurn(threadId, message),
+      }),
       mcpTools,
       dynamicContextProvider: createDynamicContextProvider(tenantStore),
+      contextCardsEnabled: true,
+      contextCardsProvider: (ctx) => contextRegistry.collect(ctx),
       memory: {
         memoryEnabled: config.memoryEnabled,
         autoExtractMemories: config.autoExtractMemories,
@@ -476,6 +500,38 @@ For one-off scripts and disposable caches, use the application-managed tmp direc
     return { agent, model, config };
   }
 
+  /**
+   * 在另一个线程上跑一个完整回合（供 send_conversation_message 工具调用）。
+   *
+   * 与 POST /api/threads/:id/turn 同源：读线程配置 → 建 agent → runTurn，
+   * 阻塞到回合结束并取最后一条助手回复。两点差异：
+   *   · 不占 maxActiveTasks 顶层名额 —— 这是工具内的派生回合，当前回合本身
+   *     已过一次名额；再叠一层会把「一个忙线程 + 一个工具呼叫」算成两个任务；
+   *   · 目标线程已有活动回合时 runTurn 直接抛错，转成 ok:false 返回给模型，
+   *     不会排队也不会死锁（A 等 B 的同时 B 若呼叫 A，A 正在运行必然被拒）。
+   * — English: run a full turn on another thread for the cross-conversation
+   *   tool; same lineage as the turn route, minus the top-level slot
+   *   reservation, and busy threads fail fast instead of queueing.
+   */
+  async function runConversationTurn(threadId: string, message: string): Promise<ConversationTurnOutcome> {
+    const thread = await options.rootStore.getThread(threadId);
+    if (!thread) return { ok: false, error: `Thread ${threadId} not found` };
+    try {
+      const config = await configRepo.getThreadRunConfig(threadId);
+      const { agent } = await createAgent(config);
+      const result = await agent.runTurn(threadId, { type: 'text', text: message });
+      const lastAssistant = [...result.items]
+        .reverse()
+        .find((item) => item.type === 'agent_message' && item.text.trim());
+      return {
+        ok: true,
+        ...(lastAssistant?.type === 'agent_message' ? { reply: lastAssistant.text } : {}),
+      };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   return {
     storeForTenant,
     configRepoForTenant,
@@ -493,16 +549,46 @@ For one-off scripts and disposable caches, use the application-managed tmp direc
   };
 }
 
-export function createTenantToolRegistry(store: ThreadStore, toolTimeoutSeconds?: number): ToolRegistry {
+/**
+ * 注册表工厂依赖的运行能力（由 createTenantRuntime 闭包提供）。
+ *
+ * 单独抽出来而不是在工厂里直接 import config 仓库：`runConversationTurn`
+ * 需要「读线程配置 → 建 agent → 跑回合」，与 tenantRuntime.createAgent 同源，
+ * 并且会反向依赖本工厂（createAgent 里建注册表）—— 用回调打破循环。
+ * — English: capabilities injected by the tenant runtime closure. The
+ *   conversation-turn callback breaks the createAgent ↔ registry cycle.
+ */
+export interface TenantToolRegistryOptions {
+  getDefaultRunConfig(): Promise<AgentRunConfig>;
+  saveDefaultRunConfig(patch: Partial<AgentRunConfig>): Promise<AgentRunConfig>;
+  runConversationTurn(threadId: string, message: string): Promise<ConversationTurnOutcome>;
+}
+
+export function createTenantToolRegistry(
+  store: ThreadStore,
+  toolTimeoutSeconds?: number,
+  options?: TenantToolRegistryOptions,
+): ToolRegistry {
   const registry = new ToolRegistry();
   const defaultTimeoutMs = toolTimeoutSeconds && toolTimeoutSeconds > 0
     ? toolTimeoutSeconds * 1_000
     : undefined;
+  // 会等待对方对话跑完整个回合，远超普通工具时长，不让全局 toolTimeoutSeconds
+  // 覆盖它自带的超时（否则长回复会被工具层超时切断）。
+  // — English: the conversation-turn tool waits for a full turn on another
+  //   thread; keep its own generous timeout instead of the global override.
+  const selfTimedTools = new Set<string>([SEND_CONVERSATION_MESSAGE_TOOL_NAME]);
   for (const tool of BUILTIN_TOOLS) {
     registry.register(defaultTimeoutMs ? { ...tool, timeoutMs: defaultTimeoutMs } : tool);
   }
   for (const tool of createDingtalkForwardToolsForStore(store)) {
     registry.register(defaultTimeoutMs ? { ...tool, timeoutMs: defaultTimeoutMs } : tool);
+  }
+  if (options) {
+    for (const tool of createAgentControlToolsForStore(store, options)) {
+      const keepOwnTimeout = selfTimedTools.has(tool.name) && typeof tool.timeoutMs === 'number';
+      registry.register(defaultTimeoutMs && !keepOwnTimeout ? { ...tool, timeoutMs: defaultTimeoutMs } : tool);
+    }
   }
   return registry;
 }

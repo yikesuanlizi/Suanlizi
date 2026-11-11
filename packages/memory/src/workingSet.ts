@@ -25,6 +25,7 @@ export interface WorkingSetResult {
   snapshot: ThreadWorkingSetSnapshot;
   activeEpisodes: EpisodeRecord[];
   openEpisode: EpisodeRecord | null;
+  sealedEpisode?: EpisodeRecord | null;
   rebuilt: boolean;
   switchReason: SwitchReason;
 }
@@ -63,7 +64,9 @@ export async function buildOrReuseWorkingSet(
   settings: EpisodeMemorySettings,
   activeGoal?: string,
   selectedArtifacts?: string[],
+  options: { persist?: boolean } = {},
 ): Promise<WorkingSetResult> {
+  const persist = options.persist !== false;
   const workspaceRoot = thread.workspaceRoot;
   const userText = userInputToText(userInput);
   const taskFingerprint = computeTaskFingerprint(userText, activeGoal);
@@ -78,6 +81,7 @@ export async function buildOrReuseWorkingSet(
       snapshot: existing,
       activeEpisodes: [],
       openEpisode,
+      sealedEpisode: null,
       rebuilt: false,
       switchReason: 'no_switch',
     };
@@ -109,9 +113,11 @@ export async function buildOrReuseWorkingSet(
   const shouldSeal = sealReasons.includes(switchReason);
 
   let nextOpenEpisode = openEpisode;
+  let sealedEpisode: EpisodeRecord | null = null;
   if (shouldSeal && openEpisode && openEpisode.lifecycle === 'open') {
     const sealed = sealEpisode(openEpisode, switchReason);
-    await saveEpisodeRecord(store, sealed);
+    sealedEpisode = sealed;
+    if (persist) await saveEpisodeRecord(store, sealed);
     nextOpenEpisode = createEpisodeRecord({
       workspaceRoot,
       sourceThreadId: thread.threadId,
@@ -121,7 +127,7 @@ export async function buildOrReuseWorkingSet(
       sourceTurnEndIndex: currentTurnIndex,
       objective: deriveObjective(userInput),
     });
-    await saveEpisodeRecord(store, nextOpenEpisode);
+    if (persist) await saveEpisodeRecord(store, nextOpenEpisode);
   } else if (!nextOpenEpisode) {
     nextOpenEpisode = createEpisodeRecord({
       workspaceRoot,
@@ -132,12 +138,12 @@ export async function buildOrReuseWorkingSet(
       sourceTurnEndIndex: currentTurnIndex,
       objective: deriveObjective(userInput),
     });
-    await saveEpisodeRecord(store, nextOpenEpisode);
+    if (persist) await saveEpisodeRecord(store, nextOpenEpisode);
   }
 
   const episodeIdentity = computeEpisodeIdentity(nextOpenEpisode, activeGoal, selectedArtifacts);
 
-  await demoteColdEpisodes(store, settings.episodeColdAfterDays);
+  if (persist) await demoteColdEpisodes(store, settings.episodeColdAfterDays);
 
   const recalled = await retrieveEpisodesForWorkingSet(
     store,
@@ -162,11 +168,13 @@ export async function buildOrReuseWorkingSet(
 
   const activeEpisodes = await loadEpisodeRecords(store, recalled);
   const now = new Date().toISOString();
-  for (const episode of activeEpisodes) {
-    if (episode.temperature === 'cold') {
-      await promoteEpisodeToWarm(store, episode.id, new Date(now));
+  if (persist) {
+    for (const episode of activeEpisodes) {
+      if (episode.temperature === 'cold') {
+        await promoteEpisodeToWarm(store, episode.id, new Date(now));
+      }
+      await recordEpisodeUsage(store, episode.id, now);
     }
-    await recordEpisodeUsage(store, episode.id, now);
   }
 
   const frozenPromptBlock = buildEpisodePromptBlock(activeEpisodes);
@@ -184,12 +192,13 @@ export async function buildOrReuseWorkingSet(
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
   };
-  await saveThreadWorkingSetSnapshot(store, snapshot);
+  if (persist) await saveThreadWorkingSetSnapshot(store, snapshot);
 
   return {
     snapshot,
     activeEpisodes,
     openEpisode: nextOpenEpisode,
+    sealedEpisode,
     rebuilt: true,
     switchReason,
   };

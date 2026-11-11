@@ -148,6 +148,10 @@ export interface KnowledgeBaseRecord {
   updatedAt: string;
   version: number;
   source?: { kind: 'directory'; grantId?: string; canonicalPath: string; authorizedAt: string };
+  /** New records default to workspace; old records normalize to workspace too. */
+  visibility?: 'workspace' | 'global';
+  /** Empty/legacy bindings preserve the old explicit-Ops behavior. */
+  bindings?: Array<'chat' | 'ops'>;
 }
 
 /**
@@ -215,6 +219,8 @@ function normalizeState(state: CatalogState): CatalogState {
     bases: Object.fromEntries(Object.entries(state.bases ?? {}).map(([id, base]) => [id, {
       ...base,
       source: base.source,
+      visibility: base.visibility ?? 'workspace',
+      bindings: base.bindings?.length ? base.bindings : ['chat', 'ops'],
     }])),
     snapshots: Object.fromEntries(
       Object.entries(state.snapshots ?? {}).map(([id, snapshot]) => [id, {
@@ -438,6 +444,8 @@ export async function ensureKnowledgeBaseFromSource(
       createdAt: now,
       updatedAt: now,
       version: 1,
+      visibility: 'workspace',
+      bindings: options.scope === 'ops' ? ['ops'] : ['chat'],
     };
     state.bases[base.knowledgeBaseId] = base;
   }
@@ -649,6 +657,31 @@ export async function syncKnowledgeBase(
   });
 }
 
+export async function updateKnowledgeBaseBindings(
+  store: ThreadStore,
+  tenantId: string,
+  knowledgeBaseId: string,
+  bindings: Array<'chat' | 'ops'>,
+): Promise<KnowledgeBaseRecord> {
+  void tenantId;
+  const nextBindings = [...new Set(bindings)];
+  if (nextBindings.length === 0) throw new Error('At least one knowledge binding is required');
+  return withCatalogLock(store, async () => {
+    const state = await loadState(store);
+    const base = state.bases[knowledgeBaseId];
+    if (!base || base.status === 'deleted') throw new Error('KnowledgeBase not found');
+    const updated = {
+      ...base,
+      bindings: nextBindings,
+      updatedAt: new Date().toISOString(),
+      version: base.version + 1,
+    };
+    state.bases[knowledgeBaseId] = updated;
+    await saveState(store, state);
+    return updated;
+  });
+}
+
 export async function renameKnowledgeBase(store: ThreadStore, tenantId: string, knowledgeBaseId: string, name: string): Promise<KnowledgeBaseRecord> {
   const nextName = name.trim();
   if (!nextName) throw new Error('KnowledgeBase name is required');
@@ -745,12 +778,84 @@ export async function queryKnowledge(
   tenantId: string,
   input: { knowledgeBaseIds: string[]; snapshotIds?: string[]; query: string; maxHits?: number },
 ): Promise<{ receipt: KnowledgeQueryReceipt; hits: KnowledgeChunkRecord[] }> {
+  void tenantId;
   return withCatalogLock(store, async () => {
+    const state = await loadState(store);
+    const core = searchKnowledgeState(store, state, input);
+    const receipt: KnowledgeQueryReceipt = {
+      receiptId: `receipt_${randomUUID()}`,
+      knowledgeBaseIds: core.bases.map((base) => base.knowledgeBaseId),
+      snapshotIds: core.snapshotIds,
+      normalizedQueryHash: hash(core.terms.join(' ')),
+      queryVersion: 'wiki-core-lexical-v1',
+      indexVersion: core.indexVersion,
+      orderedHits: core.selected.map((item, index) => ({ chunkId: item.chunk.chunkId, rank: index + 1, score: item.score })),
+      truncated: core.scored.length > core.selected.length,
+      truncationReasons: core.scored.length > core.selected.length ? ['max_hits'] : [],
+      maxHits: core.maxHits,
+      createdAt: new Date().toISOString(),
+    };
+    state.receipts[receipt.receiptId] = receipt;
+    await saveState(store, state, { rebuildIndex: false });
+    return { receipt, hits: core.selected.map((item) => item.chunk) };
+  });
+}
+
+/**
+ * Pure-read search for first-token recall. Unlike queryKnowledge it never
+ * creates a receipt and never persists catalog state.
+ */
+export async function searchContext(
+  store: ThreadStore,
+  tenantId: string,
+  input: {
+    knowledgeBaseIds: string[];
+    snapshotIds?: string[];
+    query: string;
+    maxHits?: number;
+    modes?: Array<'chat' | 'ops'>;
+  },
+): Promise<{ hits: KnowledgeChunkRecord[]; indexVersion: string }> {
+  void tenantId;
   const state = await loadState(store);
+  const core = searchKnowledgeState(store, state, input);
+  return {
+    hits: core.selected.map((item) => item.chunk),
+    indexVersion: core.indexVersion,
+  };
+}
+
+interface KnowledgeSearchStateResult {
+  bases: KnowledgeBaseRecord[];
+  snapshotIds: string[];
+  terms: string[];
+  scored: Array<{ chunk: KnowledgeChunkRecord; score: number }>;
+  selected: Array<{ chunk: KnowledgeChunkRecord; score: number }>;
+  indexVersion: string;
+  maxHits: number;
+}
+
+function searchKnowledgeState(
+  store: ThreadStore,
+  state: CatalogState,
+  input: {
+    knowledgeBaseIds: string[];
+    snapshotIds?: string[];
+    query: string;
+    maxHits?: number;
+    modes?: Array<'chat' | 'ops'>;
+  },
+): KnowledgeSearchStateResult {
   const bases = input.knowledgeBaseIds.map((id) => state.bases[id]).filter((item): item is KnowledgeBaseRecord => Boolean(
-    item && item.status !== 'deleted',
+    item
+    && item.status !== 'deleted'
+    && (input.modes?.length
+      ? (item.bindings?.length ? item.bindings : (['chat', 'ops'] as Array<'chat' | 'ops'>)).some((binding) => input.modes?.includes(binding))
+      : true),
   ));
-  if (bases.length !== new Set(input.knowledgeBaseIds).size) throw new Error('One or more selected knowledge bases are unavailable');
+  if (bases.length !== new Set(input.knowledgeBaseIds).size) {
+    throw new Error('One or more selected knowledge bases are unavailable');
+  }
   const requestedSnapshotIds = input.snapshotIds?.length
     ? input.snapshotIds
     : bases.map((base) => base.currentSnapshotId).filter((id): id is string => Boolean(id));
@@ -759,7 +864,9 @@ export async function queryKnowledge(
     const snapshot = state.snapshots[id];
     return Boolean(snapshot && snapshot.status === 'ready' && allowedBaseIds.has(snapshot.knowledgeBaseId));
   });
-  if (snapshotIds.length !== requestedSnapshotIds.length) throw new Error('One or more selected knowledge snapshots are unavailable');
+  if (snapshotIds.length !== requestedSnapshotIds.length) {
+    throw new Error('One or more selected knowledge snapshots are unavailable');
+  }
   const terms = tokenizeWikiQuery(input.query);
   const candidates = snapshotIds.flatMap((id) => state.snapshots[id]?.chunks ?? []);
   const ftsIds = terms.length > 0 && store.knowledgeSqlite
@@ -796,26 +903,21 @@ export async function queryKnowledge(
       score: result.score,
     })));
   const maxHits = Math.max(1, Math.min(input.maxHits ?? 20, 100));
-  const selected = scored.slice(0, maxHits);
-  const indexVersions = snapshotIds.map((id) => state.snapshots[id]?.indexVersion).filter((value): value is string => Boolean(value));
-  const indexVersion = indexVersions.length === 1 ? indexVersions[0] : hash(indexVersions.sort().join('|')).slice(0, 24);
-  const receipt: KnowledgeQueryReceipt = {
-    receiptId: `receipt_${randomUUID()}`,
-    knowledgeBaseIds: bases.map((base) => base.knowledgeBaseId),
+  const indexVersions = snapshotIds
+    .map((id) => state.snapshots[id]?.indexVersion)
+    .filter((value): value is string => Boolean(value));
+  const indexVersion = indexVersions.length === 1
+    ? indexVersions[0]
+    : hash(indexVersions.sort().join('|')).slice(0, 24);
+  return {
+    bases,
     snapshotIds,
-    normalizedQueryHash: hash(terms.join(' ')),
-    queryVersion: 'wiki-core-lexical-v1',
+    terms,
+    scored,
+    selected: scored.slice(0, maxHits),
     indexVersion,
-    orderedHits: selected.map((item, index) => ({ chunkId: item.chunk.chunkId, rank: index + 1, score: item.score })),
-    truncated: scored.length > selected.length,
-    truncationReasons: scored.length > selected.length ? ['max_hits'] : [],
     maxHits,
-    createdAt: new Date().toISOString(),
   };
-  state.receipts[receipt.receiptId] = receipt;
-  await saveState(store, state, { rebuildIndex: false });
-  return { receipt, hits: selected.map((item) => item.chunk) };
-  });
 }
 
 /**

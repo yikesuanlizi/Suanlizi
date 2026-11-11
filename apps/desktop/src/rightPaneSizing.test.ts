@@ -41,6 +41,19 @@ describe('right pane sizing', () => {
     expect(source).toContain('minmax(${layout.mainMin}px, 1fr) ${PANE_DIVIDER_WIDTH}px minmax(${layout.min}px, ${layout.width}px)');
   });
 
+  /* 回归：拖拽期直接写 DOM 的前提是 App 把 .contentGrid 的 ref 交给 hook，
+     并且分隔条的 pointerdown 仍然接到 hook 上。缺任何一环，拖拽就会退回
+     「松手才动」或者根本不响应。
+     — English: the direct-DOM drag only works if App hands the .contentGrid
+       ref to the hook and the divider still wires pointerdown to it. */
+  it('App hands the content grid ref to the hook and the divider drives it', () => {
+    const app = readFileSync(join(here, 'App.tsx'), 'utf-8');
+    const sizingCall = app.slice(app.indexOf('useRightPaneSizing('), app.indexOf(');', app.indexOf('useRightPaneSizing(')));
+    expect(sizingCall).toContain('contentGridRef,');
+    expect(app).toContain('style={{ gridTemplateColumns: rightPaneGridTemplateColumns }}');
+    expect(app).toContain('onPointerDown={startRightPaneResize}');
+  });
+
   it('keeps workbench tabs mounted and transitions them only on compositor-friendly properties', () => {
     const workbench = readFileSync(join(here, 'components', 'workbench', 'WorkspaceWorkbench.tsx'), 'utf-8');
     const styles = readStyleChain(join(here, 'styles.css'));

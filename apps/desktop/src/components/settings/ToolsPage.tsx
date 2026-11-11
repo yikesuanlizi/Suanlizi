@@ -1,7 +1,7 @@
 // 设置面板：插件中心。对齐原型 new-ui.html:4370-4386 ——
-// 一个「Skills 根目录」分组 + 推荐 / MCP / Skills / 联网工具四个 .setGroup，
-// 每个分组内是 .setList / .setItem 条目行（原型没有内层 tab 栏，全部平铺在滚动区）。
-import React from 'react';
+// 内层 tab：推荐 / Skills / MCP / 联网工具。每个 tab 内是 .setGroup + .setList 条目行，
+// 避免插件数量增长后整页无限拉长。
+import React, { useState } from 'react';
 import { SettingsPageHeader } from './SettingsPageHeader.js';
 import type { Locale, RunConfig } from '../../config/config.js';
 import type { McpConfig, McpServerStatus, SkillEntry, WebProviderPublicConfig } from '../../shared/types.js';
@@ -96,6 +96,7 @@ export function ToolsPage({
   handleFirecrawlToggle,
   pluginNotice,
 }: ToolsPageProps) {
+  const [activeTab, setActiveTab] = useState<'recommended' | 'skills' | 'mcp' | 'web'>('recommended');
   const firecrawlMasked = webProviderState?.firecrawl.masked ?? '';
   const firecrawlHasPreview = /[.•·]/.test(firecrawlMasked);
   const firecrawlConfigured = Boolean(webProviderState?.firecrawl.configured && firecrawlHasPreview);
@@ -115,10 +116,25 @@ export function ToolsPage({
     <section className="setMain" id="settings-plugins">
       <SettingsPageHeader
         title={text(locale, '插件中心', '插件中心')}
-        hint={text(locale, '推荐 · MCP · Skills · 联网工具', '推荐 · MCP · Skills · 联网工具')}
+        hint={text(locale, '推荐 · Skills · MCP · 联网工具', 'Recommended · Skills · MCP · Web tools')}
       />
       <div className="setMainScroll">
+        <div className="pluginTabBar">
+          <SetSegment
+            value={activeTab}
+            ariaLabel={text(locale, '插件分类', 'Plugin category')}
+            options={[
+              { value: 'recommended', label: text(locale, '推荐', 'Recommended') },
+              { value: 'skills', label: `Skills${skillsList.length ? ` ${skillsList.length}` : ''}` },
+              { value: 'mcp', label: `MCP${mcps.length ? ` ${mcps.length}` : ''}` },
+              { value: 'web', label: text(locale, '联网工具', 'Web tools') },
+            ]}
+            onChange={(next) => setActiveTab(next as typeof activeTab)}
+          />
+        </div>
+
         <SetGroup
+          className={activeTab === 'skills' ? undefined : 'pluginTabPanelHidden'}
           title={text(locale, 'Skills 根目录', 'Skills root')}
           iconPath="M4 6h16M6 10h12M6 14h12"
         >
@@ -143,6 +159,7 @@ export function ToolsPage({
         {pluginNotice ? <SetNote>{pluginNotice}</SetNote> : null}
 
         <SetGroup
+          className={activeTab === 'recommended' ? undefined : 'pluginTabPanelHidden'}
           title={text(locale, '推荐', 'Recommended')}
           meta={String(recommendedPluginCatalog.length)}
           iconPath="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2"
@@ -188,6 +205,7 @@ export function ToolsPage({
         </SetGroup>
 
         <SetGroup
+          className={activeTab === 'mcp' ? undefined : 'pluginTabPanelHidden'}
           title="MCP"
           meta={String(mcps.length)}
           iconPath="M4 6h16M6 10h12M6 14h12"
@@ -252,6 +270,7 @@ export function ToolsPage({
         </SetGroup>
 
         <SetGroup
+          className={activeTab === 'skills' ? undefined : 'pluginTabPanelHidden'}
           title={t(locale, 'skills')}
           meta={String(skillsList.length)}
           iconPath="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2"
@@ -283,6 +302,7 @@ export function ToolsPage({
         </SetGroup>
 
         <SetGroup
+          className={activeTab === 'web' ? undefined : 'pluginTabPanelHidden'}
           title={text(locale, '联网工具', 'Web tools')}
           meta="2"
           iconPath="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20Z"

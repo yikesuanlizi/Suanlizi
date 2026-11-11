@@ -15,6 +15,7 @@ import { installGracefulShutdown } from './runtime/shutdown.js';
 import { handlePickWorkspaceDirectory } from './routes/workspacePicker.js';
 import { autoStartDingtalkForTenant, handleBotRoute } from './routes/botRoute.js';
 import { handleWorkspaceFilesRoute } from './routes/workspaceFiles.js';
+import { handleWorkspaceBranchesRoute } from './routes/workspaceBranches.js';
 import { handleTerminalRoute } from './routes/terminal.js';
 import { handleSettingsRoute } from './routes/settingsRoute.js';
 import { handleWorkflowRoute } from './routes/workflowRoute.js';
@@ -165,6 +166,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     publishEvent: publishTenantEvent,
   })) return;
   if (await handleWorkspaceFilesRoute({ req, res, url })) return;
+  if (await handleWorkspaceBranchesRoute({ req, res, url })) return;
   if (await handleTerminalRoute({ req, res, url })) return;
   if (await handleKnowledgeRoute({ req, res, url, segments, store, tenantContext })) return;
   if (await handleOpsRoute({

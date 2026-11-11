@@ -179,6 +179,18 @@ export function withSyntheticUserMessages<T extends ThreadItemLike>(
   );
   const consumed = new Set<string>();
   const ordered: ThreadItemLike[] = [];
+  /* 先按 turnId 把条目分桶，再逐个 turn 取用。此前是「每个 turn 全量
+     扫一遍 items」—— turns × items 的嵌套循环，长对话（上千轮）时
+     打开会话要多花掉几百毫秒。分桶后是线性的。
+     — Chinese: bucket the items by turnId first; the old nested loop was
+       O(turns × items) and cost hundreds of ms on long threads. */
+  const itemsByTurn = new Map<string, T[]>();
+  for (const item of items) {
+    if (!item.turnId) continue;
+    const bucket = itemsByTurn.get(item.turnId);
+    if (bucket) bucket.push(item);
+    else itemsByTurn.set(item.turnId, [item]);
+  }
   for (const turn of turns) {
     if (!turnIdsWithUserMessage.has(turn.turnId)) {
       ordered.push({
@@ -189,11 +201,9 @@ export function withSyntheticUserMessages<T extends ThreadItemLike>(
         timestamp: 'startedAt' in turn && typeof turn.startedAt === 'string' ? turn.startedAt : undefined,
       });
     }
-    for (const item of items) {
-      if (item.turnId === turn.turnId) {
-        ordered.push(item);
-        consumed.add(item.id);
-      }
+    for (const item of itemsByTurn.get(turn.turnId) ?? []) {
+      ordered.push(item);
+      consumed.add(item.id);
     }
   }
   ordered.push(...items.filter((item) => !consumed.has(item.id)));
@@ -208,12 +218,21 @@ export function groupTranscriptItems<T extends ThreadItemLike>(
   const userByTurn = new Map<string, ThreadItemLike>();
   const assistantItemsByTurn = new Map<string, ThreadItemLike[]>();
   const turnOrder: string[] = [];
+  /* turnOrder 的成员判断用 Set，而不是每次 includes 扫一遍数组 ——
+     此前是 O(n²)。turns 里的 id 同样用 Set 判断。
+     — Chinese: membership tests use Sets; the old includes() scan was
+       O(n²) on long threads. */
+  const turnOrderSet = new Set<string>();
+  const knownTurnIds = new Set(turns.map((turn) => turn.turnId));
   const unscoped: ThreadItemLike[] = [];
   for (const item of items) {
     if (!isTranscriptItem(item)) continue;
     const key = item.turnId;
     if (!key) { unscoped.push(item); continue; }
-    if (!turnOrder.includes(key)) turnOrder.push(key);
+    if (!turnOrderSet.has(key)) {
+      turnOrderSet.add(key);
+      turnOrder.push(key);
+    }
     if (item.type === 'user_message') userByTurn.set(key, item);
     else {
       const existing = assistantItemsByTurn.get(key) ?? [];
@@ -222,8 +241,8 @@ export function groupTranscriptItems<T extends ThreadItemLike>(
     }
   }
   const orderedTurnIds = [
-    ...turns.map((turn) => turn.turnId).filter((turnId) => turnOrder.includes(turnId)),
-    ...turnOrder.filter((turnId) => !turns.some((turn) => turn.turnId === turnId)),
+    ...turns.map((turn) => turn.turnId).filter((turnId) => turnOrderSet.has(turnId)),
+    ...turnOrder.filter((turnId) => !knownTurnIds.has(turnId)),
   ];
   const groups: TranscriptGroup[] = [];
   for (const turnId of orderedTurnIds) {

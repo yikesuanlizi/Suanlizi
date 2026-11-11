@@ -2,6 +2,7 @@
 import type { ApprovalHandler, PermissionPreset, Sandbox } from '@suanlizi/sandbox';
 import type { AccessRequest, ApprovalRequest } from '@suanlizi/protocol';
 import type { RuntimeMiddleware, RuntimeToolResponse } from './middleware.js';
+import { findBranchMutation } from './gitBranchGuard.js';
 
 // ToolGovernanceConfig：工具治理策略配置
 export interface ToolGovernanceConfig {
@@ -26,6 +27,12 @@ export interface ToolGovernanceMiddlewareOptions {
   sandbox: () => Sandbox;
   /** 可选的治理策略配置，未提供时使用默认行为。 */
   governance?: ToolGovernanceConfig;
+  /**
+   * 当前线程选定的开发分支。非空时，命令执行前会拦截改分支的命令
+   * （git switch / checkout / branch / worktree / reset --hard / clean -f / stash）。
+   * 提示词已经告诉模型「只能在这条分支上工作」，这里是硬边界，防止模型绕过。
+   */
+  developmentBranch?: string;
 }
 
 // 创建工具治理中间件：在 beforeTool 中依次执行黑名单检查、频率检查、只读沙箱检查、命令策略检查以及人工审批
@@ -71,7 +78,33 @@ export function createToolGovernanceMiddleware(options: ToolGovernanceMiddleware
         );
       }
 
+      // 最高权限档门禁：requiredPolicy: 'full' 的工具（改全局设置这类能改写
+      // 整个应用行为的操作）只在 danger_full_access 预设下放行。中档
+      // workspace_write 与只读档一律拒绝 —— 用户原话「前提是权限最高」。
+      // — English: the top tier. requiredPolicy 'full' tools (e.g. rewriting
+      //   global app settings) only run under danger_full_access.
+      if (request.toolDef?.requiredPolicy === 'full' && ctx.permissions.level !== 'full') {
+        return failedGovernanceResponse(
+          ctx.locale === 'zh'
+            ? `工具 "${request.toolName}" 需要最高权限预设（danger_full_access），当前权限级别不足。`
+            : `Tool "${request.toolName}" requires the top permission preset (danger_full_access).`,
+          'SANDBOX_DENIED',
+        );
+      }
+
       if (request.toolName === 'shell_command' && typeof request.args.command === 'string') {
+        // 选定开发分支后，Agent 不得改动分支本身，也不应丢掉用户改动。
+        const branchMutation = options.developmentBranch
+          ? findBranchMutation(request.args.command)
+          : null;
+        if (branchMutation) {
+          return failedGovernanceResponse(
+            ctx.locale === 'zh'
+              ? `当前线程选定了开发分支「${options.developmentBranch}」，禁止执行改分支的命令（${branchMutation}）。请在该分支上继续工作。`
+              : `This thread pinned the development branch "${options.developmentBranch}"; branch-changing commands (${branchMutation}) are blocked. Continue working on the selected branch.`,
+            'BRANCH_MUTATION_BLOCKED',
+          );
+        }
         const execResult = options.sandbox().evaluateCommand(request.args.command);
         if (execResult.decision === 'forbidden') {
           const reason = execResult.matchedRules[0]?.justification ?? 'Blocked by exec policy';

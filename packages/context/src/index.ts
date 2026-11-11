@@ -1,3 +1,6 @@
+export { ContextCardRegistry } from './cards/contextRegistry.js';
+export type { ContextCardCollection, ContextCardDiagnostic, ContextCardRegistryOptions } from './cards/contextRegistry.js';
+
 export { createContextEngine } from './contextEngine.js';
 export type { ContextEngine } from './contextEngine.js';
 export { truncateToTokenBudget } from './tokenBudget.js';
@@ -63,3 +66,12 @@ export type {
 } from './experience/index.js';
 export { InMemoryExperienceStore, JsonExperienceStore } from './experience/index.js';
 export { evaluateCandidate, classifyErrorMessage } from './experience/index.js';
+export {
+  assemblePromptBlocks,
+  computePromptHashes,
+  createPromptBlock,
+  hashPromptText,
+  renderPromptBlocks,
+  stablePromptPrefix,
+} from './promptBlocks.js';
+export type { PromptBlock, PromptBlockAssembly, PromptBlockZone } from './promptBlocks.js';

@@ -177,7 +177,7 @@ describe('ComposerBar', () => {
     expect(finalContract).toContain('border-radius: 10px;');
   });
 
-  it('renders Plan, Goal, and Ops as read-only indicators and Dynamic Workflow as thinking level four', () => {
+  it('shows the execution mode only in the pill, without a second indicator next to it', () => {
     const chatHtml = renderComposer();
     const planHtml = renderComposer({ executionMode: 'plan' });
     const goalHtml = renderComposer({ executionMode: 'goal' });
@@ -185,35 +185,58 @@ describe('ComposerBar', () => {
     const workflowHtml = renderComposer({ thinkingMode: 'workflow' });
     const source = readFileSync(join(here, 'ComposerBar.tsx'), 'utf-8');
     const styles = readAppStyles();
-    const mainSource = readFileSync(join(here, '..', 'main.tsx'), 'utf-8');
+    const appSource = readFileSync(join(here, '..', 'App.tsx'), 'utf-8');
 
-    expect(chatHtml).not.toContain('对话');
-    expect(chatHtml).not.toContain('modeIndicator');
-    expect(planHtml).toContain('modeIndicatorPlan');
+    // 执行模式只有一个可见入口：那枚胶囊。此前胶囊左侧还并列画了
+    // 一份「计划 / Goal / Ops」指示器，同一状态出现两处。
+    // — English: the pill is the only place the mode is shown.
+    for (const html of [chatHtml, planHtml, goalHtml, opsHtml, workflowHtml]) {
+      expect(html).not.toContain('modeIndicator');
+      expect(html).not.toContain('modeIndicatorDismiss');
+    }
+    expect(chatHtml).toContain('modePill');
+    expect(chatHtml).toContain('对话');
     expect(planHtml).toContain('>计划<');
-    expect(goalHtml).toContain('modeIndicatorGoal');
     expect(goalHtml).toContain('>Goal<');
-    expect(opsHtml).toContain('modeIndicatorOps');
     expect(opsHtml).toContain('>Ops<');
     expect(workflowHtml).not.toContain('modeIndicator');
-    expect(planHtml).toMatch(/<span class="modeIndicator[^>]*>/);
-    expect(goalHtml).toMatch(/<span class="modeIndicator[^>]*>/);
-    expect(opsHtml).toMatch(/<span class="modeIndicator[^>]*>/);
-    expect(planHtml).toContain('modeIndicatorDismiss');
-    expect(goalHtml).toContain('modeIndicatorDismiss');
-    expect(opsHtml).toContain('modeIndicatorDismiss');
-    expect(goalHtml).not.toContain('spark');
-    expect(source).not.toContain('executionModeSelect');
-    expect(readFileSync(join(here, 'ThinkingEffortSelect.tsx'), 'utf-8')).toContain("value: 'workflow'");
 
+    // 手动选档位必须回写：胶囊的 onChange 接到 App 的 selectExecutionMode。
+    // — Chinese: picking a mode by hand must write back to the store.
+    expect(source).toContain('<ExecutionModePill');
+    expect(source).toContain('onChange={(mode) => onExecutionModeChange(mode)}');
+    expect(appSource).toContain('onExecutionModeChange={selectExecutionMode}');
+    expect(appSource).not.toContain('onClearExecutionMode');
+
+    expect(source).not.toContain('executionModeSelect');
     expect(source).toContain('ComposerThinkingMode');
-    expect(styles).toContain('.modeIndicator');
-    expect(styles).toContain('modeIndicatorDismiss');
-    expect(styles).toContain('pointer-events: auto;');
-    expect(styles).toContain('#f97316');
-    expect(mainSource).toContain("submitExecutionMode('goal', command.args, attachments)");
-    expect(mainSource).toContain('submitDynamicWorkflow(command.args, attachments)');
-    expect(mainSource).not.toContain("submitExecutionMode('workflow'");
+    expect(styles).not.toContain('.modeIndicator');
+    expect(appSource).toContain("submitExecutionMode('goal', command.args, attachments)");
+    expect(appSource).toContain('submitDynamicWorkflow(command.args, attachments)');
+    expect(appSource).not.toContain("submitExecutionMode('workflow'");
+  });
+
+  it('keeps the plus for attaching files and puts the branch picker in the tool row', () => {
+    const html = renderComposer({ workspaceRoot: 'D:/repo', developmentBranch: 'feature/agent-console' });
+    const source = readFileSync(join(here, 'ComposerBar.tsx'), 'utf-8');
+    const branchSource = readFileSync(join(here, 'DevelopmentBranchPicker.tsx'), 'utf-8');
+
+    // 输入框左侧的加号只负责选文件。
+    expect(html).toContain('composerInputLine');
+    expect(html).toContain('composerAttachButton');
+    expect(source).toContain("t(config.locale, 'attachFile')");
+    // 分支选择是工具条里独立的一枚 chip，不与加号合并。
+    expect(html).toContain('composerToolsRow');
+    expect(html).toContain('developmentBranchPicker');
+    expect(html).toContain('developmentBranchButton');
+    expect(html).toContain('developmentBranchLabel');
+    // 全文名通过 title 悬浮展示。
+    expect(html).toContain('选择开发分支：feature/agent-console');
+    expect(branchSource).toContain('<Icon name="branch" />');
+    expect(branchSource).not.toContain('<Icon name="plus" />');
+    // 旧的「添加文件」文字 chip 已移除；加号按钮只有 title，不渲染可见文字。
+    expect(html).not.toContain('<span>添加文件</span>');
+    expect(html).toContain('title="添加文件"');
   });
 
   it('changes the intent prompt for Plan, Goal and Dynamic Workflow', () => {
@@ -227,10 +250,11 @@ describe('ComposerBar', () => {
 
     expect(source).toContain('.composerBottom:not(.workflowMode)');
     expect(source).toContain('flex-wrap: wrap !important;');
-    expect(source).toContain('.composerActions > .modeSelect');
+    // 工具行按整行收缩，不再只针对旧的 .modeSelect。
+    expect(source).toContain('.composerActions > *');
     expect(source).toContain('width: auto !important;');
     expect(source).toContain('width: 100% !important;');
-    expect(source).toContain('.composerMeta .modelPresetSelect');
+    expect(source).toContain('.composerBottom .modelThinkingSelect');
     expect(source).toContain('overflow: hidden !important;');
   });
   it('keeps every composer icon on the shared line-icon family', () => {
@@ -241,16 +265,23 @@ describe('ComposerBar', () => {
     expect(source).toContain(`<Icon name="messageShield" />`);
     expect(source).toContain(`<Icon name="shieldAlert" />`);
     expect(source).toContain("tone: 'warning'");
-    // 思考档位收进下拉滑条，Workflow 仍是独立档位。
-    expect(source).toContain("ThinkingEffortSelect");
+    // 思考档位是横向滑轨（不是下拉菜单），Workflow 仍是独立档位。
+    expect(source).toContain("ThinkingEffortSlider");
     expect(source).not.toContain("thinkingSlider");
-    const effort = readFileSync(join(here, 'ThinkingEffortSelect.tsx'), 'utf-8');
+    const effort = readFileSync(join(here, 'ThinkingEffortSlider.tsx'), 'utf-8');
     expect(effort).toContain("value: 'workflow'");
     expect(effort).toContain("label: 'Low'");
     expect(effort).toContain("label: 'XHigh'");
     expect(effort).toContain('role="slider"');
-    expect(source).toContain(`icon: <Icon name="listChecks" />`);
-    expect(source).toContain(`<Icon name="plus" />`);
+    // 执行模式收成一枚胶囊（圆点表状态），不再画「计划」图标。
+    expect(source).not.toContain('listChecks');
+    // 旧的「添加文件」文字 chip 已移除；加号只负责选文件，分支 chip 单独在工具条。
+    // — English: the old attach chip is gone; the plus attaches files and the
+    //   branch chip lives separately in the tool row.
+    expect(source).not.toContain('fileButton chip');
+    const branchPicker = readFileSync(join(here, 'DevelopmentBranchPicker.tsx'), 'utf-8');
+    expect(branchPicker).toContain(`<Icon name="branch" />`);
+    expect(branchPicker).toContain('developmentBranchLabel');
     expect(source).toContain("'folderOutline' : 'fileOutline'");
     expect(source).toContain(`<Icon name="fileOutline" />`);
     // 运行模式已收敛：不再有「缓存优先 / 长运行」下拉。

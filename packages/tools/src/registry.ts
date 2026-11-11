@@ -56,6 +56,22 @@ export interface ToolDefinition {
   execute: (args: Record<string, unknown>, ctx: ToolContext) => Promise<ToolResult>;
 }
 
+/**
+ * 右侧工作台面板标识。与 protocol 的 WorkspacePanelTarget 保持一致；
+ * tools 不依赖 protocol，避免把 UI 契约反向引入工具层。
+ * — English: mirrors the protocol's WorkspacePanelTarget without importing it.
+ */
+export type WorkspacePanelTarget = 'files' | 'browser' | 'terminal';
+
+/** Agent 请求前端打开右侧工作台面板。 */
+export interface WorkspacePanelRequest {
+  panel: WorkspacePanelTarget;
+  /** files 面板要预览的文件（工作区相对或绝对路径）。 */
+  path?: string;
+  /** 给界面提示用的简短原因；不进入模型上下文。 */
+  reason?: string;
+}
+
 /** Context passed to every tool execution. */
 // 每次执行工具时都会注入的上下文，包含工作目录、线程 ID、是否已审批等
 export interface ToolContext {
@@ -92,6 +108,13 @@ export interface ToolContext {
    * — Chinese: streaming output callback for long-running commands; the runtime
    *   forwards deltas as command_output.delta events for live terminal preview.
    */
+  /**
+   * 请求桌面端打开右侧工作台（文件预览 / 浏览器 / 终端）。
+   * 运行时把它翻译成 panel.requested 事件；工具本身不直接操作 UI。
+   * — English: ask the desktop shell to reveal a workbench panel; the runtime
+   *   translates this into a panel.requested event.
+   */
+  onPanelRequest?: (request: WorkspacePanelRequest) => void;
   onOutputDelta?: (delta: string) => void;
   /** Runtime-owned, durable user decision request. */
   requestUserDecision?: (input: {

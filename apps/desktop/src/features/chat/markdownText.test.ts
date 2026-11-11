@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeMarkdownForDisplay } from './markdownText.js';
+import { FILE_REFERENCE_SCHEME, linkifyFileReferences, normalizeMarkdownForDisplay, parseFileReference } from './markdownText.js';
 
 describe('normalizeMarkdownForDisplay', () => {
   it('adds block spacing around markdown tables emitted next to paragraphs', () => {
@@ -32,5 +32,28 @@ describe('normalizeMarkdownForDisplay', () => {
     expect(normalizeMarkdownForDisplay('<think>内部思考</think>最终答案')).toBe('最终答案');
     const code = '```xml\n<think>keep this example</think>\n```';
     expect(normalizeMarkdownForDisplay(code)).toBe(code);
+  });
+});
+
+describe('file reference linkification', () => {
+  it('turns inline-code workspace paths into file-reference links', () => {
+    const linked = linkifyFileReferences('改好了 `packages/runtime/src/agent.ts:42`，别处没动。');
+    expect(linked).toContain(`[packages/runtime/src/agent.ts:42](${FILE_REFERENCE_SCHEME}${encodeURIComponent('packages/runtime/src/agent.ts')})`);
+  });
+
+  it('keeps fenced code, URLs and bare filenames untouched', () => {
+    const fenced = ['说明', '```ts', "const p = 'packages/runtime/src/agent.ts';", '```'].join('\n');
+    expect(linkifyFileReferences(fenced)).toBe(fenced);
+    expect(linkifyFileReferences('`https://example.com/a.ts`')).toBe('`https://example.com/a.ts`');
+    expect(linkifyFileReferences('`App.tsx`')).toBe('`App.tsx`');
+    expect(linkifyFileReferences('`npm run build`')).toBe('`npm run build`');
+  });
+
+  it('parses line numbers and Windows paths', () => {
+    expect(parseFileReference('D:\\nexus\\apps\\desktop\\src\\App.tsx:120')).toEqual({
+      path: 'D:\\nexus\\apps\\desktop\\src\\App.tsx',
+      line: 120,
+    });
+    expect(parseFileReference('apps/desktop/src/App.tsx')).toEqual({ path: 'apps/desktop/src/App.tsx' });
   });
 });

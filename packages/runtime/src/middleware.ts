@@ -461,16 +461,19 @@ async function buildDynamicContext(
 
   const lines = [
     '<dynamic_context>',
-    `当前日期时间：${new Date().toISOString()}`,
+    // Stable blocks first: skills text does not change between turns, so keep
+    // it before the timestamp and runtime state.
+    ...(skillsBlock ? [skillsBlock] : []),
     `租户：tenantId=${ctx.tenantId}`,
     `工作区路径：${ctx.workspaceRoot}`,
-    `运行状态：status=${ctx.runtimeState.status}; resumable=${ctx.runtimeState.resumable}; stale=${ctx.runtimeState.stale}; checkpoint=${checkpoint ? `${checkpoint.status ?? 'unknown'}@${checkpoint.itemIndex}` : 'none'}`,
     `运行配置：webSearchMode=${ctx.webSearchMode}; 权限 preset=${ctx.permissions.presetId ?? 'custom'}; sandbox=${ctx.permissions.level}; network=${ctx.permissions.networkAllowed}`,
+    // Per-turn state goes after the stable prefix.
+    `当前日期时间：${new Date().toISOString()}`,
+    `运行状态：status=${ctx.runtimeState.status}; resumable=${ctx.runtimeState.resumable}; stale=${ctx.runtimeState.stale}; checkpoint=${checkpoint ? `${checkpoint.status ?? 'unknown'}@${checkpoint.itemIndex}` : 'none'}`,
     `最近上传/图片数量=${countImages(ctx.userInput)}`,
     `最近文件变更：${fileChanges.length > 0 ? fileChanges.join(' | ') : '无'}`,
     `子 agent 打开数量=${openSubagents.length}`,
     ...cognitiveLines,
-    ...(skillsBlock ? [skillsBlock] : []),
     ...providerLines,
     '</dynamic_context>',
   ];

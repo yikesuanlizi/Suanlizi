@@ -84,8 +84,24 @@ body .menuSurfaceItem:disabled {
 }
 
 .appShell .menuSurfaceItem-warning,
-body .menuSurfaceItem-warning {
-  color: var(--sl-danger, #c25c62);
+.appShell .menuSurfaceItem-warning .menuSurfaceIcon svg,
+body .menuSurfaceItem-warning,
+body .menuSurfaceItem-warning .menuSurfaceIcon svg {
+  color: var(--sl-warn, #c89034);
+}
+
+.appShell .menuSurfaceItem-success,
+.appShell .menuSurfaceItem-success .menuSurfaceIcon svg,
+body .menuSurfaceItem-success,
+body .menuSurfaceItem-success .menuSurfaceIcon svg {
+  color: var(--sl-ok, #4b9b73);
+}
+
+.appShell .menuSurfaceItem-plum,
+.appShell .menuSurfaceItem-plum .menuSurfaceIcon svg,
+body .menuSurfaceItem-plum,
+body .menuSurfaceItem-plum .menuSurfaceIcon svg {
+  color: var(--sl-plum, #6b3f86);
 }
 
 /* 图标：统一 14px（此前各处 12px，且 provider 品牌图标不受约束会被裁）。

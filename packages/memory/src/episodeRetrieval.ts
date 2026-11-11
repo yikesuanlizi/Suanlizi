@@ -127,7 +127,9 @@ function scoreEpisodes(episodes: EpisodeRecord[], ctx: RetrievalContext, query: 
   const artifactTokens = tokenize((ctx.selectedArtifacts ?? []).join(' '));
   const currentWorkspace = ctx.workspaceRoot;
 
-  return episodes.map((episode) => {
+  return episodes
+    .filter((episode) => !episode.bindings?.length || episode.bindings.includes('chat'))
+    .map((episode) => {
     const reasons: string[] = [];
     let score = 0;
 
@@ -239,7 +241,10 @@ function dedupeByTopicKey(results: EpisodeSearchResult[]): EpisodeSearchResult[]
   for (const result of results) {
     const key = result.episode.topicKey;
     const existing = seen.get(key);
-    if (!existing || result.episode.updatedAt > existing.episode.updatedAt) {
+    if (!existing
+      || (result.episode.revision ?? 1) > (existing.episode.revision ?? 1)
+      || ((result.episode.revision ?? 1) === (existing.episode.revision ?? 1)
+        && result.episode.updatedAt > existing.episode.updatedAt)) {
       seen.set(key, result);
     }
   }

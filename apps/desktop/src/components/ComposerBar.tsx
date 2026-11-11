@@ -1,4 +1,5 @@
 import React, { memo } from 'react';
+import { deriveModelDisplayName } from '@suanlizi/protocol';
 import type { RunConfig } from '../config/config.js';
 import { extractUrlTokens, summarizeUrlToken } from '../features/input/composerInput.js';
 import type { SlashCommandOption } from '../features/slash/slashCommands.js';
@@ -7,6 +8,8 @@ import { executionModePlaceholderText } from '../features/composer/executionMode
 import { resizeTextareaToContent } from '../shared/composer.js';
 import { t } from '../shared/i18n.js';
 import type { ComposerDraftTextFile } from '../api/composerDraftClient.js';
+import { DevelopmentBranchPicker } from './DevelopmentBranchPicker.js';
+import { WorkspacePicker } from './WorkspacePicker.js';
 import { DropdownSelect } from './DropdownSelect.js';
 import { ExecutionModePill } from './ExecutionModePill.js';
 import { MenuSurface } from './MenuSurface.js';
@@ -113,13 +116,16 @@ export const ComposerBar = memo(function ComposerBar({
   onThinkingModeChange = () => undefined,
   onExecutionModeChange = () => undefined,
   activityLabel = '',
-  onClearExecutionMode = () => undefined,
   workflowMode = false,
   workflowPlanning = false,
   workspaceRoot = '',
+  workspaceOptions = [],
+  onSelectWorkspace = () => undefined,
+  onPickWorkspaceFolder = async () => null,
+  developmentBranch = '',
+  onSelectDevelopmentBranch = () => undefined,
+  onDevelopmentBranchError = () => undefined,
   usageStrip,
-  memoryExcluded = false,
-  onToggleMemoryExcluded,
 }: {
   activeSlashOption: SlashCommandOption | null;
   activeThreadId: string;
@@ -158,9 +164,6 @@ export const ComposerBar = memo(function ComposerBar({
   setDraggingImage: (dragging: boolean) => void;
   setInput: (value: string) => void;
   slashVisible: boolean;
-  /** 当前对话是否标记为「不生成记忆」；缺省时不渲染这枚 chip。 */
-  memoryExcluded?: boolean;
-  onToggleMemoryExcluded?: (next: boolean) => void;
   stopTurn: () => Promise<void>;
   submitComposer: () => Promise<boolean | void>;
   /** 输入栏的用户创建入口；与线程历史模式无关。 */
@@ -172,12 +175,27 @@ export const ComposerBar = memo(function ComposerBar({
   onExecutionModeChange?: (mode: ComposerExecutionMode) => void;
   /** 胶囊活动条的当前文案；空串表示 Agent 空闲，活动条隐藏。 */
   activityLabel?: string;
-  onClearExecutionMode?: () => void;
   onOpenTextFile?: (file: ComposerTextFile) => void;
   onRemoveTextFile?: (fileId: string) => void;
   workflowMode?: boolean;
   workflowPlanning?: boolean;
   workspaceRoot?: string;
+  /** 可选的工作区列表（历史工作区 + 当前工作区）。 */
+  workspaceOptions?: string[];
+  /** 切换当前线程的工作区；空串表示切回纯对话模式。 */
+  onSelectWorkspace?: (workspaceRoot: string) => void | Promise<void>;
+  /** 工作区显示名（路径是键，名称只是标签）。 */
+  workspaceNames?: Record<string, string>;
+  /** 打开系统文件夹选择器，返回选中的目录；取消返回 null。 */
+  onPickWorkspaceFolder?: () => Promise<string | null>;
+  /** 新建工作区：写入显示名并把当前线程切到该工作区。 */
+  onCreateWorkspace?: (workspaceRoot: string, name: string) => void | Promise<void>;
+  /** 当前线程选定的开发分支；为空表示尚未选择。 */
+  developmentBranch?: string;
+  /** 选定开发分支后的回调（负责写入线程配置）；失败时应抛错以便回滚。 */
+  onSelectDevelopmentBranch?: (branch: string) => void | Promise<void>;
+  /** 分支相关失败时的回调（用于把原因写进事件流）。 */
+  onDevelopmentBranchError?: (message: string) => void;
   usageStrip?: React.ReactNode;
 }) {
   const historyRef = React.useRef<string[]>([]);
@@ -210,13 +228,6 @@ export const ComposerBar = memo(function ComposerBar({
     })),
   ];
   const workflowBusy = workflowMode && workflowPlanning;
-  const modeIndicator: { className: string; label: string; icon?: React.ReactNode } | null = executionMode === 'plan'
-    ? { className: 'modeIndicatorPlan', label: config.locale === 'zh' ? '计划' : 'Plan', icon: <Icon name="listChecks" /> }
-    : executionMode === 'goal'
-      ? { className: 'modeIndicatorGoal', label: 'Goal' }
-      : executionMode === 'ops'
-        ? { className: 'modeIndicatorOps', label: 'Ops', icon: <Icon name="monitor" /> }
-        : null;
   const urlTokens = React.useMemo(() => extractUrlTokens(input), [input]);
   const commandInputClassName = [
     'commandInputRow',
@@ -525,74 +536,91 @@ export const ComposerBar = memo(function ComposerBar({
               </div>
             ) : null}
             <div className="composerResizeHandle" onPointerDown={startComposerResize} role="separator" title={config.locale === 'zh' ? '向上拖拽扩大输入框' : 'Drag up to expand composer'} aria-label={config.locale === 'zh' ? '拖拽调整输入框高度' : 'Drag to resize composer'} />
-            <textarea
-              ref={composerInputRef}
-              value={input}
-              rows={1}
-              onChange={(event) => updateComposerInput(event.target.value)}
-              onInput={() => resizeTextareaToContent(composerInputRef.current)}
-              onPaste={handlePaste}
-              onKeyDown={(event) => {
-                if (fileMentionMatch && fileMentions.length > 0) {
-                  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            {/* 中文注释：输入框左侧只有一个加号，点开是「选择开发分支」。
+                这一行是「加号 + 输入框 + 发送按钮」的横向行；上面的命令面板、
+                chip、折叠文本各自占一行。
+                附件入口不再占工具条的位置：拖拽、粘贴与 @ 引用仍可用。
+                — Chinese: the plus on the left of the input opens the branch
+                  picker; the attach chip no longer occupies the tool row. */}
+            <div className="composerInputLine">
+              <button
+                className="composerAttachButton"
+                type="button"
+                title={t(config.locale, 'attachFile')}
+                aria-label={t(config.locale, 'attachFile')}
+                onClick={() => void openAttachmentPicker()}
+              >
+                <Icon name="plus" />
+              </button>
+              <textarea
+                ref={composerInputRef}
+                value={input}
+                rows={1}
+                onChange={(event) => updateComposerInput(event.target.value)}
+                onInput={() => resizeTextareaToContent(composerInputRef.current)}
+                onPaste={handlePaste}
+                onKeyDown={(event) => {
+                  if (fileMentionMatch && fileMentions.length > 0) {
+                    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                      event.preventDefault();
+                      setFileMentionIndex((current) => event.key === 'ArrowDown' ? (current + 1) % fileMentions.length : (current - 1 + fileMentions.length) % fileMentions.length);
+                      return;
+                    }
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      const selected = fileMentions[fileMentionIndex];
+                      if (selected.kind === 'directory') openFileMentionDirectory(selected.path);
+                      else insertFileMention(selected.path);
+                      return;
+                    }
+                    if (event.key === 'ArrowRight' && fileMentions[fileMentionIndex]?.kind === 'directory') {
+                      event.preventDefault();
+                      openFileMentionDirectory(fileMentions[fileMentionIndex].path);
+                      return;
+                    }
+                    if (event.key === 'ArrowLeft' && fileMentionDirectory && !fileMentionQuery) {
+                      event.preventDefault();
+                      moveToFileMentionParent();
+                      return;
+                    }
+                    if (event.key === 'Escape') {
+                      event.preventDefault();
+                      setFileMentions([]);
+                      return;
+                    }
+                  }
+                  if (event.key === 'ArrowUp' && browseComposerHistory('up')) {
                     event.preventDefault();
-                    setFileMentionIndex((current) => event.key === 'ArrowDown' ? (current + 1) % fileMentions.length : (current - 1 + fileMentions.length) % fileMentions.length);
                     return;
                   }
-                  if (event.key === 'Enter') {
+                  if (event.key === 'ArrowDown' && browseComposerHistory('down')) {
                     event.preventDefault();
-                    const selected = fileMentions[fileMentionIndex];
-                    if (selected.kind === 'directory') openFileMentionDirectory(selected.path);
-                    else insertFileMention(selected.path);
                     return;
                   }
-                  if (event.key === 'ArrowRight' && fileMentions[fileMentionIndex]?.kind === 'directory') {
+                  if (event.key === 'Enter' && !event.shiftKey) {
                     event.preventDefault();
-                    openFileMentionDirectory(fileMentions[fileMentionIndex].path);
+                    if (!busy && !actionBusy) void handleSubmitComposer();
                     return;
                   }
-                  if (event.key === 'ArrowLeft' && fileMentionDirectory && !fileMentionQuery) {
+                  if (event.key === 'Escape' && activeSlashOption) {
                     event.preventDefault();
-                    moveToFileMentionParent();
-                    return;
+                    setActiveSlashOption(null);
+                    updateComposerInput('');
                   }
-                  if (event.key === 'Escape') {
-                    event.preventDefault();
-                    setFileMentions([]);
-                    return;
-                  }
-                }
-                if (event.key === 'ArrowUp' && browseComposerHistory('up')) {
-                  event.preventDefault();
-                  return;
-                }
-                if (event.key === 'ArrowDown' && browseComposerHistory('down')) {
-                  event.preventDefault();
-                  return;
-                }
-                if (event.key === 'Enter' && !event.shiftKey) {
-                  event.preventDefault();
-                  if (!busy && !actionBusy) void handleSubmitComposer();
-                  return;
-                }
-                if (event.key === 'Escape' && activeSlashOption) {
-                  event.preventDefault();
-                  setActiveSlashOption(null);
-                  updateComposerInput('');
-                }
-              }}
-              placeholder={workflowMode
-                ? (config.locale === 'zh' ? '输入工作流目标或节点修改要求...' : 'Describe a workflow goal or node change...')
-                : activeSlashOption
-                  ? (config.locale === 'zh' ? '输入自然语言参数...' : 'Describe what to add...')
-                  : thinkingMode === 'workflow'
-                    ? (config.locale === 'zh' ? '输入动态工作流目标…' : 'Describe a Dynamic Workflow…')
-                    : executionModePlaceholder(executionMode, config.locale)}
-            />
+                }}
+                placeholder={workflowMode
+                  ? (config.locale === 'zh' ? '输入工作流目标或节点修改要求...' : 'Describe a workflow goal or node change...')
+                  : activeSlashOption
+                    ? (config.locale === 'zh' ? '输入自然语言参数...' : 'Describe what to add...')
+                    : thinkingMode === 'workflow'
+                      ? (config.locale === 'zh' ? '输入动态工作流目标…' : 'Describe a Dynamic Workflow…')
+                      : executionModePlaceholder(executionMode, config.locale)}
+                />
+              <button className={sendButtonClassName} onClick={() => busy ? void stopTurn() : actionBusy ? undefined : void handleSubmitComposer()} disabled={workflowBusy || actionBusy || (!busy && (!input.trim() && images.length === 0 && fileReferences.length === 0))} title={workflowBusy ? (config.locale === 'zh' ? '生成计划中' : 'Planning workflow') : busy ? t(config.locale, 'stop') : t(config.locale, 'send')} aria-label={workflowBusy ? (config.locale === 'zh' ? '生成计划中' : 'Planning workflow') : busy ? t(config.locale, 'stop') : t(config.locale, 'send')}>
+                <Icon name={workflowBusy ? 'refresh' : busy ? 'stopCircle' : 'send'} />
+              </button>
+            </div>
           </div>
-        <button className={sendButtonClassName} onClick={() => busy ? void stopTurn() : actionBusy ? undefined : void handleSubmitComposer()} disabled={workflowBusy || actionBusy || (!busy && (!input.trim() && images.length === 0 && fileReferences.length === 0))} title={workflowBusy ? (config.locale === 'zh' ? '生成计划中' : 'Planning workflow') : busy ? t(config.locale, 'stop') : t(config.locale, 'send')} aria-label={workflowBusy ? (config.locale === 'zh' ? '生成计划中' : 'Planning workflow') : busy ? t(config.locale, 'stop') : t(config.locale, 'send')}>
-        <Icon name={workflowBusy ? 'refresh' : busy ? 'stopCircle' : 'send'} />
-        </button>
         </div>
       </div>
       <div className={workflowMode ? 'composerBottom workflowMode' : 'composerBottom'}>
@@ -659,13 +687,14 @@ export const ComposerBar = memo(function ComposerBar({
               />
             ) : null}
           </div>
-          {/* 中文注释：原型是 .chip 形态——图标 + 「添加文件」文字标签
-              （new-ui.html:2595），不是 23px 纯图标按钮。照搬其结构。
-              — Chinese: prototype renders this as a labelled chip, not a bare icon button. */}
-          <button className="fileButton chip" type="button" title={t(config.locale, 'attachFile')} aria-label={t(config.locale, 'attachFile')} onClick={() => void openAttachmentPicker()}>
-            <Icon name="plus" />
-            <span>{config.locale === 'zh' ? '添加文件' : 'Attach file'}</span>
-          </button>
+          <DevelopmentBranchPicker
+            locale={config.locale}
+            workspaceRoot={workspaceRoot}
+            branch={developmentBranch}
+            onSelect={onSelectDevelopmentBranch}
+            onError={onDevelopmentBranchError}
+          />
+          <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} hidden />
           {/* 命令入口：原型 new-ui.html:2599 的 chip，文案是一个斜杠。
               命令面板由「输入框以 / 开头」触发（App.tsx 的 shouldShowSlashList），
               此前这个按钮只聚焦输入框、什么都不插，面板永远不弹（用户反馈
@@ -689,43 +718,12 @@ export const ComposerBar = memo(function ComposerBar({
             </svg>
             <span>/</span>
           </button>
-          {/* 「此线程不生成记忆」：从工作台底部挪到这里，做成和其它入口一致的 chip。
-              开启时用 plum 高亮，悬停给完整说明。
-              — English: the exclude-from-memory toggle as a composer chip. */}
-          {onToggleMemoryExcluded ? (
-            <button
-              className={`memoryChip chip${memoryExcluded ? ' on' : ''}`}
-              type="button"
-              aria-pressed={memoryExcluded}
-              title={config.locale === 'zh'
-                ? '此线程不生成记忆：开启后这段对话不会被提取到长期记忆库'
-                : 'Exclude from memory: this conversation will not be saved to long-term memory'}
-              aria-label={config.locale === 'zh' ? '此线程不生成记忆' : 'Exclude from memory'}
-              onClick={() => onToggleMemoryExcluded(!memoryExcluded)}
-            >
-              <Icon name="eyeOff" />
-              <span>{config.locale === 'zh' ? '不生成记忆' : 'No memory'}</span>
-            </button>
-          ) : null}
-          <input ref={fileInputRef} type="file" multiple onChange={handleFileSelect} hidden />
-          {/* 执行模式：四个模式收成一枚胶囊，点开才选。 */}
+          {/* 执行模式：唯一状态入口。四个模式收成一枚胶囊，点开才选；
+              此前这里还并列画了一份「计划 / Goal / Ops」指示器，同一状态出现
+              两处，且手动选档位因为没接 onExecutionModeChange 而不会回写。
+              — Chinese: the pill is the single source of truth for the mode. */}
           <ExecutionModePill locale={config.locale} mode={executionMode} onChange={(mode) => onExecutionModeChange(mode)} />
-          {modeIndicator ? (
-            <span className={`modeIndicator ${modeIndicator.className}`} aria-label={modeIndicator.label} title={modeIndicator.label}>
-              {modeIndicator.icon ? <span className="modeIndicatorIcon">{modeIndicator.icon}</span> : null}
-              <span>{modeIndicator.label}</span>
-              <button
-                type="button"
-                className="modeIndicatorDismiss"
-                aria-label={config.locale === 'zh' ? '关闭当前模式' : 'Clear current mode'}
-                title={config.locale === 'zh' ? '关闭当前模式' : 'Clear current mode'}
-                onClick={onClearExecutionMode}
-              >
-                <Icon name="x" />
-              </button>
-            </span>
-          ) : null}
-          <DropdownSelect ariaLabel={config.locale === 'zh' ? '权限模式' : 'Permission mode'} className="modeSelect permissionSelect chip--perm" title={config.locale === 'zh' ? '权限模式' : 'Permission mode'} value={config.permissions} onChange={(permissions) => updateThreadChoice('permissions', permissions as NonNullable<ThreadConfigOverrides['permissions']>)} options={[{ value: 'read_only', label: config.locale === 'zh' ? '只读审阅' : 'Read only', icon: <Icon name="hand" /> }, { value: 'workspace', label: config.locale === 'zh' ? '工作区写入' : 'Workspace write', icon: <Icon name="messageShield" /> }, { value: 'danger_full_access', label: config.locale === 'zh' ? '完全自主' : 'Full autonomy', icon: <Icon name="shieldAlert" />, tone: 'warning' }]} />
+          <DropdownSelect ariaLabel={config.locale === 'zh' ? '权限模式' : 'Permission mode'} className="modeSelect permissionSelect chip--perm" title={config.locale === 'zh' ? '权限模式' : 'Permission mode'} value={config.permissions} onChange={(permissions) => updateThreadChoice('permissions', permissions as NonNullable<ThreadConfigOverrides['permissions']>)} options={[{ value: 'read_only', label: config.locale === 'zh' ? '只读审阅' : 'Read only', icon: <Icon name="hand" />, tone: 'plum' }, { value: 'workspace', label: config.locale === 'zh' ? '工作区写入' : 'Workspace write', icon: <Icon name="messageShield" />, tone: 'success' }, { value: 'danger_full_access', label: config.locale === 'zh' ? '完全自主' : 'Full autonomy', icon: <Icon name="shieldAlert" />, tone: 'warning' }]} />
           <ModelThinkingSelect
             locale={config.locale}
             thinkingMode={thinkingMode}
@@ -813,12 +811,12 @@ function modelPresetSummary(config: Partial<RunConfig>): string {
   return [config.provider, config.model].filter(Boolean).join(' / ') || 'model';
 }
 
-function modelDisplayName(model?: string): string {
-  const value = model?.trim() ?? '';
-  if (!value) return 'model';
-  const segments = value.split(/\s*\/\s*/).filter(Boolean);
-  return (segments.at(-1) ?? value).replace(/:(?:featherless-ai)$/i, '');
-}
+/* 模型短名派生已收进协议层（packages/protocol/src/modelDisplayName.ts），
+   agent 的 resolve_model_name 工具与这里共用同一份规则；本地不再保留私有
+   副本，避免两边慢慢漂移。
+   — English: the display-name derivation now lives in the protocol package and
+     is shared with the resolve_model_name agent tool. */
+const modelDisplayName = deriveModelDisplayName;
 
 function modelPresetTooltip(config: Partial<RunConfig>): string {
   return [

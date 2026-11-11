@@ -476,7 +476,10 @@ export function ModelsPage({
                 }}
                 aria-label={provider?.name ?? providerId}
               >
-                <span className="provN">{provider?.name ?? providerId}</span>
+                <span className="provName">
+                  <span className="provIcon"><ModelBrandIcon provider={providerId} providerName={provider?.name ?? providerId} iconUrl={provider?.iconUrl} baseUrl={provider?.baseUrl} /></span>
+                  <span className="provN">{provider?.name ?? providerId}</span>
+                </span>
                 <span className="provC">{presets.length}</span>
                 <span className="provActions">
                   <button className="miniIconButton" type="button" title={locale === 'zh' ? '添加模型' : 'Add model'} aria-label={locale === 'zh' ? '为' + (provider?.name ?? providerId) + '添加模型' : 'Add model to ' + (provider?.name ?? providerId)} onClick={(event) => { event.stopPropagation(); beginCreate(providerId); }}><Icon name="plus" /></button>
@@ -499,7 +502,7 @@ export function ModelsPage({
                       }}
                       aria-label={rowLabel}
                     >
-                      {preset.config.model}
+                      <span className="provMText">{preset.config.model}</span>
                       {isActive ? <em>{locale === 'zh' ? '使用中' : 'In use'}</em> : null}
                       <button className="miniIconButton" type="button" disabled={deletingPresetId === preset.id} title={locale === 'zh' ? '删除' : 'Delete'} aria-label={locale === 'zh' ? '删除 ' + rowLabel : 'Delete ' + rowLabel} onClick={(event) => { event.stopPropagation(); setPendingDeletePreset(preset); }}><Icon name="trash" /></button>
                     </span>

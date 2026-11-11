@@ -18,6 +18,7 @@ import { usageForThreadTree, usageFromThread } from '../services/usage.js';
 import { clearRemoteBotBindingsForDeletedThread } from './threadDeletion.js';
 import { clearComposerDraft, getComposerDraft, readComposerDraftTextFile, removeComposerDraftTextFile, saveComposerDraft, type ComposerDraftStoreOptions } from '../services/composerDraft.js';
 import { handlePatchThread } from './threadMetadata.js';
+import { readThreadItemsWindow } from './threadItemsWindow.js';
 import { handleWorkflowRoute } from './workflowRoute.js';
 import { handleHarnessRoute } from './harnessRoute.js';
 
@@ -85,11 +86,15 @@ export async function handleThreadRoutes(
     const thread = await store.getThread(threadId);
     if (!thread) { sendError(res, 404, 'Thread not found'); return true; }
     const turns = await store.getTurns(threadId);
-    const items = await store.getItems(threadId);
+    /* items 支持尾读/游标分页快路径：不带 tail/before 时仍是全量读，
+       行为与改造前一致。分页参数解析与回退规则见 threadItemsWindow.ts。
+       — English: items now take the tail/cursor fast path; without
+       tail/before it is still a full read, unchanged. */
+    const itemsWindow = await readThreadItemsWindow(store, threadId, url);
     const config = await ctx.getThreadRunConfig(threadId);
     const includeChildrenUsage = url.searchParams.get('includeChildren') === '1';
     sendJson(res, 200, {
-      thread, turns, items,
+      thread, turns, ...itemsWindow,
       config: ctx.publicThreadRunConfig(config, thread),
       usage: includeChildrenUsage ? await usageForThreadTree(store, threadId) : usageFromThread(thread),
     });

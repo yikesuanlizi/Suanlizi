@@ -378,6 +378,7 @@ export const toolCallItemSchema = z.object({
   type: z.literal('tool_call'),
   turnId: turnIdSchema,
   toolName: z.string(),
+  description: z.string().optional(),
   arguments: z.record(z.string(), z.unknown()),
   modelToolCallId: z.string().optional(),
   modelToolName: z.string().optional(),
@@ -431,6 +432,7 @@ export const mcpToolCallItemSchema = z.object({
   turnId: turnIdSchema,
   server: z.string(),
   tool: z.string(),
+  description: z.string().optional(),
   arguments: z.unknown(),
   modelToolCallId: z.string().optional(),
   modelToolName: z.string().optional(),
@@ -1002,6 +1004,16 @@ export const taskLoopUpdatedEventSchema = z.object({
   timestamp: z.string(),
 });
 
+// Agent 主动请求打开右侧工作台（文件预览 / 浏览器 / 终端）
+export const panelRequestedEventSchema = z.object({
+  type: z.literal('panel.requested'),
+  threadId: threadIdSchema,
+  turnId: turnIdSchema.optional(),
+  panel: z.enum(['files', 'browser', 'terminal']),
+  path: z.string().min(1).max(4096).optional(),
+  openedBy: z.literal('agent'),
+});
+
 // 线程事件总 schema：按 type 判别
 export const threadEventSchema = z.discriminatedUnion('type', [
   threadStartedEventSchema,
@@ -1039,6 +1051,7 @@ export const threadEventSchema = z.discriminatedUnion('type', [
   taskCognitionUpdatedEventSchema,
   taskContextUpdatedEventSchema,
   taskLoopUpdatedEventSchema,
+  panelRequestedEventSchema,
   errorEventSchema,
 ]);
 

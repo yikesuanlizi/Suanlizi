@@ -49,18 +49,29 @@ function bin(name) {
 }
 
 function run(command, args, options = {}) {
+  /* ELECTRON_RUN_AS_NODE 会把这个环境变量继承给 electron 子进程，让 electron.exe
+     以「纯 Node」模式启动：这时 require('electron') 里没有 app / protocol，主进程
+     在 `app.isPackaged` 处直接 TypeError 崩溃（现象是 dist-electron/main/index.js
+     读 properties of undefined）。这个变量只对该仓库外的调用方有意义，对桌面启动
+     器永远不该继承，所以在**启动 electron 这一次** spawn 上显式剔除。
+     — English: an inherited ELECTRON_RUN_AS_NODE makes electron.exe run as bare
+     Node, where require('electron') has no app/protocol and the main process dies
+     at `app.isPackaged`. Strip it for the electron child only — other children keep
+     their environment untouched. */
+  const childEnv = { ...process.env, ...options.env };
+  if (options.stripElectronRunAsNode) delete childEnv.ELECTRON_RUN_AS_NODE;
   const child = isWindows && command.toLowerCase().endsWith('.cmd')
     ? spawn(command, args, {
         cwd: options.cwd ?? root,
         stdio: 'inherit',
         shell: true,
-        env: { ...process.env, ...options.env },
+        env: childEnv,
       })
     : spawn(command, args, {
         cwd: options.cwd ?? root,
         stdio: 'inherit',
         shell: false,
-        env: { ...process.env, ...options.env },
+        env: childEnv,
       });
   children.add(child);
   child.on('exit', (code) => {
@@ -211,6 +222,7 @@ async function startDesktopStack() {
   const electronMain = run(bin('electron'), ['dist-electron/main/index.js'], {
     primary: true,
     cwd: path.join(root, 'apps', 'desktop'),
+    stripElectronRunAsNode: true,
     env: {
       SUANLIZI_ELECTRON_LOAD: 'dev',
       SUANLIZI_API_URL: `http://127.0.0.1:${apiPort}`,

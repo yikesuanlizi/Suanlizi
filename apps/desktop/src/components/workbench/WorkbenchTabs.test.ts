@@ -36,6 +36,21 @@ describe('WorkbenchTabs', () => {
     expect(html).not.toContain('role="menu"');
   });
 
+  it('keeps the top-level Files tab on the panel type, never on a file name', () => {
+    const html = renderToStaticMarkup(React.createElement(WorkbenchTabs, {
+      ...baseProps,
+      activeTab: 'files' as const,
+      openUtilityTabs: ['files:apps/desktop/src/App.tsx'],
+    }));
+
+    // 第一层是类型导航：只说「文件」。具体文件名由文件面板第二行的
+    // 文件 tab 承载，不该冒到第一层来（用户反馈）。
+    // — English: the top strip names panel types, not file names.
+    expect(html).toContain('aria-label="文件"');
+    expect(html).not.toContain('App.tsx');
+    expect(html).not.toContain('filesTabLabel');
+  });
+
   it('puts resident and dynamic tabs in one scrolling row so they share a baseline', () => {
     const html = renderToStaticMarkup(React.createElement(WorkbenchTabs, {
       ...baseProps,

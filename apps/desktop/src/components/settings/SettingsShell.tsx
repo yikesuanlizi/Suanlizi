@@ -52,12 +52,10 @@ export interface SettingsShellProps {
   activeSection: string;
   setActiveSection: (id: string) => void;
   saveState: SettingsSaveState;
-  onSave: () => void;
   onCancel: () => void;
   children?: React.ReactNode;
   pluginMode?: boolean;
   busyLayer?: boolean;
-  saveLabel?: string;
   visualThemeMode?: 'light' | 'dark';
   onToggleTheme?: () => void;
 }
@@ -92,12 +90,10 @@ export function SettingsShell({
   activeSection,
   setActiveSection,
   saveState,
-  onSave,
   onCancel,
   children,
   pluginMode = false,
   busyLayer = true,
-  saveLabel,
   visualThemeMode = 'light',
   onToggleTheme,
 }: SettingsShellProps) {
@@ -295,17 +291,6 @@ export function SettingsShell({
     }));
   })();
 
-  // 保存态文案：与 data-state 一一对应，语义色由 CSS 决定。
-  const saveStateLabel = saveState.saving
-    ? t(locale, 'saving')
-    : saveState.error
-      ? `${t(locale, 'failedToSave')}: ${saveState.error}`
-      : showSavedToast
-        ? t(locale, 'saved')
-        : saveState.dirty
-          ? t(locale, 'hasUnsavedChanges')
-          : (locale === 'zh' ? '没有未保存的更改' : 'No unsaved changes');
-
   return (
     <div className={`settingsLayer theme-${visualThemeMode}`} role="presentation">
       <button className="scrim" aria-label={t(locale, 'cancel')} onClick={handleCancel} type="button" />
@@ -338,25 +323,17 @@ export function SettingsShell({
             <span>{t(locale, 'settings')}</span>
           </div>
           <div className="settingsTopActions">
-            {/* 保存态：未改动 / 已改动 / 已保存。语义色只用于状态本身。 */}
-            <span
-              className="settingsSaveState"
-              data-state={saveState.saving ? 'dirty' : saveState.error ? 'dirty' : saveState.dirty ? 'dirty' : showSavedToast ? 'saved' : 'clean'}
-              role="status"
-              aria-live="polite"
-            >
-              <i aria-hidden="true" />
-              <span>{saveStateLabel}</span>
-            </span>
-            <button
-              className="settingsSaveAll"
-              onClick={onSave}
-              disabled={saveState.saving}
-              type="button"
-            >
-              <Icon name="check" />
-              {saveLabel ?? (locale === 'zh' ? '保存全部' : 'Save all')}
-            </button>
+            {/* 顶栏不再放「保存全部」按钮：它绑的是 useSettingsController.handleSave，
+                而那个函数是空实现（旧保存入口已不再写任何配置）—— 点下去没有作用。
+                设置本身都是即时生效的：外观/模型预设/监控/运行时在 onChange 里直接落盘，
+                访问权限、知识库、MCP、Firecrawl Key 这些需要「攒一批再提交」的分区，
+                保存按钮在自己的分组底部（AGENTS.md：保存动作放对应设置区域底部，
+                不放全局页面标题操作区）。所以这里只留主题切换与关闭。
+                — English: the header no longer carries a "save all" button. It was bound
+                to handleSave, which is an empty stub (the legacy save entry no longer
+                writes any config), so clicking it did nothing. Settings apply on change;
+                sections that need to batch several edits keep their own save button at
+                the bottom of that group. */}
             <span className="settingsHeadDiv" aria-hidden="true" />
             {/* 原型 .setTopTools 右侧两个 28x28 图标钮：主题切换 + 关闭。
                 只用 settingsTopIcon 一个类：旧类名（settingsThemeToggle /

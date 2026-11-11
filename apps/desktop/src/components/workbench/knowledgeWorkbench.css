@@ -1,0 +1,767 @@
+/* 右侧栏「知识」工作台：记忆 + 个人知识库合一。 */
+.appShell .knowledgeWorkbench {
+  /* 局部别名：本文件历史样式引用过这三个名字，但全局 token 层没有定义，
+     导致边框/背景被计算成透明或 currentColor。统一映射到真实 token。 */
+  --sl-line: var(--sl-border);
+  --sl-surface: var(--sl-card);
+  --sl-accent: var(--sl-azure-strong);
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: hidden;
+}
+.appShell .knowledgeWorkbenchHead {
+  flex: 0 0 auto;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--sl-line);
+}
+.appShell .knowledgeWorkbenchSwitch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--sl-line);
+  border-radius: 7px;
+  background: var(--sl-panel);
+}
+.appShell .knowledgeWorkbenchSwitch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--sl-ink-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.appShell .knowledgeWorkbenchSwitch button svg {
+  width: 13px;
+  height: 13px;
+}
+.appShell .knowledgeWorkbenchSwitch button.on {
+  background: var(--sl-surface);
+  color: var(--sl-ink);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+.appShell .knowledgeWorkbenchMemory,
+.appShell .knowledgeWorkbenchKnowledge {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.appShell .knowledgeMemoryToggles {
+  /* 右栏只有 ~300px，两列会把「全局记忆知识汲取」挤成省略号；
+     改为单列，每行一个开关，标题与说明都能完整显示。 */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  padding: 10px 12px;
+}
+.appShell .knowledgeMemoryToggles label.knowledgeToggleCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 11px;
+  border: 1px solid var(--sl-border);
+  border-radius: 8px;
+  background: var(--sl-panel);
+  color: var(--sl-ink);
+  font-size: 12px;
+}
+.appShell .knowledgeMemoryToggles label.knowledgeToggleCard.disabled {
+  opacity: 0.55;
+}
+.appShell .knowledgeToggleText {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+.appShell .knowledgeToggleText strong {
+  overflow: hidden;
+  color: var(--sl-ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.appShell .knowledgeToggleText small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--sl-ink-faint);
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* 用滑动开关替代原生对号：轨道 + 圆形滑块，checked 时只移动滑块。
+   基础规则作用于所有 .knowledgeSwitch，尺寸由具体容器决定；
+   position:relative 必须放在基础层，否则小开关的绝对定位圆点会丢到
+   最近的定位祖先上（截图里只剩一条蓝色胶囊，没有圆点）。
+   选择器带 .appShell 与 input，显式压过 base.css 的
+   input { w-full h-9 px-3 bg-white } 全局表单规则。 */
+.appShell input.knowledgeSwitch {
+  position: relative;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--sl-border-strong);
+  border-radius: 999px;
+  background-color: #d7dbe1;
+  appearance: none;
+  -webkit-appearance: none;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+.appShell .knowledgeMemoryToggles input.knowledgeSwitch {
+  flex: 0 0 34px;
+  width: 34px;
+  min-width: 34px;
+  height: 20px;
+  min-height: 20px;
+}
+.appShell .knowledgeSettingRow input.knowledgeSwitchSmall {
+  flex: 0 0 30px;
+  width: 30px;
+  min-width: 30px;
+  height: 18px;
+  min-height: 18px;
+}
+.appShell input.knowledgeSwitch::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 22%);
+  content: '';
+  transition: transform 160ms ease;
+}
+.appShell input.knowledgeSwitch:checked {
+  border-color: var(--sl-azure-strong);
+  background-color: var(--sl-azure-strong);
+}
+.appShell input.knowledgeSwitch:checked::after {
+  transform: translateX(14px);
+}
+.appShell .knowledgeSettingRow input.knowledgeSwitchSmall::after {
+  width: 12px;
+  height: 12px;
+}
+.appShell .knowledgeSettingRow input.knowledgeSwitchSmall:checked::after {
+  transform: translateX(12px);
+}
+.appShell input.knowledgeSwitch:focus-visible {
+  outline: 2px solid var(--sl-azure-focus);
+  outline-offset: 2px;
+}
+.appShell input.knowledgeSwitch:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* 深色主题：关闭态用中性深灰轨道，开启态用中等饱和蓝，保证白色滑块有对比。 */
+html[data-suanlizi-theme='dark'] .appShell input.knowledgeSwitch {
+  border-color: #4b5158;
+  background-color: #3a3f46;
+}
+html[data-suanlizi-theme='dark'] .appShell input.knowledgeSwitch:checked {
+  border-color: #5b8dd6;
+  background-color: #4a7ab8;
+}
+
+/* 范围与工作区分成两条有标签的筛选行，避免「上面一排、下面一个下拉」看不出归属。 */
+.appShell .knowledgeMemoryFilters {
+  display: grid;
+  gap: 7px;
+  margin: 0 12px 9px;
+  padding: 8px 9px;
+  border: 1px solid var(--sl-border);
+  border-radius: 8px;
+  background: var(--sl-panel);
+}
+.appShell .knowledgeFilterRow {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.appShell .knowledgeFilterLabel {
+  color: var(--sl-ink-faint);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.appShell .knowledgeMemoryScopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+.appShell .knowledgeMemoryScopes button {
+  flex: 0 0 auto;
+  height: 23px;
+  max-width: 130px;
+  padding: 0 8px;
+  border: 1px solid var(--sl-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sl-ink-muted);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.appShell .knowledgeMemoryScopes button.on {
+  border-color: color-mix(in srgb, var(--sl-accent) 45%, var(--sl-line));
+  background: color-mix(in srgb, var(--sl-accent) 12%, transparent);
+  color: var(--sl-ink);
+}
+.appShell .knowledgeCardsHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px 6px;
+  color: var(--sl-ink-muted);
+  font-size: 10.5px;
+}
+.appShell .knowledgeCardsHead em {
+  color: var(--sl-ink-faint);
+  font-style: normal;
+}
+.appShell .knowledgeMemoryCards {
+  display: grid;
+  gap: 7px;
+  padding: 0 12px 10px;
+}
+.appShell .knowledgeCard {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--sl-border-strong);
+  border-radius: 8px;
+  background: var(--sl-card);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
+}
+.appShell .knowledgeCard header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.appShell .knowledgeCardKind {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--sl-accent) 14%, transparent);
+  color: var(--sl-ink);
+  font-size: 10.5px;
+}
+.appShell .knowledgeCard header time {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sl-ink-faint);
+  font-size: 10.5px;
+}
+.appShell .knowledgeCardDelete {
+  display: grid;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--sl-ink-faint);
+  cursor: pointer;
+}
+.appShell .knowledgeCardDelete:hover {
+  background: color-mix(in srgb, var(--sl-danger, #c0392b) 14%, transparent);
+  color: var(--sl-danger, #c0392b);
+}
+.appShell .knowledgeCardDelete svg {
+  width: 11px;
+  height: 11px;
+}
+.appShell .knowledgeCard strong {
+  display: block;
+  margin-top: 5px;
+  color: var(--sl-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.appShell .knowledgeCard p {
+  display: -webkit-box;
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: var(--sl-ink-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.appShell .knowledgeNote {
+  margin: 0;
+  padding: 4px 2px;
+  color: var(--sl-ink-faint);
+  font-size: 11.5px;
+}
+.appShell .knowledgeNote.danger {
+  color: var(--sl-danger, #c0392b);
+}
+.appShell .knowledgeMemorySettings {
+  display: grid;
+  gap: 2px;
+  margin-top: auto;
+  padding: 8px 12px 14px;
+  border-top: 1px solid var(--sl-line);
+}
+.appShell .knowledgeSettingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  min-height: 30px;
+  color: var(--sl-ink-muted);
+  font-size: 11.5px;
+}
+.appShell .knowledgeSettingRow code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sl-ink-faint);
+  font-size: 10.5px;
+}
+.appShell .knowledgeSettingRow input {
+  accent-color: transparent;
+}
+.appShell .knowledgeGhost {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--sl-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sl-ink);
+  font-size: 11px;
+  cursor: pointer;
+}
+.appShell .knowledgeGhost:hover {
+  background: var(--sl-panel);
+}
+/* 复用设置页的知识库面板：在右栏里去掉设置页的固定外框尺寸。 */
+.appShell .knowledgeWorkbenchKnowledge .setMain {
+  width: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.appShell .knowledgeWorkbenchKnowledge .setMainScroll {
+  padding: 12px !important;
+  overflow: visible !important;
+}
+
+/* 卡片区上方的两个主开关之外，范围与工作区收成一条工具行。 */
+.appShell .knowledgeWorkspaceSelect {
+  width: 100%;
+  min-width: 0;
+  height: 25px;
+  padding: 0 6px;
+  border: 1px solid var(--sl-border);
+  border-radius: 5px;
+  background: var(--sl-surface);
+  color: var(--sl-ink);
+  font: inherit;
+  font-size: 11px;
+  color-scheme: light dark;
+}
+
+/* 手动登记 / 入库：一条输入、一组类型与范围，不额外拆成设置页。 */
+.appShell .knowledgeRegister {
+  display: grid;
+  gap: 6px;
+  margin: 2px 12px 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--sl-line);
+  border-radius: 8px;
+  background: var(--sl-panel);
+}
+.appShell .knowledgeRegisterHead,
+.appShell .knowledgeRegisterActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  min-width: 0;
+}
+.appShell .knowledgeRegisterHead > span {
+  color: var(--sl-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.appShell .knowledgeRegister select {
+  min-width: 0;
+  height: 23px;
+  padding: 0 5px;
+  border: 1px solid var(--sl-line);
+  border-radius: 5px;
+  background: var(--sl-surface);
+  color: var(--sl-ink-muted);
+  font: inherit;
+  font-size: 10.5px;
+  color-scheme: light dark;
+}
+.appShell .knowledgeRegister textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 8px;
+  border: 1px solid var(--sl-line);
+  border-radius: 6px;
+  background: var(--sl-surface);
+  color: var(--sl-ink);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.appShell .knowledgeRegister textarea:focus-visible {
+  border-color: color-mix(in srgb, var(--sl-accent) 55%, var(--sl-line));
+  outline: none;
+}
+.appShell .knowledgeRegisterActions button {
+  flex: 0 0 auto;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--sl-line);
+  border-radius: 6px;
+  background: var(--sl-surface);
+  color: var(--sl-ink);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.appShell .knowledgeRegisterActions button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--sl-accent) 45%, var(--sl-line));
+}
+.appShell .knowledgeRegisterActions button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* 汲取设置默认折叠：主界面只保留两个主开关，旧的高级参数不铺开。 */
+.appShell .knowledgeAdvanced {
+  margin: 0 12px 12px;
+  padding: 7px 9px;
+  border: 1px solid var(--sl-line);
+  border-radius: 7px;
+  background: transparent;
+}
+.appShell .knowledgeAdvanced summary {
+  color: var(--sl-ink-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+.appShell .knowledgeAdvanced .knowledgeSettingRow {
+  padding: 3px 0;
+}
+.appShell .knowledgeAdvanced .knowledgeSettingRow + .knowledgeSettingRow {
+  border-top: 1px solid color-mix(in srgb, var(--sl-line) 55%, transparent);
+}
+
+/* 右栏内嵌设置页原语：设置页的样式全部挂在 .settingsLayer .settingsDrawer 下，
+   这里为知识库页补一份同规格的局部作用域，避免裸 HTML 控件挤在一起。 */
+.appShell .knowledgeWorkbenchKnowledge .setMainHead {
+  display: none;
+}
+.appShell .knowledgeWorkbenchKnowledge .setMainScroll {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: 12px !important;
+  overflow: visible !important;
+}
+.appShell .knowledgeWorkbenchKnowledge .setGroup {
+  margin: 0;
+  padding: 10px 11px 9px;
+  border: 1px solid var(--sl-line);
+  border-radius: 8px;
+  background: var(--sl-panel);
+}
+.appShell .knowledgeWorkbenchKnowledge .setGroupTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0 0 7px;
+  border-bottom: 1px solid var(--sl-line);
+  color: var(--sl-ink);
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.appShell .knowledgeWorkbenchKnowledge .setGroupTitle svg {
+  width: 12px;
+  height: 12px;
+  color: var(--sl-ink-faint);
+}
+.appShell .knowledgeWorkbenchKnowledge .setGroupTitle em {
+  margin-left: auto;
+  color: var(--sl-ink-faint);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 500;
+}
+.appShell .knowledgeWorkbenchKnowledge .setRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+.appShell .knowledgeWorkbenchKnowledge .setRowLabel {
+  min-width: 0;
+  color: var(--sl-ink);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.appShell .knowledgeWorkbenchKnowledge .setRowSub {
+  display: block;
+  margin-top: 2px;
+  color: var(--sl-ink-faint);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+.appShell .knowledgeWorkbenchKnowledge .setRowCtl {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+.appShell .knowledgeWorkbenchKnowledge .setField {
+  width: 150px;
+  max-width: 100%;
+  min-height: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--sl-line);
+  border-radius: 5px;
+  background: var(--sl-surface);
+  color: var(--sl-ink);
+  font: inherit;
+  font-size: 11.5px;
+  color-scheme: light dark;
+}
+.appShell .knowledgeWorkbenchKnowledge .setField--n {
+  width: 92px;
+  text-align: right;
+}
+.appShell .knowledgeWorkbenchKnowledge .setField--w {
+  width: 100%;
+}
+.appShell .knowledgeWorkbenchKnowledge .setField:focus-visible {
+  border-color: color-mix(in srgb, var(--sl-accent) 55%, var(--sl-line));
+  outline: none;
+}
+.appShell .knowledgeWorkbenchKnowledge .setRowNote {
+  min-width: 0;
+  max-width: 56%;
+  overflow: hidden;
+  color: var(--sl-ink-muted);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.appShell .knowledgeWorkbenchKnowledge .setSeg {
+  display: inline-flex;
+  align-items: center;
+  height: 25px;
+  padding: 2px;
+  border: 1px solid var(--sl-line);
+  border-radius: 5px;
+  background: var(--sl-surface);
+}
+.appShell .knowledgeWorkbenchKnowledge .setSeg button {
+  height: 19px;
+  min-width: 30px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--sl-ink-muted);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.appShell .knowledgeWorkbenchKnowledge .setSeg button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--sl-accent) 14%, transparent);
+  color: var(--sl-ink);
+}
+.appShell .knowledgeWorkbenchKnowledge .setGhost {
+  display: inline-flex;
+  align-items: center;
+  height: 25px;
+  padding: 0 9px;
+  border: 1px solid var(--sl-line);
+  border-radius: 5px;
+  background: var(--sl-surface);
+  color: var(--sl-ink);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.appShell .knowledgeWorkbenchKnowledge .setGhost:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--sl-accent) 45%, var(--sl-line));
+}
+.appShell .knowledgeWorkbenchKnowledge .setGhost:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+.appShell .knowledgeWorkbenchKnowledge .setIcon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--sl-line);
+  border-radius: 5px;
+  background: var(--sl-surface);
+  color: var(--sl-ink-muted);
+  cursor: pointer;
+}
+.appShell .knowledgeWorkbenchKnowledge .setIcon svg {
+  width: 12px;
+  height: 12px;
+}
+.appShell .knowledgeWorkbenchKnowledge .setActions {
+  display: flex;
+  justify-content: flex-start;
+  gap: 6px;
+  margin-top: 3px;
+}
+.appShell .knowledgeWorkbenchKnowledge .setNote {
+  margin: 6px 0 0;
+  color: var(--sl-ink-faint);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+.appShell .knowledgeWorkbenchKnowledge .setList {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 3px;
+}
+.appShell .knowledgeWorkbenchKnowledge .setItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--sl-line);
+  border-radius: 6px;
+  background: var(--sl-surface);
+  color: var(--sl-ink);
+  font-size: 11px;
+}
+.appShell .knowledgeWorkbenchKnowledge .setItemN {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.appShell .knowledgeWorkbenchKnowledge .setItemN > span {
+  min-width: 0;
+}
+.appShell .knowledgeWorkbenchKnowledge .setItemN b {
+  display: block;
+  overflow: hidden;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.appShell .knowledgeWorkbenchKnowledge .setItemMeta {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--sl-ink-faint);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.appShell .knowledgeWorkbenchKnowledge .setItemActs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.appShell .knowledgeWorkbenchKnowledge .setBindingChip {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 3px;
+  padding: 1px 5px;
+  border: 1px solid var(--sl-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sl-ink-faint);
+  font: inherit;
+  font-size: 9.5px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.appShell .knowledgeWorkbenchKnowledge .setBindingChip[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--sl-accent) 45%, var(--sl-line));
+  background: color-mix(in srgb, var(--sl-accent) 14%, transparent);
+  color: var(--sl-ink);
+}
+.appShell .knowledgeWorkbenchKnowledge .setBindingChip:disabled {
+  opacity: .55;
+  cursor: default;
+}
+.appShell .knowledgeWorkbenchKnowledge .setItemDel {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--sl-ink-faint);
+  cursor: pointer;
+}
+.appShell .knowledgeWorkbenchKnowledge .setItemDel svg {
+  width: 11px;
+  height: 11px;
+}
+.appShell .knowledgeWorkbenchKnowledge .setUnit {
+  color: var(--sl-ink-muted);
+  font-size: 10px;
+  white-space: nowrap;
+}

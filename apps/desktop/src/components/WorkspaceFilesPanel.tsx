@@ -809,6 +809,15 @@ export function WorkspaceFilesPanel({
     }
   }
 
+  /* 文件树右键里的复制项：绝对路径 / 相对路径 / 文件名。 */
+  async function copyEntryText(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      setError(locale === 'zh' ? '复制失败' : 'Copy failed');
+    }
+  }
+
   function toggleDirectory(entry: WorkspaceFileEntry) {
     setExpanded((current) => {
       const next = new Set(current);
@@ -1023,7 +1032,7 @@ export function WorkspaceFilesPanel({
           role="menu"
           style={{
             left: Math.min(contextMenu.x, Math.max(8, window.innerWidth - 248)),
-            top: Math.min(contextMenu.y, Math.max(8, window.innerHeight - 216)),
+            top: Math.min(contextMenu.y, Math.max(8, window.innerHeight - 300)),
           }}
           onContextMenu={(event) => event.preventDefault()}
         >
@@ -1039,6 +1048,42 @@ export function WorkspaceFilesPanel({
           >
             <Icon name="clip" />
             <span>{locale === 'zh' ? '添加到对话' : 'Add to conversation'}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              const target = contextMenu.entry;
+              setContextMenu(null);
+              void copyEntryText(workspaceAbsolutePathForEntry(target, workspaceRoot));
+            }}
+          >
+            <Icon name="copy" />
+            <span>{locale === 'zh' ? '复制绝对路径' : 'Copy absolute path'}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              const target = contextMenu.entry;
+              setContextMenu(null);
+              void copyEntryText((target.path || target.name).replace(/\\/g, '/'));
+            }}
+          >
+            <Icon name="copy" />
+            <span>{locale === 'zh' ? '复制相对路径' : 'Copy relative path'}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              const target = contextMenu.entry;
+              setContextMenu(null);
+              void copyEntryText(target.name);
+            }}
+          >
+            <Icon name="copy" />
+            <span>{locale === 'zh' ? '复制文件名' : 'Copy file name'}</span>
           </button>
           <button
             type="button"

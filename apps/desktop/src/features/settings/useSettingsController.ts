@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Locale, RunConfig, SecretSource } from '../../config/config.js';
 import { RUN_CONFIG_STORAGE_KEY } from '../../config/config.js';
-import { t } from '../../shared/i18n.js';
 import type { ApiKeyState, ModelPreset, ModelPresetConfig, ProviderEntry } from '../../shared/types.js';
 import { RUNTIME_SETTING_KEYS, defaultModelForProvider, modelConfigDraftFromConfig, modelDraftAfterDeletion, saveModelPresetDraft, type ModelConfigDraft, type ModelPresetSaveResult } from '../../components/settings/shared.js';
 import type { MonitorSettingsPatch } from '../../components/settings/MonitorPage.js';
@@ -42,7 +41,6 @@ export interface UseSettingsControllerResult {
   setScope: (s: SettingsScope) => void;
   scopeInfo: SettingsScopeInfo;
   saveState: SettingsSaveState;
-  handleSave: () => void;
   handleSaveRuntimeSettings: () => Promise<void>;
   selectPreset: (presetId: string) => Promise<void>;
   handleSaveMonitorSettings: (patch?: MonitorSettingsPatch) => Promise<void>;
@@ -74,7 +72,6 @@ export interface UseSettingsControllerResult {
   saveProviderIcon: (providerId: string, iconUrl: string) => Promise<void>;
   resetModelDraft: (deleted?: { providerId: string; model?: string }) => void;
   handleSetCurrentModelConfig: (savedConfig: ModelPresetConfig) => Promise<boolean>;
-  saveLabel: string;
 }
 
 export function modelKeySourceForProvider(provider: ProviderEntry | undefined, keyState: ApiKeyState | undefined): SecretSource {
@@ -431,10 +428,6 @@ export function useSettingsController(options: UseSettingsControllerOptions): Us
     }
   }
 
-  const handleSave = useCallback(() => {
-    // 模型只通过新建/编辑弹窗提交；设置外壳的旧保存入口不再写模型。
-  }, []);
-
   // 选择预设即生效：切换后立刻写入当前作用域。
   async function selectPreset(presetId: string) {
     const preset = modelPresets.find((item) => item.id === presetId);
@@ -752,14 +745,11 @@ export function useSettingsController(options: UseSettingsControllerOptions): Us
     void hydrateFromServer(scope);
   }, [scope, activeThreadId]);
 
-  const saveLabel = useMemo(() => t(locale, 'save'), [locale]);
-
   return {
     scope,
     setScope,
     scopeInfo,
     saveState,
-    handleSave,
     handleSaveRuntimeSettings,
     selectPreset,
     handleSaveMonitorSettings,
@@ -791,6 +781,5 @@ export function useSettingsController(options: UseSettingsControllerOptions): Us
     saveProviderIcon,
     resetModelDraft,
     handleSetCurrentModelConfig,
-    saveLabel,
   };
 }

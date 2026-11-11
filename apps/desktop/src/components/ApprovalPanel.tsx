@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { PersistentAccessScope, TemporaryAccessScope } from '@suanlizi/protocol';
 import type { Locale } from '../config/config.js';
 import type { ApprovalRequest } from '../shared/types.js';
@@ -19,11 +19,17 @@ function defaultScope(approval: ApprovalRequest): TemporaryAccessScope {
 }
 
 export function ApprovalPanel({ locale, approvals, onDecision }: ApprovalPanelProps) {
-  const [selectedScopes, setSelectedScopes] = useState<Record<string, TemporaryAccessScope>>({});
-  const [selectedPersistentScopes, setSelectedPersistentScopes] = useState<Record<string, PersistentAccessScope>>({});
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [deciding, setDeciding] = useState<Record<string, boolean>>({});
-  const handleDecision = async (requestId: string, approved: boolean, temporaryScope: TemporaryAccessScope, persistentScope?: PersistentAccessScope) => {
+
+  const handleDecision = async (
+    requestId: string,
+    approved: boolean,
+    temporaryScope: TemporaryAccessScope,
+    persistentScope?: PersistentAccessScope,
+  ) => {
     if (deciding[requestId]) return;
+    setOpenMenu(null);
     setDeciding((current) => ({ ...current, [requestId]: true }));
     try {
       await onDecision(requestId, approved, temporaryScope, persistentScope);
@@ -31,19 +37,34 @@ export function ApprovalPanel({ locale, approvals, onDecision }: ApprovalPanelPr
       setDeciding((current) => ({ ...current, [requestId]: false }));
     }
   };
+
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('.approvalAllowSplit')?.getAttribute('data-approval-id') === openMenu) return;
+      setOpenMenu(null);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenMenu(null);
+    };
+    document.addEventListener('pointerdown', closeOnOutsidePointer, true);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer, true);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [openMenu]);
+
   if (approvals.length === 0) return null;
 
   return (
     <section className="approvalPanel approvalPanelFloating" aria-label={text(locale, '需要临时授权', 'Temporary approval required')}>
       {approvals.map((approval) => {
-        const options = approval.temporaryGrantOptions?.length
-          ? approval.temporaryGrantOptions
-          : [{ scope: 'tool_call' as const, label: text(locale, '仅本次工具调用', 'This tool call only') }];
-        const selectedScope = selectedScopes[approval.requestId] ?? defaultScope(approval);
-        const selectedPersistentScope = selectedPersistentScopes[approval.requestId] ?? 'thread';
-        const requestWorkspaceRoot = approval.accessRequest?.workspaceRoot?.trim() ?? '';
-        const workspacePersistentAllowed = Boolean(requestWorkspaceRoot);
+        const temporaryScope = defaultScope(approval);
         const isDeciding = deciding[approval.requestId] === true;
+        const requestWorkspaceRoot = approval.accessRequest?.workspaceRoot?.trim() ?? '';
 
         return (
           <article className="approvalItem approvalItemPanel" key={approval.requestId}>
@@ -52,57 +73,68 @@ export function ApprovalPanel({ locale, approvals, onDecision }: ApprovalPanelPr
               <span>{approval.description}</span>
             </header>
             <div className="approvalContext" aria-label={text(locale, '请求范围', 'Request context')}>
-              <span>{text(locale, '线程', 'Thread')} · {approval.threadId}</span>
+              <span>{text(locale, '对话', 'Thread')} · {approval.threadId}</span>
               <span>{text(locale, '工作区', 'Workspace')} · {requestWorkspaceRoot || text(locale, '未绑定', 'Not bound')}</span>
             </div>
             <p className="approvalScopeHint">
-              {text(locale, '临时允许只影响当前运行；永久允许会保存同类操作规则。', 'Temporary approval affects only this run. Persistent approval saves a matching rule.')}
+              {text(
+                locale,
+                '权限只作用于当前对话。“允许类似所有”会把同类操作记到本对话，不影响其他对话或子智能体。',
+                'Approval applies to this conversation only. “Allow similar” records the rule on this thread; other threads and subagents are unaffected.',
+              )}
             </p>
-            <label className="approvalScopeSelect">
-              <span>{text(locale, '生效范围', 'Scope')}</span>
-              <select
-                value={selectedScope}
-                onChange={(event) => setSelectedScopes((current) => ({
-                  ...current,
-                  [approval.requestId]: event.target.value as TemporaryAccessScope,
-                }))}
-                disabled={isDeciding}
-              >
-                {options.map((option) => (
-                  <option key={option.scope} value={option.scope}>{option.label}</option>
-                ))}
-              </select>
-            </label>
-            <label className="approvalScopeSelect">
-              <span>{text(locale, '永久允许范围', 'Persistent scope')}</span>
-              <select
-                value={selectedPersistentScope}
-                onChange={(event) => setSelectedPersistentScopes((current) => ({
-                  ...current,
-                  [approval.requestId]: event.target.value as PersistentAccessScope,
-                }))}
-                disabled={isDeciding}
-              >
-                <option value="thread">{text(locale, '当前线程对话', 'This thread')}</option>
-                <option value="workspace" disabled={!workspacePersistentAllowed}>{text(locale, '此请求工作区', 'Request workspace')}</option>
-                <option value="global">{text(locale, '全局', 'Global')}</option>
-              </select>
-            </label>
             {approval.kind === 'file_write' ? (
               <div className="approvalItemDiff">
                 <ApprovalDiffPreview payload={approval.payload} locale={locale} />
               </div>
             ) : null}
             <footer className="approvalPanelFooter">
-              <button className="whiteButton" type="button" disabled={isDeciding} onClick={() => void handleDecision(approval.requestId, false, selectedScope)}>
-                {text(locale, '拒绝', 'Deny')}
+              <button
+                className="whiteButton"
+                type="button"
+                disabled={isDeciding}
+                onClick={() => void handleDecision(approval.requestId, false, temporaryScope)}
+              >
+                {text(locale, '拒绝本次', 'Deny this time')}
               </button>
-              <button className="whiteButton" type="button" disabled={isDeciding} onClick={() => void handleDecision(approval.requestId, true, selectedScope)}>
-                {text(locale, '临时允许', 'Allow temporarily')}
-              </button>
-              <button className="solidButton" type="button" disabled={isDeciding} onClick={() => void handleDecision(approval.requestId, true, selectedScope, selectedPersistentScope)}>
-                {text(locale, '永久允许类似操作', 'Permanently allow similar')}
-              </button>
+              <div className="approvalAllowSplit" data-approval-id={approval.requestId}>
+                <button
+                  className="solidButton"
+                  type="button"
+                  disabled={isDeciding}
+                  onClick={() => void handleDecision(approval.requestId, true, temporaryScope)}
+                >
+                  {text(locale, '允许本次', 'Allow this time')}
+                </button>
+                <button
+                  className="solidButton approvalAllowMenuBtn"
+                  type="button"
+                  disabled={isDeciding}
+                  aria-label={text(locale, '更多允许选项', 'More allow options')}
+                  aria-expanded={openMenu === approval.requestId}
+                  onClick={() => setOpenMenu((current) => current === approval.requestId ? null : approval.requestId)}
+                >
+                  ▾
+                </button>
+                {openMenu === approval.requestId ? (
+                  <div className="approvalAllowMenu" role="menu">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void handleDecision(approval.requestId, true, temporaryScope)}
+                    >
+                      {text(locale, '允许本次', 'Allow this time')}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void handleDecision(approval.requestId, true, temporaryScope, 'thread')}
+                    >
+                      {text(locale, '允许类似所有（本对话）', 'Allow all similar (this thread)')}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
             </footer>
           </article>
         );

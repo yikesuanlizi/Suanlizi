@@ -14,6 +14,7 @@ import {
   replayKnowledgeReceipt,
   renameKnowledgeBase,
   deleteKnowledgeBase,
+  updateKnowledgeBaseBindings,
 } from '../services/knowledgeBase.js';
 import {
   actOnKnowledgeJob,
@@ -151,13 +152,24 @@ export async function handleKnowledgeRoute(options: {
       return true;
     }
     if (req.method === 'PATCH' && segments.length === 3) {
-      const body = await readJson<{ name?: unknown }>(req);
-      if (typeof body.name !== 'string' || !body.name.trim()) {
-        sendJson(res, 400, { error: { code: 'OPS_KNOWLEDGE_NAME_REQUIRED', message: 'KnowledgeBase name is required' } });
+      const body = await readJson<{ name?: unknown; bindings?: unknown }>(req);
+      const hasName = typeof body.name === 'string' && Boolean(body.name.trim());
+      const requestedBindings = Array.isArray(body.bindings)
+        ? body.bindings.filter((item): item is 'chat' | 'ops' => item === 'chat' || item === 'ops')
+        : null;
+      if (!hasName && !requestedBindings) {
+        sendJson(res, 400, { error: { code: 'OPS_KNOWLEDGE_UPDATE_INVALID', message: 'A name or bindings update is required' } });
         return true;
       }
       try {
-        sendJson(res, 200, { knowledgeBase: await renameKnowledgeBase(store, tenantContext.tenantId, base.knowledgeBaseId, body.name) });
+        let updated = base;
+        if (hasName) {
+          updated = await renameKnowledgeBase(store, tenantContext.tenantId, base.knowledgeBaseId, body.name as string);
+        }
+        if (requestedBindings) {
+          updated = await updateKnowledgeBaseBindings(store, tenantContext.tenantId, base.knowledgeBaseId, requestedBindings);
+        }
+        sendJson(res, 200, { knowledgeBase: updated });
       } catch (error) {
         sendJson(res, 400, { error: { code: 'OPS_KNOWLEDGE_UPDATE_FAILED', message: error instanceof Error ? error.message : String(error) } });
       }

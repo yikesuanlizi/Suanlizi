@@ -47,7 +47,7 @@
   max-width: 74%;
   margin-left: auto;
   padding: 8px 12px;
-  font-size: 13px;
+font-size: var(--nx-text-md);
   line-height: 1.65;
   color: var(--sl-ink);
   border: 1px solid color-mix(in srgb, var(--sl-azure) 30%, transparent);
@@ -64,7 +64,7 @@
 .appShell .message.agent {
   max-width: 88%;
   padding: 6px 2px;
-  font-size: 13px;
+font-size: var(--nx-text-md);
   line-height: 1.75;
   color: var(--sl-ink);
   border: 0;
@@ -74,7 +74,7 @@
 }
 
 .appShell .message.agent .markdownMessageText {
-  font-size: 13px;
+font-size: var(--nx-text-md);
   line-height: 1.75;
 }
 
@@ -109,7 +109,7 @@
 .appShell .message.tool .toolSummaryMeta,
 .appShell .message.tool .toolSummaryStatus,
 .appShell .message.tool .toolElapsed {
-  font-size: 10px;
+font-size: var(--nx-text-xs);
   color: var(--sl-ink-faint);
 }
 
@@ -131,7 +131,7 @@
 
 .appShell .message.error {
   padding: 8px 12px;
-  font-size: 12px;
+font-size: var(--nx-text-base);
   line-height: 1.6;
   color: var(--sl-danger);
   border: 1px solid color-mix(in srgb, var(--sl-danger) 32%, transparent);
@@ -153,7 +153,7 @@
 .appShell .reasoningDetailsBody,
 .appShell .toolBatchItems {
   color: var(--sl-ink-muted);
-  font-size: 12px;
+font-size: var(--nx-text-base);
   line-height: 1.65;
 }
 
@@ -454,8 +454,8 @@
 /* 文件树行：点过的行留个记号，不然点了看不出反应 */
 .appShell .workspaceFileRow {
   gap: 6px;
-  padding: 5px 8px;
-  font-size: 11.5px;
+  padding: 6px 8px;
+  font-size: var(--nx-text-md);
   color: var(--sl-ink);
   border: 0;
   border-radius: 5px;
@@ -474,9 +474,9 @@
 }
 
 .appShell .workspaceFileRow svg {
-  width: 12px;
-  height: 12px;
-  flex: 0 0 12px;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
   color: var(--sl-ink-faint);
 }
 
@@ -752,49 +752,6 @@
 
 .settingsLayer .settingsSaveState[data-state='saved'] i {
   background: var(--sl-ok);
-}
-
-/* 保存全部：顶栏唯一的主按钮 */
-.settingsLayer .settingsSaveAll {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 11px;
-  font: inherit;
-  font-size: 11.5px;
-  /* 行高默认 1.5 上下，文字的行盒比 11.5px 的字高出一截，居中时字与图标
-     就对不齐（用户反馈两个保存按钮没中心对齐）。压成 1 之后文字行盒等于
-     字号，与图标同一个中心。 */
-  line-height: 1;
-  color: #fff;
-  border: 1px solid var(--sl-plum);
-  border-radius: var(--sl-radius-sm);
-  background: var(--sl-plum);
-  cursor: pointer;
-  transition: background-color var(--sl-motion-fast) var(--sl-ease);
-}
-
-.settingsLayer .settingsSaveAll:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--sl-plum) 88%, #000);
-}
-
-.settingsLayer .settingsSaveAll:disabled {
-  opacity: .45;
-  cursor: not-allowed;
-}
-
-.settingsLayer .settingsSaveAll:focus-visible {
-  outline: none;
-  box-shadow: var(--sl-azure-focus);
-}
-
-.settingsLayer .settingsSaveAll svg {
-  width: 14px;
-  height: 14px;
-  /* 图标不参与收缩，作为 flex item 与文字同一中心。 */
-  flex: 0 0 14px;
-  display: block;
 }
 
 /* 分隔线 */
@@ -1264,7 +1221,6 @@
   .settingsLayer .settingsNav button,
   .settingsLayer .settingsRailFoot button,
   .settingsLayer .settingsTopActions .iconButton,
-  .settingsLayer .settingsSaveAll,
   .appShell .workbenchPrimaryTabWrap button,
   .appShell .workbenchDynamicTab button,
   .appShell .workspaceFileRow {
@@ -1420,8 +1376,7 @@
   border-color: color-mix(in srgb, var(--sl-azure) 34%, transparent) !important;
 }
 
-/* 模型行：原型选中态是 plum 左边条 + 淡紫底（.modelPresetRow 在原型里
-   借用 .setSeg/品牌色的选中语义），现状是灰蓝底 r8，无左边条。 */
+/* 模型行：选中态=整行淡紫底 + plum 文字，不再使用左侧竖条。 */
 .settingsLayer .settingsDrawer .modelPresetRow {
   border-radius: 6px !important;
   font-size: 13px !important;
@@ -1432,7 +1387,7 @@
 .settingsLayer .settingsDrawer .modelPresetRow[aria-selected='true'] {
   background: var(--sl-plum-soft) !important;
   border-color: transparent !important;
-  box-shadow: inset 2px 0 0 var(--sl-plum) !important;
+  box-shadow: none !important;
   color: var(--sl-plum) !important;
 }
 
@@ -2590,4 +2545,69 @@
 .settingsLayer .settingsDrawer .settingsFormGrid.three > .settingsField input[type='number']::-webkit-inner-spin-button {
   appearance: none !important;
   margin: 0 !important;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   外观页 · 内置背景预设
+   一张缩略图 + 名称，选中态沿用头像选项那一套（plum 描边 + 浅紫底）。
+   缩略图按 16:9 铺满并裁切，和背景图本身的构图一致。
+   — English: built-in background presets — a thumbnail plus a label, reusing the
+     avatar-option selected state (plum outline + soft plum fill).
+   ══════════════════════════════════════════════════════════════ */
+.settingsLayer .settingsDrawer .setGroup .backgroundPresetList {
+  display: inline-flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.settingsLayer .settingsDrawer .setGroup .backgroundPresetThumb {
+  display: inline-flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 5px !important;
+  width: 84px !important;
+  padding: 5px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: 8px !important;
+  background: var(--sl-card) !important;
+  cursor: pointer !important;
+  text-align: center !important;
+}
+
+.settingsLayer .settingsDrawer .setGroup .backgroundPresetThumb:hover {
+  border-color: var(--sl-azure) !important;
+}
+
+.settingsLayer .settingsDrawer .setGroup .backgroundPresetThumb.active {
+  border-color: var(--sl-plum) !important;
+  background: var(--sl-plum-soft) !important;
+}
+
+.settingsLayer .settingsDrawer .setGroup .backgroundPresetThumb img {
+  width: 72px !important;
+  height: 41px !important;
+  object-fit: cover !important;
+  border-radius: 5px !important;
+  display: block !important;
+  pointer-events: none !important;
+}
+
+.settingsLayer .settingsDrawer .setGroup .backgroundPresetName {
+  font-size: 10.5px !important;
+  line-height: 1.3 !important;
+  color: var(--sl-ink-muted) !important;
+  pointer-events: none !important;
+}
+
+.settingsLayer .settingsDrawer .setGroup .backgroundPresetThumb.active .backgroundPresetName {
+  color: var(--sl-ink) !important;
+}
+/* 插件中心内部 tab：推荐 / Skills / MCP / 联网工具。 */
+.settingsLayer .settingsDrawer .pluginTabBar {
+  display: flex;
+  padding-bottom: 12px;
+}
+.settingsLayer .settingsDrawer .pluginTabPanelHidden {
+  display: none;
 }

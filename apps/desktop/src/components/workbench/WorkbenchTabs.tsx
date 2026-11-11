@@ -3,7 +3,7 @@ import type { Locale } from '../../config/config.js';
 import { Icon } from '../Icon.js';
 
 export type PrimaryWorkbenchTab = 'ops';
-export type UtilityWorkbenchTabKind = 'activity' | 'agents' | 'files' | 'browser' | 'terminal' | 'new-tab';
+export type UtilityWorkbenchTabKind = 'activity' | 'agents' | 'files' | 'browser' | 'terminal' | 'knowledge' | 'new-tab';
 export type TerminalUtilityWorkbenchTab = `terminal:${string}`;
 export type NewTabWorkbenchTab = `new-tab:${string}`;
 /* 文件预览的动态标签：files:<路径>。多开文件时每个文件是标签条上的一枚
@@ -16,7 +16,7 @@ export type FilesUtilityWorkbenchTab = `files:${string}`;
    缺了它，调用点只能到处写 `'terminal' as UtilityWorkbenchTab`，
    workbenchPanelClassName 也因此把它误判成文件面板。
    — Chinese: 'terminal' is the resident tab id; the union now says so. */
-export type ResidentUtilityWorkbenchTab = 'activity' | 'agents' | 'files' | 'browser' | 'terminal';
+export type ResidentUtilityWorkbenchTab = 'activity' | 'agents' | 'files' | 'browser' | 'terminal' | 'knowledge';
 export type UtilityWorkbenchTab = ResidentUtilityWorkbenchTab | TerminalUtilityWorkbenchTab | NewTabWorkbenchTab | FilesUtilityWorkbenchTab;
 export type WorkbenchTab = PrimaryWorkbenchTab | UtilityWorkbenchTab;
 
@@ -57,13 +57,8 @@ export function filesUtilityWorkbenchTabPath(tab: FilesUtilityWorkbenchTab): str
   return tab.slice('files:'.length);
 }
 
-/** 文件标签的标题：取文件名（不含目录）。 */
-export function filesUtilityWorkbenchTabName(path: string): string {
-  return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
-}
-
 export function isUtilityWorkbenchTab(tab: WorkbenchTab): tab is UtilityWorkbenchTab {
-  return tab === 'activity' || tab === 'agents' || tab === 'files' || tab === 'browser' || isTerminalUtilityWorkbenchTab(tab) || isNewTabWorkbenchTab(tab) || isFilesUtilityWorkbenchTab(tab);
+  return tab === 'activity' || tab === 'agents' || tab === 'files' || tab === 'browser' || tab === 'knowledge' || isTerminalUtilityWorkbenchTab(tab) || isNewTabWorkbenchTab(tab) || isFilesUtilityWorkbenchTab(tab);
 }
 
 /* 原型 new-ui.html:2016-2025 的五枚常驻标签（活动/智能体/浏览器/文件/终端）
@@ -72,6 +67,8 @@ export function isUtilityWorkbenchTab(tab: WorkbenchTab): tab is UtilityWorkbenc
    shouldRender*Panel。
    — English: these five are the fixed strip; only dynamic tabs are closable. */
 export function isResidentWorkbenchTab(tab: string): boolean {
+  /* 知识不再是常驻标签：它和浏览器/文件等入口一样，从 ＋ 新标签页打开，
+     打开后是可关闭的动态标签（用户要求：不要默认占一枚标签位）。 */
   return tab === 'activity' || tab === 'agents' || tab === 'files' || tab === 'browser' || tab === 'terminal';
 }
 
@@ -117,7 +114,6 @@ export function WorkbenchTabs({
   utilitiesEnabled = true,
   showOps = false,
   wide = false,
-  filesTabLabel,
   onToggleWidth,
   locale,
 }: {
@@ -131,9 +127,6 @@ export function WorkbenchTabs({
   showOps?: boolean;
   /** 侧边栏当前档位：紧凑（1 倍）/ 宽（2.5 倍）。 */
   wide?: boolean;
-  /** 常驻「文件」标签当前预览的文件名。预览了文件就改名，没预览时是「文件」。
-   *  — English: the resident Files tab renames to the file it previews. */
-  filesTabLabel?: string;
   onToggleWidth?: () => void;
   locale: Locale;
 }) {
@@ -161,7 +154,13 @@ export function WorkbenchTabs({
     { id: 'activity' as PrimaryWorkbenchTab, icon: 'pulse', label: zh ? '活动' : 'Activity' },
     { id: 'agents' as PrimaryWorkbenchTab, icon: 'agentGroup', label: zh ? '智能体' : 'Agents' },
     { id: 'browser' as PrimaryWorkbenchTab, icon: 'browser', label: zh ? '浏览器' : 'Browser' },
-    { id: 'files' as PrimaryWorkbenchTab, icon: 'folderOpen', label: filesTabLabel ?? (zh ? '文件' : 'Files') },
+    /* 第一层是「类型导航」，恒定显示类型名（原型 new-ui.html:2022 的
+       .tabLbl 固定「文件」）。具体文件名只由文件面板第二行的文件 tab
+       承载 —— 此前这一层会跟着预览的文件改名，用户反馈第一层不该出现
+       具体文件名。
+       — English: the top strip names panel types; file names live in the
+         file panel's own tab row. */
+    { id: 'files' as PrimaryWorkbenchTab, icon: 'folderOpen', label: zh ? '文件' : 'Files' },
     { id: 'terminal' as PrimaryWorkbenchTab, icon: 'terminal', label: zh ? '终端' : 'Terminal' },
     ...(showOps ? [{ id: 'ops' as const, icon: 'monitor' as const, label: zh ? '运维' : 'Ops' }] : []),
   ];
@@ -170,6 +169,7 @@ export function WorkbenchTabs({
     { id: 'agents', icon: 'agentGroup', label: zh ? '智能体' : 'Agents' },
     { id: 'browser', icon: 'browser', label: zh ? '浏览器' : 'Browser' },
     { id: 'files', icon: 'folderOpen', label: zh ? '文件' : 'Files' },
+    { id: 'knowledge', icon: 'knowledge', label: zh ? '知识' : 'Knowledge' },
     { id: 'terminal', icon: 'terminal', label: zh ? '终端' : 'Terminal' },
   ];
 

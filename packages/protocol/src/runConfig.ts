@@ -33,6 +33,9 @@ export interface ThreadRunConfigOverrides {
   reasoningEffort?: ReasoningEffort;
   /** 上下文压缩阈值：占模型上下文窗口的比例（0.3 ~ 0.95）。 */
   compactionThreshold?: number;
+  /** 用户在本线程里显式选定的开发分支；为空表示没有分支约束。 */
+  /** The development branch the user explicitly picked for this thread. */
+  developmentBranch?: string;
 }
 
 export const THREAD_RUN_CONFIG_KEYS = [
@@ -48,6 +51,7 @@ export const THREAD_RUN_CONFIG_KEYS = [
   'webSearchMode',
   'reasoningEffort',
   'compactionThreshold',
+  'developmentBranch',
 ] as const;
 
 export type ThreadRunConfigKey = typeof THREAD_RUN_CONFIG_KEYS[number];
@@ -70,6 +74,7 @@ const threadRunConfigOverridesSchema = z.object({
   webSearchMode: z.enum(['auto', 'on', 'off']).optional(),
   reasoningEffort: z.preprocess(normalizeReasoningEffort, z.enum(['no', 'medium', 'high', 'xhigh', 'max']).optional()),
   compactionThreshold: z.number().min(0.3).max(0.95).optional(),
+  developmentBranch: z.string().trim().min(1).max(255).optional(),
 }).strict();
 
 export const threadConfigUpdateSchema = z.object({
@@ -93,7 +98,12 @@ export function threadRunConfigOverridesFrom(input: Record<string, unknown>): Th
       ? normalizeReasoningEffort(input[key])
       : input[key];
     if (typeof value === 'string') {
-      (result as Record<string, string>)[key] = value.trim();
+      const trimmed = value.trim();
+      // 空串不是有效分支名：调用方要清除分支时传 null/unset，而不是空串。
+      // — Chinese: an empty string is not a branch name; clearing uses null/unset.
+      if (trimmed || key !== 'developmentBranch') {
+        (result as Record<string, string>)[key] = trimmed;
+      }
     } else if ((key === 'modelContextTokens' || key === 'modelMaxOutputTokens')
       && typeof value === 'number' && Number.isInteger(value) && value > 0) {
       (result as Record<string, number>)[key] = value;

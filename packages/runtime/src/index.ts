@@ -135,6 +135,7 @@ export { projectRunTrace } from './runTraceProjector.js';
 export { RunTraceSession } from './runTraceSession.js';
 export type { RunTraceSink } from './runTraceSession.js';
 export {
+  buildDelegatedAccessPolicy,
   buildRuntimeAccessPolicy,
   evaluateAccessRequest,
   mergePersistentRules,

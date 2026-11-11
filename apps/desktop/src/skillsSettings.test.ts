@@ -84,8 +84,9 @@ describe('skills settings', () => {
     const tools = readFileSync(join(here, 'components', 'settings', 'ToolsPage.tsx'), 'utf-8');
     const catalog = readFileSync(join(here, 'features', 'settings', 'pluginCatalog.ts'), 'utf-8');
 
-    // 插件中心不再用内部 tab 状态：推荐 / MCP / Skills 各自成组直接铺开（原型结构）。
-    expect(tools).not.toContain("useState<'recommended' | 'mcp' | 'skills' | 'web'>('recommended')");
+    // 插件中心使用内层 tab，避免插件数量增长后把整页无限拉长。
+    expect(tools).toContain("useState<'recommended' | 'skills' | 'mcp' | 'web'>('recommended')");
+    expect(tools).toContain('pluginTabPanelHidden');
     expect(tools).toContain('recommendedPluginCatalog');
     // install/add 回调仍在主 SettingsDrawer 中（与 saveSkillDraft 联动）
     expect(settingsDrawer).toContain('installRecommendedSkill');

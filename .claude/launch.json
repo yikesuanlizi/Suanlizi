@@ -1,0 +1,16 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "capsules",
+      "url": "http://127.0.0.1:5201/"
+    },
+    {
+      "name": "capsules-serve",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tmp/thinking-capsules/serve.mjs", "5201"],
+      "port": 5201,
+      "url": "http://127.0.0.1:5201/"
+    }
+  ]
+}

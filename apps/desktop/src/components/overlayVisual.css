@@ -15,13 +15,15 @@
 @layer components {
   /* ── 遮罩：纯色，禁止毛玻璃 ──
      实测原 .settingsLayer 带 backdrop-filter: blur(8px)，而原型
-     .ovlBackdrop 是 rgb(15 23 42/.38) 纯色。 */
+     .ovlBackdrop 是 rgb(15 23 42/.38) 纯色。
+     深色改用纯黑遮罩（--sl-scrim）：slate 蓝压在深灰画布上会把整窗
+     染成偏紫的深色，和浮层本身的中性灰对不上。 */
   .settingsLayer,
   .dialogLayer,
   .appDialogLayer {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    background: rgb(15 23 42 / 0.38) !important;
+    background: var(--sl-scrim, rgb(15 23 42 / 0.38)) !important;
   }
 
   /* ── 应用对话框 ──
@@ -33,6 +35,77 @@
     box-shadow: var(--sl-shadow-float) !important;
   }
 
+  /* 删除确认框：所有颜色取自当前主题 token，操作区留足右边距。
+     旧规则给按钮固定高度但没有内边距兜底，窗口窄时「删除」会被贴边裁掉。 */
+  .dialogLayer {
+    padding: 24px !important;
+  }
+
+  .dialogLayer .appDialog {
+    width: min(440px, calc(100vw - 48px)) !important;
+    padding: 20px !important;
+    gap: 12px !important;
+    color: var(--sl-ink) !important;
+  }
+
+  .dialogLayer .appDialog .dialogHeader h2 {
+    color: var(--sl-ink) !important;
+    font-size: 16px !important;
+    line-height: 1.4 !important;
+  }
+
+  .dialogLayer .appDialog .dialogMessage {
+    color: var(--sl-ink-muted) !important;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .dialogLayer .appDialog .dialogActions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+    padding-top: 6px;
+  }
+
+  .dialogLayer .appDialog .dialogActions > button {
+    flex: 0 0 auto;
+    min-width: 72px;
+    height: 32px;
+    padding: 0 14px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .dialogLayer .appDialog .dialogActions .textButton {
+    color: var(--sl-ink-muted) !important;
+    border: 1px solid var(--sl-border) !important;
+    background: var(--sl-panel) !important;
+  }
+
+  .dialogLayer .appDialog .dialogActions .textButton:hover:not(:disabled) {
+    color: var(--sl-ink) !important;
+    border-color: var(--sl-border-strong) !important;
+  }
+
+  .dialogLayer .appDialog .dialogActions .solidButton {
+    border-color: var(--sl-azure) !important;
+    background: var(--sl-azure) !important;
+    color: var(--nx-panel) !important;
+  }
+
+  .dialogLayer .appDialog .dialogActions .solidButton.danger {
+    border-color: var(--sl-danger) !important;
+    background: var(--sl-danger) !important;
+    color: #fff !important;
+  }
+
+  .dialogLayer .appDialog .dialogActions .solidButton.danger:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--sl-danger) 82%, #000) !important;
+    background: color-mix(in srgb, var(--sl-danger) 82%, #000) !important;
+  }
+
   /* ── 搜索面板 ──
      实测 border:0、背景是 --sl-card。原型 .searchPanel 要 --sl-panel。 */
   .slashPalette,
@@ -41,5 +114,149 @@
     border-radius: var(--sl-radius-lg) !important;
     background: var(--sl-panel) !important;
     box-shadow: 0 16px 48px color-mix(in srgb, var(--sl-ink) 26%, transparent) !important;
+  }
+
+  /* ══ 深色内置主题：所有浮层共用一套中性灰阶 ══════════════════════
+     历史遗留：设置抽屉被 components.css 的深灰收口写成 #17191c，
+     只比画布亮一阶；设置说明是 --sl-card（#232528）；运行监控更是
+     整套 slate 蓝黑（#111827 / rgba(15,23,42,.72)）。三个浮层同时
+     出现时就是三种颜色，正是用户截图里的问题。
+
+     这里按原型的层级重新分配：
+       浮层面板 = --sl-card，栏头 / 行 / 控件 = --sl-panel，
+       内容区 = --sl-canvas，边框 = --sl-border，文字 = --sl-ink*。
+     自定义背景开启时由 customBackground.css 接管半透明界面带，
+     所以这一整段排除 data-custom-background='on'。
+     ══════════════════════════════════════════════════════════════ */
+
+  /* 设置抽屉：抽屉 card / 顶栏 card / 左导航 panel / 右内容 canvas */
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer {
+    background: var(--sl-card) !important;
+    border-color: var(--sl-border) !important;
+    color: var(--sl-ink) !important;
+    box-shadow: var(--sl-shadow-float) !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsHeader {
+    background: var(--sl-card) !important;
+    border-color: var(--sl-border) !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsBody {
+    background: transparent !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsRail, .settingsNav) {
+    background: var(--sl-panel) !important;
+    border-color: var(--sl-border) !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsContent {
+    background: var(--sl-canvas) !important;
+    border-color: var(--sl-border) !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsFieldset {
+    background: transparent !important;
+    border-color: var(--sl-border) !important;
+  }
+
+  /* 设置说明：和设置抽屉同一张 card，而不是另一档近黑。 */
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark .settingsHelpDialog {
+    background: var(--sl-card) !important;
+    border-color: var(--sl-border) !important;
+    color: var(--sl-ink) !important;
+  }
+
+  /* 运行监控：面板 card / 栏头 panel / 三分栏 canvas / 行与控件 panel */
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark .runMonitorPanel {
+    background: var(--sl-card) !important;
+    border-color: var(--sl-border) !important;
+    color: var(--sl-ink) !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark :is(.runMonitorHeader, .runExplorer__header, .traceTimeline__header, .traceInspector__header, .traceTimeline__footer, .traceFilters) {
+    background: var(--sl-panel) !important;
+    border-color: var(--sl-border) !important;
+    color: var(--sl-ink-muted) !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark :is(.runExplorer, .traceTimeline, .traceInspector) {
+    background: var(--sl-canvas) !important;
+    border-color: var(--sl-border) !important;
+    color: var(--sl-ink) !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark :is(.traceTimeline__empty, .runExplorer__empty, .traceInspector__empty) {
+    background: var(--sl-panel) !important;
+    border-color: var(--sl-border) !important;
+    color: var(--sl-ink-muted) !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark :is(.runThreadGroup__header, .runEntry, .traceRow, .traceChip, .inspectorField, .traceInspector__json) {
+    background: var(--sl-panel) !important;
+    border-color: var(--sl-border) !important;
+    color: var(--sl-ink-muted) !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark :is(.runMonitorStat, .runMonitorInterval, .runMonitorAdminToken) {
+    background: var(--sl-panel) !important;
+    border-color: var(--sl-border) !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark .runMonitorStat:not(.runMonitorStat--running):not(.runMonitorStat--failed) {
+    color: var(--sl-ink-muted) !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark :is(.runMonitorCloseBtn, .runExplorer__refresh, .traceControlBtn, .traceLoadMore, .traceInspector__back, .traceInspector__copyBtn) {
+    background: var(--sl-panel) !important;
+    border-color: var(--sl-border) !important;
+    color: var(--sl-ink-muted) !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark :is(.runMonitorToggle, .traceErrorsOnly) {
+    color: var(--sl-ink-muted) !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark :is(.runMonitorHeader__title, .runExplorer__title, .runThreadGroup__title, .runEntry__title, .traceTimeline__runTitle, .traceRow__name, .traceInspector__name, .traceInspector__sectionTitle) {
+    color: var(--sl-ink) !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark :is(.runEntry__time, .traceRow__summary, .traceRow__time, .traceTimeline__runTime, .traceInspector__category, .inspectorField__label, .runThreadGroup__count) {
+    color: var(--sl-ink-muted) !important;
+  }
+
+  /* 选中态是唯一的语义色，保持克制：灰底 + azure 细边。 */
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark :is(.traceChip--active, .runEntry--selected, .traceRow--selected) {
+    background: var(--sl-azure-soft) !important;
+    border-color: color-mix(in srgb, var(--sl-azure) 48%, var(--sl-border)) !important;
+    color: var(--sl-ink) !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark .runMonitorInspectorPanel {
+    background: var(--sl-card) !important;
+    border-color: var(--sl-border) !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark .runMonitorInspectorBackdrop {
+    background: color-mix(in srgb, var(--sl-scrim) 55%, transparent) !important;
+  }
+
+  /* 窄屏切换条同样不能退回 slate 蓝。 */
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark .runMonitorMobileTabs {
+    background: var(--sl-panel) !important;
+    border-color: var(--sl-border) !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark .runMonitorTab {
+    background: var(--sl-panel) !important;
+    border-color: var(--sl-border) !important;
+    color: var(--sl-ink-muted) !important;
+  }
+
+  html[data-suanlizi-theme='dark']:not([data-custom-background='on']) main.appShell.theme-dark .runMonitorTab--active {
+    background: var(--sl-azure-soft) !important;
+    border-color: color-mix(in srgb, var(--sl-azure) 48%, var(--sl-border)) !important;
+    color: var(--sl-ink) !important;
   }
 }

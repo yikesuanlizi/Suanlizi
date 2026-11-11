@@ -31,14 +31,14 @@
     --sl-ease-spring: cubic-bezier(.16, 1, .3, 1);
 
     /* 画布底色：整个应用唯一的最外层底色。
-       Electron 的窗口原生底色必须与它一致 —— .electron-shell .appShell
-       有 16px 留边 + 16px 圆角（components.css 的 electron-shell 段），
-       那圈留边里透出的就是原生底色；深色下两者只要不等就是一条色缝
-       （此前深色并存着 7 个底值：#18191b / #1e1f22 / #191b1d / #111315 /
-       #0d0f11 / #16181b / #0a0e13，原生那个跟谁都不相等）。
-       浅色下原生是近白的 #f5f7fa，页面也接近白，所以看不出来。
+       Electron 的窗口原生底色与它同源（App.tsx → resolveCanvasColor →
+       主进程 setBackgroundColor）。appShell 现已全幅铺满窗口
+       （components.css 的 electron-shell 段，16px 留边已取消），
+       原生底色只在 React 挂载前的一瞬可见 —— 深色模式下两者不等就是
+       一次白闪（此前深色并存着 7 个底值：#18191b / #1e1f22 / #191b1d /
+       #111315 / #0d0f11 / #16181b / #0a0e13，原生那个跟谁都不相等）。
        — English: the single outermost canvas colour; the native window
-         background must match it or the 16px gutter shows a seam. */
+         background matches it so startup shows no flash. */
     --nx-window-bg: #f5f7fa;
   }
 
@@ -52,6 +52,8 @@
     --sl-canvas: #f7f8fa;
     --sl-panel: #f1f3f6;
     --sl-card: #ffffff;
+    /* 浮层遮罩：浅色沿用原型的 slate 半透明，深色用纯黑，避免整窗泛蓝紫。 */
+    --sl-scrim: rgb(15 23 42 / .38);
     --sl-border: #e4e7ec;
     --sl-border-strong: #cfd4dc;
     --sl-ink: #16181c;
@@ -74,6 +76,7 @@
     --sl-canvas: #16181b;
     --sl-panel: #1b1d20;
     --sl-card: #232528;
+    --sl-scrim: rgb(0 0 0 / .56);
     --sl-border: #33363b;
     --sl-border-strong: #454950;
     --sl-ink: #edeef0;
@@ -103,6 +106,38 @@
     --nx-shadow-menu: var(--sl-shadow-float);
     --nx-shadow-popover: var(--sl-shadow-float);
     --nx-shadow-focus: var(--sl-azure-focus);
+  }
+}
+
+/* ── 字号 token 层（阶段 3A：只做 1:1 像素等价替换）─────────────
+   文档 §四 任务D 定的 6 档阶梯：xs 10 / sm 11 / base 12 / md 13 /
+   lg 15 / xl 17。本阶段只把「原值恰好等于档位值」的 font-size 换成
+   对应 token，渲染尺寸一位不差，因此不需要视觉验收也敢合入。
+   半档（9.5 / 10.5 / 11.5 / 12.5）与非阶梯值（8 / 14 / 16 / 18 / 20 /
+   22 / 26）本轮保留字面 px：归并到最近档会真的改变渲染尺寸，必须
+   留到有稳定视觉验收的阶段 3B，先在这里写清楚不动的理由。
+   8px / 9px / 9.5px 目前只出现在运维知识库、设置页与运行监控面板，
+   不在本次高频三区（文件树 / 输入框工具条 / 对话气泡）范围内，
+   所以本轮不为它们建档。
+   取值单位刻意用 px 而不是 rem/em：外观页的「字体大小」档位是靠
+   --nx-font-root 改根字号实现的，而这些控件此前就是绝对 px、不随档位
+   缩放；改成 rem/em 会引入新的缩放行为，那就不是"零视觉变化"了。
+   命名沿用文档建议的 --nx-text-*。注意这个前缀此前已被颜色 token 占用
+   （--nx-text-primary / muted / faint），两者互不覆盖，但同前缀容易
+   误读；阶段 3B 全量迁移时建议一并改名成 --nx-font-size-*。
+   — English: six absolute-px font-size tiers for stage 3A. Only values that
+     already equal a tier are swapped, so rendering is pixel-identical; the
+     half-step values (9.5/10.5/11.5/12.5) and off-ladder values stay literal
+     until stage 3B has visual sign-off. px (not rem) keeps the existing
+     behaviour where these controls do not follow --nx-font-root. */
+@layer base {
+  :root {
+    --nx-text-xs: 10px;
+    --nx-text-sm: 11px;
+    --nx-text-base: 12px;
+    --nx-text-md: 13px;
+    --nx-text-lg: 15px;
+    --nx-text-xl: 17px;
   }
 }
 

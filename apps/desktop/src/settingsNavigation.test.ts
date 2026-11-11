@@ -41,16 +41,22 @@ describe('settings navigation', () => {
     expect(avatar).toContain("id: 'mushroom'");
   });
 
-  it('offers memory controls with list, delete, and export actions', () => {
-    const source = readFileSync(join(here, 'components', 'SettingsDrawer.tsx'), 'utf-8');
-    const memory = readFileSync(join(here, 'components', 'settings', 'MemoryPage.tsx'), 'utf-8');
+  it('offers memory controls in the right-pane knowledge tab', () => {
+    const drawer = readFileSync(join(here, 'components', 'SettingsDrawer.tsx'), 'utf-8');
+    const knowledge = readFileSync(join(here, 'components', 'workbench', 'KnowledgeWorkbench.tsx'), 'utf-8');
+    const tabs = readFileSync(join(here, 'components', 'workbench', 'WorkbenchTabs.tsx'), 'utf-8');
     const main = readFileSync(join(here, 'App.tsx'), 'utf-8');
 
-    expect(source).toContain("{ id: 'memory'");
-    expect(source).toContain('/api/memories/settings');
-    expect(source).toContain('/api/memories/export');
-    // 记录列表渲染已迁到 MemoryPage.tsx
-    expect(memory).toContain('memoryRecords.map');
+    // 记忆与个人知识库不再占设置面板左侧导航。
+    expect(drawer).not.toContain("{ id: 'memory'");
+    expect(drawer).not.toContain("{ id: 'knowledge'");
+    expect(tabs).toContain("id: 'knowledge'");
+    expect(knowledge).toContain('knowledgeWorkbench');
+    expect(knowledge).toContain('/api/memories');
+    expect(knowledge).toContain('onSaveMemorySettings');
+    expect(knowledge).toContain('/api/memories/export');
+    expect(knowledge).toContain('registerMemory');
+    expect(knowledge).toContain('onToggleThreadMemoryEnabled');
     expect(main).toContain('memoryExcluded');
   });
 
@@ -61,17 +67,15 @@ describe('settings navigation', () => {
     const agents = readFileSync(join(here, 'components', 'settings', 'AgentsPage.tsx'), 'utf-8');
     const monitor = readFileSync(join(here, 'components', 'settings', 'MonitorPage.tsx'), 'utf-8');
     const tools = readFileSync(join(here, 'components', 'settings', 'ToolsPage.tsx'), 'utf-8');
-    const memory = readFileSync(join(here, 'components', 'settings', 'MemoryPage.tsx'), 'utf-8');
 
-    for (const page of ['ModelsPage', 'AccessPolicyPage', 'AppearancePage', 'ToolsPage', 'MemoryPage', 'MonitorPage', 'AgentsPage']) {
+    for (const page of ['ModelsPage', 'AccessPolicyPage', 'AppearancePage', 'ToolsPage', 'MonitorPage', 'AgentsPage']) {
       expect(drawer).toContain(`<${page}`);
     }
     expect(drawer).toContain('<AboutPage');
+    expect(drawer).not.toContain('<MemoryPage');
+    expect(drawer).not.toContain('<KnowledgeBasesPage');
     expect(tools).toContain('mcps.map((mcp)');
     expect(tools).not.toContain('className="breadcrumb"');
-    expect(memory).not.toContain('热记忆来自当前运行');
-    expect(memory).not.toContain('Hot memory is runtime state');
-    expect(memory).not.toContain('把一次完整的任务打包记住');
     expect(appearance).not.toContain('用于右侧用户消息');
     expect(accessPolicy).not.toContain('设置页只保存持久允许');
     expect(agents).not.toContain('微信优先，其他平台沿用同一网关');

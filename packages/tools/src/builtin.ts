@@ -830,6 +830,78 @@ export const requestUserDecisionTool: ToolDefinition = {
   },
 };
 
+// ─── open_workspace_panel ───────────────────────────────────────────────────
+// 中文注释：让 agent 主动打开桌面端右侧工作台。用户明确要求「打开/展示某个文件、
+// 浏览器或终端」时使用；写文件后主动展示改动也属于合理意愿。
+// — English: let the agent reveal the desktop workbench. Use it when the user
+// asks to open/show a file, the browser, or the terminal, or when showing a
+// just-changed file clearly helps the answer.
+export const openWorkspacePanelTool: ToolDefinition = {
+  name: 'open_workspace_panel',
+  description:
+    'Open the desktop right-hand workbench for the user. Use "files" (optionally with a path) to preview a workspace file, "browser" for the built-in browser, or "terminal" for the command terminal. Call this when the user asks to open or show a panel/file, or when displaying the file you just changed would make the answer easier to follow. After opening a file, mention its workspace-relative path in inline code in your answer so the reply carries a clickable file card. Do not call it repeatedly for the same panel in one turn.',
+  parameters: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      panel: {
+        type: 'string',
+        enum: ['files', 'browser', 'terminal'],
+        description: 'Which right-hand workbench panel to reveal.',
+      },
+      path: {
+        type: 'string',
+        description: 'For the files panel: workspace-relative or absolute file path to preview.',
+      },
+      reason: {
+        type: 'string',
+        description: 'Short reason shown to the user, e.g. "show the file I just changed".',
+      },
+    },
+    required: ['panel'],
+  },
+  requiredPolicy: 'readonly',
+  supportsParallelToolCalls: false,
+  async execute(args, ctx): Promise<ToolResult> {
+    const keys = Object.keys(args);
+    if (keys.some((key) => !['panel', 'path', 'reason'].includes(key))) {
+      return failedToolResult('open_workspace_panel accepts only panel, path, and reason', 'INVALID_ARGUMENTS');
+    }
+    const panel = args.panel;
+    if (panel !== 'files' && panel !== 'browser' && panel !== 'terminal') {
+      return failedToolResult('panel must be one of files, browser, terminal', 'INVALID_ARGUMENTS');
+    }
+    if (panel !== 'files' && args.path !== undefined) {
+      return failedToolResult('path is only supported by the files panel', 'INVALID_ARGUMENTS');
+    }
+    let path: string | undefined;
+    if (panel === 'files' && typeof args.path === 'string' && args.path.trim()) {
+      const guarded = await guardPathAccess(ctx, {
+        path: args.path.trim(),
+        access: 'read',
+        toolName: 'open_workspace_panel',
+        description: `在右侧栏预览文件 ${args.path.trim()}`,
+      });
+      if (guarded.denied) return guarded.denied;
+      path = guarded.filePath;
+    }
+    const reason = typeof args.reason === 'string' ? args.reason.trim().slice(0, 200) : undefined;
+    if (!ctx.onPanelRequest) {
+      return {
+        output: 'No desktop workbench is attached to this session, so nothing was opened.',
+        status: 'completed',
+        data: { panel, path, delivered: false },
+      };
+    }
+    ctx.onPanelRequest({ panel, path, reason });
+    return {
+      output: panel === 'files' && path ? `Opened the files panel at ${path}.` : `Opened the ${panel} panel.`,
+      status: 'completed',
+      data: { panel, path, delivered: true },
+    };
+  },
+};
+
 // ─── built‑in tool list ─────────────────────────────────────────────────────
 export const BUILTIN_TOOLS: ToolDefinition[] = [
   currentTimeTool,
@@ -844,6 +916,7 @@ export const BUILTIN_TOOLS: ToolDefinition[] = [
   applyPatchTool,
   getSystemStatusTool,
   requestUserDecisionTool,
+  openWorkspacePanelTool,
   ...browserTools,
 ];
 

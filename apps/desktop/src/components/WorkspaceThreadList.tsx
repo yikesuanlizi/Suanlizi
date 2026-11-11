@@ -6,6 +6,7 @@ import type { ThreadMeta } from '../shared/types.js';
 import {
   buildPlainChatThreads,
   buildWorkspaceThreadGroups,
+  readWorkspaceNames,
   type ThreadActivityState,
   type WorkspaceThreadGroup,
 } from '../features/workspaces/workspaces.js';
@@ -91,6 +92,8 @@ export function WorkspaceThreadList({
     rememberedRoots,
     searchQuery,
     threads: listedThreads,
+    /* 显示名存 localStorage；工作区列表变化时重新读取，名称即时生效。 */
+    workspaceNames: readWorkspaceNames(),
   }), [currentWorkspaceRoot, listedThreads, locale, rememberedRoots, searchQuery]);
   const remoteBindings = useMemo(() => buildRemoteThreadBindings({ dingtalkActiveThreadId, weixinActiveThreadId }), [dingtalkActiveThreadId, weixinActiveThreadId]);
   const searchVisible = searchOpen || searchQuery.trim().length > 0;
@@ -147,12 +150,12 @@ export function WorkspaceThreadList({
         <button
           className="sidebarActionButton primary"
           type="button"
-          title={locale === 'zh' ? '新建对话' : 'New chat'}
-          aria-label={locale === 'zh' ? '新建对话' : 'New chat'}
+          title={locale === 'zh' ? '新建任务（可选择工作区）' : 'New task (optionally in a workspace)'}
+          aria-label={locale === 'zh' ? '新建任务' : 'New task'}
           onClick={onCreatePlainChat}
         >
           <SidebarIcon className="icon" name="plus" />
-          <span>{locale === 'zh' ? '新对话' : 'New chat'}</span>
+          <span>{locale === 'zh' ? '新建任务' : 'New task'}</span>
         </button>
       </div>
 
@@ -189,10 +192,10 @@ export function WorkspaceThreadList({
           onToggleCollapsed={() => setPlainCollapsed((value) => !value)}
         />
 
-        <div className="threadModuleTitle">
+        <div className="threadModuleTitle" data-module="project">
           <button className="threadModuleToggle" type="button" onClick={() => setProjectsCollapsed((value) => !value)}>
             {projectsCollapsed ? <Icon className="icon" name="chevronRight" /> : <SidebarIcon className="icon" name="chevron" />}
-            <SidebarIcon className="icon" name="folderOpen" />
+            <SidebarIcon className="icon moduleAccentIcon" name="folderOpen" />
             <span>{locale === 'zh' ? '项目' : 'Projects'}</span>
           </button>
           <button className="threadModuleAction" type="button" title={locale === 'zh' ? '选择工作区' : 'Select workspace'} onClick={onPickWorkspace}>
@@ -423,11 +426,11 @@ function ThreadModuleView({
 }) {
   const visibleThreads = threads.slice(0, 8);
   return (
-    <article className="threadModule">
+    <article className="threadModule" data-module="chat">
       <div className="threadModuleHeader">
         <button className="threadModuleToggle" type="button" onClick={onToggleCollapsed}>
           {collapsed ? <Icon className="icon" name="chevronRight" /> : <SidebarIcon className="icon" name="chevron" />}
-          <SidebarIcon className="icon" name="messages" />
+          <SidebarIcon className="icon moduleAccentIcon" name="messages" />
           <span>{title}</span>
         </button>
         <button type="button" title={locale === 'zh' ? '新建对话' : 'New chat'} onClick={onCreate}>
@@ -436,11 +439,9 @@ function ThreadModuleView({
       </div>
       {!collapsed ? <div className="workspaceThreadRows plain">
         {visibleThreads.length === 0 ? (
+          /* 空态只留文案：新建入口已在模块标题行，避免同一区域出现两个加号。 */
           <div className="workspaceThreadEmptyRow">
             <span>{locale === 'zh' ? '暂无对话' : 'No chats'}</span>
-            <button className="workspaceThreadCreateButton" type="button" title={locale === 'zh' ? '新建对话' : 'New chat'} aria-label={locale === 'zh' ? '新建对话' : 'New chat'} onClick={onCreate}>
-              <Icon name="plus" />
-            </button>
           </div>
         ) : visibleThreads.map((thread) => {
           const activity = threadActivityFor(thread, activeThreadId, busy, runningTurnIds);
@@ -492,11 +493,11 @@ function WorkflowProjectList({
 }) {
   const sorted = [...threads].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   return (
-    <article className="threadModule">
+    <article className="threadModule" data-module="workflow">
       <div className="threadModuleHeader">
         <button className="threadModuleToggle" type="button" onClick={onToggleCollapsed}>
           {collapsed ? <Icon className="icon" name="chevronRight" /> : <SidebarIcon className="icon" name="chevron" />}
-          <SidebarIcon className="icon" name="workflow" />
+          <SidebarIcon className="icon moduleAccentIcon" name="workflow" />
           <span>{locale === 'zh' ? '工作流项目' : 'Workflow projects'}</span>
         </button>
         <button type="button" title={locale === 'zh' ? '新建工作流' : 'New workflow'} onClick={onCreateWorkflowProject}>
@@ -505,11 +506,9 @@ function WorkflowProjectList({
       </div>
       {!collapsed ? <div className="workspaceThreadRows plain workflowProjectRows">
         {sorted.length === 0 ? (
+          /* 空态只留文案：新建入口已在模块标题行，避免同一区域出现两个加号。 */
           <div className="workspaceThreadEmptyRow">
             <span>{locale === 'zh' ? '暂无工作流项目' : 'No workflow projects'}</span>
-            <button className="workspaceThreadCreateButton" type="button" title={locale === 'zh' ? '新建工作流' : 'New workflow'} aria-label={locale === 'zh' ? '新建工作流' : 'New workflow'} onClick={onCreateWorkflowProject}>
-              <Icon name="plus" />
-            </button>
           </div>
         ) : sorted.map((thread) => (
           <ThreadRow
@@ -570,7 +569,7 @@ function WorkspaceGroupView({
     <article className="workspaceGroup">
       <div className="workspaceGroupHeader" title={group.workspaceRoot || group.label}>
         <button className="workspaceGroupMain" type="button" onClick={onToggleCollapsed}>
-          <SidebarIcon className="row-icon" name="folderCode" />
+          <SidebarIcon className="row-icon moduleAccentIcon" name="folderCode" />
           <span>{group.label}</span>
         </button>
         <div className="workspaceGroupActions">
@@ -587,11 +586,9 @@ function WorkspaceGroupView({
       {!collapsed ? (
         <div className="workspaceThreadRows">
           {visibleThreads.length === 0 ? (
+            /* 空态只留文案：新建入口已在工作区分组头，避免重复加号。 */
             <div className="workspaceThreadEmptyRow">
               <span>{locale === 'zh' ? '暂无对话' : 'No chats'}</span>
-              <button className="workspaceThreadCreateButton" type="button" title={locale === 'zh' ? '新建对话' : 'New chat'} aria-label={locale === 'zh' ? '新建对话' : 'New chat'} onClick={() => onCreateInWorkspace(group.workspaceRoot)}>
-                <Icon name="plus" />
-              </button>
             </div>
           ) : visibleThreads.map((thread) => {
             const activity = threadActivityFor(thread, activeThreadId, busy, runningTurnIds);

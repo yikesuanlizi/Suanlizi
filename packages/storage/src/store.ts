@@ -145,30 +145,286 @@ function applySqlitePragmas(db: SqliteDb): void {
 /** Tail-read window growth starts here and doubles until it covers maxItems. */
 const TAIL_READ_MIN_BYTES = 64 * 1024;
 
+/** 尾读窗口里的一条 item 及其在 rollout 中的行号。 */
+interface IndexedItem {
+  item: ThreadItem;
+  /** JSONL 空行过滤后的 0 基行号，与 `getItems` 的 sequence 语义一致。 */
+  sequence: number;
+}
+
+/** 一次向后读窗口的结果。 */
+interface BackwardRead {
+  /** 窗口内解析出的 item，按文件顺序升序。 */
+  entries: IndexedItem[];
+  /** 窗口第一个完整行之前的非空行数（即该行的绝对行号）。 */
+  windowStartSequence: number;
+  /** 窗口结束位置的行号（不含），等于最后一条 item 行号 + 1 或窗口尾的行号。 */
+  endSequence: number;
+  /** 窗口是否已经读到文件开头。为 true 时 `windowStartSequence` 必为 0。 */
+  reachedStart: boolean;
+}
+
+/** 逐条读取一行 JSONL 时的行尾状态，跨 chunk 保留。 */
+interface LineScanState {
+  lineHasContent: boolean;
+  lineCount: number;
+}
+
 /**
- * Read the last `maxItems` thread items from a rollout JSONL without loading the
- * whole file: open, stat, then read a bounded buffer backwards, doubling the
- * window until enough complete lines are available.
+ * 从 `handle` 读取一个向后窗口，并解析其中的完整行。
  *
- * Returns null when the file cannot be read or the window never covers
- * maxItems lines, so the caller can fall back to a full read.
+ * 行号按「过滤空行后的行索引」计数，与 `getItems` 的 `beforeSequence`
+ * 语义一致 —— 分页游标要能跨这两种读取方式通用，必须用同一套编号。
+ * 空行判定按 ASCII 空白字节；rollout 由 `appendItems` 等写入，不会产生
+ * 空行，这个判定只是对人工编辑文件的防御。
  *
- * Two fragment cases are handled: a trailing partial line (process killed
- * mid-append) and a leading partial line (the window starts mid-line).
+ * — English: read one backward window and parse its complete lines. Line
+ * numbers are the blank-line-filtered index, the same space `getItems` uses
+ * for `beforeSequence`, so cursors stay comparable across both readers.
  */
-async function readTailItems(filePath: string, maxItems: number): Promise<ThreadItem[] | null> {
+async function readBackwardWindow(
+  handle: fs.FileHandle,
+  endOffset: number,
+  windowBytes: number,
+): Promise<{ lines: string[]; firstLineOffset: number; start: number } | null> {
+  const start = Math.max(0, endOffset - windowBytes);
+  const length = endOffset - start;
+  if (length <= 0) return null;
+  const buffer = Buffer.allocUnsafe(length);
+  const { bytesRead } = await handle.read(buffer, 0, length, start);
+
+  /* 行边界的裁剪必须在**字节**层面做，不能先解码再 `text.indexOf('\n')`：
+     字符串下标是字符数，而 `start` 是字节偏移 —— rollout 里大量中文正文时两者
+     不相等，算出来的 `firstLineOffset` 会落到行中间，于是这一页的行号整体偏小,
+     页与页接缝处就会漏掉真实存在的一条 item（在 1.4MB 真实 rollout 上实测漏 2 条）。
+     从行首字节开始解码也是安全的：合法的 UTF-8 多字节序列里不会出现 0x0a。
+     — English: cut line boundaries in BYTES. A decoded string's index counts
+     characters while `start` counts bytes — with the Chinese text in these
+     rollouts they diverge, the computed offset lands mid-line, this page's line
+     numbers shift down by one and a real row vanishes at the page seam (two rows
+     on the real 1.4MB rollout). Decoding from a line-start byte is safe because
+     a valid UTF-8 multi-byte sequence never contains 0x0a. */
+  let beginByte = 0;
+  if (start > 0) {
+    /* 先看前一个字节：起点恰好落在行首时，窗口里的第一行本来就是完整的一行，
+       不能再丢。丢残行只能在看不到行首时做。
+       — English: if the start already sits on a line boundary the first row is
+       complete, so only drop a fragment when it does not. */
+    const previous = Buffer.allocUnsafe(1);
+    const { bytesRead: previousRead } = await handle.read(previous, 0, 1, start - 1);
+    const startsOnLineBoundary = previousRead === 1 && previous[0] === 0x0a;
+    if (!startsOnLineBoundary) {
+      /* `Buffer.indexOf(value, offset, encoding)` 的第三个参数是编码不是长度上限，
+         而 `allocUnsafe` 的尾部是未初始化内存 —— 必须先用子视图裁到 bytesRead，
+         否则可能命中读到的数据之外的换行符。
+         — English: indexOf's third argument is the encoding, not a length bound,
+         and the tail of an allocUnsafe buffer is uninitialised memory — search a
+         view limited to bytesRead or a newline could be "found" beyond the data. */
+      const firstBreak = buffer.subarray(0, bytesRead).indexOf(0x0a);
+      if (firstBreak < 0) return null;
+      beginByte = firstBreak + 1;
+    }
+  }
+  const text = buffer.toString('utf-8', beginByte, bytesRead);
+  const firstLineOffset = start + beginByte;
+
+  /* 不丢弃尾部无换行的最后一段：`getItems` 按 `split('\n')` 计数，它会把这段
+     当成一行；如果它是完整 JSON 就应当算一条 item，只有解析失败（写一半被杀）
+     才跳过。行号因此与全量读保持一致，分页拼回来才不会少最后一条。
+     — English: keep a final segment without a trailing newline — `getItems`
+     counts it as a line, so a complete JSON object there must still count as an
+     item; malformed partial writes are skipped by the parse. */
+  return {
+    lines: text.split('\n').filter((line) => line.trim()),
+    firstLineOffset,
+    start,
+  };
+}
+
+/**
+ * 打开一次文件，向前累积窗口直到至少 `minItems` 条 item 或到达文件开头。
+ *
+ * 窗口按需倍增，每轮把当前窗口整体重新解码：实现简单、行号绝不会算错，
+ * 比「只解析新增段」的增量写法少一类边界 bug（残行、跨段行号、UTF-8 边界）。
+ * 真实 1.4MB rollout 上尾页 100 条约 1.8ms、全量读 6.4ms —— 已经够快，不值得
+ * 为最后 1ms 承担正确性风险。
+ * — English: double the window and re-decode the whole of it each round: that is
+ * simple and cannot mis-number lines, unlike segment-incremental parsing (partial
+ * lines, cross-segment line numbers, UTF-8 boundaries). On the real 1.4MB rollout
+ * a 100-item tail page is ~1.8ms against 6.4ms for the full read.
+ */
+async function readBackwardEntries(
+  handle: fs.FileHandle,
+  endOffset: number,
+  minItems: number,
+): Promise<BackwardRead | null> {
+  if (endOffset <= 0) {
+    return { entries: [], windowStartSequence: 0, endSequence: 0, reachedStart: true };
+  }
+  const endSequence = await countNonBlankLinesBefore(handle, endOffset);
+  let windowBytes = Math.min(endOffset, TAIL_READ_MIN_BYTES);
+  for (;;) {
+    const window = await readBackwardWindow(handle, endOffset, windowBytes);
+    if (!window) return null;
+    const reachedStart = window.firstLineOffset === 0;
+    const canGrow = !reachedStart && windowBytes < endOffset;
+    /* 先做一次廉价的「行数够不够」判断，不够就翻倍重来，连 JSON.parse 都省掉。 */
+    if (window.lines.length < minItems && canGrow) {
+      windowBytes = Math.min(endOffset, windowBytes * 2);
+      continue;
+    }
+    const startSequence = await countNonBlankLinesBefore(handle, window.firstLineOffset);
+    const entries: IndexedItem[] = [];
+    for (let index = 0; index < window.lines.length; index += 1) {
+      try {
+        const parsed = JSON.parse(window.lines[index]) as { type?: string } & Record<string, unknown>;
+        if (parsed.type === '__checkpoint__' || parsed.type === '__rollback__') continue;
+        entries.push({ item: parsed as unknown as ThreadItem, sequence: startSequence + index });
+      } catch {
+        // skip malformed lines
+      }
+    }
+    if (entries.length < minItems && canGrow) {
+      windowBytes = Math.min(endOffset, windowBytes * 2);
+      continue;
+    }
+    return { entries, windowStartSequence: startSequence, endSequence, reachedStart };
+  }
+}
+/**
+ * 统计 `[0, endOffset)` 内非空行的数量，即 `endOffset` 处的行号。
+ *
+ * 只做字节扫描：常规 JSONL 行的第一个字节就是 `{`，逐行只需常量次判断，
+ * 比整文件 `toString().split()` 便宜一个数量级 —— 后者正是本次要绕开的开销。
+ *
+ * — English: count the non-blank lines before `endOffset`. A byte scan is an
+ * order of magnitude cheaper than decoding and splitting the whole file.
+ */
+async function countNonBlankLinesBefore(handle: fs.FileHandle, endOffset: number): Promise<number> {
+  if (endOffset <= 0) return 0;
+  const chunkBytes = 1024 * 1024;
+  const buffer = Buffer.allocUnsafe(Math.min(chunkBytes, endOffset));
+  let offset = 0;
+  let count = 0;
+  // The scan deliberately stops at the last complete line: a trailing partial
+  // line at `endOffset` is not a line yet for cursor purposes.
+  let pendingContent = false;
+  while (offset < endOffset) {
+    const length = Math.min(buffer.length, endOffset - offset);
+    const { bytesRead } = await handle.read(buffer, 0, length, offset);
+    if (bytesRead <= 0) break;
+    let position = 0;
+    while (position < bytesRead) {
+      if (!pendingContent) {
+        while (position < bytesRead && isAsciiWhitespace(buffer[position])) position += 1;
+        if (position >= bytesRead) break;
+        pendingContent = true;
+      }
+      const lineEnd = buffer.indexOf(10, position);
+      if (lineEnd < 0 || lineEnd >= bytesRead) {
+        position = bytesRead;
+        break;
+      }
+      count += 1;
+      pendingContent = false;
+      position = lineEnd + 1;
+    }
+    offset += bytesRead;
+  }
+  return count;
+}
+
+/** ASCII 空白：与 JSONL 空行判定共用。 */
+function isAsciiWhitespace(byte: number): boolean {
+  return byte === 0x20 || byte === 0x09 || byte === 0x0a || byte === 0x0b || byte === 0x0c || byte === 0x0d;
+}
+
+/**
+ * 一页 items 及其分页游标。
+ *
+ * `firstSequence` 直接作为下一次请求的 `beforeSequence`：它指向本页第一条
+ * （最早一条）item 的行号，因此下一次请求只可能取到更早的行，既不会重复
+ * 也不会漏。`hasEarlier` 为 false 表示已经读到 rollout 开头。
+ * — English: one page of items plus its cursors. `firstSequence` is the row
+ * number of the earliest item on this page, so passing it back as
+ * `beforeSequence` can only move earlier: no duplicates, no gaps.
+ */
+export interface ThreadItemsPage {
+  items: ThreadItem[];
+  /** 下一次请求的游标；0 表示已到 rollout 开头。 */
+  firstSequence: number;
+  /** 本页窗口的排他结束行号（尾部页为文件总行数）。 */
+  lastSequence: number;
+  /** 是否还存在更早的行。 */
+  hasEarlier: boolean;
+}
+
+/**
+ * 定位第 `lineIndex` 个非空行的起始字节偏移。
+ *
+ * 返回值里的 `totalLines` 只在 `lineIndex` 超出文件行数（游标越界，例如
+ * 文件被压缩或截断）时才给出，作为调用方的收敛边界。
+ *
+ * — English: find the byte offset where the blank-line-filtered line
+ * `lineIndex` starts. `totalLines` is returned only when the cursor is past
+ * the end of the file, so the caller can clamp it.
+ */
+async function locateLineStart(
+  handle: fs.FileHandle,
+  lineIndex: number,
+  fileSize: number,
+): Promise<{ offset: number; totalLines: number | null }> {
+  if (lineIndex <= 0) return { offset: 0, totalLines: null };
+  const chunkBytes = 1024 * 1024;
+  const buffer = Buffer.allocUnsafe(Math.min(chunkBytes, Math.max(fileSize, 1)));
+  const state: LineScanState = { lineHasContent: false, lineCount: 0 };
+  let offset = 0;
+  while (offset < fileSize) {
+    const length = Math.min(buffer.length, fileSize - offset);
+    const { bytesRead } = await handle.read(buffer, 0, length, offset);
+    if (bytesRead <= 0) break;
+    let position = 0;
+    while (position < bytesRead) {
+      if (!state.lineHasContent) {
+        while (position < bytesRead && isAsciiWhitespace(buffer[position])) position += 1;
+        if (position >= bytesRead) break;
+        state.lineHasContent = true;
+      }
+      const lineEnd = buffer.indexOf(10, position);
+      if (lineEnd < 0 || lineEnd >= bytesRead) {
+        position = bytesRead;
+        break;
+      }
+      state.lineCount += 1;
+      if (state.lineCount === lineIndex) {
+        return { offset: offset + lineEnd + 1, totalLines: null };
+      }
+      state.lineHasContent = false;
+      position = lineEnd + 1;
+    }
+    offset += bytesRead;
+  }
+  // Cursor past the end of the file: clamp to the end and report the real total.
+  const trailingLine = state.lineHasContent ? 1 : 0;
+  return { offset: fileSize, totalLines: state.lineCount + trailingLine };
+}
+
+/**
+ * 尾读：文件末尾最后至少 `minItems` 条 item 及其行号。
+ * 替代原来的 `readTailItems`，多了行号信息供分页游标使用。
+ *
+ * — English: tail read with line numbers, used both by `getRecentItems` and by
+ * the paged reader.
+ */
+async function readTailEntries(filePath: string, minItems: number): Promise<BackwardRead | null> {
   let handle: fs.FileHandle | undefined;
   try {
     handle = await fs.open(filePath, 'r');
     const { size } = await handle.stat();
-    if (size === 0) return [];
-    let windowBytes = Math.min(size, TAIL_READ_MIN_BYTES);
-    while (windowBytes < size) {
-      const items = await readTailWindow(handle, size, windowBytes, maxItems);
-      if (items) return items;
-      windowBytes = Math.min(size, windowBytes * 2);
+    if (size === 0) {
+      return { entries: [], windowStartSequence: 0, endSequence: 0, reachedStart: true };
     }
-    return await readTailWindow(handle, size, size, maxItems);
+    return await readBackwardEntries(handle, size, minItems);
   } catch {
     return null;
   } finally {
@@ -176,49 +432,40 @@ async function readTailItems(filePath: string, maxItems: number): Promise<Thread
   }
 }
 
-/** Read one backwards window and parse the complete lines it contains. */
-async function readTailWindow(
-  handle: fs.FileHandle,
-  size: number,
-  windowBytes: number,
-  maxItems: number,
-): Promise<ThreadItem[] | null> {
-  const start = Math.max(0, size - windowBytes);
-  const length = size - start;
-  if (length <= 0) return null;
-  const buffer = Buffer.allocUnsafe(length);
-  const { bytesRead } = await handle.read(buffer, 0, length, start);
-  let text = buffer.toString('utf-8', 0, bytesRead);
-
-  // A trailing partial line means the process died mid-append: drop it.
-  if (!text.endsWith('\n')) {
-    const lastBreak = text.lastIndexOf('\n');
-    if (lastBreak < 0) return null;
-    text = text.slice(0, lastBreak + 1);
-  }
-  // The window may start mid-line: drop that leading fragment too.
-  if (start > 0) {
-    const firstBreak = text.indexOf('\n');
-    text = firstBreak < 0 ? '' : text.slice(firstBreak + 1);
-  }
-
-  const lines = text.split('\n').filter((line) => line.trim());
-  if (lines.length < maxItems && start > 0) return null;
-
-  const items: ThreadItem[] = [];
-  for (const line of lines) {
-    try {
-      const parsed = JSON.parse(line) as { type?: string } & Record<string, unknown>;
-      if (parsed.type === '__checkpoint__' || parsed.type === '__rollback__') continue;
-      items.push(parsed as unknown as ThreadItem);
-    } catch {
-      // skip malformed lines
+/**
+ * 向后读一页：游标 `beforeSequence` 之前（不含）的至多 `limit` 条 item。
+ * 返回 null 表示读不了（调用方回退全量）。
+ *
+ * — English: read one page before `beforeSequence`, with the line number of
+ * every item so the next cursor can be derived.
+ */
+async function readPageBefore(
+  filePath: string,
+  beforeSequence: number,
+  limit: number,
+): Promise<BackwardRead | null> {
+  let handle: fs.FileHandle | undefined;
+  try {
+    handle = await fs.open(filePath, 'r');
+    const { size } = await handle.stat();
+    if (size === 0) {
+      return { entries: [], windowStartSequence: 0, endSequence: 0, reachedStart: true };
     }
+    const located = await locateLineStart(handle, beforeSequence, size);
+    const endOffset = located.offset;
+    const clampedEnd = located.totalLines ?? beforeSequence;
+    // 游标越界时把结束行号夹到文件末尾，避免下游按一个不存在的行号算页。
+    if (clampedEnd !== beforeSequence) {
+      const tail = await readBackwardEntries(handle, endOffset, limit);
+      return tail ? { ...tail, endSequence: clampedEnd } : null;
+    }
+    const page = await readBackwardEntries(handle, endOffset, limit);
+    return page ? { ...page, endSequence: clampedEnd } : null;
+  } catch {
+    return null;
+  } finally {
+    await handle?.close().catch(() => undefined);
   }
-  // Control/malformed lines do not count toward the window guarantee, so keep
-  // reading until the caller can rely on at least maxItems items.
-  if (items.length < maxItems && start > 0) return null;
-  return items;
 }
 
 interface SqliteDb {
@@ -315,6 +562,14 @@ export interface ThreadStore {
   /** Get recent items for constructing model context. */
   // 获取最近的条目，用于拼装模型上下文
   getRecentItems(threadId: ThreadId, maxItems?: number): Promise<ThreadItem[]>;
+
+  /**
+   * 分页读取 items（尾读快路径 + `before` 游标），给「向上加载更早消息」用。
+   * 省略方法实现时调用方应回退到 `getItems` 全量读。
+   * — English: paged read (tail fast path + `before` cursor) for loading
+   * earlier messages; callers fall back to a full read when unimplemented.
+   */
+  getItemsPage?(threadId: ThreadId, options?: { beforeSequence?: number; limit?: number }): Promise<ThreadItemsPage>;
 
   /** Get the last checkpoint written for a thread. */
   // 获取线程最后一次写入的检查点
@@ -1048,7 +1303,7 @@ export class LocalThreadStore implements ThreadStore {
     // Fast path: read only the tail of the rollout file. Returns null when the
     // window does not cover enough lines, or on any error, so the caller falls
     // back to the full read.
-    const tail = await readTailItems(this.rolloutPath(threadId), maxItems);
+    const tail = await readTailEntries(this.rolloutPath(threadId), maxItems);
     if (!tail) {
       const all = await this.getItems(threadId);
       return all.slice(-maxItems);
@@ -1056,10 +1311,79 @@ export class LocalThreadStore implements ThreadStore {
     // The active-turn filter must run BEFORE the slice: filtering first and
     // slicing after would shorten the window when the tail holds inactive items.
     const thread = await this.getThread(threadId);
-    if (!thread) return tail.slice(-maxItems);
+    const items = tail.entries.map((entry) => entry.item);
+    if (!thread) return items.slice(-maxItems);
     const activeTurnIds = new Set((await this.getTurns(threadId)).map((turn) => turn.turnId));
-    const active = tail.filter((item) => isActiveThreadItem(item, activeTurnIds, thread.turnCount));
+    const active = items.filter((item) => isActiveThreadItem(item, activeTurnIds, thread.turnCount));
     return active.slice(-maxItems);
+  }
+
+  /**
+   * 分页读取 items：`beforeSequence` 之前（exclusive）的最近一页，或省略
+   * `beforeSequence` 时的末尾一页。返回的行号可直接作为下一次请求的游标，
+   * 因此前端能持续向前翻页直到 `hasEarlier` 为 false。
+   *
+   * 与 `getRecentItems` 的区别：这里额外回报行号与「还有更早」标记，且
+   * 只在尾读失败时回退全量读，不改变既有方法的语义。
+   * — English: read one page of items before `beforeSequence` (exclusive), or
+   * the tail page when it is omitted. Cursors are returned so the client can
+   * keep paging back until `hasEarlier` turns false.
+   */
+  async getItemsPage(
+    threadId: ThreadId,
+    options: { beforeSequence?: number; limit?: number } = {},
+  ): Promise<ThreadItemsPage> {
+    const limit = Number.isFinite(options.limit) ? Math.max(1, Math.trunc(options.limit as number)) : 100;
+    const before = options.beforeSequence !== undefined && Number.isFinite(options.beforeSequence)
+      ? Math.max(0, Math.trunc(options.beforeSequence))
+      : undefined;
+    const read = before === undefined
+      ? await readTailEntries(this.rolloutPath(threadId), limit)
+      : await readPageBefore(this.rolloutPath(threadId), before, limit);
+    if (!read) return this.fullItemsPage(threadId, limit, before);
+    return this.pageFromRead(threadId, read, limit);
+  }
+
+  /** 尾读/页读失败时回退全量读，并按同一规则切页。 */
+  private async fullItemsPage(
+    threadId: ThreadId,
+    limit: number,
+    before?: number,
+  ): Promise<ThreadItemsPage> {
+    const all = await this.getItems(threadId);
+    const end = before === undefined ? all.length : Math.min(before, all.length);
+    const start = Math.max(0, end - limit);
+    const items = all.slice(start, end);
+    const firstSequence = items.length > 0 ? start : 0;
+    return {
+      items,
+      firstSequence,
+      lastSequence: end,
+      hasEarlier: firstSequence > 0,
+    };
+  }
+
+  /** 把一次窗口读取结果裁成一页（先按 active turn 过滤，再取尾部）。 */
+  private async pageFromRead(
+    threadId: ThreadId,
+    read: BackwardRead,
+    limit: number,
+  ): Promise<ThreadItemsPage> {
+    const thread = await this.getThread(threadId);
+    const activeTurnIds = new Set((await this.getTurns(threadId)).map((turn) => turn.turnId));
+    const active = read.entries.filter((entry) =>
+      thread ? isActiveThreadItem(entry.item, activeTurnIds, thread.turnCount) : true,
+    );
+    const sliced = active.slice(-limit);
+    const firstSequence = sliced.length > 0
+      ? sliced[0].sequence
+      : read.reachedStart ? 0 : read.windowStartSequence;
+    return {
+      items: sliced.map((entry) => entry.item),
+      firstSequence,
+      lastSequence: read.endSequence,
+      hasEarlier: firstSequence > 0,
+    };
   }
 
   async getTurns(threadId: ThreadId): Promise<TurnMeta[]> {

@@ -73,7 +73,7 @@
   border-radius: var(--sl-radius-md);
   background: var(--sl-azure-soft) !important;
   color: var(--sl-ink) !important;
-  font-size: 13px;
+font-size: var(--nx-text-md);
   line-height: 1.65;
   box-shadow: none !important;
   white-space: normal;
@@ -105,7 +105,7 @@
   border-radius: 0;
   background: transparent !important;
   color: var(--sl-ink) !important;
-  font-size: 13px;
+font-size: var(--nx-text-md);
   line-height: 1.75;
   box-shadow: none !important;
   white-space: normal;
@@ -113,7 +113,7 @@
 .appShell .assistantTurnText,
 .appShell .message.agent .markdownMessageText {
   color: var(--sl-ink);
-  font-size: 13px;
+font-size: var(--nx-text-md);
   line-height: 1.75;
 }
 
@@ -145,13 +145,13 @@
   height: 12px;
 }
 .appShell .agentTurnRail .agentName {
-  font-size: 11px;
+font-size: var(--nx-text-sm);
   line-height: normal;
   color: var(--sl-ink-muted);
   font-weight: 600;
 }
 .appShell .agentTurnRail .agentMeta {
-  font-size: 10px;
+font-size: var(--nx-text-xs);
   line-height: normal;
   color: var(--sl-ink-faint);
   /* 用户要求：「N 次工具调用」跟着名字走，不要甩到整行最右。
@@ -197,11 +197,11 @@
   gap: 8px;
   padding: 2px 0 0;
   color: var(--sl-ink-faint);
-  font-size: 10px;
+font-size: var(--nx-text-xs);
 }
 .appShell .messageTimestamp {
   margin-right: auto;
-  font-size: 10px;
+font-size: var(--nx-text-xs);
   color: var(--sl-ink-faint);
   font-variant-numeric: tabular-nums;
 }
@@ -312,14 +312,14 @@
   white-space: nowrap;
   color: var(--sl-ink-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
+font-size: var(--nx-text-sm);
 }
 /* 原型 .toolRow .ts */
 .appShell .toolSummaryMeta,
 .appShell .toolElapsed {
   flex: 0 0 auto;
   white-space: nowrap;
-  font-size: 10px;
+font-size: var(--nx-text-xs);
   color: var(--sl-ink-faint);
   font-variant-numeric: tabular-nums;
 }
@@ -342,7 +342,7 @@
   border-radius: 4px;
   background: var(--sl-azure-soft);
   color: var(--sl-azure);
-  font-size: 10px;
+font-size: var(--nx-text-xs);
 }
 .appShell .toolSummaryStatus > svg {
   width: 10px;
@@ -365,7 +365,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--sl-danger);
-  font-size: 10px;
+font-size: var(--nx-text-xs);
 }
 /* 展开后的载荷区：原型同族的卡片底色 */
 .appShell .toolBatchItems {
@@ -404,7 +404,7 @@
   background: transparent;
   color: var(--sl-ink-muted);
   text-align: left;
-  font-size: 12px;
+font-size: var(--nx-text-base);
   font-weight: 400;
   letter-spacing: normal;
   text-transform: none;
@@ -419,7 +419,7 @@
    靠 margin-left:auto 前的自然间距与耗时标签分开。
    Chinese: summary title uses the prototype's ink color. */
 .appShell .reasoningDetails > summary > .reasoningTitle {
-  font-size: 12px;
+font-size: var(--nx-text-base);
   color: var(--sl-ink);
   white-space: nowrap;
 }
@@ -444,7 +444,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 10px;
+font-size: var(--nx-text-xs);
   font-weight: 500;
   letter-spacing: normal;
   text-transform: none;
@@ -577,7 +577,7 @@
   border: 0;
   background: transparent;
   color: var(--sl-danger);
-  font-size: 11px;
+font-size: var(--nx-text-sm);
 }
 .appShell :is(.message.error, .assistantTurnError, .childActivityError) .errorNoticeToggle:focus-visible {
   outline: none;
@@ -588,7 +588,7 @@
 /* ─── 回合准备中（等首个可见事件）───────────────────────────── */
 .appShell .turnPreparingBlock {
   color: var(--sl-ink-faint);
-  font-size: 11px;
+font-size: var(--nx-text-sm);
 }
 
 /* ─── 空态：像素李子 + 落叶 ────────────────────────────────── */
@@ -873,4 +873,37 @@
   .appShell .assistantTurnText > table {
     animation: none;
   }
+}
+
+/* ─── 向上加载更早消息 ─────────────────────────────────────── */
+/* Virtuoso 的 Header 行。只在「只装了尾部窗口且还有更早消息」时出现，
+   所以样式要克制：一行居中、低对比度，不抢消息的视觉重心。
+   — English: Virtuoso's header row for paging. It only shows when a tail
+     window is loaded and earlier messages remain, so keep it quiet. */
+.appShell .transcriptEarlier {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 6px;
+}
+
+.appShell .transcriptEarlierButton {
+  appearance: none;
+  border: 1px solid var(--sl-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--nx-text-muted);
+  font-size: var(--nx-text-sm);
+  line-height: 1;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+
+.appShell .transcriptEarlierButton:hover:not(:disabled) {
+  background: var(--nx-surface-overlay);
+  color: var(--nx-text-primary);
+}
+
+.appShell .transcriptEarlierButton:disabled {
+  cursor: default;
+  opacity: 0.6;
 }

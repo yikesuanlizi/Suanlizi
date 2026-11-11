@@ -1,19 +1,27 @@
 import { WindowControls } from './components/WindowControls.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RUN_CONFIG_STORAGE_KEY, mergeRunConfigDefaults, type RunConfig, type WebSearchMode } from './config/config.js';
+import {
+  appearanceRecordsEqual,
+  applyAppearanceRecord,
+  flattenAppearanceConfig,
+  followThemeCanvasColour,
+  pickAppearanceConfig,
+  repairLegacyBackgroundSource,
+} from './config/appearanceSync.js';
+import { createAppearanceRecordWriter } from './config/appearanceWriter.js';
 import { Icon } from './components/Icon.js';
 import { AppDialog, SettingsHelpDialog, SkillDraftDialog, type AppDialogState } from './components/Dialogs.js';
 import { useModelActions } from './features/settings/useModelActions.js';
 import { useOpsTask } from './features/ops/useOpsTask.js';
 import { useSkillActions } from './features/settings/useSkillActions.js';
 import { ComposerBar, type PaletteOption } from './components/ComposerBar.js';
-import { AssistantTurnView, ItemView, TurnPreparingIndicator } from './components/ItemView.js';
-import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
-import { TranscriptTurnRail, type TranscriptTurnRailEntry } from './components/TranscriptTurnRail.js';
+import type { VirtuosoHandle } from 'react-virtuoso';
+import type { TranscriptTurnRailEntry } from './components/TranscriptTurnRail.js';
+import { TranscriptRegion } from './components/TranscriptRegion.js';
 import { ApprovalPanel } from './components/ApprovalPanel.js';
 import { AgentDecisionCard } from './components/AgentDecisionCard.js';
-import { ConversationIdleAnimation } from './components/ConversationIdleAnimation.js';
-import { OpsTaskAnchorCard, type OpsAnchorAction, type OpsTaskAnchor } from './components/OpsTaskAnchorCard.js';
+import type { OpsAnchorAction } from './components/OpsTaskAnchorCard.js';
 import type { OpsTaskTimelineEvent } from './components/workbench/OpsTaskInspector.js';
 import { SettingsDrawer } from './components/SettingsDrawer.js';
 import { WeixinConnectDialog } from './components/WeixinConnectDialog.js';
@@ -33,6 +41,8 @@ import { WorkspaceThreadList } from './components/WorkspaceThreadList.js';
 import { useBotControls, type WeixinLoginState } from './api/botClient.js';
 import { resizeTextareaToContent } from './shared/composer.js';
 import { useRightPaneSizing, useToastNotice, compactWidthForOpenTabs, isPinnedWideWorkbenchTab } from './shared/uiState.js';
+import { resolveCanvasColor } from './shared/theme.js';
+import { applySurfacePalette, clearSurfacePalette, deriveSurfacePalette } from './shared/surfacePalette.js';
 import { defaultConfig, defaultMcps } from './config/defaults.js';
 import { saveGlobalDefaults } from './features/settings/settingsClient.js';
 import { contextTokensForSelectedModel } from './api/modelContextReferencesClient.js';
@@ -66,16 +76,17 @@ import { HIGH_AUTONOMY_OVERRIDES, createInitialWorkflowScript, type ComposerExec
 import {
   nextTranscriptFollowState,
   TRANSCRIPT_FOLLOW_GAP_PX,
-  TRANSCRIPT_FOLLOW_TOUCH_PX,
   type TranscriptFollowState,
 } from './features/chat/transcriptFollow.js';
 import { actionDetail, actionTitle, completeLocalSkillDraftItem, createLocalSkillDraftItems, mergeIncomingItems, removeLocalThreadItems } from './features/chat/threadItems.js';
+import { buildTranscriptTurnSummaries, latestRollbackTurnIdFor } from './features/chat/transcriptTurnSummaries.js';
 import { optimisticDeleteThread } from './features/chat/threads.js';
-import { compactWorkspaceRoots, forgetWorkspaceRoot, pickWorkspaceRoot, readRememberedWorkspaceRoots, rememberWorkspaceRoots, saveRememberedWorkspaceRoots, threadsInWorkspace, workspaceKey, workspacePickerNotice, workspacePickerStatus } from './features/workspaces/workspaces.js';
+import { decideTemporaryConversationAction, hasComposerDraftContent } from './features/chat/temporaryConversation.js';
+import { compactWorkspaceRoots, forgetWorkspaceRoot, pickWorkspaceRoot, readRememberedWorkspaceRoots, readWorkspaceNames, rememberWorkspaceRoots, saveRememberedWorkspaceRoots, setWorkspaceName, threadsInWorkspace, workspaceKey, workspacePickerNotice, workspacePickerStatus } from './features/workspaces/workspaces.js';
 import { controlThreadWorkflow, createWorkflowDraftErrorItem, createWorkflowDraftReplyItem, createWorkflowDraftUserItem, createWorkflowThread, isUntitledWorkflowProjectTitle, isWorkflowProjectThread, loadThreadWorkflow, parseThreadWorkflow, parseWorkflowCheckpointItems, planWorkflowDraft, saveThreadWorkflow, workflowThreadTitleFromGoal, type WorkflowBlueprintCompileResult, type WorkflowComponentDefinition, type WorkflowPlanDraft, type WorkflowSnapshot, type WorkflowRuntimeAction } from './features/workflow/workflow.js';
 import { applyAgentMessageDelta, applyCommandOutputDelta, describeEvent, groupTranscriptItems, removeThreadItem, withSyntheticUserMessages, type EventDraft } from './features/chat/threadView.js';
 import { useTranscriptStore } from './features/chat/transcriptStore.js';
-import { addEvent, clearPreparingTurn, loadThread, mergeApproval, probeThreadHealth, refreshApprovals, refreshThreadChildren, refreshThreads, reloadThreadSnapshot, sendMessage, stopTurn, threadAction, updatePreparingTurnId, type LoadThreadHooks, type SendMessageHooks } from './features/chat/session.js';
+import { addEvent, clearPreparingTurn, loadEarlierItems, loadThread, mergeApproval, probeThreadHealth, refreshApprovals, refreshThreadChildren, refreshThreads, reloadThreadSnapshot, sendMessage, stopTurn, threadAction, updatePreparingTurnId, type LoadThreadHooks, type SendMessageHooks } from './features/chat/session.js';
 import { sendMessageGuardRef, threadLoadGuardRef, opsStartLoadTargetRef, activeTurnThreadIdRef, activeTurnIdRef, eventSourceRecoveryTimerRef, eventSourceRef, opsStartGenerationRef, opsActionOwnerRef, threadIdRef, globalConfigRef } from './features/chat/sessionRefs.js';
 import { useComposerStore } from './features/composer/composerStore.js';
 import { useWorkflowStore } from './features/workflow/workflowStore.js';
@@ -83,6 +94,7 @@ import { useConfigStore } from './features/config/configStore.js';
 import { useShellStore } from './features/shell/shellStore.js';
 import type { ApiKeyState, ApprovalRequest, EventLine, McpConfig, McpServerStatus, ModelPreset, ProviderEntry, SkillDraft, SkillEntry, ThreadChildInfo, ThreadItem, ThreadMeta, ThreadUsage, TurnMeta } from './shared/types.js';
 import { formatSuanliziErrorMessage, type AgentDecisionRequest, type AgentDecisionResponse, type ModelPresetConfig, type OpsTaskSession, type PersistentAccessScope, type TemporaryAccessScope } from '@suanlizi/protocol';
+import type { AppearanceSettingsRecord } from '@suanlizi/protocol';
 import { resolveThemeShortcutMode, nextThemeMode, useSystemTheme, parseProviderEnvVarSaveFailure, parseApiErrorMessage, eventItemId, runtimeConfigPayload, mergeComposerFileReferences } from '@suanlizi/app-core';
 type ComposerImage = { name: string; dataUrl: string; draftId?: string };
 type ComposerTextFile = ComposerDraftTextFile;
@@ -94,6 +106,37 @@ type BrowserDesktopRequestApi = {
   pendingAgentRequestTaskIds(): Promise<string[]>;
   subscribe(handler: (event: BrowserDesktopRequestEvent) => void): () => void;
 };
+
+/** 把外观记录 PATCH 到服务端（write-through；失败静默，localStorage 仍是本地真源）。 */
+async function patchAppearanceRecord(record: AppearanceSettingsRecord): Promise<void> {
+  try {
+    await fetch('/api/settings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ appearance: record }),
+    });
+  } catch {
+    // 离线/API 不可用：本地值仍在 localStorage，下次 hydrate 或轮询会补上。
+  }
+}
+
+/* 模块级单例：write-through 必须串行，且与轮询共享「是否仍在写」的信号。
+   每次 App 挂载都新建会丢掉上一个实例尚未完成的队列。 */
+// — English: one writer per window; serializes writes and gates the poll.
+const appearanceWriter = createAppearanceRecordWriter(patchAppearanceRecord);
+const BACKGROUND_SOURCE_REPAIR_KEY = 'suanlizi.desktop.background-source-repair.v1';
+
+/** 拉取服务端外观记录（轮询用）；返回 undefined 表示「本次没拿到」（网络失败）。 */
+async function fetchAppearanceRecord(): Promise<AppearanceSettingsRecord | null | undefined> {
+  try {
+    const response = await fetch('/api/settings');
+    if (!response.ok) return undefined;
+    const data = await response.json() as { appearance?: AppearanceSettingsRecord | null };
+    return data.appearance ?? null;
+  } catch {
+    return undefined;
+  }
+}
 
 export function App() {
   const isElectronShell = typeof (window as unknown as { suanliziDesktop?: unknown }).suanliziDesktop === 'object';
@@ -112,10 +155,19 @@ export function App() {
   const systemTheme = useSystemTheme();
   const threads = useTranscriptStore((s) => s.threads); const setThreads = useTranscriptStore((s) => s.setThreads);
   const rememberedWorkspaceRoots = useShellStore((s) => s.rememberedWorkspaceRoots); const setRememberedWorkspaceRoots = useShellStore((s) => s.setRememberedWorkspaceRoots);
+  /* 工作区显示名：localStorage 持久化，路径仍是唯一键。 */
+  const [workspaceNames, setWorkspaceNames] = React.useState<Record<string, string>>(() => readWorkspaceNames());
   const threadId = useTranscriptStore((s) => s.threadId); const setThreadId = useTranscriptStore((s) => s.setThreadId);
   const turns = useTranscriptStore((s) => s.turns); const setTurns = useTranscriptStore((s) => s.setTurns);
   const items = useTranscriptStore((s) => s.items); const setItems = useTranscriptStore((s) => s.setItems);
   const transcriptLoading = useTranscriptStore((s) => s.loading);
+  /* 「加载更早消息」的分页状态：首屏只取尾部一页，更早的历史按需向前补。
+     三个都是窄选择器返回的原始布尔值，store 其他字段变化不会额外触发 App 渲染。
+     — English: paging state for "load earlier". These are narrow boolean
+     selectors, so unrelated store writes do not re-render App. */
+  const hasEarlierItems = useTranscriptStore((s) => s.hasEarlierItems);
+  const loadingEarlier = useTranscriptStore((s) => s.loadingEarlier);
+  const itemsWindowed = useTranscriptStore((s) => s.itemsWindowed);
   threadIdRef.current = threadId;
   const threadUsage = useTranscriptStore((s) => s.threadUsage); const setThreadUsage = useTranscriptStore((s) => s.setThreadUsage);
   const compactionPressure = useTranscriptStore((s) => s.compactionPressure); const setCompactionPressure = useTranscriptStore((s) => s.setCompactionPressure);
@@ -138,10 +190,32 @@ export function App() {
   const thinkingMode = useComposerStore((s) => s.thinkingMode); const setThinkingMode = useComposerStore((s) => s.setThinkingMode);
   const images = useComposerStore((s) => s.images); const setImages = useComposerStore((s) => s.setImages);
   const composerTextFiles = useComposerStore((s) => s.composerTextFiles); const setComposerTextFiles = useComposerStore((s) => s.setComposerTextFiles);
-  const composerDraftTextTimerRef = useRef<number | null>(null);
+  /* 新建后还没发送的临时对话：再次点「新建对话」时，空白的删除，有草稿的回到原对话。
+     — English: an unsent new thread is either discarded when empty or reopened
+       with its full draft state instead of creating another empty thread. */
+  const temporaryNewThreadRef = useRef<{ threadId: string; hadDraftContent: boolean } | null>(null);
+  const composerHasContent = hasComposerDraftContent({
+    text: input,
+    imageCount: images.length,
+    fileReferenceCount: composerFileReferences.length,
+    textFileCount: composerTextFiles.length,
+  });
+  const composerHasContentRef = useRef(composerHasContent);
+  composerHasContentRef.current = composerHasContent;
+  const composerDraftTextTimersRef = useRef(new Map<string, number>());
   const composerDraftImagesRef = useRef<ComposerImage[]>([]);
   const composerDraftFileReferencesRef = useRef<string[]>([]);
   const composerTextFilesRef = useRef<ComposerTextFile[]>([]);
+  /* 外观同步（与 agent 共享的 app.appearance.v1 记录）：
+     · appearanceRecordRef —— 当前已应用的外观记录（本地写上去的或远端拉下来的）；
+     · appearanceEchoRef —— 最后一次写往服务端的记录，用于回显守卫：
+       本地变化 → 与 echo 不同才 PATCH；轮询拉到远端变化 → 先更新 record 再
+       apply，随后 write-through 看到「与 echo 不同」会把同样的值再写一次
+       （幂等，不会环），可以接受。
+     — English: refs for the shared appearance record; the echo ref keeps the
+       write-through effect from fighting the poll that applies remote changes. */
+  const appearanceRecordRef = useRef<AppearanceSettingsRecord | null>(null);
+  const appearanceEchoRef = useRef<AppearanceSettingsRecord | null>(null);
   composerDraftImagesRef.current = images;
   composerDraftFileReferencesRef.current = composerFileReferences;
   composerTextFilesRef.current = composerTextFiles;
@@ -164,11 +238,13 @@ export function App() {
   const previewRequest = useShellStore((s) => s.previewRequest); const setPreviewRequest = useShellStore((s) => s.setPreviewRequest);
   const rightPaneSizingMode = useShellStore((s) => s.rightPaneSizingMode); const setRightPaneSizingMode = useShellStore((s) => s.setRightPaneSizingMode);
   const browserRequest = useShellStore((s) => s.browserRequest); const setBrowserRequest = useShellStore((s) => s.setBrowserRequest);
+  const terminalRequest = useShellStore((s) => s.terminalRequest); const setTerminalRequest = useShellStore((s) => s.setTerminalRequest);
   const pendingApprovals = useShellStore((s) => s.pendingApprovals); const setPendingApprovals = useShellStore((s) => s.setPendingApprovals);
   const pendingDecision = useShellStore((s) => s.pendingDecision); const setPendingDecision = useShellStore((s) => s.setPendingDecision);
   // 中文注释：气泡/卡片点击打开右侧 agent 详情的请求；nonce 触发 RightPane 联动
   // — Chinese: request to open an agent's detail view in the right pane; nonce drives RightPane linkage
   const agentDetailRequest = useShellStore((s) => s.agentDetailRequest); const setAgentDetailRequest = useShellStore((s) => s.setAgentDetailRequest);
+  const agentPanelRequest = useShellStore((s) => s.agentPanelRequest); const setAgentPanelRequest = useShellStore((s) => s.setAgentPanelRequest);
   // 中文注释：命令终端面板的打开回调（由 RightPane 注入），主流程经 ref 转发
   // — Chinese: open-callback for the command-terminal pane (injected by RightPane), relayed via ref
   const openCommandTerminalRef = useRef<((itemId: string) => void) | null>(null);
@@ -186,10 +262,33 @@ export function App() {
   useEffect(() => {
     setPreparingTurn((current) => current && current.threadId === threadId ? current : null);
   }, [threadId]);
+  /* 临时新对话的生命周期：输入过内容后清空、或已产生用户消息，就不再算临时对话。
+     空白且从未输入过的临时对话保留标记，下一次点「新建对话」时删除。 */
+  useEffect(() => {
+    const temporary = temporaryNewThreadRef.current;
+    if (!temporary || temporary.threadId !== threadId) return;
+    if (composerHasContent) {
+      temporary.hadDraftContent = true;
+      return;
+    }
+    if (temporary.hadDraftContent) temporaryNewThreadRef.current = null;
+  }, [composerHasContent, threadId]);
+  useEffect(() => {
+    const temporary = temporaryNewThreadRef.current;
+    if (!temporary || temporary.threadId !== threadId) return;
+    if (items.some((item) => item.type === 'user_message' && item.status !== 'failed')) {
+      temporaryNewThreadRef.current = null;
+    }
+  }, [items, threadId]);
   const taskRuntimeMonitor = useTaskRuntimeMonitor();
   const providers = useConfigStore((s) => s.providers); const setProviders = useConfigStore((s) => s.setProviders);
   const keyStates = useConfigStore((s) => s.keyStates); const setKeyStates = useConfigStore((s) => s.setKeyStates); const modelPresets = useConfigStore((s) => s.modelPresets); const setModelPresets = useConfigStore((s) => s.setModelPresets); const skillsList = useConfigStore((s) => s.skillsList); const setSkillsList = useConfigStore((s) => s.setSkillsList);
   const modelSelectionRef = useRef(0);
+  /* 记录上一次真正生效的明暗主题：切换动画只在「主题真的变了」时播，
+     不能因为字号/密度/背景变化触发同一个 effect 就闪一下。
+     — English: remembers the last effective light/dark mode so the cross-fade
+     only plays on a real theme change, not on font/density/background edits. */
+  const observedThemeModeRef = useRef<'light' | 'dark' | null>(null);
   const currentModelConfigRef = useRef(config);
   currentModelConfigRef.current = config;
   const mcps = useConfigStore((s) => s.mcps); const setMcps = useConfigStore((s) => s.setMcps);
@@ -225,6 +324,11 @@ export function App() {
     showRightPane,
     isWorkflowView ? 'workflow' : rightPaneSizingMode,
     rightPaneCompactWidth,
+    /* 拖拽期不 setState：hook 直接把新的 gridTemplateColumns 写进这个元素，
+       松手才回到 React 状态。 — English: the hook writes the live column
+       template straight to this element while dragging; React takes over
+       again only on release. */
+    contentGridRef,
   );
   /* 侧边栏只有两档：紧凑（1 倍）与宽（2.5 倍）。 */
   const toggleRightPaneWidth = useCallback(() => {
@@ -241,6 +345,7 @@ export function App() {
       setRightPaneVisible(false);
       setRightPaneSizingMode('standard');
       setBrowserRequest(null);
+      setTerminalRequest(null);
       return;
     }
     setRightPaneVisible(readStoredWorkbenchVisibility(threadId));
@@ -254,6 +359,44 @@ export function App() {
     setRightPaneSizingMode(mode);
     return true;
   }, [hasActiveThread, threadId]);
+  /* 消费 agent 的「打开右侧栏」请求：文件面板可带目标路径，浏览器面板复用
+     既有的 browserRequest 通道，终端面板只切换尺寸模式。
+     请求自带 threadId，切对话后迟到的旧请求会被丢弃，不会顶开新对话的面板。
+     — English: consume the agent's panel request; stale requests from another
+     thread are dropped instead of revealing a panel in the new conversation. */
+  useEffect(() => {
+    if (!agentPanelRequest) return;
+    setAgentPanelRequest(null);
+    if (!threadId || agentPanelRequest.threadId !== threadId) return;
+    if (agentPanelRequest.panel === 'browser') {
+      setWorkspaceView('chat');
+      if (!revealRightPaneForThread('browser')) return;
+      setBrowserRequest((current) => ({
+        threadId,
+        version: current?.threadId === threadId ? current.version + 1 : 1,
+      }));
+      return;
+    }
+    if (agentPanelRequest.panel === 'terminal') {
+      if (!revealRightPaneForThread('terminal')) return;
+      /* 尺寸模式只管宽度，真正切标签要靠 terminalRequest（与 browserRequest 同范式）。 */
+      setTerminalRequest((current) => ({
+        threadId,
+        version: current?.threadId === threadId ? current.version + 1 : 1,
+      }));
+      return;
+    }
+    if (!revealRightPaneForThread('files')) return;
+    if (agentPanelRequest.path) {
+      setPreviewRequest({
+        path: agentPanelRequest.path,
+        threadId,
+        pin: true,
+        openedBy: 'agent',
+        nonce: Date.now(),
+      });
+    }
+  }, [agentPanelRequest, revealRightPaneForThread, setAgentPanelRequest, setBrowserRequest, setPreviewRequest, setTerminalRequest, setWorkspaceView, threadId]);
 
   // 中文注释：打开某子 agent 的右侧详情（气泡名字点击 / 卡片点击 / 自动弹出共用）
   // — Chinese: open an agent's right-pane detail (shared by bubble name / card click / auto-reveal)
@@ -320,6 +463,11 @@ export function App() {
   const apiConfig = useMemo(() => {
     const patch: Partial<RunConfig> = {};
     for (const key of Object.keys(config) as Array<keyof RunConfig>) {
+      /* 开发分支是线程级字段：它只经由 /api/threads/:id/config 的覆盖存储
+         往返。跟着回合请求体上行会带上上一条线程的残留分支。
+         — English: the branch is thread-scoped and travels through the
+           thread override store only. */
+      if (key === 'developmentBranch') continue;
       const value = config[key];
       if (value !== '' && value !== undefined) {
         (patch as Record<string, unknown>)[key] = value;
@@ -328,12 +476,24 @@ export function App() {
     return patch;
   }, [config]);
   const threadApiConfig = useMemo(() => {
-    const { themeMode, density, fontScale, userAvatarId, customUserAvatarDataUrl, ...threadConfig } = apiConfig;
+    /* customBackground 必须一起剔出去：背景图是 data URL，动辄几 MB，
+       留在 threadConfig 里会被当成「线程运行配置」整份 PATCH 给 API 落库 ——
+       既撑爆线程配置存储，也没有任何意义（它是本机外观，不是线程属性）。
+       — English: the background image is a multi-MB data URL; leaving it in
+       threadConfig would PATCH it to the API as if it were thread runtime config.
+       It is local appearance, not a thread property. */
+    const {
+      themeMode, density, fontScale, userAvatarId, customUserAvatarDataUrl,
+      customBackground, transitionAnimations,
+      ...threadConfig
+    } = apiConfig;
     void themeMode;
     void density;
     void fontScale;
     void userAvatarId;
     void customUserAvatarDataUrl;
+    void customBackground;
+    void transitionAnimations;
     return threadConfig;
   }, [apiConfig]);
 
@@ -357,42 +517,21 @@ export function App() {
   const transcriptGroups = useMemo(() => groupTranscriptItems(items, turns), [items, turns]);
   const transcriptGroupsRef = useRef(transcriptGroups);
   transcriptGroupsRef.current = transcriptGroups;
-  const transcriptTurnSummaries = useMemo<TranscriptTurnRailEntry[]>(() => {
-    const repliesByTurn = new Map<string, string>();
-    for (const group of transcriptGroups) {
-      if (group.kind !== 'assistant' || !group.turnId) continue;
-      const replies = group.items
-        .filter((item) => item.type === 'agent_message')
-        .map((item) => item.text ?? '')
-        .filter(Boolean);
-      repliesByTurn.set(group.turnId, replies[replies.length - 1] ?? '');
-    }
-    return transcriptGroups
-      .filter((group): group is Extract<typeof group, { kind: 'user' }> => group.kind === 'user')
-      .map((group) => {
-        const id = group.item.turnId ?? group.item.id;
-        return {
-          id,
-          userText: group.item.text ?? '',
-          assistantText: group.item.turnId ? repliesByTurn.get(group.item.turnId) ?? '' : '',
-        };
-      });
-  }, [transcriptGroups]);
+  /* 梯子条目与「最近可回滚轮次」都是纯数据变换，实现已移到
+     features/chat/transcriptTurnSummaries.ts，App 这边只接线。
+     — English: both are pure data transforms; the implementations live in
+       features/chat/transcriptTurnSummaries.ts and App just wires them. */
+  const transcriptTurnSummaries = useMemo<TranscriptTurnRailEntry[]>(
+    () => buildTranscriptTurnSummaries(transcriptGroups),
+    [transcriptGroups],
+  );
   const scrollToTranscriptTurn = useCallback((turnId: string) => {
     const index = transcriptGroupsRef.current.findIndex((group) =>
       (group.kind === 'user' ? (group.item.turnId ?? group.item.id) : group.turnId) === turnId);
     if (index < 0) return;
     virtuosoRef.current?.scrollToIndex({ index, align: 'start', behavior: 'smooth' });
   }, []);
-  const latestRollbackTurnId = useMemo(() => {
-    for (let index = items.length - 1; index >= 0; index -= 1) {
-      const item = items[index];
-      if (item.type === 'user_message' && item.turnId && item.status !== 'in_progress') {
-        return item.turnId;
-      }
-    }
-    return undefined;
-  }, [items]);
+  const latestRollbackTurnId = useMemo(() => latestRollbackTurnIdFor(items), [items]);
   const subagentRows = useMemo(() => buildSubagentStatusRows(threadChildren, config.locale), [config.locale, threadChildren]);
   void subagentRows; // 保留以维持现有 import；新工作台直接消费 threadChildren
   // Agent 工作台直接消费 threadChildren + runtimeItems + busy，不再需要 buildAgentStageRows 派生
@@ -774,6 +913,16 @@ export function App() {
   } = opsTask;
   const sendMessageHooks: SendMessageHooks = { ...loadThreadHooks, showToast, threadApiConfig };
   const selectThreadFromSidebar = useCallback((id: string) => {
+    const temporary = temporaryNewThreadRef.current;
+    /* 离开从未输入内容的临时新对话：后台删掉，避免侧栏积一堆空的「未命名」。 */
+    if (temporary
+      && temporary.threadId === threadIdRef.current
+      && temporary.threadId !== id
+      && !temporary.hadDraftContent
+      && !composerHasContentRef.current) {
+      temporaryNewThreadRef.current = null;
+      void discardTemporaryConversation(temporary.threadId);
+    }
     opsStartGenerationRef.current += 1;
     resetWorkflowState();
     setWorkspaceView(isWorkflowProjectThread(threads.find((thread) => thread.threadId === id)) ? 'workflow' : 'chat');
@@ -796,7 +945,7 @@ export function App() {
       try {
         const response = await fetch('/api/settings');
         if (!response.ok) throw new Error(`API unavailable (${response.status})`);
-        const data = await response.json() as { config?: Partial<RunConfig>; stored?: boolean } & SettingsResponseWithWebProvider;
+        const data = await response.json() as { config?: Partial<RunConfig>; stored?: boolean; appearance?: AppearanceSettingsRecord | null } & SettingsResponseWithWebProvider;
         if (disposed) return;
         setConfig((current) => {
           // 外观档位只存在浏览器 localStorage，服务端 config 里没有这些字段。
@@ -810,13 +959,45 @@ export function App() {
             fontScale: current.fontScale,
             userAvatarId: current.userAvatarId,
             customUserAvatarDataUrl: current.customUserAvatarDataUrl,
+            /* 自定义背景与切换动画同样只存本地（服务端 config 里没有这两个字段）。
+               漏进这里的话，服务器 hydrate 会把它们覆盖回默认值 —— 表现就是
+               「设置里选了背景图，刷新就没了」；而背景图是 data URL，体积大、
+               丢了又没有任何报错，比丢字号档位更难查。
+               — English: the custom background and animation switches are
+               localStorage-only too; omitting them here lets the server hydrate
+               silently reset them. A dropped background image is harder to notice
+               than a dropped font scale. */
+            customBackground: current.customBackground,
+            transitionAnimations: current.transitionAnimations,
           };
           const next = data.stored || !hasStoredRunConfig
             ? { ...defaultConfig, ...data.config, ...localAppearance }
             : mergeRunConfigDefaults(data.config, current);
-          globalConfigRef.current = next;
-          return next;
+          /* 服务端外观记录（agent 也能改的那份）盖在本地值之上：记录存在即
+             以服务端为准，本地 localStorage 只是离线兜底。深合并 —— 记录里
+             可能只有 customBackground.color，不能把本地背景图整个替换掉。
+             — English: the server-side appearance record (the one the agent can
+               also write) wins over local values whenever it exists; deep-merge
+               so a colour-only record cannot drop the local background image. */
+          const nextWithAppearance = data.appearance
+            ? applyAppearanceRecord(next, data.appearance)
+            : next;
+          globalConfigRef.current = nextWithAppearance;
+          return nextWithAppearance;
         });
+        // 外观记录引用与上行：有记录 → 记为已应用；无记录 → 把本地外观上行
+        // 成服务端首条记录，之后 agent 的改动才有基线可比。
+        // — English: seed the appearance record refs; upload the local snapshot
+        //   as the first server record when none exists yet.
+        if (data.appearance) {
+          appearanceRecordRef.current = data.appearance;
+          appearanceEchoRef.current = data.appearance;
+        } else {
+          const localRecord = flattenAppearanceConfig(useConfigStore.getState().config);
+          appearanceRecordRef.current = localRecord;
+          appearanceEchoRef.current = localRecord;
+          void patchAppearanceRecord(localRecord);
+        }
         applyWebProviderState(data);
         setApiUnavailable(false);
         setConfigHydrated(true);
@@ -860,12 +1041,70 @@ export function App() {
     const timer = window.setInterval(() => void refreshApprovals(), 2000);
     return () => window.clearInterval(timer);
   }, [refreshApprovals]);
+  /* 外观 write-through：本地外观一变化就 PATCH 到服务端记录，让 agent 的
+     read_app_settings 看到的值与用户界面一致。回显守卫：与最后一次写出去的
+     记录相同就跳过（包括轮询 apply 远端值后本 effect 的必然跟随，幂等无害）。
+     — English: mirror local appearance changes to the server record; the echo
+       ref suppresses no-op rewrites of values we just wrote (or just applied). */
+  useEffect(() => {
+    if (!configHydrated) return;
+    const record = flattenAppearanceConfig(config);
+    if (appearanceRecordsEqual(record, appearanceEchoRef.current)) return;
+    appearanceEchoRef.current = record;
+    appearanceWriter.patch(record);
+  }, [config, configHydrated]);
+  /* 外观是全局的，对话是局部的：线程打开期间 globalConfigRef 不再整体刷新
+     （它保存的是全局运行配置，不能混入该线程的模型/权限覆盖），但外观字段
+     必须实时同步进去。否则切换对话时会从「上次无对话时」的旧快照重建，
+     用户看到的就是「当前对话关了自定义背景，切个对话又自己开了」。
+     — English: while a thread is open the global snapshot is intentionally not
+       rebuilt from the effective config (that would leak thread overrides), but
+       appearance fields are global and must be synced, or switching threads
+       resurrects the old background state. */
+  useEffect(() => {
+    if (!configHydrated) return;
+    globalConfigRef.current = { ...globalConfigRef.current, ...pickAppearanceConfig(config) };
+  }, [config, configHydrated]);
+  /* 外观轮询：每 2s 比对外观记录，agent（或别处）改了就 apply 到本地 config。
+     与 approvals 轮询同范式；fetch 失败（undefined）不碰任何状态。
+     — English: poll the shared appearance record every 2s so agent-side
+       changes reach this window live; failed fetches are ignored. */
+  useEffect(() => {
+    if (!configHydrated) return;
+    let disposed = false;
+    const poll = async () => {
+      /* 本地写入还没落盘时不要拉远端：否则读到的是旧记录，应用回去会把用户
+         刚关掉的背景又点亮。队列清空后的下一次轮询会补上比对。 */
+      // — English: do not compare against a server state we know is stale.
+      if (appearanceWriter.busy) return;
+      const remote = await fetchAppearanceRecord();
+      if (disposed || remote === undefined) return;
+      if (appearanceRecordsEqual(remote, appearanceRecordRef.current)) return;
+      appearanceRecordRef.current = remote;
+      appearanceEchoRef.current = remote;
+      if (remote) {
+        setConfig((current) => applyAppearanceRecord(current, remote));
+      }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), 2000);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+    };
+  }, [configHydrated, setConfig]);
   useEffect(() => {
     if (!configHydrated) return;
     // Do not persist the effective config while a thread override is active.
     // When the thread is cleared, retain the last known global snapshot.
     if (!threadId && !persistedThreadIdRef.current) {
-      globalConfigRef.current = config;
+      /* 开发分支是线程级字段：不能进全局快照，否则下一个对话会莫名
+         继承上一条线程选过的分支。
+         — English: the branch is thread-scoped and must not enter the global
+           snapshot, or a new conversation would inherit it. */
+      const { developmentBranch: _developmentBranch, ...globalSnapshot } = config;
+      void _developmentBranch;
+      globalConfigRef.current = globalSnapshot as typeof config;
     }
     persistedThreadIdRef.current = threadId;
     localStorage.setItem(RUN_CONFIG_STORAGE_KEY, JSON.stringify(globalConfigRef.current));
@@ -877,6 +1116,55 @@ export function App() {
       .catch(() => undefined);
   }, [config.locale, configHydrated]);
   const visualThemeMode = config.themeMode === 'system' ? systemTheme : config.themeMode;
+  /* 自定义背景色在首次开启时是「当前主题画布色」的副本；切主题后如果不跟着换，
+     浅色主题会继续铺深色画布，而空态转录区是透明的 —— 聊天区整块变黑。
+     只迁移仍是另一主题哨兵值的颜色，用户自己选过的背景色不受影响。
+     — English: carry an auto-seeded solid canvas across theme switches; without
+     it a dark canvas stays behind in light mode and the transparent idle
+     transcript reads as a black chat area. User-picked colours are untouched. */
+  useEffect(() => {
+    if (!configHydrated) return;
+    const followed = followThemeCanvasColour(config.customBackground, visualThemeMode);
+    if (!followed) return;
+    setConfig((current) => ({ ...current, customBackground: followed }));
+  }, [config.customBackground, configHydrated, setConfig, visualThemeMode]);
+  /* 旧版外观记录把自动播种的深色画布误标成 user：升级后只修一次，
+     否则用户切到浅色主题时这块画布仍是 #18191b，空态转录区看起来就是黑的。
+     — English: one-time repair for legacy records that marked an auto-seeded
+     dark canvas as user-chosen. */
+  useEffect(() => {
+    if (!configHydrated) return;
+    try {
+      if (localStorage.getItem(BACKGROUND_SOURCE_REPAIR_KEY)) return;
+      localStorage.setItem(BACKGROUND_SOURCE_REPAIR_KEY, '1');
+    } catch {
+      return;
+    }
+    setConfig((current) => {
+      const repaired = repairLegacyBackgroundSource(current.customBackground);
+      return repaired === current.customBackground ? current : { ...current, customBackground: repaired };
+    });
+  }, [configHydrated, setConfig]);
+  /* 切对话时给转录区打一次 data-thread-switching，CSS 据此播一次淡入
+     （styles/customBackground.css）。刻意用 ref 直接改 DOM 而不是加 state：
+     加 state 会让 App 每切一次对话多渲染一轮，而任务A 刚把拖拽路径上的
+     多余渲染清掉，不该在这儿又加回来。
+     ⚠️ 摘除时机必须晚于动画时长，而不是「两帧后」：属性一消失，CSS 规则就不
+     再命中，animation 回退成 none 并把正在播的动画直接中止 —— 实测两帧（约
+     9ms）摘除时，200ms 的淡入根本来不及被看见。所以按 --sl-motion-base 加一点
+     余量定时摘除。
+     — English: the flag must outlive the animation, not just two frames. Removing
+     it un-matches the CSS rule, which cancels the running animation mid-flight —
+     measured: with a two-frame removal the 200ms fade was never visible. */
+  useEffect(() => {
+    if (!threadId) return;
+    const transcript = transcriptRef.current;
+    if (!transcript) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    transcript.dataset.threadSwitching = 'true';
+    const timer = window.setTimeout(() => { delete transcript.dataset.threadSwitching; }, 240);
+    return () => { window.clearTimeout(timer); delete transcript.dataset.threadSwitching; };
+  }, [threadId]);
   // ⚠️ 主题切换时同步 Electron 窗口背景色和原生标题栏覆盖色（--nx-bg 对齐）。
   // 禁止擅自删除，否则顶部标题栏和客户区会出现颜色断层。
   // 浏览器（5178）下 suanliziDesktop 不存在，调用自然跳过。
@@ -900,6 +1188,84 @@ export function App() {
       // — English: font size and density ride on the root element.
       root.dataset.fontScale = config.fontScale ?? 'normal';
       root.dataset.density = config.density ?? 'comfortable';
+      /* 自定义背景：把派生调色板写成行内 CSS 变量，侧栏/卡片/边框/文字一起跟着变。
+         关闭时清除行内覆盖，回到 variables.css 的内置主题色板。
+         有背景图时才允许内容层毛玻璃（见下面的 data 属性）：照片直接压在
+         不透明面板下会让内容读不清，而纯色背景下毛玻璃没有意义 —— 这与
+         AGENTS.md「默认禁毛玻璃」一致，限定在自定义图片场景。
+
+         ⚠️ 调色板必须同时写到 `.appShell` 上，不能只写 html：整套 `--nx-*`
+         主题 token 是声明在 `.appShell` / `.appShell.theme-*` 自己身上的
+         （components.css:22477、25146、25355），html 上的行内值只会被它自己的
+         声明盖掉，传不下去 —— 那正是「背景只在容器里生效、侧栏还是黑的」的原因。
+         行内样式优先级高于同元素的样式表声明，写在 .appShell 上才真正接管全站。
+         — English: the palette must land on .appShell as well as html, because
+         the --nx-* theme tokens are declared on .appShell itself; an html-level
+         inline value is shadowed by that declaration and never reaches the
+         subtree. Inline styles beat same-element stylesheet rules, so writing
+         them on .appShell is what makes it genuinely global.
+         深浅一律跟随当前主题模式，不按背景亮度判：按亮度判会让一个中明度蓝
+         把整套浅色界面翻成黑面板（用户实测截图就是这样）。
+         — English: light/dark follows the theme mode, not the background
+         luminance; luminance flipped a mid-blue into an all-black UI. */
+      /* 先按主题校正自动播种的画布色，再派生调色板 —— 不能等下面那个
+         setConfig effect 再改：否则首帧会用上一个主题的深色画布先画一遍，
+         空态转录区透明，用户看到的正是「浅色模式里一块黑聊天背景」。 */
+      // — English: apply the theme-following colour in the same paint, not one
+      // render later; a late correction shows one frame of the old dark canvas.
+      const background = followThemeCanvasColour(config.customBackground, visualThemeMode)
+        ?? config.customBackground
+        ?? defaultConfig.customBackground;
+      if (background.enabled) {
+        /* 纯色与图片是**两种独立模式**，不是叠加：早期版本把图压在纯色上、纯色
+           同时当图片遮罩，于是换了图却改不动颜色（颜色仍是遮罩）。现在按模式分流 ——
+           纯色模式画布 = color，图片模式画布 = image，界面表面的染色源分别是
+           color 与 imageTint（从图采样的主色调），两者互不参与。
+           — English: solid and image are exclusive modes. The surface tint comes
+           from `color` in solid mode and from the sampled `imageTint` in image
+           mode; neither one leaks into the other. */
+        const mode = background.mode === 'image' ? 'image' : 'solid';
+        const image = mode === 'image' && typeof background.image === 'string' ? background.image.trim() : '';
+        /* 切到图片模式但还没选图时按纯色渲染 —— 否则整窗只剩一张中性遮罩。 */
+        const effectiveMode = mode === 'image' && !image ? 'solid' : mode;
+        const tint = effectiveMode === 'image'
+          ? (background.imageTint || background.color)
+          : background.color;
+        /* 有没有背景图决定界面带的半透明度（有图要更透，图才看得见），所以必须在
+           派生之前就知道 —— 调色板里 band/bandStrong 就是按这个算出来的。 */
+        const palette = deriveSurfacePalette(tint, {
+          isDark: visualThemeMode === 'dark',
+          imagePresent: effectiveMode === 'image',
+        });
+        applySurfacePalette(shell ? [root, shell] : [root], palette);
+        root.dataset.customBackground = 'on';
+        root.dataset.customBackgroundMode = effectiveMode;
+        root.dataset.backgroundGlass = effectiveMode === 'image' ? 'on' : 'off';
+        /* 图片模式的遮罩必须是**中性色**：用纯色当遮罩等于又把两种模式混在一起，
+           而用界面的卡片色会让整张图蒙上一层灰绿/灰蓝。这里按主题基色给中性遮罩，
+           浓度 = 1 - 图片可见度。纯色模式不需要遮罩。 */
+        const opacity = Math.min(1, Math.max(0, background.imageOpacity ?? 0.85));
+        const veilBase = visualThemeMode === 'dark' ? '#0b0c0e' : '#ffffff';
+        root.style.setProperty('--nx-custom-bg-image', effectiveMode === 'image' ? `url("${image}")` : 'none');
+        root.style.setProperty('--nx-custom-bg-veil', effectiveMode === 'image'
+          ? `color-mix(in srgb, ${veilBase} ${Math.round((1 - opacity) * 100)}%, transparent)`
+          : 'transparent');
+        root.style.setProperty('--nx-custom-bg-fit', background.imageFit ?? 'cover');
+        root.style.setProperty('--nx-custom-bg-color', palette.canvas);
+      } else {
+        clearSurfacePalette(shell ? [root, shell] : [root]);
+        delete root.dataset.customBackground;
+        delete root.dataset.customBackgroundMode;
+        delete root.dataset.backgroundGlass;
+        for (const token of ['--nx-custom-bg-image', '--nx-custom-bg-veil', '--nx-custom-bg-fit', '--nx-custom-bg-color']) {
+          root.style.removeProperty(token);
+        }
+      }
+      /* 切换动画的三个开关也下发到根元素，CSS 用属性选择器决定是否启用过渡。 */
+      const animations = config.transitionAnimations ?? defaultConfig.transitionAnimations;
+      root.dataset.animConversation = animations.conversation ? 'on' : 'off';
+      root.dataset.animPanel = animations.panel ? 'on' : 'off';
+      root.dataset.animTheme = animations.theme ? 'on' : 'off';
     };
 
     const switching = 'true';
@@ -915,6 +1281,24 @@ export function App() {
       else shell.dataset.themeSwitching = previousShellSwitch;
     };
     const raf = requestAnimationFrame(() => { requestAnimationFrame(restore); });
+
+    /* 整屏交叉淡化用一个独立属性触发，不能复用 data-theme-switching：
+       那个属性的寿命只有两帧（上面就是双 rAF 摘掉的），120ms 的动画会被
+       当场中止 —— 实测进度到 13.9% 就归零。这里按动画时长加余量定时摘除，
+       与对话切换动画的做法保持一致（见上面的 240ms）。
+       只在明暗主题真正变化时播，首次挂载与其他外观项变化都不播。
+       — English: the cross-fade needs its own attribute; data-theme-switching
+       only lives two frames, which cancelled the animation at ~14% (measured).
+       Timed removal, and only when the effective mode actually changed. */
+    const previousMode = observedThemeModeRef.current;
+    const themeActuallyChanged = previousMode !== null && previousMode !== visualThemeMode;
+    observedThemeModeRef.current = visualThemeMode;
+    let fadeTimer: number | null = null;
+    if (shell && themeActuallyChanged && (config.transitionAnimations?.theme ?? true)
+      && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      shell.dataset.themeFading = 'true';
+      fadeTimer = window.setTimeout(() => { delete shell.dataset.themeFading; }, 160);
+    }
 
     const appearance = (window as unknown as {
       suanliziDesktop?: {
@@ -936,8 +1320,22 @@ export function App() {
       })
         .catch(() => undefined);
     }
-    return () => { cancelAnimationFrame(raf); restore(); };
-  }, [config.themeMode, visualThemeMode, config.fontScale, config.density]);
+    return () => {
+      cancelAnimationFrame(raf);
+      restore();
+      if (fadeTimer !== null) window.clearTimeout(fadeTimer);
+      if (shell) delete shell.dataset.themeFading;
+    };
+  }, [
+    config.themeMode,
+    visualThemeMode,
+    config.fontScale,
+    config.density,
+    /* 自定义背景与切换动画也在这个 effect 里落地，必须进依赖数组，
+       否则设置页改了背景/动画后界面不刷新（要等下一次主题变化才生效）。 */
+    config.customBackground,
+    config.transitionAnimations,
+  ]);
   useEffect(() => {
     // 只从真实线程和当前选择恢复工作区；删除后不要再把旧根写回 localStorage。
     // — English: restore roots only from real threads/current selection; never resurrect deleted roots.
@@ -1054,7 +1452,88 @@ export function App() {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+  async function readTemporaryDraftContent(threadId: string): Promise<boolean | null> {
+    try {
+      const draft = await fetchComposerDraft(threadId);
+      return hasComposerDraftContent({
+        text: draft.text,
+        imageCount: draft.images.length,
+        fileReferenceCount: draft.fileReferences.length,
+        textFileCount: draft.textFiles.length,
+      });
+    } catch {
+      // 读不到草稿时宁可保留旧线程，也不能误删用户还没发出的内容。
+      return null;
+    }
+  }
+
+  function clearDiscardedTemporaryConversation(threadId: string): void {
+    if (threadIdRef.current !== threadId) return;
+    eventSourceRef.current?.close();
+    eventSourceRef.current = null;
+    threadIdRef.current = '';
+    setThreadId('');
+    useTranscriptStore.getState().setLoading(false);
+    setTurns([]);
+    setItems([]);
+    setThreadUsage(null);
+    setThreadChildren([]);
+    setRunningTurnIds(new Set());
+    setPreparingTurn(null);
+    setInput('');
+    setImages([]);
+    setComposerFileReferences([]);
+    setComposerTextFiles([]);
+    setComposerTextPreview(null);
+  }
+
+  async function discardTemporaryConversation(threadId: string): Promise<void> {
+    let deleted = false;
+    try {
+      const response = await fetch(`/api/threads/${encodeURIComponent(threadId)}`, { method: 'DELETE' });
+      deleted = response.ok;
+    } catch {
+      // API 不可达时先保留列表项，等 refreshThreads 对齐真实状态。
+    }
+    if (!deleted) {
+      void refreshThreads();
+      return;
+    }
+    setThreads((current) => current.filter((thread) => thread.threadId !== threadId));
+    clearDiscardedTemporaryConversation(threadId);
+  }
+
   async function createConversation(workspaceRoot = config.workspaceRoot, conversationKind: 'chat' | 'project' = 'project') {
+    const temporary = temporaryNewThreadRef.current;
+    if (temporary) {
+      const activeDraft = temporary.threadId === threadIdRef.current
+        ? composerHasContentRef.current
+        : await readTemporaryDraftContent(temporary.threadId);
+      if (activeDraft === null) {
+        // 无法确认远端草稿内容：不删除、不劫持，按普通新建继续。
+        temporaryNewThreadRef.current = null;
+      } else {
+        const action = decideTemporaryConversationAction({
+          hasTemporaryThread: true,
+          hasDraftContent: activeDraft,
+          hadDraftContent: temporary.hadDraftContent,
+        });
+        if (action === 'reload-draft') {
+          temporary.hadDraftContent = true;
+          if (temporary.threadId !== threadIdRef.current) {
+            await loadThread(temporary.threadId, loadThreadHooks);
+          }
+          setStatus(t(config.locale, 'ready'));
+          window.requestAnimationFrame(() => {
+            composerInputRef.current?.focus();
+            resizeTextareaToContent(composerInputRef.current);
+          });
+          return;
+        }
+        temporaryNewThreadRef.current = null;
+        if (action === 'discard-empty') await discardTemporaryConversation(temporary.threadId);
+      }
+    }
     setBusy(true);
     setStatus(t(config.locale, 'creating'));
     try {
@@ -1084,14 +1563,88 @@ export function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: t(config.locale, 'untitled'), config: runConfig, conversationKind }),
       });
+      if (!response.ok) throw new Error('Create thread failed');
       const data = (await response.json()) as { thread: ThreadMeta };
+      if (!data.thread?.threadId) throw new Error('Create thread failed');
+      temporaryNewThreadRef.current = { threadId: data.thread.threadId, hadDraftContent: false };
       await refreshThreads();
       await loadThread(data.thread.threadId, loadThreadHooks);
       setStatus(t(config.locale, 'ready'));
     } finally { setBusy(false); }
   }
+  /* 紫色主按钮 = 新建任务：只打开一个新的对话页，不弹目录选择器。
+     工作区由输入框底部的工作区面板决定 —— 选已有工作区即为任务，
+     选「不使用工作区」即保持对话模式（用户要求）。 */
   async function createPlainConversation() {
-    await createConversation('', 'chat');
+    if (busy) return;
+    try {
+      await createConversation('', 'chat');
+    } catch (error) {
+      addEvent({
+        kind: 'error',
+        title: config.locale === 'zh' ? '新建任务失败' : 'Failed to create task',
+        detail: error instanceof Error ? error.message : String(error),
+        tone: 'danger',
+      });
+      setStatus(t(config.locale, 'ready'));
+    }
+  }
+
+  /* 输入框底部的工作区切换：写回当前线程元信息与全局默认。 */
+  async function selectComposerWorkspace(root: string): Promise<void> {
+    const target = root.trim();
+    const hasWorkspace = Boolean(target);
+    setConfig((current) => {
+      globalConfigRef.current = { ...globalConfigRef.current, hasWorkspace, workspaceRoot: target };
+      return { ...current, hasWorkspace, workspaceRoot: target };
+    });
+    try {
+      await saveGlobalDefaults({ hasWorkspace, workspaceRoot: target });
+    } catch {
+      // 后端不可达时本地状态仍然生效，下次启动以服务端为准。
+    }
+    if (hasWorkspace) {
+      setRememberedWorkspaceRoots((current) => rememberWorkspaceRoots(current, [target]));
+    }
+    const targetThreadId = threadIdRef.current;
+    if (!targetThreadId) return;
+    try {
+      const response = await fetch(`/api/threads/${encodeURIComponent(targetThreadId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hasWorkspace, workspaceRoot: target }),
+      });
+      if (!response.ok) throw new Error('patch workspace failed');
+      await refreshThreads();
+      if (threadIdRef.current === targetThreadId) await loadThread(targetThreadId, loadThreadHooks);
+    } catch {
+      addEvent({
+        kind: 'error',
+        title: config.locale === 'zh' ? '工作区切换未保存' : 'Workspace change not saved',
+        detail: config.locale === 'zh' ? '界面已切换，但线程元信息写入失败。' : 'UI switched but thread metadata was not persisted.',
+        tone: 'danger',
+      });
+    }
+  }
+
+  async function pickComposerWorkspaceFolder(): Promise<string | null> {
+    if (busy) return null;
+    try {
+      return await pickWorkspaceRoot();
+    } catch (error) {
+      setDialog(workspacePickerNotice(config.locale, error));
+      return null;
+    }
+  }
+
+  /* 新建工作区：写入显示名（留空则用文件夹名）并把当前线程切过去。 */
+  async function createComposerWorkspace(root: string, name: string): Promise<void> {
+    const trimmedRoot = root.trim();
+    if (!trimmedRoot) return;
+    if (name.trim()) {
+      setWorkspaceNames((current) => setWorkspaceName(current, trimmedRoot, name));
+    }
+    await selectComposerWorkspace(trimmedRoot);
   }
   async function createConversationWithWorkspacePicker() {
     if (busy) return;
@@ -1312,10 +1865,10 @@ export function App() {
   async function pickLocalComposerFiles(): Promise<boolean> {
     const picked = await pickComposerFiles();
     if (picked === null) return false;
-    const images = picked.flatMap((file) => (
+    const pickedImages = picked.flatMap((file) => (
       file.dataUrl ? [{ name: file.name || 'image', dataUrl: file.dataUrl }] : []
     ));
-    if (images.length > 0) appendComposerImages(images);
+    if (pickedImages.length > 0) appendComposerImages(pickedImages);
     for (const file of picked) {
       if (file.dataUrl) continue;
       addWorkspaceFileToComposer(file.path);
@@ -1370,9 +1923,6 @@ export function App() {
     void saveThreadModelOverrides(HIGH_AUTONOMY_OVERRIDES);
   }
 
-  function clearExecutionMode(): void {
-    setExecutionMode('chat');
-  }
   async function selectThinkingMode(next: ComposerThinkingMode): Promise<void> {
     setThinkingMode(next);
     const overrides = next === 'workflow'
@@ -1380,6 +1930,47 @@ export function App() {
       : { reasoningEffort: next };
     setConfig((current) => ({ ...current, ...overrides }));
     await saveThreadModelOverrides(overrides);
+  }
+
+  /**
+   * 选定开发分支：写进线程覆盖（随线程保存），并更新本地状态。
+   * 分支切换本身已由服务端完成并校验（见 /api/workspaces/branches/activate）。
+   */
+  async function selectDevelopmentBranch(branch: string): Promise<void> {
+    const targetThreadId = threadIdRef.current;
+    if (!targetThreadId) {
+      throw new Error(config.locale === 'zh' ? '当前对话尚未创建，无法保存开发分支' : 'No active conversation to store the branch');
+    }
+    const previous = config.developmentBranch ?? '';
+    setConfig((current) => ({ ...current, developmentBranch: branch }));
+    try {
+      const persisted = await patchThreadConfigOverrides(targetThreadId, { developmentBranch: branch });
+      if (threadIdRef.current !== targetThreadId) return;
+      setConfig((current) => ({ ...current, ...persisted }));
+    } catch (error) {
+      // 持久化失败就回滚本地状态；调用方会把原因写进事件流并尽量切回原分支。
+      // — English: roll back local state on persistence failure.
+      if (threadIdRef.current === targetThreadId) {
+        setConfig((current) => ({ ...current, developmentBranch: previous }));
+      }
+      throw error;
+    }
+    addEvent({
+      kind: 'config',
+      title: config.locale === 'zh' ? '已选择开发分支' : 'Development branch selected',
+      detail: branch,
+      tone: 'success',
+    });
+  }
+
+  function reportDevelopmentBranchError(reason: unknown): void {
+    const detail = reason instanceof Error ? reason.message : String(reason);
+    addEvent({
+      kind: 'error',
+      title: config.locale === 'zh' ? '开发分支操作失败' : 'Development branch failed',
+      detail,
+      tone: 'warning',
+    });
   }
 
   function reportExecutionEntryError(mode: 'goal' | 'workflow', reason: unknown): void {
@@ -1765,22 +2356,29 @@ export function App() {
   
   
   function saveComposerDraftText(text: string): void {
-    if (composerDraftTextTimerRef.current !== null) window.clearTimeout(composerDraftTextTimerRef.current);
-    composerDraftTextTimerRef.current = window.setTimeout(() => {
-      composerDraftTextTimerRef.current = null;
-      const currentThreadId = threadIdRef.current;
-      if (!currentThreadId) return;
-      void patchComposerDraft(currentThreadId, { text }).catch(() => undefined);
+    /* 防抖定时器必须按线程分开，并在调度时锁定目标线程。否则在 A 输入后
+       立刻切到 B，旧定时器要么被 B 取消，要么把 A 的草稿写到 B 上。 */
+    const targetThreadId = threadIdRef.current;
+    if (!targetThreadId) return;
+    const timers = composerDraftTextTimersRef.current;
+    const previous = timers.get(targetThreadId);
+    if (previous !== undefined) window.clearTimeout(previous);
+    const timer = window.setTimeout(() => {
+      timers.delete(targetThreadId);
+      void patchComposerDraft(targetThreadId, { text }).catch(() => undefined);
     }, 300);
+    timers.set(targetThreadId, timer);
   }
 
   function clearComposerDraftNow(threadId: string | undefined): void {
-    if (composerDraftTextTimerRef.current !== null) {
-      window.clearTimeout(composerDraftTextTimerRef.current);
-      composerDraftTextTimerRef.current = null;
-    }
     const currentThreadId = threadId || threadIdRef.current;
     if (!currentThreadId) return;
+    const timers = composerDraftTextTimersRef.current;
+    const pending = timers.get(currentThreadId);
+    if (pending !== undefined) {
+      window.clearTimeout(pending);
+      timers.delete(currentThreadId);
+    }
     composerDraftImagesRef.current = [];
     composerDraftFileReferencesRef.current = [];
     composerTextFilesRef.current = [];
@@ -2102,6 +2700,7 @@ export function App() {
   }, [threadId, staleTurnId, config.locale]);
   async function deleteConversation(id: string) {
     if (!id) return;
+    if (temporaryNewThreadRef.current?.threadId === id) temporaryNewThreadRef.current = null;
     const accepted = await requestDecisionDialog({
       title: t(config.locale, 'deleteConversation'),
       message: config.locale === 'zh' ? '此操作会删除这个对话和本地记录。' : 'This will delete the chat and its local records.',
@@ -2185,6 +2784,38 @@ export function App() {
     }
     setThreads((current) => current.map((thread) => thread.threadId === threadId ? data.thread! : thread));
   }
+  async function saveMemorySettings(patch: Partial<RunConfig>) {
+    const next = { ...config, ...patch };
+    setConfig(next);
+    const response = await fetch('/api/memories/settings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        settings: {
+          memoryEnabled: next.memoryEnabled,
+          autoExtractMemories: next.autoExtractMemories,
+          useColdMemories: next.useColdMemories,
+          memoryInjectLimit: next.memoryInjectLimit,
+          memoryTokenBudget: next.memoryTokenBudget,
+          episodeMemoryEnabled: next.episodeMemoryEnabled,
+          episodeInjectLimit: next.episodeInjectLimit,
+          episodeTokenBudget: next.episodeTokenBudget,
+          episodeSwitchCooldownTurns: next.episodeSwitchCooldownTurns,
+          episodeSealIdleMinutes: next.episodeSealIdleMinutes,
+          episodeColdAfterDays: next.episodeColdAfterDays,
+          episodeFtsCandidateLimit: next.episodeFtsCandidateLimit,
+        },
+      }),
+    });
+    if (!response.ok) {
+      addEvent({
+        kind: 'error',
+        title: config.locale === 'zh' ? '记忆设置失败' : 'Memory setting failed',
+        detail: 'Unable to save memory settings',
+        tone: 'danger',
+      });
+    }
+  }
   // P2.3 拆分：requestModelPresetName 单独询问名称，saveModelPreset 只负责 POST
   
   
@@ -2267,8 +2898,6 @@ export function App() {
             >
               <Icon name="pulse" />
             </button>
-            {/* 移动端菜单按钮，窄屏显示 — Chinese: mobile menu button, narrow-only */}
-            <button type="button" className="iconButton mobileMenuButton" onClick={() => setSidebarOpen((value) => !value)} title={config.locale === 'zh' ? '菜单' : 'Menu'} aria-label={config.locale === 'zh' ? '菜单' : 'Menu'} aria-expanded={sidebarOpen}><Icon name="menu" /></button>
             <button
               className="iconButton themeQuickButton"
               onClick={() => setConfig((current) => ({ ...current, themeMode: nextThemeMode(current.themeMode) }))}
@@ -2301,121 +2930,60 @@ export function App() {
             — Chinese: the three-column template belongs on .contentGrid, not .workspace. */}
         <div className="contentGrid" ref={contentGridRef} style={{ gridTemplateColumns: rightPaneGridTemplateColumns }}>
           <section className="transcript" ref={transcriptRef}>
-            {/* 中文注释：原型的空态只有一种——落叶 canvas + 像素李子 + 文案
-                （new-ui.html:466-470 的 .idle/.idleCopy/.idleBrand/.idleTag/.idleHint/
-                .idleActions），对应 new-ui.html:2148-2167 渲染出的那一块。
-                现状原先把「无线程」和「有线程但无消息」分成两套空态，后者只显示
-                一行 .empty 文字，于是同一个位置在不同状态下长相完全不同。
-                这里统一走原型那一种。
-
-                currentOpsTaskAnchor 卡片保留：它是任务锚点的业务功能，
-                叠在空态之上，不属于空态视觉。
-                — Chinese: unify the empty state to the prototype's single idle
-                view; the previous text-only branch made it look different. */}
-            {!hasActiveThread || (!transcriptLoading && items.length === 0 && preparingTurn?.threadId !== threadId) ? (
-              <>
-                <ConversationIdleAnimation showLeaf={config.idleAnimationLeaf !== false} showPetal={config.idleAnimationPetal === true} theme={shortcutThemeMode === 'light' ? 'light' : 'dark'} />
-                {hasActiveThread && currentOpsTaskAnchor ? <OpsTaskAnchorCard locale={config.locale} task={currentOpsTaskAnchor} busy={opsTaskAnchorBusy} onAction={handleOpsTaskAction} /> : null}
-              </>
-            ) : !transcriptLoading && items.length === 0 && preparingTurn?.threadId !== threadId ? (
-              <>
-                <div className="empty">{workspaceView === 'workflow'
-                  ? (config.locale === 'zh' ? '从下方输入工作流目标，或描述节点修改要求。' : 'Describe a workflow goal or node change below.')
-                  : t(config.locale, 'empty')}</div>
-                {currentOpsTaskAnchor && hasActiveThread ? <OpsTaskAnchorCard locale={config.locale} task={currentOpsTaskAnchor} busy={opsTaskAnchorBusy} onAction={handleOpsTaskAction} /> : null}
-              </>
-            ) : (
-              <>
-                <TranscriptTurnRail entries={transcriptTurnSummaries} transcriptRef={transcriptRef} onSelect={scrollToTranscriptTurn} />
-                <Virtuoso
-                  ref={virtuosoRef}
-                  scrollerRef={(element) => { transcriptScrollParentRef.current = element as HTMLElement | null; }}
-                  data={transcriptGroups}
-                  initialTopMostItemIndex={Math.max(0, transcriptGroups.length - 1)}
-                  /* initialTopMostItemIndex 是把「最后一条」对齐到视口**顶部**。
-                     对话只有一两轮时，顶部对齐会把前面的轮次顶到视口外，
-                     只剩一条边露着（用户截图：当前对话就一轮，顶部却被遮住）。
-                     alignToBottom 让「内容不足一屏」时贴着底排布，早先的轮次
-                     完整可见；内容超过一屏时仍由 initialTopMostItemIndex 定位到底部。
-                     — English: align short transcripts to the bottom so early
-                       turns are not pushed out of view. */
-                  alignToBottom
-                  followOutput={(isAtBottom: boolean) => (isAtBottom || transcriptFollowRef.current.following ? 'auto' : false)}
-                  atBottomStateChange={(atBottom: boolean) => {
-                    if (atBottom && !transcriptFollowRef.current.following) {
-                      const nextFollow = nextTranscriptFollowState({ following: false, distanceFromBottom: 0, source: 'user' });
-                      transcriptFollowRef.current = nextFollow;
-                      setTranscriptFollow(nextFollow);
-                    } else if (!atBottom && transcriptFollowRef.current.following) {
-                      const nextFollow = nextTranscriptFollowState({ following: true, distanceFromBottom: TRANSCRIPT_FOLLOW_TOUCH_PX + 1, source: 'user' });
-                      transcriptFollowRef.current = nextFollow;
-                      setTranscriptFollow(nextFollow);
-                    }
-                  }}
-                  onScroll={(event) => { handleTranscriptScrollElement(event.currentTarget as HTMLElement); }}
-                  itemContent={(index, group) => (
-                    group.kind === 'user' ? (
-                      <div className="transcriptTurnAnchor">
-                        <ItemView item={group.item as ThreadItem} locale={config.locale} canRollback={Boolean(group.item.turnId && group.item.turnId === latestRollbackTurnId && !busy && !actionBusy)} onBranch={branchFromTurn} onCopy={copyMessage} onRollback={rollbackToTurn} onPreviewFile={previewFileFromItem} onOpenFile={openFileFromItem} userAvatarId={config.userAvatarId} customUserAvatarDataUrl={config.customUserAvatarDataUrl} />
-                      </div>
-                    ) : (
-                      <AssistantTurnView
-                        group={{ ...group, items: group.items as ThreadItem[], status: group.turnId && runningTurnIds.has(group.turnId) ? 'running' : group.status }}
-                        locale={config.locale}
-                        canRegenerate={Boolean(group.turnId && group.turnId === latestRollbackTurnId && !busy && !actionBusy)}
-                        childActivityByThread={childActivityByThread}
-                        directory={subagentDirectory}
-                        onOpenAgent={openAgentDetail}
-                        onPreviewCommand={previewCommandInWorkbench}
-                        onBranch={branchFromTurn}
-                        onCopy={copyMessage}
-                        onRegenerate={regenerateFromTurn}
-                        onPreviewFile={previewFileFromItem}
-                        onOpenFile={openFileFromItem}
-                        workspaceRoot={activeWorkspaceRoot}
-                      />
-                    )
-                  )}
-                  computeItemKey={(index, group) => (group.kind === 'user' ? group.item.id : group.id)}
-                  components={{
-                    Footer: () => (
-                      <>
-                        {currentOpsTaskAnchor && hasActiveThread ? (
-                          <OpsTaskAnchorCard
-                            locale={config.locale}
-                            task={currentOpsTaskAnchor}
-                            busy={opsTaskAnchorBusy}
-                            onAction={handleOpsTaskAction}
-                          />
-                        ) : null}
-                        {showResumeBanner ? (
-                          <div className="resumeInterruptionBanner" role="group" aria-label={config.locale === 'zh' ? '回复意外中断' : 'Reply interrupted'}>
-                            <div className="resumeInterruptionText">
-                              <strong>{config.locale === 'zh' ? '回复意外中断' : 'Reply interrupted unexpectedly'}</strong>
-                              <span>{config.locale === 'zh' ? '上一次回复没有正常结束，可以继续。' : 'The last reply did not finish. Continue it?'}</span>
-                            </div>
-                            <div className="resumeInterruptionActions">
-                              <button
-                                type="button"
-                                className="resumeActionButton"
-                                onClick={() => void handleResumeInterruption()}
-                              >{config.locale === 'zh' ? '继续本次' : 'Continue'}</button>
-                              <button
-                                type="button"
-                                className="resumeActionButton resumeDismissButton"
-                                onClick={() => setResumeBannerDismissedFor(staleTurnId ?? 'dismissed')}
-                              >{config.locale === 'zh' ? '关闭' : 'Dismiss'}</button>
-                            </div>
-                          </div>
-                        ) : null}
-                        {preparingTurn?.threadId === threadId ? <TurnPreparingIndicator locale={config.locale} /> : null}
-                        <div ref={transcriptEndRef} className="transcriptEndSentinel" aria-hidden="true" />
-                      </>
-                    ),
-                  }}
-                />
-              </>
-            )}
+            {/* 转录区四屏（空闲 / 骨架 / 空态 / 内容）的分支判定已收进
+                TranscriptRegion 的 resolveTranscriptView；这里只做布局接线。
+                — English: branch resolution lives in TranscriptRegion; this is layout wiring. */}
+            <TranscriptRegion
+              hasActiveThread={hasActiveThread}
+              loading={transcriptLoading}
+              itemCount={items.length}
+              preparing={preparingTurn?.threadId === threadId}
+              workflowView={workspaceView === 'workflow'}
+              emptyMessage={workspaceView === 'workflow'
+                ? (config.locale === 'zh' ? '从下方输入工作流目标，或描述节点修改要求。' : 'Describe a workflow goal or node change below.')
+                : t(config.locale, 'empty')}
+              locale={config.locale}
+              idleAnimationLeaf={config.idleAnimationLeaf !== false}
+              idleAnimationPetal={config.idleAnimationPetal === true}
+              idleTheme={shortcutThemeMode === 'light' ? 'light' : 'dark'}
+              turnEntries={transcriptTurnSummaries}
+              groups={transcriptGroups}
+              runningTurnIds={runningTurnIds}
+              transcriptRef={transcriptRef}
+              virtuosoRef={virtuosoRef}
+              scrollerRef={transcriptScrollParentRef}
+              endRef={transcriptEndRef}
+              followStateRef={transcriptFollowRef}
+              onFollowStateChange={setTranscriptFollow}
+              onSelectTurn={scrollToTranscriptTurn}
+              onScroll={handleTranscriptScrollElement}
+              opsAnchor={currentOpsTaskAnchor}
+              opsAnchorBusy={opsTaskAnchorBusy}
+              onOpsAction={handleOpsTaskAction}
+              showResumeBanner={showResumeBanner}
+              onResumeInterruption={() => void handleResumeInterruption()}
+              onDismissResumeBanner={() => setResumeBannerDismissedFor(staleTurnId ?? 'dismissed')}
+              rollbackTurnId={latestRollbackTurnId}
+              busy={busy}
+              actionBusy={actionBusy}
+              childActivityByThread={childActivityByThread}
+              subagentDirectory={subagentDirectory}
+              workspaceRoot={activeWorkspaceRoot}
+              userAvatarId={config.userAvatarId}
+              customUserAvatarDataUrl={config.customUserAvatarDataUrl}
+              onBranch={branchFromTurn}
+              onCopy={copyMessage}
+              onRollback={rollbackToTurn}
+              onRegenerate={regenerateFromTurn}
+              onPreviewFile={previewFileFromItem}
+              onOpenFile={openFileFromItem}
+              onOpenAgent={openAgentDetail}
+              onPreviewCommand={previewCommandInWorkbench}
+              hasEarlierItems={hasEarlierItems}
+              loadingEarlier={loadingEarlier}
+              itemsWindowed={itemsWindowed}
+              onLoadEarlier={() => void loadEarlierItems(threadId)}
+            />
           </section>
           {showRightPane ? (
             <>
@@ -2463,6 +3031,7 @@ export function App() {
                   runtimeItems={hasActiveThread ? items : []}
                   workspaceRoot={activeWorkspaceRoot}
                   browserRequestVersion={browserRequest?.threadId === threadId ? browserRequest.version : 0}
+                  terminalRequestVersion={terminalRequest?.threadId === threadId ? terminalRequest.version : 0}
                   suspendBrowser={suspendNativeBrowser}
                   wide={rightPaneSizingMode === 'wide'}
                   onToggleWidth={toggleRightPaneWidth}
@@ -2492,6 +3061,9 @@ export function App() {
                   opsTask={hasActiveThread ? currentOpsTaskDetail?.task ?? null : null}
                   opsTaskEvents={hasActiveThread ? currentOpsTaskDetail?.events ?? [] : []}
                   opsTaskBusy={opsTaskAnchorBusy}
+                  threads={threads}
+                  onSaveMemorySettings={saveMemorySettings}
+                  onToggleThreadMemoryEnabled={(enabled) => void toggleThreadMemoryExcluded(!enabled)}
                   opsKnowledgeScope={opsKnowledgeScope}
                   onOpsKnowledgeScopeChange={setOpsKnowledgeScope}
                   onOpsTaskAction={handleOpsTaskAction}
@@ -2501,7 +3073,7 @@ export function App() {
               )}
             </>
           ) : null}
-          <ComposerBar activeSlashOption={activeSlashOption} activeThreadId={threadId} actionBusy={actionBusy} addFileReference={addWorkspaceFileToComposer} applyModelPreset={applyModelPreset} botConfig={botConfig} botStatus={botStatus} busy={busy} composerInputRef={composerInputRef} config={config} executionMode={executionMode} thinkingMode={thinkingMode} onThinkingModeChange={(mode) => { void selectThinkingMode(mode).catch(reportThinkingModeError); }} onClearExecutionMode={clearExecutionMode} draggingImage={draggingImage} filteredSlashOptions={filteredSlashOptions} handleDrop={handleDrop} handleFileSelect={handleFileSelect} pickComposerFiles={pickLocalComposerFiles} handlePaste={handlePaste} images={images} input={input} fileReferences={composerFileReferences} composerTextFiles={composerTextFiles} composerTextPreview={composerTextPreview} onOpenTextFile={(file) => { void openComposerTextFile(file); }} onRemoveTextFile={removeComposerTextFile} modelPresets={modelPresets} providers={providers} openRemoteAssistants={openRemoteAssistants} persistThreadConfigOverrides={saveThreadModelOverrides} saveDraftText={saveComposerDraftText} saveDraftImages={saveComposerDraftImages} saveDraftFileReferences={saveComposerDraftFileReferences} removeImage={removeImage} removeFileReference={(path) => { const next = composerDraftFileReferencesRef.current.filter((item) => item !== path); setComposerFileReferences(next); saveComposerDraftFileReferences(next); }} rightPaneVisible={showRightPane} selectSlashOption={selectSlashOption} setActiveSlashOption={setActiveSlashOption} setConfig={setConfig} setDraggingImage={setDraggingImage} setInput={setInput} slashVisible={slashVisible} memoryExcluded={activeThread?.tags?.memoryExcluded === 'true'} onToggleMemoryExcluded={(excluded) => void toggleThreadMemoryExcluded(excluded)} stopTurn={() => stopTurn(sendMessageHooks)} submitComposer={submitComposer} workflowMode={workspaceView === 'workflow'} workflowPlanning={workflowPlanning} workspaceRoot={activeWorkspaceRoot} usageStrip={hasActiveThread && usagePanelVisible ? (
+          <ComposerBar activeSlashOption={activeSlashOption} activeThreadId={threadId} actionBusy={actionBusy} addFileReference={addWorkspaceFileToComposer} applyModelPreset={applyModelPreset} botConfig={botConfig} botStatus={botStatus} busy={busy} composerInputRef={composerInputRef} config={config} executionMode={executionMode} thinkingMode={thinkingMode} onThinkingModeChange={(mode) => { void selectThinkingMode(mode).catch(reportThinkingModeError); }} onExecutionModeChange={selectExecutionMode} draggingImage={draggingImage} filteredSlashOptions={filteredSlashOptions} handleDrop={handleDrop} handleFileSelect={handleFileSelect} pickComposerFiles={pickLocalComposerFiles} handlePaste={handlePaste} images={images} input={input} fileReferences={composerFileReferences} composerTextFiles={composerTextFiles} composerTextPreview={composerTextPreview} onOpenTextFile={(file) => { void openComposerTextFile(file); }} onRemoveTextFile={removeComposerTextFile} modelPresets={modelPresets} providers={providers} openRemoteAssistants={openRemoteAssistants} persistThreadConfigOverrides={saveThreadModelOverrides} saveDraftText={saveComposerDraftText} saveDraftImages={saveComposerDraftImages} saveDraftFileReferences={saveComposerDraftFileReferences} removeImage={removeImage} removeFileReference={(path) => { const next = composerDraftFileReferencesRef.current.filter((item) => item !== path); setComposerFileReferences(next); saveComposerDraftFileReferences(next); }} rightPaneVisible={showRightPane} selectSlashOption={selectSlashOption} setActiveSlashOption={setActiveSlashOption} setConfig={setConfig} setDraggingImage={setDraggingImage} setInput={setInput} slashVisible={slashVisible} stopTurn={() => stopTurn(sendMessageHooks)} submitComposer={submitComposer} workflowMode={workspaceView === 'workflow'} workflowPlanning={workflowPlanning} workspaceRoot={activeWorkspaceRoot} workspaceOptions={rememberedWorkspaceRoots} workspaceNames={workspaceNames} onSelectWorkspace={(root) => void selectComposerWorkspace(root)} onPickWorkspaceFolder={pickComposerWorkspaceFolder} onCreateWorkspace={(root, name) => void createComposerWorkspace(root, name)} developmentBranch={config.developmentBranch ?? ''} onSelectDevelopmentBranch={selectDevelopmentBranch} onDevelopmentBranchError={reportDevelopmentBranchError} usageStrip={hasActiveThread && usagePanelVisible ? (
               <div className="usage-strip" title={buildTokenTooltip(tokenUsage, displayCompactionPressure, config.locale)}>
                 <button className="usageClose" type="button" title={config.locale === 'zh' ? '关闭' : 'Close'} aria-label={config.locale === 'zh' ? '关闭' : 'Close'} onClick={() => setUsagePanelVisible(false)}>×</button>
                 <span className={["usage-item", "cache", tokenUsage?.cacheReported !== true ? "unknown" : ""].filter(Boolean).join(' ')}>
@@ -2635,20 +3207,6 @@ function rightPaneSizingModeForTab(tab: string): 'standard' | 'wide' {
   return isPinnedWideWorkbenchTab(tab) ? 'wide' : 'standard';
 }
 
-/**
- * 解析页面最终的画布底色，发给主进程设置原生窗口底色。
- *
- * Electron 的窗口原生底色与页面底色必须一致：`.electron-shell .appShell`
- * 有 16px 留边 + 16px 圆角，那圈留边里透出的就是原生底色；深色下两者
- * 只要不等就是一条色缝（浅色下都接近白，所以看不出来）。
- * 此前深色并存着 7 个底值，原生那个跟谁都不相等。
- *
- * 读的是 `--nx-window-bg` 这个唯一真源，而不是去猜页面画了什么。
- * — English: resolve the single canvas token and hand it to the main
- *   process so the native window background matches the page.
- */
-function resolveCanvasColor(root: HTMLElement): string | undefined {
-  const value = getComputedStyle(root).getPropertyValue('--nx-window-bg').trim();
-  return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) ? value : undefined;
-}
+/* resolveCanvasColor 已外移到 shared/theme.ts —— 入口文件只接线，不写实现。
+   — English: the implementation moved to shared/theme.ts; App only wires it. */
 
