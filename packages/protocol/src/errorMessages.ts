@@ -22,8 +22,19 @@ export function formatSuanliziErrorMessage(
     const seconds = effectiveInfo?.timeoutMs && effectiveInfo.timeoutMs >= 1000
       ? `（${Math.round(effectiveInfo.timeoutMs / 1000)} 秒）`
       : '';
-    const operational = /\b(tool|command|mcp|skill|terminal|browser|operation)\b/i.test(raw)
+    /* 工具类关键词必须显式出现；「The operation was aborted due to timeout」
+       这类 HTTP 取消异常没有工具上下文，应归到模型响应超时，否则用户会以为
+       是工具超时并反复去调工具超时设置。 */
+    // — English: require an explicit tool noun. Generic abort messages belong to
+    //   the model response, not to the tool timeout setting.
+    const operational = /\b(tool|command|mcp|skill|terminal|browser)\b/i.test(raw)
       && !/\b(model|provider|response|completion|chat|gateway)\b/i.test(raw);
+    const streamIdle = /MODEL_STREAM_IDLE_TIMEOUT|stream\s+(?:was\s+)?idle|idle\s+for\s+more\s+than/i.test(raw);
+    if (streamIdle && !operational) {
+      return locale === 'zh'
+        ? `模型流空闲超时${seconds}：超过设定时间没有收到新内容，已停止本轮。可以重试，或在运行参数中提高流空闲超时。`
+        : `The model stream stayed idle${seconds}: no new content arrived within the configured window, so this turn was stopped. Retry or raise the stream idle timeout in runtime settings.`;
+    }
     return locale === 'zh'
       ? `${operational ? '操作超时' : '模型响应超时'}${seconds}：在设定时间内未完成。可以重试${operational ? '，或检查工具/服务是否仍在运行' : '，或在运行参数中提高模型响应超时'}。`
       : `${operational ? 'The operation' : 'The model response'} timed out${seconds}: it did not finish within the configured limit. Retry${operational ? ' or check the tool/service' : ' or increase the model response timeout'}.`;
@@ -83,6 +94,25 @@ export function normalizeErrorFingerprint(value: unknown): string {
 function formatOperationalError(raw: string, locale: SuanliziErrorLocale): string | undefined {
   if (!raw) return undefined;
   const lower = raw.toLowerCase();
+  /* 文件/权限类文案太泛，provider 的 "model not found"、"403 permission
+     denied" 也含这些词；带模型/网关语境时交给下面的 provider 归类，
+     避免把模型错误标成「工具没找到 / 本地没权限」。
+     — English: "not found" / "permission denied" are too generic; when the
+       text carries model/provider/gateway context, leave it to the provider
+       classification instead of mislabelling it as a local tool error. */
+  const providerContext = /\b(model|provider|api|http|gateway|upstream|completion|forbidden|unauthori[sz]ed)\b|\b(?:401|403)\b/i.test(lower);
+  if (!providerContext) {
+    if (/enoent|no such file or directory|\b(?:file|path|directory|command|tool|binary|executable|script|workspace)\b[^\n]*\bnot found\b/i.test(lower)) {
+      return locale === 'zh'
+        ? '找不到目标文件或工具，请检查路径和安装状态。'
+        : 'The target file or tool was not found. Check the path and installation.';
+    }
+    if (/eacces|eperm|permission denied|access denied/i.test(lower)) {
+      return locale === 'zh'
+        ? '没有权限执行这项操作，请检查授权范围。'
+        : 'Permission was denied for this operation. Check the authorization scope.';
+    }
+  }
   const messages: Array<[RegExp, string, string]> = [
     [/(?:\b(?:aborterror|cancelled|canceled|turn cancelled)\b|\baborted\b(?!\s+due\s+to\s+timeout)|\babort\b(?![^\n]*timeout))/i, '当前操作已停止。', 'The current operation was stopped.'],
     [/tool_error_limit_reached|连续工具失败已达到/i, '工具连续失败已达到保护上限，已停止继续调用。请检查工具错误或换一种方式。', 'Tool calls were stopped after the consecutive-failure limit. Check the tool error or try another approach.'],
@@ -103,8 +133,6 @@ function formatOperationalError(raw: string, locale: SuanliziErrorLocale): strin
     [/plain_text_tool_call_repeated/i, '模型反复输出无效的工具文本，已停止本轮。请重试或更换模型。', 'The model repeatedly emitted an invalid plain-text tool call. This turn was stopped; retry or switch models.'],
     [/model\.output\.rejected|输出违反工具协议|tool protocol/i, '模型输出格式不符合工具协议，已停止这次调用并保留已有结果。', 'The model output did not match the tool protocol. The call was stopped and existing results were kept.'],
     [/middleware(?:_blocked| blocked)|runtime policy denied/i, '运行时策略拒绝了这次工具调用。请检查权限或工具配置。', 'The runtime policy denied this tool call. Check permissions or tool configuration.'],
-    [/enoent|not found|no such file or directory/i, '找不到目标文件或工具，请检查路径和安装状态。', 'The target file or tool was not found. Check the path and installation.'],
-    [/eacces|eperm|permission denied|access denied/i, '没有权限执行这项操作，请检查授权范围。', 'Permission was denied for this operation. Check the authorization scope.'],
   ];
   for (const [pattern, zh, en] of messages) {
     if (pattern.test(lower)) return locale === 'zh' ? zh : en;

@@ -16,12 +16,26 @@ vi.mock('@suanlizi/model-gateway', () => ({
     const index = registry.providers.findIndex((item) => item.id === provider.id);
     registry.providers[index] = provider;
   },
-  removeCustomProvider: vi.fn(),
+  removeCustomProvider: vi.fn((providerId: string) => {
+    const index = registry.providers.findIndex((item) => item.id === providerId);
+    if (index < 0) return false;
+    registry.providers.splice(index, 1);
+    return true;
+  }),
 }));
 
 import { handleModelCatalogRoute } from './modelCatalogRoute.js';
 
-async function request(method: string, path: string, body?: unknown, store: { getSetting?: (key: string) => Promise<unknown>; setSetting?: (key: string, value: unknown) => Promise<void> } = {}) {
+async function request(
+  method: string, path: string, body?: unknown,
+  store: { getSetting?: (key: string) => Promise<unknown>; setSetting?: (key: string, value: unknown) => Promise<void>; listThreads?: () => Promise<Array<{ threadId: string; tags?: Record<string, string> }>> } = {},
+  repo: {
+    listModelPresets?: () => Promise<Array<{ id: string; config: { provider: string; model?: string } }>>;
+    deleteModelPreset?: (id: string) => Promise<unknown>;
+    getThreadConfigOverrides?: (threadId: string) => Promise<{ provider?: string; model?: string }>;
+    getDefaultRunConfig?: () => Promise<{ provider?: string; model?: string }>;
+  } = {},
+) {
   const req = Object.assign(Readable.from(body === undefined ? [] : [JSON.stringify(body)]), { method, headers: {} }) as IncomingMessage;
   let status = 0;
   let result = '';
@@ -31,9 +45,15 @@ async function request(method: string, path: string, body?: unknown, store: { ge
   } as unknown as ServerResponse;
   const handled = await handleModelCatalogRoute({
     req, res, pathname: path, segments: path.slice(1).split('/'),
-    repo: {} as never, store: store as never, saveDefault: vi.fn(),
+    repo: {
+      listModelPresets: async () => [],
+      deleteModelPreset: async () => [],
+      getThreadConfigOverrides: async () => ({}),
+      getDefaultRunConfig: async () => ({}),
+      ...repo,
+    } as never, store: store as never, saveDefault: vi.fn(),
   });
-  return { handled, status, data: JSON.parse(result) as { error?: string; provider?: { iconUrl?: string }; providers?: Array<{ iconUrl?: string }> } };
+  return { handled, status, data: JSON.parse(result) as { error?: string; ok?: boolean; provider?: { iconUrl?: string }; providers?: Array<{ id: string; iconUrl?: string }> } };
 }
 
 describe('model context reference list', () => {
@@ -98,5 +118,41 @@ describe('custom provider favicon update', () => {
     expect((await request('PATCH', '/api/providers/custom_vendor', { iconUrl: 'data:image/svg+xml,<svg />' })).status).toBe(400);
     expect((await request('PATCH', '/api/providers/custom_vendor', {})).status).toBe(400);
     expect(registry.providers[1].iconUrl).toBeUndefined();
+  });
+});
+
+describe('custom provider deletion', () => {
+  function presetRepo(initial: Array<{ id: string; config: { provider: string; model?: string } }>) {
+    let presets = initial;
+    return {
+      listModelPresets: vi.fn(async () => presets),
+      deleteModelPreset: vi.fn(async (id: string) => { presets = presets.filter((p) => p.id !== id); return presets; }),
+    };
+  }
+
+  it('deletes a synthesized orphan provider that only exists in presets', async () => {
+    const repo = presetRepo([{ id: 'p1', config: { provider: 'custom_orphan', model: 'gpt-x' } }]);
+    const deleted = await request('DELETE', '/api/providers/custom_orphan', undefined, { listThreads: async () => [] }, repo);
+    expect(deleted.status).toBe(200);
+    expect(deleted.data.ok).toBe(true);
+    expect(repo.deleteModelPreset).toHaveBeenCalledWith('p1');
+  });
+
+  it('removes a config-backed custom provider and its presets', async () => {
+    const repo = presetRepo([{ id: 'p2', config: { provider: 'custom_vendor', model: 'm2' } }]);
+    const deleted = await request('DELETE', '/api/providers/custom_vendor', undefined, { listThreads: async () => [] }, repo);
+    expect(deleted.status).toBe(200);
+    expect(deleted.data.providers?.some((p) => p.id === 'custom_vendor')).toBe(false);
+    expect(repo.deleteModelPreset).toHaveBeenCalledWith('p2');
+  });
+
+  it('returns 404 for unknown providers without touching presets', async () => {
+    const repo = presetRepo([]);
+    const missing = await request('DELETE', '/api/providers/custom_missing', undefined, { listThreads: async () => [] }, repo);
+    expect(missing.status).toBe(404);
+    expect(missing.data.error).toBe('Custom provider not found');
+    const builtin = await request('DELETE', '/api/providers/openai', undefined, { listThreads: async () => [] }, repo);
+    expect(builtin.status).toBe(404);
+    expect(repo.deleteModelPreset).not.toHaveBeenCalled();
   });
 });

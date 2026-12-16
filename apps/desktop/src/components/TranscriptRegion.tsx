@@ -1,19 +1,19 @@
-import type { RefObject } from 'react';
-import type { VirtuosoHandle } from 'react-virtuoso';
-import { Virtuoso } from 'react-virtuoso';
+import { useCallback, useMemo, type RefObject } from 'react';
+import {
+  AssistantRuntimeProvider,
+  ThreadPrimitive,
+  fromThreadMessageLike,
+  useExternalStoreRuntime,
+  type ThreadMessageLike,
+} from '@assistant-ui/react';
 import type { Locale } from '../config/config.js';
 import type { ThreadItem } from '../shared/types.js';
 import { ConversationIdleAnimation } from './ConversationIdleAnimation.js';
 import { TranscriptSkeleton } from './TranscriptSkeleton.js';
 import { TranscriptTurnRail, type TranscriptTurnRailEntry } from './TranscriptTurnRail.js';
 import { OpsTaskAnchorCard, type OpsAnchorAction, type OpsTaskAnchor } from './OpsTaskAnchorCard.js';
-import { AssistantTurnView, ItemView, TurnPreparingIndicator } from './ItemView.js';
+import { AssistantTurnView, ItemView, TurnPreparingIndicator, type AssistantTurnGroup } from './ItemView.js';
 import type { SubagentDirectoryEntry } from '../features/agents/subagentActivity.js';
-import {
-  TRANSCRIPT_FOLLOW_TOUCH_PX,
-  nextTranscriptFollowState,
-  type TranscriptFollowState,
-} from '../features/chat/transcriptFollow.js';
 import type { TranscriptGroup } from '../features/chat/threadView.js';
 
 /** 转录区当前该显示哪一屏：空闲 / 加载骨架 / 空态文案 / 内容。
@@ -81,8 +81,26 @@ export function resolveTranscriptView(input: TranscriptViewInput): TranscriptReg
   return 'content';
 }
 
+/**
+ * 用户消息的 key 以 turnId 为准：占位消息挂上 turnId 后会与落盘的 user_message
+ * 共用同一个 key，不会因为 id 变化重挂头像 DOM。
+ * — English: key user bubbles by turnId so the optimistic placeholder and the
+ * persisted user_message share one identity.
+ */
+function transcriptItemKey(_index: number, group: TranscriptGroup): string {
+  if (group.kind === 'user') {
+    return group.item.turnId ? `user:${group.item.turnId}` : group.item.id;
+  }
+  return group.id;
+}
+
+type TranscriptSlots = { header: React.ReactNode; footer: React.ReactNode };
+const transcriptComponents = {
+  Header: ({ context }: { context: TranscriptSlots }) => <>{context.header}</>,
+  Footer: ({ context }: { context: TranscriptSlots }) => <>{context.footer}</>,
+};
+
 export interface TranscriptRegionProps {
-  /** 是否已选中线程。— Whether a thread is selected. */
   hasActiveThread: boolean;
   /** 快照是否仍在加载。— Whether the snapshot is still loading. */
   loading: boolean;
@@ -110,16 +128,10 @@ export interface TranscriptRegionProps {
   runningTurnIds: ReadonlySet<string>;
   /** 滚动容器 ref（梯子按它定位当前轮次）。— Scroller ref used by the rail. */
   transcriptRef: RefObject<HTMLElement | null>;
-  /** Virtuoso 实例 ref（外部定位/回到最新用）。— Virtuoso handle ref. */
-  virtuosoRef: RefObject<VirtuosoHandle | null>;
   /** Virtuoso 内部滚动元素 ref。— Virtuoso's inner scroller element ref. */
   scrollerRef: RefObject<HTMLElement | null>;
   /** 底部哨兵 ref。— Bottom sentinel ref. */
   endRef: RefObject<HTMLDivElement | null>;
-  /** 跟随滚动状态 ref（Footer 回调据此切换）。— Follow-state ref read by the footer. */
-  followStateRef: RefObject<TranscriptFollowState>;
-  /** 更新跟随状态。— Update the follow state. */
-  onFollowStateChange: (state: TranscriptFollowState) => void;
   /** 用户点击梯子上的某一轮。— Called when a turn is picked from the rail. */
   onSelectTurn: (turnId: string) => void;
   /** 转录区滚动（更新跟随状态）。— Transcript scroll handler. */
@@ -207,11 +219,8 @@ export function TranscriptRegion({
   groups,
   runningTurnIds,
   transcriptRef,
-  virtuosoRef,
   scrollerRef,
   endRef,
-  followStateRef,
-  onFollowStateChange,
   onSelectTurn,
   onScroll,
   itemsWindowed = false,
@@ -245,9 +254,144 @@ export function TranscriptRegion({
   /* 任务锚点卡片是业务功能，空闲态和内容区底部都要有。
      — English: the Ops anchor is a business feature; it appears on the idle
        screen and at the bottom of the content view. */
-  const opsAnchorCard = opsAnchor && hasActiveThread
-    ? <OpsTaskAnchorCard locale={locale} task={opsAnchor} busy={opsAnchorBusy} onAction={onOpsAction} />
-    : null;
+  const opsAnchorCard = useMemo(
+    () => (opsAnchor && hasActiveThread
+      ? <OpsTaskAnchorCard locale={locale} task={opsAnchor} busy={opsAnchorBusy} onAction={onOpsAction} />
+      : null),
+    [opsAnchor, hasActiveThread, locale, opsAnchorBusy, onOpsAction],
+  );
+
+  /* 消息列表交给 assistant-ui：它自己的 Viewport 管吸底、锚定与用户上滚后
+     的“不要再拽回底部”。我们只负责把 turn 分组喂成 message，并把每条
+     message 映射回原来的分组组件，内容渲染完全不变。
+     — English: the message list is owned by assistant-ui (viewport + stick to
+       bottom + anchoring). We only map turn groups to messages and map each
+       message back to its group, so content rendering is untouched. */
+  const groupByKey = useMemo(() => {
+    const map = new Map<string, TranscriptGroup>();
+    groups.forEach((group, index) => map.set(transcriptItemKey(index, group), group));
+    return map;
+  }, [groups]);
+
+  const storeMessages = useMemo<ThreadMessageLike[]>(
+    () => groups.map((group, index) => ({
+      id: transcriptItemKey(index, group),
+      role: group.kind === 'user' ? 'user' : 'assistant',
+      content: [{ type: 'text' as const, text: ' ' }],
+    })),
+    [groups],
+  );
+
+  const runtime = useExternalStoreRuntime({
+    messages: storeMessages,
+    isRunning: runningTurnIds.size > 0 || preparing,
+    convertMessage: (message, index) => fromThreadMessageLike(message, message.id ?? String(index), { type: 'complete', reason: 'stop' }),
+    onNew: async () => undefined,
+  });
+
+  const attachScroller = useCallback((element: HTMLElement | null) => {
+    scrollerRef.current = element;
+  }, [scrollerRef]);
+
+  /* itemContent 与底部组件必须保持引用稳定：正在流式输出的每一帧都换一次
+     身份，会让准备指示器/横幅跟着重挂（视觉上闪一下）。 */
+  // — English: keep itemContent and the Footer/Header identities stable; Virtuoso
+  //   remounts slots whenever their function identity changes, which used to
+  //   flicker the preparing indicator on every streaming frame.
+  const renderItem = useCallback((_index: number, group: TranscriptGroup) => (
+    group.kind === 'user' ? (
+      <div className="transcriptTurnAnchor">
+        <ItemView
+          item={group.item as ThreadItem}
+          locale={locale}
+          canRollback={Boolean(group.item.turnId && group.item.turnId === rollbackTurnId && !busy && !actionBusy)}
+          onBranch={onBranch}
+          onCopy={onCopy}
+          onRollback={onRollback}
+          onPreviewFile={onPreviewFile}
+          onOpenFile={onOpenFile}
+          userAvatarId={userAvatarId}
+          customUserAvatarDataUrl={customUserAvatarDataUrl}
+        />
+      </div>
+    ) : (
+      <AssistantTurnView
+        group={group as unknown as AssistantTurnGroup}
+        running={Boolean(group.turnId && runningTurnIds.has(group.turnId))}
+        locale={locale}
+        canRegenerate={Boolean(group.turnId && group.turnId === rollbackTurnId && !busy && !actionBusy)}
+        childActivityByThread={childActivityByThread}
+        directory={subagentDirectory}
+        onOpenAgent={onOpenAgent}
+        onPreviewCommand={onPreviewCommand}
+        onBranch={onBranch}
+        onCopy={onCopy}
+        onRegenerate={onRegenerate}
+        onPreviewFile={onPreviewFile}
+        onOpenFile={onOpenFile}
+        workspaceRoot={workspaceRoot}
+      />
+    )
+  ), [
+    actionBusy, busy, childActivityByThread, customUserAvatarDataUrl, locale, onBranch, onCopy,
+    onOpenAgent, onOpenFile, onPreviewCommand, onPreviewFile, onRegenerate, onRollback,
+    rollbackTurnId, runningTurnIds, subagentDirectory, userAvatarId, workspaceRoot,
+  ]);
+
+  const header = useMemo(
+    () => (itemsWindowed && hasEarlierItems && onLoadEarlier
+      ? (
+        <div className="transcriptEarlier">
+          <button
+            type="button"
+            className="transcriptEarlierButton"
+            onClick={onLoadEarlier}
+            disabled={loadingEarlier}
+          >
+            {loadingEarlier
+              ? (locale === 'zh' ? '正在加载更早消息…' : 'Loading earlier messages…')
+              : (locale === 'zh' ? '加载更早消息' : 'Load earlier messages')}
+          </button>
+        </div>
+      )
+      : undefined),
+    [hasEarlierItems, itemsWindowed, loadingEarlier, locale, onLoadEarlier],
+  );
+
+  /* 向上加载更早消息：只在「只装了尾部窗口、还有更早消息、且 App 已
+     接线」时出现。缺任何一条都不渲染——没接线时摆一个点了没反应的
+     按钮比没有更糟，对话本身没几轮时顶一行加载条也是噪声。 */
+  // — English: the load-earlier row appears only when a tail window is loaded,
+  //   earlier messages remain, and App wired the callback.
+  const footer = useMemo(
+    () => (
+      <>
+        {opsAnchorCard}
+        {showResumeBanner ? (
+          <div className="resumeInterruptionBanner" role="group" aria-label={locale === 'zh' ? '回复意外中断' : 'Reply interrupted'}>
+            <div className="resumeInterruptionText">
+              <strong>{locale === 'zh' ? '回复意外中断' : 'Reply interrupted unexpectedly'}</strong>
+              <span>{locale === 'zh' ? '上一次回复没有正常结束，可以继续。' : 'The last reply did not finish. Continue it?'}</span>
+            </div>
+            <div className="resumeInterruptionActions">
+              <button type="button" className="resumeActionButton" onClick={onResumeInterruption}>
+                {locale === 'zh' ? '继续本次' : 'Continue'}
+              </button>
+              <button type="button" className="resumeActionButton resumeDismissButton" onClick={onDismissResumeBanner}>
+                {locale === 'zh' ? '关闭' : 'Dismiss'}
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {preparing ? <TurnPreparingIndicator locale={locale} /> : null}
+        <div className="transcriptComposerSpacer" aria-hidden="true" />
+        <div ref={endRef} className="transcriptEndSentinel" aria-hidden="true" />
+      </>
+    ),
+    [endRef, locale, onDismissResumeBanner, onResumeInterruption, opsAnchorCard, preparing, showResumeBanner],
+  );
+
+  const slotContext = useMemo(() => ({ header, footer }), [header, footer]);
 
   return (
     <>
@@ -265,116 +409,25 @@ export function TranscriptRegion({
         </>
       ) : (
         <>
-          <TranscriptTurnRail entries={turnEntries} transcriptRef={transcriptRef} onSelect={onSelectTurn} />
-          <Virtuoso
-            ref={virtuosoRef}
-            scrollerRef={(element) => { scrollerRef.current = element as HTMLElement | null; }}
-            data={groups}
-            initialTopMostItemIndex={Math.max(0, groups.length - 1)}
-            /* initialTopMostItemIndex 是把「最后一条」对齐到视口**顶部**。
-               对话只有一两轮时，顶部对齐会把前面的轮次顶到视口外，只剩一条
-               边露着。alignToBottom 让内容不足一屏时贴着底排布，早先的轮次
-               完整可见；超过一屏时仍由 initialTopMostItemIndex 定位到底部。
-               — English: align short transcripts to the bottom so early turns
-                 are not pushed out of view. */
-            alignToBottom
-            followOutput={(isAtBottom: boolean) => (isAtBottom || followStateRef.current.following ? 'auto' : false)}
-            atBottomStateChange={(atBottom: boolean) => {
-              if (atBottom && !followStateRef.current.following) {
-                const nextFollow = nextTranscriptFollowState({ following: false, distanceFromBottom: 0, source: 'user' });
-                followStateRef.current = nextFollow;
-                onFollowStateChange(nextFollow);
-              } else if (!atBottom && followStateRef.current.following) {
-                const nextFollow = nextTranscriptFollowState({ following: true, distanceFromBottom: TRANSCRIPT_FOLLOW_TOUCH_PX + 1, source: 'user' });
-                followStateRef.current = nextFollow;
-                onFollowStateChange(nextFollow);
-              }
-            }}
-            onScroll={(event) => { onScroll(event.currentTarget as HTMLElement); }}
-            itemContent={(index, group) => (
-              group.kind === 'user' ? (
-                <div className="transcriptTurnAnchor">
-                  <ItemView
-                    item={group.item as ThreadItem}
-                    locale={locale}
-                    canRollback={Boolean(group.item.turnId && group.item.turnId === rollbackTurnId && !busy && !actionBusy)}
-                    onBranch={onBranch}
-                    onCopy={onCopy}
-                    onRollback={onRollback}
-                    onPreviewFile={onPreviewFile}
-                    onOpenFile={onOpenFile}
-                    userAvatarId={userAvatarId}
-                    customUserAvatarDataUrl={customUserAvatarDataUrl}
-                  />
-                </div>
-              ) : (
-                <AssistantTurnView
-                  group={{ ...group, items: group.items as ThreadItem[], status: group.turnId && runningTurnIds.has(group.turnId) ? 'running' : group.status }}
-                  locale={locale}
-                  canRegenerate={Boolean(group.turnId && group.turnId === rollbackTurnId && !busy && !actionBusy)}
-                  childActivityByThread={childActivityByThread}
-                  directory={subagentDirectory}
-                  onOpenAgent={onOpenAgent}
-                  onPreviewCommand={onPreviewCommand}
-                  onBranch={onBranch}
-                  onCopy={onCopy}
-                  onRegenerate={onRegenerate}
-                  onPreviewFile={onPreviewFile}
-                  onOpenFile={onOpenFile}
-                  workspaceRoot={workspaceRoot}
-                />
-              )
-            )}
-            computeItemKey={(index, group) => (group.kind === 'user' ? group.item.id : group.id)}
-            components={{
-              /* 向上加载更早消息：只在「只装了尾部窗口、还有更早消息、且 App 已
-                 接线」时出现。缺任何一条都不渲染——没接线时摆一个点了没反应的
-                 按钮比没有更糟，对话本身没几轮时顶一行加载条也是噪声。
-                 — English: the load-earlier row appears only when a tail window
-                   is loaded, earlier messages remain, and App wired the
-                   callback. A dead button is worse than none, and short threads
-                   should not carry a meaningless control. */
-              Header: itemsWindowed && hasEarlierItems && onLoadEarlier
-                ? () => (
-                  <div className="transcriptEarlier">
-                    <button
-                      type="button"
-                      className="transcriptEarlierButton"
-                      onClick={onLoadEarlier}
-                      disabled={loadingEarlier}
-                    >
-                      {loadingEarlier
-                        ? (locale === 'zh' ? '正在加载更早消息…' : 'Loading earlier messages…')
-                        : (locale === 'zh' ? '加载更早消息' : 'Load earlier messages')}
-                    </button>
-                  </div>
-                )
-                : undefined,
-              Footer: () => (
-                <>
-                  {opsAnchorCard}
-                  {showResumeBanner ? (
-                    <div className="resumeInterruptionBanner" role="group" aria-label={locale === 'zh' ? '回复意外中断' : 'Reply interrupted'}>
-                      <div className="resumeInterruptionText">
-                        <strong>{locale === 'zh' ? '回复意外中断' : 'Reply interrupted unexpectedly'}</strong>
-                        <span>{locale === 'zh' ? '上一次回复没有正常结束，可以继续。' : 'The last reply did not finish. Continue it?'}</span>
-                      </div>
-                      <div className="resumeInterruptionActions">
-                        <button type="button" className="resumeActionButton" onClick={onResumeInterruption}>
-                          {locale === 'zh' ? '继续本次' : 'Continue'}
-                        </button>
-                        <button type="button" className="resumeActionButton resumeDismissButton" onClick={onDismissResumeBanner}>
-                          {locale === 'zh' ? '关闭' : 'Dismiss'}
-                        </button>
-                      </div>
-                    </div>
-                  ) : null}
-                  {preparing ? <TurnPreparingIndicator locale={locale} /> : null}
-                  <div ref={endRef} className="transcriptEndSentinel" aria-hidden="true" />
-                </>
-              ),
-            }}
-          />
+          <AssistantRuntimeProvider runtime={runtime}>
+            <TranscriptTurnRail entries={turnEntries} transcriptRef={transcriptRef} onSelect={onSelectTurn} />
+            <ThreadPrimitive.Root className="transcriptRoot">
+              <ThreadPrimitive.Viewport
+                ref={attachScroller}
+                className="transcriptViewport"
+                onScroll={(event) => { onScroll(event.currentTarget as HTMLElement); }}
+              >
+                {header}
+                <ThreadPrimitive.Messages>
+                  {({ message }) => {
+                    const group = groupByKey.get(message.id);
+                    return group ? renderItem(0, group) : null;
+                  }}
+                </ThreadPrimitive.Messages>
+                {footer}
+              </ThreadPrimitive.Viewport>
+            </ThreadPrimitive.Root>
+          </AssistantRuntimeProvider>
         </>
       )}
     </>

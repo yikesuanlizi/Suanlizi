@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  decideTemporaryConversationAction,
+  captureConversationDraft,
   hasComposerDraftContent,
   type ComposerDraftContentShape,
 } from './temporaryConversation.js';
+
+import { defaultConfig } from '../../config/defaults.js';
+import { useComposerStore } from '../composer/composerStore.js';
 
 const empty: ComposerDraftContentShape = { text: '', imageCount: 0, fileReferenceCount: 0, textFileCount: 0 };
 
@@ -17,25 +20,14 @@ describe('临时新建对话', () => {
     expect(hasComposerDraftContent({ ...empty, textFileCount: 1 })).toBe(true);
   });
 
-  it('临时对话有草稿时再次新建只回到该对话', () => {
-    expect(decideTemporaryConversationAction({ hasTemporaryThread: true, hasDraftContent: true, hadDraftContent: true }))
-      .toBe('reload-draft');
-    expect(decideTemporaryConversationAction({ hasTemporaryThread: true, hasDraftContent: true, hadDraftContent: false }))
-      .toBe('reload-draft');
-  });
-
-  it('从未输入内容的空临时对话再次新建时作废', () => {
-    expect(decideTemporaryConversationAction({ hasTemporaryThread: true, hasDraftContent: false, hadDraftContent: false }))
-      .toBe('discard-empty');
-  });
-
-  it('输入过又清空的临时对话转为普通未命名对话，再次新建另开一个', () => {
-    expect(decideTemporaryConversationAction({ hasTemporaryThread: true, hasDraftContent: false, hadDraftContent: true }))
-      .toBe('finish-and-create');
-  });
-
-  it('没有临时对话时直接新建', () => {
-    expect(decideTemporaryConversationAction({ hasTemporaryThread: false, hasDraftContent: false, hadDraftContent: false }))
-      .toBe('create');
+  it('空白和清空后都不保留草稿，未发送的内容及选项可以恢复', () => {
+    const base = useComposerStore.getState();
+    const config = { ...defaultConfig, workspaceRoot: 'D:/demo', hasWorkspace: true };
+    expect(captureConversationDraft(config, base)).toBeNull();
+    const draft = captureConversationDraft(config, { ...base, input: '整理文件', executionMode: 'plan' });
+    expect(draft?.composer).toMatchObject({ input: '整理文件', executionMode: 'plan' });
+    expect(draft?.config.workspaceRoot).toBe('D:/demo');
+    expect(captureConversationDraft(config, { ...base, ...draft?.composer, input: ' ' })).toBeNull();
+    expect(captureConversationDraft(config, { ...base, composerFileReferences: ['file.txt'] })).not.toBeNull();
   });
 });

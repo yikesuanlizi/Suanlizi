@@ -64,6 +64,7 @@ const {
   publishEvent,
   publishCompletedItems,
   closeThreadEventClients,
+  attachHeartbeat,
   clients: eventClients,
   history: threadEventHistory,
 } = createThreadEventBus();
@@ -485,6 +486,8 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const clients = eventClients.get(eventKey) ?? new Set<ServerResponse>();
     clients.add(res);
     eventClients.set(eventKey, clients);
+    /* 空闲保活：长时间无事件的连接会被中间层断开，前端随即丢失完成事件。 */
+    const stopHeartbeat = attachHeartbeat(res);
     if (replay.truncated) {
       res.write(`event: thread.replay.gap\ndata: ${JSON.stringify({
         type: 'thread.replay.gap',
@@ -500,6 +503,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
       res.write(`id: ${entry.sequence}\ndata: ${JSON.stringify({ ...entry.event, sequence: entry.sequence, isReplay: true })}\n\n`);
     }
     req.on('close', () => {
+      stopHeartbeat();
       clients.delete(res);
       if (clients.size === 0) eventClients.delete(eventKey);
     });

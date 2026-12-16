@@ -61,13 +61,14 @@ export function buildSubagentStatusRows(children: ThreadChildInfo[], locale: Loc
     const parentId = child.edge.parentThreadId || child.thread.parentThreadId || '';
     byParent.set(parentId, [...(byParent.get(parentId) ?? []), child]);
   }
+  // 按创建顺序排列，避免运行中每个进度事件都让车厢换位置。
   for (const siblings of byParent.values()) {
-    siblings.sort((a, b) => rowUpdatedAt(b).localeCompare(rowUpdatedAt(a)));
+    siblings.sort((a, b) => a.thread.createdAt.localeCompare(b.thread.createdAt));
   }
 
   const roots = children
     .filter((child) => !childIds.has(child.edge.parentThreadId))
-    .sort((a, b) => rowUpdatedAt(b).localeCompare(rowUpdatedAt(a)));
+    .sort((a, b) => a.thread.createdAt.localeCompare(b.thread.createdAt));
   const rows: SubagentStatusRow[] = [];
   const seen = new Set<string>();
   const visit = (child: ThreadChildInfo, depth: number) => {
@@ -139,6 +140,7 @@ function toStatusRow(child: ThreadChildInfo, depth: number, locale: Locale): Sub
 // 导出给气泡 Agent 行 / 右侧详情视图复用：状态解析 + userInput 文本提取
 // — Chinese: exported for bubble agent rows / right detail view: status resolve + userInput text
 export function resolveStatus(child: ThreadChildInfo): string {
+  if (child.state.status === 'terminal') return child.latestTurn?.status ?? 'closed';
   if (child.state.status && child.state.status !== 'idle') return child.state.status;
   if (child.latestTurn?.status && child.latestTurn.status !== 'completed') return child.latestTurn.status;
   if (child.edge.status === 'closed') return 'closed';

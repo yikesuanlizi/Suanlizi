@@ -1,12 +1,13 @@
 // 设置面板：外观页（主题、语言、界面布局、用户头像、自定义背景、切换动画、空闲背景动画）
 import React, { useState } from 'react';
 import { SettingsPageHeader } from './SettingsPageHeader.js';
-import type { CustomBackgroundConfig, Locale, RunConfig, ThemeMode } from '../../config/config.js';
+import type { CustomBackgroundConfig, Locale, RunConfig, ThemeMode, UserAvatarId } from '../../config/config.js';
 import { t } from '../../shared/i18n.js';
 import { prepareBackgroundImage } from '../../shared/backgroundImage.js';
 import { BACKGROUND_PRESETS } from '../../shared/backgroundPresets.js';
-import { CUSTOM_USER_AVATAR_ID, DEFAULT_USER_AVATAR_ID, UserAvatar } from '../UserAvatar.js';
+import { CUSTOM_USER_AVATAR_ID, DEFAULT_USER_AVATAR_ID, USER_AVATAR_OPTIONS, UserAvatar, userAvatarLabel } from '../UserAvatar.js';
 import { SetColorRow, SetGroup, SetNote, SetRangeRow, SetSegmentRow, SetSwitchRow } from './SetPrimitives.js';
+import { UserAvatarPicker } from './UserAvatarPicker.js';
 
 export interface AppearancePageProps {
   locale: Locale;
@@ -65,7 +66,7 @@ function patchBackground(
  */
 function currentCanvasColour(): string {
   const raw = getComputedStyle(document.documentElement).getPropertyValue('--nx-window-bg').trim();
-  return /^#[0-9a-fA-F]{6}$/.test(raw) ? raw.toLowerCase() : '#f5f7fa';
+  return /^#[0-9a-fA-F]{6}$/.test(raw) ? raw.toLowerCase() : '#ffffff';
 }
 
 export function AppearancePage({ locale, config, setConfig, markDirty, dirtyFields }: AppearancePageProps) {
@@ -74,7 +75,7 @@ export function AppearancePage({ locale, config, setConfig, markDirty, dirtyFiel
      否则两张图会竞争同一次写入、后完成的覆盖先完成的。 */
   const [backgroundBusy, setBackgroundBusy] = useState(false);
   const background = config.customBackground
-    ?? { enabled: false, mode: 'solid' as const, color: '#f5f7fa', colorSource: 'theme' as const, image: '', imageOpacity: 0.85, imageFit: 'cover' as const, imageTint: '#f5f7fa' };
+    ?? { enabled: false, mode: 'solid' as const, color: '#ffffff', colorSource: 'theme' as const, image: '', imageOpacity: 0.85, imageFit: 'cover' as const, imageTint: '#ffffff' };
 
   function updateBackground(patch: Partial<CustomBackgroundConfig>) {
     setConfig((current) => ({
@@ -151,6 +152,13 @@ export function AppearancePage({ locale, config, setConfig, markDirty, dirtyFiel
     }));
     markDirty('userAvatarId', true);
     markDirty('customUserAvatarDataUrl', true);
+  }
+
+  /* 选内置头像不清 customUserAvatarDataUrl：用户可能只是切出去看看，
+     保留上传图才能在瓦片末尾点回「自定义」，不用重新选文件。 */
+  function selectUserAvatar(id: UserAvatarId) {
+    setConfig((current) => ({ ...current, userAvatarId: id }));
+    markDirty('userAvatarId', true);
   }
 
   function handleUserAvatarUpload(event: React.ChangeEvent<HTMLInputElement>) {
@@ -240,14 +248,15 @@ export function AppearancePage({ locale, config, setConfig, markDirty, dirtyFiel
         <SetGroup
           title={locale === 'zh' ? '用户头像' : 'User avatar'}
           iconPath="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0"
+          className="avatarGroup"
         >
           <div className="setRow">
             <span className="setRowLabel">
               <span>{locale === 'zh' ? '头像' : 'Avatar'}</span>
-              <span className="setRowSub">{locale === 'zh' ? '默认取系统账号首字' : 'Defaults to your account initial'}</span>
+              <span className="setRowSub">{userAvatarLabel(config.userAvatarId, locale)}</span>
             </span>
             <span className="setRowCtl">
-              <UserAvatar avatarId={config.userAvatarId} customDataUrl={config.customUserAvatarDataUrl} size="sm" />
+              <UserAvatar avatarId={config.userAvatarId} customDataUrl={config.customUserAvatarDataUrl} size="md" />
               <label className="setGhost">
                 <input className="userAvatarUploadInput" accept="image/*" type="file" onChange={handleUserAvatarUpload} />
                 {locale === 'zh' ? '上传自定义' : 'Upload'}
@@ -256,6 +265,19 @@ export function AppearancePage({ locale, config, setConfig, markDirty, dirtyFiel
                 {locale === 'zh' ? '恢复默认头像' : 'Reset'}
               </button>
             </span>
+          </div>
+          {/* 内置头像选择：14 款平铺，点一下即生效。 */}
+          <div className="avatarPickerBlock">
+            <span className="avatarPickerBlockLabel">
+              {locale === 'zh' ? '内置头像' : 'Built-in avatars'}
+              <em>{locale === 'zh' ? `${USER_AVATAR_OPTIONS.length} 款` : `${USER_AVATAR_OPTIONS.length} styles`}</em>
+            </span>
+            <UserAvatarPicker
+              avatarId={config.userAvatarId}
+              customDataUrl={config.customUserAvatarDataUrl}
+              locale={locale}
+              onSelect={selectUserAvatar}
+            />
           </div>
         </SetGroup>
 

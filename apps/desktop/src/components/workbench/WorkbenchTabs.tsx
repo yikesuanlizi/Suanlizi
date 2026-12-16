@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentProps, type WheelEvent } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type WheelEvent } from 'react';
 import type { Locale } from '../../config/config.js';
 import { Icon } from '../Icon.js';
 
@@ -61,15 +61,10 @@ export function isUtilityWorkbenchTab(tab: WorkbenchTab): tab is UtilityWorkbenc
   return tab === 'activity' || tab === 'agents' || tab === 'files' || tab === 'browser' || tab === 'knowledge' || isTerminalUtilityWorkbenchTab(tab) || isNewTabWorkbenchTab(tab) || isFilesUtilityWorkbenchTab(tab);
 }
 
-/* 原型 new-ui.html:2016-2025 的五枚常驻标签（活动/智能体/浏览器/文件/终端）
-   没有关闭按钮，只有 .tabScroller 末尾的动态标签（npm run dev / 新标签页）
-   才带 .tabX。它们同时也是面板的渲染开关，见 WorkspaceWorkbench.tsx 的
-   shouldRender*Panel。
-   — English: these five are the fixed strip; only dynamic tabs are closable. */
 export function isResidentWorkbenchTab(tab: string): boolean {
   /* 知识不再是常驻标签：它和浏览器/文件等入口一样，从 ＋ 新标签页打开，
      打开后是可关闭的动态标签（用户要求：不要默认占一枚标签位）。 */
-  return tab === 'activity' || tab === 'agents' || tab === 'files' || tab === 'browser' || tab === 'terminal';
+  return tab === 'activity' || tab === 'files' || tab === 'browser' || tab === 'terminal';
 }
 
 /* 原型 new-ui.html:2026-2028 的 .tabX 是 `<span>` 标签按钮的**内部**子节点：
@@ -113,8 +108,6 @@ export function WorkbenchTabs({
   runningAgentCount,
   utilitiesEnabled = true,
   showOps = false,
-  wide = false,
-  onToggleWidth,
   locale,
 }: {
   activeTab: WorkbenchTab;
@@ -126,12 +119,15 @@ export function WorkbenchTabs({
   utilitiesEnabled?: boolean;
   showOps?: boolean;
   /** 侧边栏当前档位：紧凑（1 倍）/ 宽（2.5 倍）。 */
-  wide?: boolean;
-  onToggleWidth?: () => void;
   locale: Locale;
 }) {
   const zh = locale === 'zh';
   const dynamicTabsScrollerRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (activeTab === 'agents') {
+      dynamicTabsScrollerRef.current?.querySelector('.workbenchDynamicTab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [activeTab]);
   /* 用户指示：所有标签都要有关闭按钮，不只动态标签。
      常驻标签关闭后从标签条隐去，可从 ＋ 新标签页重新打开
      （workbenchNewTabItems 列的就是这五项）。 */
@@ -144,15 +140,9 @@ export function WorkbenchTabs({
       return next;
     });
   };
-  /* 用户指示：原型右栏的「活动 / 智能体 / 浏览器 / 文件 / 终端」都是
-     常驻标签，一直排在标签条最前面（new-ui.html 的 .tabRow 首组）。
-     现状这条固定标签数组里只有 ops，其余五个被当成动态标签、
-     要手动打开才出现，导致选中对话后标签条只剩「新标签页」。
-     — Chinese: the prototype lists these five as resident tabs; they were
-       modelled as on-demand dynamic tabs, so the strip looked empty. */
+  // 子智能体详情属于按需打开的动态标签。
   const tabs: Array<{ id: PrimaryWorkbenchTab; icon: ComponentProps<typeof Icon>['name']; label: string; badge?: number }> = [
     { id: 'activity' as PrimaryWorkbenchTab, icon: 'pulse', label: zh ? '活动' : 'Activity' },
-    { id: 'agents' as PrimaryWorkbenchTab, icon: 'agentGroup', label: zh ? '智能体' : 'Agents' },
     { id: 'browser' as PrimaryWorkbenchTab, icon: 'browser', label: zh ? '浏览器' : 'Browser' },
     /* 第一层是「类型导航」，恒定显示类型名（原型 new-ui.html:2022 的
        .tabLbl 固定「文件」）。具体文件名只由文件面板第二行的文件 tab
@@ -284,17 +274,6 @@ export function WorkbenchTabs({
         </div>
       </div>
       <div className="workbenchUtilityActions">
-        <button
-          type="button"
-          className="workbenchWidthToggle"
-          aria-label={wide ? (zh ? '切换为窄侧边栏' : 'Narrow pane') : (zh ? '切换为宽侧边栏' : 'Wide pane')}
-          aria-pressed={wide}
-          title={wide ? (zh ? '窄（1 倍）' : 'Narrow (1x)') : (zh ? '宽（2.5 倍）' : 'Wide (2.5x)')}
-          onClick={() => onToggleWidth?.()}
-        >
-          <Icon name="panel" />
-          <span className="workbenchWidthToggleLabel">{wide ? '2.5×' : '1×'}</span>
-        </button>
         <button
           type="button"
           className={isNewTabWorkbenchTab(activeTab) ? 'active' : ''}

@@ -5,7 +5,7 @@ import { extractUrlTokens, summarizeUrlToken } from '../features/input/composerI
 import type { SlashCommandOption } from '../features/slash/slashCommands.js';
 import type { ComposerExecutionMode, ComposerThinkingMode } from '../features/composer/executionMode.js';
 import { executionModePlaceholderText } from '../features/composer/executionMode.js';
-import { resizeTextareaToContent } from '../shared/composer.js';
+import TextareaAutosize from 'react-textarea-autosize';
 import { t } from '../shared/i18n.js';
 import type { ComposerDraftTextFile } from '../api/composerDraftClient.js';
 import { DevelopmentBranchPicker } from './DevelopmentBranchPicker.js';
@@ -35,6 +35,7 @@ import { Icon } from './Icon.js';
 import { ModelBrandIcon } from './ModelBrandIcon.js';
 import type { BotConfig, BotStatus, ModelPreset, ProviderEntry } from '../shared/types.js';
 import type { ThreadConfigOverrides } from '../api/threadConfigClient.js';
+import { pendingMessagePreview, shouldQueueComposerMessage, type PendingComposerMessage } from '../features/composer/pendingMessage.js';
 
 export type RemoteAssistantPlatform = 'weixin' | 'dingtalk';
 
@@ -120,12 +121,22 @@ export const ComposerBar = memo(function ComposerBar({
   workflowPlanning = false,
   workspaceRoot = '',
   workspaceOptions = [],
+  workspaceNames = {},
   onSelectWorkspace = () => undefined,
   onPickWorkspaceFolder = async () => null,
+  onCreateWorkspace = async () => undefined,
   developmentBranch = '',
   onSelectDevelopmentBranch = () => undefined,
   onDevelopmentBranchError = () => undefined,
   usageStrip,
+  subagents = [],
+  selectedSubagentId,
+  onOpenSubagent,
+  pendingMessages = [],
+  onQueueMessage = () => false,
+  onSendPendingMessage = () => undefined,
+  onEditPendingMessage = () => undefined,
+  onDeletePendingMessage = () => undefined,
 }: {
   activeSlashOption: SlashCommandOption | null;
   activeThreadId: string;
@@ -197,6 +208,16 @@ export const ComposerBar = memo(function ComposerBar({
   /** 分支相关失败时的回调（用于把原因写进事件流）。 */
   onDevelopmentBranchError?: (message: string) => void;
   usageStrip?: React.ReactNode;
+  /** 当前线程的待发送消息；按入队顺序显示在输入框上方。 */
+  subagents?: import('../shared/types.js').SubagentStatusRow[];
+  selectedSubagentId?: string;
+  onOpenSubagent?(threadId: string): void;
+  pendingMessages?: PendingComposerMessage[];
+  /** Agent 忙时按回车：把当前输入暂存为待发送消息（不打断当前任务）。 */
+  onQueueMessage?: () => Promise<boolean> | boolean;
+  onSendPendingMessage?: (id: string) => void | Promise<void>;
+  onEditPendingMessage?: (id: string) => void;
+  onDeletePendingMessage?: (id: string) => void;
 }) {
   const historyRef = React.useRef<string[]>([]);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -337,7 +358,6 @@ export const ComposerBar = memo(function ComposerBar({
     if (activeSlashOption && next.trimStart().startsWith('/')) setActiveSlashOption(null);
     setInput(next);
     saveDraftText(next);
-    window.requestAnimationFrame(() => resizeTextareaToContent(composerInputRef.current));
   }
 
   async function handleSubmitComposer() {
@@ -353,6 +373,22 @@ export const ComposerBar = memo(function ComposerBar({
     saveDraftText('');
   }
 
+  /** 忙时回车：把输入放进待发送队列，而不是静默丢弃。 */
+  async function queueCurrentComposerMessage(): Promise<void> {
+    if (!shouldQueueComposerMessage({
+      busy,
+      text: input,
+      imageCount: images.length,
+      fileReferenceCount: fileReferences.length,
+    })) return;
+    const queuedText = input.trim();
+    const queued = await onQueueMessage();
+    if (queued === false) return;
+    if (queuedText) historyRef.current = writeComposerHistory(queuedText, historyRef.current);
+    setHistoryCursor(null);
+    saveDraftText('');
+  }
+
   function browseComposerHistory(direction: 'up' | 'down'): boolean {
     const history = historyRef.current;
     if (history.length === 0) return false;
@@ -362,7 +398,6 @@ export const ComposerBar = memo(function ComposerBar({
       setHistoryCursor(nextCursor);
       setInput(history[nextCursor]);
       saveDraftText(history[nextCursor]);
-      window.requestAnimationFrame(() => resizeTextareaToContent(composerInputRef.current));
       return true;
     }
     if (historyCursor === null) return false;
@@ -376,7 +411,6 @@ export const ComposerBar = memo(function ComposerBar({
       setInput(history[nextCursor]);
       saveDraftText(history[nextCursor]);
     }
-    window.requestAnimationFrame(() => resizeTextareaToContent(composerInputRef.current));
     return true;
   }
 
@@ -404,19 +438,18 @@ export const ComposerBar = memo(function ComposerBar({
 
   const sendButtonClassName = ['sendButton', busy || workflowPlanning ? 'busy' : '', busy ? 'stopButton' : '', workflowPlanning ? 'planningButton' : ''].filter(Boolean).join(' ');
 
-  return (
-    <footer
-      className={['composer', draggingImage ? 'dragging' : '', !rightPaneVisible ? 'compactWidth' : 'balancedWidth'].filter(Boolean).join(' ')}
-      onDragEnter={(event) => { event.preventDefault(); setDraggingImage(true); }}
-      onDragOver={(event) => event.preventDefault()}
-      onDragLeave={() => setDraggingImage(false)}
-      onDrop={handleDrop}
-    >
-      {/* 胶囊活动条：贴在输入框正上方，表示 Agent 正在做什么。
-          光环缓慢旋转 + 三点跳动 + 波形起伏 + 实时计时。 */}
-      {activityLabel ? <ComposerActivityCapsule label={activityLabel} /> : null}
-      <div className="composerMain">
-        <div className="composerInner">
+  /* 权限 chip 的三个选项提出来：Chip 定宽后标签会被截断，
+     title 要用当前选项的完整名字，这样悬浮仍能看到全文。
+     — English: extracted so the truncated chip can still show the full label on hover. */
+  const permissionOptions = [
+    { value: 'read_only', label: config.locale === 'zh' ? '只读审阅' : 'Read only', icon: <Icon name="hand" />, tone: 'plum' as const },
+    { value: 'workspace', label: config.locale === 'zh' ? '工作区写入' : 'Workspace write', icon: <Icon name="messageShield" />, tone: 'success' as const },
+    { value: 'danger_full_access', label: config.locale === 'zh' ? '完全自主' : 'Full autonomy', icon: <Icon name="shieldAlert" />, tone: 'warning' as const },
+  ];
+  const permissionLabel = permissionOptions.find((option) => option.value === config.permissions)?.label
+    ?? (config.locale === 'zh' ? '权限模式' : 'Permission mode');
+
+  const composerAccessories = (<>
           {images.length > 0 ? (
             <div className="imageStrip">
               {images.map((img, i) => (
@@ -434,8 +467,14 @@ export const ComposerBar = memo(function ComposerBar({
             <div className="slashPalette" role="listbox" aria-label="Slash commands">
               <div className="slashPaletteHint">
                 <span>{config.locale === 'zh' ? '命令' : 'Commands'}</span>
-                <kbd>↑↓</kbd>
-                <kbd>Enter</kbd>
+                {/* 键盘提示收在右侧：按键片 + 一句动词，光秃秃两个键帽
+                    没人知道「Enter 是干什么的」。 */}
+                <span className="slashPaletteHintKeys">
+                  <kbd>↑↓</kbd>
+                  <em>{config.locale === 'zh' ? '选择' : 'Select'}</em>
+                  <kbd>Enter</kbd>
+                  <em>{config.locale === 'zh' ? '执行' : 'Run'}</em>
+                </span>
               </div>
               {filteredSlashOptions.map((option) => {
                 const hidden = 'hideCommand' in option && option.hideCommand;
@@ -458,6 +497,72 @@ export const ComposerBar = memo(function ComposerBar({
               })}
             </div>
           ) : null}
+  </>);
+
+  return (
+    <footer
+      className={['composer', draggingImage ? 'dragging' : '', !rightPaneVisible ? 'compactWidth' : 'balancedWidth'].filter(Boolean).join(' ')}
+      onDragEnter={(event) => { event.preventDefault(); setDraggingImage(true); }}
+      onDragOver={(event) => event.preventDefault()}
+      onDragLeave={() => setDraggingImage(false)}
+      onDrop={handleDrop}
+    >
+      {subagents.length > 0 && onOpenSubagent ? (
+        <div className="composerAgents" role="group" aria-label={config.locale === 'zh' ? '子智能体' : 'Sub-agents'}
+          onWheel={event => {
+            const strip = event.currentTarget;
+            if (!event.deltaX && strip.scrollWidth > strip.clientWidth) strip.scrollLeft += event.deltaY;
+          }}>
+          {subagents.map(row => (
+            <button type="button" key={row.threadId} aria-pressed={selectedSubagentId === row.threadId}
+              title={[row.role, row.title, row.statusLabel].filter(Boolean).join(' · ')}
+              onClick={() => onOpenSubagent(row.threadId)}>
+              <Icon name="agentGroup" />
+              <span>{row.role || row.title}</span>
+              <small className="agentState" data-tone={row.tone}>{row.statusLabel}</small>
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {activityLabel ? <ComposerActivityCapsule label={activityLabel} /> : null}
+      {pendingMessages.length > 0 ? (
+            <div className="pendingMessageStack" role="region" aria-label={config.locale === 'zh' ? '待发送消息' : 'Pending messages'}>
+              {pendingMessages.map((message) => (
+                <div className={message.sendNow ? 'pendingMessageCard priority' : 'pendingMessageCard'} key={message.id}>
+                  <span className="pendingMessageAccent" aria-hidden="true" />
+                  <div className="pendingMessageBody">
+                    <div className="pendingMessageMeta">
+                      <strong>{config.locale === 'zh' ? '待发送' : 'Pending'}</strong>
+                      <span className="pendingMessagePhase">{busy ? (config.locale === 'zh' ? '当前回复结束后发送' : 'After this reply') : (config.locale === 'zh' ? '等待发送' : 'Ready to send')}</span>
+                      {message.sendNow ? <span className="pendingMessageBadge">{config.locale === 'zh' ? '回合结束后优先' : 'Next'}</span> : null}
+                      {message.images.length > 0 ? <span className="pendingMessageBadge">{config.locale === 'zh' ? `${message.images.length} 张图片` : `${message.images.length} image(s)`}</span> : null}
+                      {message.fileReferences.length > 0 ? <span className="pendingMessageBadge">{config.locale === 'zh' ? `${message.fileReferences.length} 个文件` : `${message.fileReferences.length} file(s)`}</span> : null}
+                    </div>
+                    <p className="pendingMessageText" title={message.text || (config.locale === 'zh' ? '仅附件消息' : 'Attachments only')}>
+                      {pendingMessagePreview(message.text) || (config.locale === 'zh' ? '仅附件消息' : 'Attachments only')}
+                    </p>
+                  </div>
+                  <div className="pendingMessageActions">
+                    <button type="button" className="pendingMessageAction primary" onClick={() => void onSendPendingMessage(message.id)} title={config.locale === 'zh' ? '本轮结束后优先发送' : 'Send after this turn'} aria-label={config.locale === 'zh' ? '本轮结束后优先发送' : 'Send after this turn'}>
+                      <Icon name="send" />
+                    </button>
+                    <button type="button" className="pendingMessageAction" onClick={() => onEditPendingMessage(message.id)} title={config.locale === 'zh' ? '编辑待发送消息' : 'Edit pending message'} aria-label={config.locale === 'zh' ? '编辑待发送消息' : 'Edit pending message'}>
+                      <Icon name="pen" />
+                    </button>
+                    <button type="button" className="pendingMessageAction danger" onClick={() => onDeletePendingMessage(message.id)} title={config.locale === 'zh' ? '删除待发送消息' : 'Delete pending message'} aria-label={config.locale === 'zh' ? '删除待发送消息' : 'Delete pending message'}>
+                      <Icon name="trash" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              <p className="pendingMessageHint">
+                {config.locale === 'zh' ? '不操作时将在当前回合结束后自动发送，不中断任务。' : 'Left untouched, it sends automatically after the current turn without interrupting the task.'}
+              </p>
+            </div>
+          ) : null}
+      <div className="composerMain">
+        <div className="composerInner">
+          {composerAccessories}
           <div className={commandInputClassName}>
             {fileMentionMatch && fileMentions.length > 0 ? (
               <div className="fileMentionPalette" role="listbox" aria-label={config.locale === 'zh' ? '项目文件' : 'Project files'}>
@@ -552,14 +657,26 @@ export const ComposerBar = memo(function ComposerBar({
               >
                 <Icon name="plus" />
               </button>
-              <textarea
+              <TextareaAutosize
                 ref={composerInputRef}
+                minRows={1}
+                maxRows={8}
                 value={input}
-                rows={1}
+                placeholder={workflowMode
+                  ? (config.locale === 'zh' ? '输入工作流目标或节点修改要求...' : 'Describe a workflow goal or node change...')
+                  : activeSlashOption
+                    ? (config.locale === 'zh' ? '输入自然语言参数...' : 'Describe what to add...')
+                    : thinkingMode === 'workflow'
+                      ? (config.locale === 'zh' ? '输入动态工作流目标…' : 'Describe a Dynamic Workflow…')
+                      : executionModePlaceholder(executionMode, config.locale)}
                 onChange={(event) => updateComposerInput(event.target.value)}
-                onInput={() => resizeTextareaToContent(composerInputRef.current)}
                 onPaste={handlePaste}
                 onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                  if (event.key === 'Enter' && (event.repeat || workflowBusy)) {
+                    event.preventDefault();
+                    return;
+                  }
                   if (fileMentionMatch && fileMentions.length > 0) {
                     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                       event.preventDefault();
@@ -599,7 +716,11 @@ export const ComposerBar = memo(function ComposerBar({
                   }
                   if (event.key === 'Enter' && !event.shiftKey) {
                     event.preventDefault();
-                    if (!busy && !actionBusy) void handleSubmitComposer();
+                    if (busy) {
+                      void queueCurrentComposerMessage();
+                      return;
+                    }
+                    if (!actionBusy) void handleSubmitComposer();
                     return;
                   }
                   if (event.key === 'Escape' && activeSlashOption) {
@@ -608,16 +729,16 @@ export const ComposerBar = memo(function ComposerBar({
                     updateComposerInput('');
                   }
                 }}
-                placeholder={workflowMode
-                  ? (config.locale === 'zh' ? '输入工作流目标或节点修改要求...' : 'Describe a workflow goal or node change...')
-                  : activeSlashOption
-                    ? (config.locale === 'zh' ? '输入自然语言参数...' : 'Describe what to add...')
-                    : thinkingMode === 'workflow'
-                      ? (config.locale === 'zh' ? '输入动态工作流目标…' : 'Describe a Dynamic Workflow…')
-                      : executionModePlaceholder(executionMode, config.locale)}
-                />
-              <button className={sendButtonClassName} onClick={() => busy ? void stopTurn() : actionBusy ? undefined : void handleSubmitComposer()} disabled={workflowBusy || actionBusy || (!busy && (!input.trim() && images.length === 0 && fileReferences.length === 0))} title={workflowBusy ? (config.locale === 'zh' ? '生成计划中' : 'Planning workflow') : busy ? t(config.locale, 'stop') : t(config.locale, 'send')} aria-label={workflowBusy ? (config.locale === 'zh' ? '生成计划中' : 'Planning workflow') : busy ? t(config.locale, 'stop') : t(config.locale, 'send')}>
-                <Icon name={workflowBusy ? 'refresh' : busy ? 'stopCircle' : 'send'} />
+              />
+              <button
+                className={sendButtonClassName}
+                type="button"
+                onClick={() => busy ? void stopTurn() : actionBusy ? undefined : void handleSubmitComposer()}
+                disabled={workflowBusy || actionBusy || (!busy && !input.trim() && images.length === 0 && fileReferences.length === 0)}
+                title={workflowBusy ? (config.locale === 'zh' ? '生成计划中' : 'Planning workflow') : busy ? t(config.locale, 'stop') : t(config.locale, 'send')}
+                aria-label={workflowBusy ? (config.locale === 'zh' ? '生成计划中' : 'Planning workflow') : busy ? t(config.locale, 'stop') : t(config.locale, 'send')}
+              >
+                <Icon name={workflowBusy ? 'refresh' : busy ? 'stopCircle' : 'arrowUp'} />
               </button>
             </div>
           </div>
@@ -641,6 +762,20 @@ export const ComposerBar = memo(function ComposerBar({
               造成两端分布、顺序也与原型不符。
               — Chinese: one flat flex row in prototype order. */}
           <div className="composerToolsRow">
+          {/* 中文注释：输入框底部的工作区入口。新建任务先进入新对话页，
+              在这里选择已有工作区 / 不使用工作区 / 新建工作区（选文件夹 +
+              名称，留空与文件夹同名）。 — English: workspace chip below the
+              composer; a new task starts as a chat page and binds a workspace here. */}
+          <WorkspacePicker
+            locale={config.locale}
+            workspaceRoot={workspaceRoot}
+            options={workspaceOptions}
+            workspaceNames={workspaceNames}
+            onSelect={onSelectWorkspace}
+            onPickFolder={onPickWorkspaceFolder}
+            onCreateWorkspace={onCreateWorkspace}
+            disabled={workflowBusy || actionBusy}
+          />
           <div className="remoteAssistantPicker">
             <button
               className={`weixinBindingButton remoteBindingButton ${remoteBinding.tone}`}
@@ -704,7 +839,14 @@ export const ComposerBar = memo(function ComposerBar({
             title={config.locale === 'zh' ? '命令' : 'Command'}
             aria-label={config.locale === 'zh' ? '命令' : 'Command'}
             onClick={() => {
-              if (!input.startsWith('/')) setInput('/');
+              /* 走 updateComposerInput 而不是裸 setInput：它会把遗留的
+                 activeSlashOption 清掉，否则斜杠列表会被 hasActiveSlashOption
+                 条件永久压住（用户反馈「斜杠命令不显示了」）。 */
+              if (!input.startsWith('/')) {
+                updateComposerInput('/');
+              } else {
+                setActiveSlashOption(null);
+              }
               composerInputRef.current?.focus();
             }}
           >
@@ -723,7 +865,11 @@ export const ComposerBar = memo(function ComposerBar({
               两处，且手动选档位因为没接 onExecutionModeChange 而不会回写。
               — Chinese: the pill is the single source of truth for the mode. */}
           <ExecutionModePill locale={config.locale} mode={executionMode} onChange={(mode) => onExecutionModeChange(mode)} />
-          <DropdownSelect ariaLabel={config.locale === 'zh' ? '权限模式' : 'Permission mode'} className="modeSelect permissionSelect chip--perm" title={config.locale === 'zh' ? '权限模式' : 'Permission mode'} value={config.permissions} onChange={(permissions) => updateThreadChoice('permissions', permissions as NonNullable<ThreadConfigOverrides['permissions']>)} options={[{ value: 'read_only', label: config.locale === 'zh' ? '只读审阅' : 'Read only', icon: <Icon name="hand" />, tone: 'plum' }, { value: 'workspace', label: config.locale === 'zh' ? '工作区写入' : 'Workspace write', icon: <Icon name="messageShield" />, tone: 'success' }, { value: 'danger_full_access', label: config.locale === 'zh' ? '完全自主' : 'Full autonomy', icon: <Icon name="shieldAlert" />, tone: 'warning' }]} />
+          {/* 权限 chip 是定宽的：`完全自主`/`工作区写入`/`只读审阅` 三个长度
+              不同的标签会让这枚 chip 反复伸缩，把右边一串控件推着走；
+              长度固定后截断显示，完整值放在 title 里悬浮可见。
+              — English: fixed-width chip; the full label lives in `title`. */}
+          <DropdownSelect ariaLabel={config.locale === 'zh' ? '权限模式' : 'Permission mode'} className="modeSelect permissionSelect chip--perm" title={permissionLabel} value={config.permissions} onChange={(permissions) => updateThreadChoice('permissions', permissions as NonNullable<ThreadConfigOverrides['permissions']>)} options={permissionOptions} />
           <ModelThinkingSelect
             locale={config.locale}
             thinkingMode={thinkingMode}

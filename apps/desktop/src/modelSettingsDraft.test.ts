@@ -32,7 +32,7 @@ describe('model settings draft state', () => {
       expect(webModels).not.toContain(banned);
     }
     // 新建/编辑只有一条显式提交链：保存预设后应用同一份配置。
-    expect(webModels).toContain('handleSaveModelConfig(persistedPresetIdRef.current)');
+    expect(webModels).toContain('handleSaveModelConfig(persistedPresetIdRef.current, assignedContext)');
     expect(webModels).toContain('handleSetCurrentModelConfig(saved.config)');
     // 选择即生效
     expect(controller).toContain('selectPreset');
@@ -42,7 +42,7 @@ describe('model settings draft state', () => {
     const models = readFileSync(join(here, 'components', 'settings', 'ModelsPage.tsx'), 'utf-8');
     const controller = readFileSync(join(here, 'features', 'settings', 'useSettingsController.ts'), 'utf-8');
     expect(models).toContain("fetch('/api/model-capabilities'");
-    expect(models).toContain('无法识别');
+    expect(models).toContain('未识别');
     expect(models).not.toContain('输入 Token 数');
     expect(controller).toContain('modelContextTokens: undefined');
   });
@@ -80,12 +80,12 @@ describe('model settings draft state', () => {
     const models = readFileSync(join(here, 'components', 'settings', 'ModelsPage.tsx'), 'utf-8');
 
     expect(models).toContain('persistedPresetIdRef.current');
-    expect(models).toContain('const saved = await handleSaveModelConfig(persistedPresetIdRef.current)');
+    expect(models).toContain('const saved = await handleSaveModelConfig(persistedPresetIdRef.current, assignedContext)');
     expect(models).toContain('if (saved.id) persistedPresetIdRef.current = saved.id');
   });
 
   it('keeps delete action wired for model presets', () => {
-    const main = readFileSync(join(here, 'App.tsx'), 'utf-8');
+    const main = readFileSync(join(here, 'features', 'settings', 'useModelActions.ts'), 'utf-8');
     const drawer = readFileSync(join(here, 'components', 'SettingsDrawer.tsx'), 'utf-8');
     const models = readFileSync(join(here, 'components', 'settings', 'ModelsPage.tsx'), 'utf-8');
 
@@ -133,7 +133,7 @@ describe('model settings draft state', () => {
   });
 
   it('surfaces provider env-var save failures instead of pretending settings were applied', () => {
-    const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
+    const source = readFileSync(join(here, 'features', 'settings', 'useModelActions.ts'), 'utf-8');
 
     expect(source).toContain("const detail = await response.text().catch(() => '');");
     expect(source).toContain('const reason = parseProviderEnvVarSaveFailure(detail);');

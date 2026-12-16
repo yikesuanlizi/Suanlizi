@@ -3,6 +3,7 @@ import type { RunTraceCategory, RunTraceEnvelope } from '@suanlizi/protocol';
 import type { ThreadChildInfo, ThreadItem } from '../../shared/types.js';
 import { traceSummary } from '../monitor/traceFormatters.js';
 import { resourceUsageFromItem, resourceUsageFromTrace } from './agentResources.js';
+import { toolCommand, toolExitCode, toolOutput } from '../monitor/toolItemContent.js';
 import type { AgentResourceKind } from './agentResources.js';
 
 export interface RecentTraceEvent {
@@ -142,11 +143,35 @@ function shouldShowTraceInActivity(trace: RunTraceEnvelope): boolean {
     || trace.category === 'error';
 }
 
+/** 多行保留换行的截断：命令输出按行读才有意义，不能被压成一行。 */
+function clipMultiline(value: string, limit = 1500): string {
+  const text = value.trim();
+  return text.length <= limit ? text : `${text.slice(0, limit)}\n…（共 ${text.length} 字符）`;
+}
+
+/** 失败条目的「详情」：光给一句 error.message 等于没说，用户要看的是
+ *  到底跑了什么命令、退出码几、输出里报了什么。顺序按排查习惯排：
+ *  错误说明 → 命令行 → 退出码 → 输出尾部。
+ *  — English: a failure detail that actually helps — command, exit code and
+ *  the output tail, not just "Shell command cancelled". */
 function errorDetailFromItem(item: ThreadItem): string | undefined {
-  return presentSuanliziError(
-    item.info,
-    item.message ?? item.text ?? item.error?.message,
-  ).detail;
+  const rawMessage = item.message ?? item.text ?? item.error?.message;
+  const presented = presentSuanliziError(item.info, rawMessage);
+  const summaryFingerprint = normalizeErrorFingerprint(presented.summary);
+  const parts = [presented.detail, item.detail, rawMessage]
+    .map((value) => (typeof value === 'string' ? value.trim() : ''))
+    .filter(Boolean)
+    .filter((value) => normalizeErrorFingerprint(value) !== summaryFingerprint)
+    .filter((value, index, list) => list.findIndex((other) =>
+      normalizeErrorFingerprint(other) === normalizeErrorFingerprint(value)) === index);
+
+  const command = toolCommand(item);
+  if (command) parts.unshift(`命令：${command}`);
+  const exitCode = toolExitCode(item);
+  if (exitCode != null) parts.push(`退出码：${exitCode}`);
+  const output = toolOutput(item);
+  if (output) parts.push(`输出：\n${clipMultiline(output)}`);
+  return parts.join('\n\n') || undefined;
 }
 
 function eventFromItem(item: ThreadItem, agent: RecentTraceEvent['agent'], currentRunId?: string): RecentEvent | null {
@@ -223,10 +248,14 @@ function agentForTrace(
 }
 
 function toolDetail(item: ThreadItem): string | undefined {
-  const own = item.error?.message?.trim();
-  if (own) return own;
-  if (typeof item.aggregatedOutput === 'string' && item.aggregatedOutput.trim()) return item.aggregatedOutput.trim();
-  return undefined;
+  const parts: string[] = [];
+  const command = toolCommand(item);
+  if (command) parts.push(`命令：${command}`);
+  const exitCode = toolExitCode(item);
+  if (exitCode != null && exitCode !== 0) parts.push(`退出码：${exitCode}`);
+  const output = toolOutput(item) || item.error?.message?.trim();
+  if (output) parts.push(`输出：\n${clipMultiline(output)}`);
+  return parts.join('\n\n') || undefined;
 }
 
 function itemLabel(item: ThreadItem): string {

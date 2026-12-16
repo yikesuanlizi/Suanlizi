@@ -1217,7 +1217,7 @@ export class AgentLoop {
   }> {
     const recentItems = await this.config.store.getRecentItems(threadId, 200);
     const thread = await this.config.store.getThread(threadId);
-    const effectiveRecentItems = filterEffectiveCompactionItems(recentItems, thread?.tags?.compactedRanges);
+    const effectiveRecentItems = filterPressureItems(recentItems, thread?.tags?.compactedRanges);
     const compactionOptions = compactionOptionsForModelContext(this.config.modelContextTokens);
     const rolloutPressure = getCompactionPressure(effectiveRecentItems, compactionOptions);
     const estimatedTokens = rolloutPressure.estimatedTokens;
@@ -1552,6 +1552,7 @@ export class AgentLoop {
         await this.config.store.saveTurn(turn);
       }
       await this.writeCheckpoint(threadId, this.withCheckpointState(threadId, turnId, collectedItems.length, 'completed'));
+      this.settleDanglingItems(threadId, turnId, collectedItems, 'completed');
       this.stateManager.completeTurn(threadId, turnId);
       this.emit({ type: 'thread.runtime.updated', threadId, turnId, runId: resumeRunId, status: 'terminal', terminalStatus: 'completed' });
       if (result.usage) await this.recordUsage(threadId, turnId, result.usage);
@@ -1576,6 +1577,7 @@ export class AgentLoop {
           await this.config.store.saveTurn(turn);
         }
         await this.writeCheckpoint(threadId, this.withCheckpointState(threadId, turnId, collectedItems.length, 'interrupted'));
+        this.settleDanglingItems(threadId, turnId, collectedItems, 'interrupted');
         this.stateManager.completeInterruptedTurn(threadId, turnId);
         this.emit({ type: 'thread.runtime.updated', threadId, turnId, runId: resumeRunId, status: 'terminal', terminalStatus: 'interrupted' });
         this.emit({ type: 'turn.completed', threadId, turnId, runId: resumeRunId, usage: null, status: 'interrupted' });
@@ -1597,6 +1599,7 @@ export class AgentLoop {
           await this.config.store.saveTurn(turn);
         }
         await this.writeCheckpoint(threadId, this.withCheckpointState(threadId, turnId, collectedItems.length, 'interrupted'));
+        this.settleDanglingItems(threadId, turnId, collectedItems, 'interrupted');
         this.stateManager.completeInterruptedTurn(threadId, turnId);
         this.emit({ type: 'thread.runtime.updated', threadId, turnId, runId: resumeRunId, status: 'terminal', terminalStatus: 'interrupted' });
         this.emit({
@@ -1624,6 +1627,7 @@ export class AgentLoop {
       }
       const errorMsg = String(err);
       const errorInfo = toSuanliziErrorInfo(err);
+      this.settleDanglingItems(threadId, turnId, collectedItems, 'failed');
       this.stateManager.failTurn(threadId, turnId, {
         message: errorMsg,
         timestamp: new Date().toISOString(),
@@ -1668,6 +1672,31 @@ export class AgentLoop {
   }
 
   /** Emit an event to all listeners. */
+  /**
+   * 回合终止前的兜底：把 collectedItems 里仍停在 in_progress 的条目收敛成终态，
+   * 并补发 item.completed。
+   *
+   * 任何一条工具若在发出 item.started 之后没能走到自己的 emit(item.completed)
+   * （并发批次被同伴的异常打断、进程收尾、取消），前端那条就会永远显示
+   * 「进行中」，回合结束后也收不回来，只能靠刷新页面纠正。这里保证
+   * 「回合终止」与「条目终态」一致。
+   * — English: converge leftover in_progress items before the turn goes terminal.
+   */
+  private settleDanglingItems(
+    threadId: ThreadId,
+    turnId: TurnId,
+    collectedItems: ThreadItem[],
+    terminal: 'completed' | 'failed' | 'interrupted',
+  ): void {
+    for (const item of collectedItems) {
+      if ((item as ThreadItem & { status?: string }).status !== 'in_progress') continue;
+      const settled = item as ThreadItem & { status: string; completedAt?: string };
+      settled.status = terminal;
+      settled.completedAt = settled.completedAt ?? new Date().toISOString();
+      this.emit({ type: 'item.completed', threadId, turnId, item: settled });
+    }
+  }
+
   private emit(event: ThreadEvent): void {
     // Provider/tool callbacks can resolve after cancellation. Once a turn is
     // terminal, discard late item/delta events so they cannot enter a later turn.
@@ -2684,6 +2713,7 @@ export class AgentLoop {
       turn.completedAt = new Date().toISOString();
       await this.config.store.saveTurn(turn);
       await this.writeCheckpoint(threadId, this.withCheckpointState(threadId, turnId, collectedItems.length, 'completed'));
+      this.settleDanglingItems(threadId, turnId, collectedItems, 'completed');
       this.stateManager.completeTurn(threadId, turnId);
       this.emit({ type: 'thread.runtime.updated', threadId, turnId, runId, status: 'terminal', terminalStatus: 'completed' });
       if (result.usage) await this.recordUsage(threadId, turnId, result.usage);
@@ -2708,9 +2738,10 @@ export class AgentLoop {
         turn.completedAt = new Date().toISOString();
         await this.config.store.saveTurn(turn);
         await this.writeCheckpoint(threadId, this.withCheckpointState(threadId, turnId, collectedItems.length, 'interrupted'));
+        this.settleDanglingItems(threadId, turnId, collectedItems, 'interrupted');
         this.stateManager.completeInterruptedTurn(threadId, turnId);
         this.emit({ type: 'thread.runtime.updated', threadId, turnId, runId, status: 'terminal', terminalStatus: 'interrupted' });
-        this.emit({ type: 'turn.completed', threadId, turnId, runId, usage: null, status: 'interrupted' });
+      this.emit({ type: 'turn.completed', threadId, turnId, runId, usage: null, status: 'interrupted' });
         this.emitTaskRuntimeUpdated(threadId, turnId, 'after_turn', 'interrupted');
         this.emitTaskRuntimeUpdated(threadId, turnId, 'idle', 'interrupted');
         terminalTurnResult = { status: 'interrupted', usage: null, error: err };
@@ -2736,6 +2767,7 @@ export class AgentLoop {
         this.emitItem(threadId, turnId, errorItem);
         await this.persistItems(threadId, [errorItem]);
         await this.writeCheckpoint(threadId, this.withCheckpointState(threadId, turnId, collectedItems.length, 'interrupted'));
+        this.settleDanglingItems(threadId, turnId, collectedItems, 'interrupted');
         this.stateManager.completeInterruptedTurn(threadId, turnId);
         this.emit({ type: 'thread.runtime.updated', threadId, turnId, runId, status: 'terminal', terminalStatus: 'interrupted' });
         this.emit({
@@ -2746,7 +2778,7 @@ export class AgentLoop {
           recoverable: true,
           error: { message, info },
         });
-        this.emit({ type: 'turn.completed', threadId, turnId, runId, usage: null, status: 'interrupted' });
+      this.emit({ type: 'turn.completed', threadId, turnId, runId, usage: null, status: 'interrupted' });
         this.emitTaskRuntimeUpdated(threadId, turnId, 'after_turn', 'interrupted');
         this.emitTaskRuntimeUpdated(threadId, turnId, 'idle', 'interrupted');
         await this.appendRunMonitorEvent(turnId, {
@@ -3578,7 +3610,12 @@ export class AgentLoop {
         await this.persistItems(threadId, [assistantFrameItem]);
       }
 
-      if (!agentItem && toolCalls.size === 0) {
+      // Reasoning-only turns are still a real model response: some thinking
+      // models stream a long reasoning block and then terminate without
+      // emitting assistant text or a tool call (for example when the output
+      // budget is exhausted). Do not turn that into "model did not respond"
+      // after we have already shown streamed reasoning to the user.
+      if (!agentItem && toolCalls.size === 0 && !reasoningContent.trim()) {
         throw new Error(this.i18n.t('runtime.no_response'));
       }
 
@@ -3740,7 +3777,11 @@ export class AgentLoop {
       metadata: { parallel: true, toolCount: group.length, toolNames },
     });
     try {
-      const groupResults = await Promise.all(group.map(async (toolCall) => {
+      /* 不用 Promise.all：它一旦有一个工具抛错就立即 reject，其余已发出
+         item.started 的工具会被丢下，它们的 item.completed 永远不会发出。
+         前端于是一直显示「进行中」，回合结束也收不回来。
+         改为各自 settle：所有工具都跑完并各自发出终态事件后，再抛出第一个错误。 */
+      const settled = await Promise.allSettled(group.map(async (toolCall) => {
         const result = await this.executeToolCall(
           threadId,
           turnId,
@@ -3751,6 +3792,9 @@ export class AgentLoop {
         );
         return { toolCall, ...result };
       }));
+      const rejected = settled.find((entry): entry is PromiseRejectedResult => entry.status === 'rejected');
+      if (rejected) throw rejected.reason;
+      const groupResults = settled.map((entry) => (entry as PromiseFulfilledResult<ToolCallExecutionResult>).value);
       await this.appendRunMonitorEvent(turnId, {
         category: 'tool',
         type: 'tool.batch.completed',
@@ -4175,6 +4219,10 @@ export class AgentLoop {
     // Update item
     // 更新条目
     (toolItem as ThreadItem & { status: typeof result.status }).status = result.status;
+    /* 成功路径此前从不写 completedAt（只有失败路径写），前端只能拿同组其他
+       条目的 completedAt 推算结束时间，于是「用时」被算成整组的跨度：
+       一个 10 秒的命令显示成 2 分 41 秒。 */
+    (toolItem as ThreadItem & { completedAt?: string }).completedAt = new Date().toISOString();
     if (result.error) {
       (toolItem as ThreadItem & { error?: { message: string } }).error = result.error;
     }
@@ -4332,6 +4380,7 @@ export class AgentLoop {
       error: response.error,
       result: response.data ?? response.output,
       timestamp: new Date().toISOString(),
+      completedAt: new Date().toISOString(),
     } as ThreadItem;
     collectedItems.push(toolItem);
     this.emit({ type: 'item.started', threadId, turnId, item: toolItem });
@@ -6030,7 +6079,7 @@ The user explicitly selected the development branch ${JSON.stringify(this.config
   }> {
     const recentItems = await this.config.store.getRecentItems(threadId, 200);
     const thread = await this.config.store.getThread(threadId);
-    const effectiveRecentItems = filterEffectiveCompactionItems(recentItems, thread?.tags?.compactedRanges);
+    const effectiveRecentItems = filterPressureItems(recentItems, thread?.tags?.compactedRanges);
     const compactionOptions = compactionOptionsForModelContext(this.config.modelContextTokens);
     const rolloutPressure = getCompactionPressure(effectiveRecentItems, compactionOptions);
     const visibleInputTokens = visibleMessages ? estimateRuntimeChatTokens(visibleMessages).inputTokens : 0;
@@ -6689,6 +6738,28 @@ function filterEffectiveCompactionItems(items: ThreadItem[], compactedRangesRaw:
     || !compactedTurnIds.has(item.turnId)
     || item.type === 'context_compaction'
   ));
+}
+
+/**
+ * 压力估算专用：在 filterEffectiveCompactionItems 的基础上再排除
+ * context_compaction 摘要条目本身。
+ *
+ * 为什么单独一个函数：模型消息历史需要「最多保留一份最新摘要」当 tag
+ * 兜底（见 stripRedundantCompactionItems），所以过滤不能简单删掉所有
+ * 摘要。但压力估算的语义完全不同 —— 摘要已经通过
+ * thread.tags.compactedSummary 注入 system prompt 的稳定前缀，这里再计
+ * 一次就是重复计数：压缩刚一完成，摘要条目自己就把估算顶回阈值以上，
+ * 下一轮立刻又触发压缩，这就是「没说几句又压缩、间隔多次」的直接根因。
+ * 压力估算不含摘要，不改变压缩的输入文本，只是不再自食其果。
+ * — English: pressure estimation must not count context_compaction items.
+ *   The summary already lives in the system-prompt prefix; counting it here
+ *   re-triggers compaction right after every successful compaction. Kept
+ *   separate from the message-history filter so the "keep one summary as a
+ *   tag fallback" behavior is untouched.
+ */
+function filterPressureItems(items: ThreadItem[], compactedRangesRaw: string | undefined): ThreadItem[] {
+  return filterEffectiveCompactionItems(items, compactedRangesRaw)
+    .filter((item) => item.type !== 'context_compaction');
 }
 
 /**

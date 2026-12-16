@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { AccessPolicyConfig } from './accessPolicy.js';
 import { accessPolicyConfigSchema } from './accessPolicySchemas.js';
+import { RUNTIME_TIMEOUT_LIMITS } from './runtimeLimits.js';
 
 export type PermissionPresetId = 'read_only' | 'workspace' | 'danger_full_access';
 export type WebSearchMode = 'auto' | 'on' | 'off';
@@ -173,7 +174,10 @@ export const GlobalRunConfigDefaultsSchema = z.object({
   webSearchMode: z.enum(['auto', 'on', 'off']).default('auto'),
   webSearchMaxResults: z.number().int().min(1).max(20).default(5),
   maxSteps: z.number().int().min(1).max(100).default(25),
-  streamIdleTimeoutSeconds: z.number().int().min(5).max(3600).default(300),
+  streamIdleTimeoutSeconds: z.number().int()
+    .min(RUNTIME_TIMEOUT_LIMITS.streamIdleTimeoutSeconds.min)
+    .max(RUNTIME_TIMEOUT_LIMITS.streamIdleTimeoutSeconds.max)
+    .default(RUNTIME_TIMEOUT_LIMITS.streamIdleTimeoutSeconds.default),
   eventStreamReconnectLimit: z.number().int().min(0).max(20).default(5),
   offlineReconnectLimit: z.number().int().min(0).max(20).default(5),
   planMode: z.enum(['disabled', 'on', 'auto']).default('auto'),

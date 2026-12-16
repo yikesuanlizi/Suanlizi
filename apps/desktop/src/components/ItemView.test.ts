@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { AssistantTurnView, ItemView, TurnPreparingIndicator, resolveElapsedMs, sanitizeAgentMessageTextForDisplay, summarizeToolItem, terminalTimestampForItem } from './ItemView.js';
+import { AssistantTurnView, ItemView, TurnPreparingIndicator, collectTurnProcessRuns, resolveElapsedMs, sanitizeAgentMessageTextForDisplay, summarizeToolItem, terminalTimestampForItem } from './ItemView.js';
 import { readAppStyles } from '../styles/readStyleChain.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -165,7 +165,7 @@ describe('message action visibility', () => {
   });
 
 
-  it('keeps a streaming reasoning block collapsed while showing its live summary', () => {
+  it('keeps a streaming reasoning block collapsed while showing its status', () => {
     const html = renderToStaticMarkup(
       React.createElement(AssistantTurnView, {
         group: {
@@ -182,7 +182,8 @@ describe('message action visibility', () => {
     expect(html).toContain('data-running="true"');
     expect(html).toMatch(/<details class="reasoningDetails"[^>]*data-running="true"[^>]*>/);
     expect(html).not.toMatch(/<details class="reasoningDetails"[^>]*open=""/);
-    expect(html).toContain('正在思考');
+    expect(html).toContain('<span class="reasoningTitle">思考中</span>');
+    expect(html).not.toContain('正在思考');
   });
 
   it('keeps a live tool batch open while any child is still running', () => {
@@ -225,6 +226,170 @@ describe('message action visibility', () => {
     expect(html).toContain('思考 ');
     expect(html).not.toContain('内部推理文本');
     expect(html).not.toContain('&quot;type&quot;:&quot;reasoning&quot;');
+  });
+
+  // ── 过程组：连续的思考 / 工具在没有正文时隔开时合成一行 ──
+  const doneReasoning = (id: string, offsetMs = 0) => ({
+    id, type: 'reasoning', turnId: 'turn-process', text: `推理 ${id}`, status: 'completed',
+    timestamp: new Date(Date.parse('2026-08-23T00:00:00.000Z') + offsetMs).toISOString(),
+  });
+  const doneTool = (id: string, toolName: string) => ({
+    id, type: 'tool_call', turnId: 'turn-process', toolName, arguments: {}, status: 'completed',
+  });
+
+  it('folds a run of reasoning and tool blocks without body text into one process group', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(AssistantTurnView, {
+        group: {
+          turnId: 'turn-process',
+          completedAt: '2026-08-23T00:00:40.000Z',
+          items: [
+            doneReasoning('r1'),
+            doneTool('t1', 'read_file'),
+            doneReasoning('r2', 12000),
+            doneReasoning('r3', 20000),
+          ],
+        },
+        locale: 'zh',
+      }),
+    );
+
+    expect(html.match(/<details class="turnProcessGroup"/g) ?? []).toHaveLength(1);
+    // 组内的 <details> 原样保留：3 段思考 + 1 个工具批，顺序不变。
+    expect(html.match(/<details class="reasoningDetails"/g) ?? []).toHaveLength(3);
+    expect(html.match(/<details class="toolBatchDetails"/g) ?? []).toHaveLength(1);
+    const reasoningIndexes = [...html.matchAll(/<details class="reasoningDetails"/g)].map((match) => match.index ?? -1);
+    const batchIndex = html.indexOf('<details class="toolBatchDetails"');
+    expect(reasoningIndexes[0]).toBeLessThan(batchIndex);
+    expect(batchIndex).toBeLessThan(reasoningIndexes[1]);
+    expect(reasoningIndexes[1]).toBeLessThan(reasoningIndexes[2]);
+    // 摘要行：一行汇总，不再逐块出现「思考过程」标题。
+    expect(html).toContain('<strong class="pgTitle">过程</strong>');
+    expect(html).toContain('思考 3 段');
+    expect(html).toContain('工具 1 次');
+    // 回合结束：整组收起。
+    expect(html).not.toMatch(/<details class="turnProcessGroup"[^>]*open=""/);
+  });
+
+  it('ends a process group where body text starts and starts a new one after it', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(AssistantTurnView, {
+        group: {
+          turnId: 'turn-process-split',
+          items: [
+            doneReasoning('r1'),
+            doneTool('t1', 'read_file'),
+            { id: 'a1', type: 'agent_message', turnId: 'turn-process-split', text: '正文', status: 'completed', timestamp: '2026-08-23T00:00:10.000Z' },
+            doneReasoning('r2', 11000),
+            doneReasoning('r3', 15000),
+          ],
+        },
+        locale: 'zh',
+      }),
+    );
+
+    expect(html.match(/<details class="turnProcessGroup"/g) ?? []).toHaveLength(2);
+    const firstGroup = html.indexOf('<details class="turnProcessGroup"');
+    const bodyText = html.indexOf('正文');
+    const secondGroup = html.indexOf('<details class="turnProcessGroup"', firstGroup + 1);
+    expect(firstGroup).toBeLessThan(bodyText);
+    expect(bodyText).toBeLessThan(secondGroup);
+    // 第一段的耗时止于正文开始（10s），不借用回合末尾时间。
+    expect(html).toContain('<span class="pgElapsed">10s</span>');
+  });
+
+  it('keeps a live process group open and shows that it is in progress', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(AssistantTurnView, {
+        group: {
+          turnId: 'turn-process-live',
+          status: 'running',
+          items: [
+            { ...doneReasoning('r1'), status: 'in_progress' },
+            { ...doneTool('t1', 'read_file'), status: 'in_progress' },
+          ],
+        },
+        locale: 'zh',
+      }),
+    );
+
+    expect(html).toMatch(/<details class="turnProcessGroup"[^>]*data-live="true"[^>]*open=""/);
+    expect(html).toContain('<strong class="pgTitle">正在进行</strong>');
+    expect(html).toContain('思考 1 段');
+    expect(html).toContain('工具 1 次');
+  });
+
+  it('leaves a lone tool batch ungrouped because it is already a single box', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(AssistantTurnView, {
+        group: {
+          turnId: 'turn-process-tools-only',
+          items: [doneTool('t1', 'read_file'), doneTool('t2', 'list_files')],
+        },
+        locale: 'zh',
+      }),
+    );
+
+    expect(html).not.toContain('turnProcessGroup');
+    expect(html.match(/<details class="toolBatchDetails"/g) ?? []).toHaveLength(1);
+  });
+
+  it('only groups process runs that render as two or more blocks', () => {
+    const tool = (id: string) => ({ id, type: 'tool_call', turnId: 't', toolName: 'read_file', arguments: {}, status: 'completed' });
+    const reasoning = (id: string) => ({ id, type: 'reasoning', turnId: 't', text: '推理', status: 'completed' });
+    const message = { id: 'a', type: 'agent_message', turnId: 't', text: '正文', status: 'completed' };
+
+    // 只有一个工具批：不成组。
+    expect(collectTurnProcessRuns([tool('t1'), tool('t2')])).toEqual([]);
+    expect(collectTurnProcessRuns([tool('t1')])).toEqual([]);
+    // 思考 + 工具批：两个块，成组。
+    expect(collectTurnProcessRuns([reasoning('r1'), tool('t1')])).toEqual([{ start: 0, end: 2 }]);
+    expect(collectTurnProcessRuns([tool('t1'), reasoning('r1')])).toEqual([{ start: 0, end: 2 }]);
+    // 正文是边界：两侧各成一段。
+    expect(collectTurnProcessRuns([reasoning('r1'), tool('t1'), message, reasoning('r2'), reasoning('r3')]))
+      .toEqual([{ start: 0, end: 2 }, { start: 3, end: 5 }]);
+    expect(collectTurnProcessRuns([message])).toEqual([]);
+    expect(collectTurnProcessRuns([])).toEqual([]);
+
+    // 真实数据回归：模型在思考之后、调工具之前会先吐一个 text 为空的 agent_message。
+    // 它渲染为 null，不是正文的边界 —— 否则一轮会被切成 6 段、后面又跟一列方框。
+    const silentMessage = { id: 'silent', type: 'agent_message', turnId: 't', text: '', status: 'completed' };
+    expect(collectTurnProcessRuns([reasoning('r1'), silentMessage, tool('t1'), reasoning('r2'), silentMessage, tool('t2'), reasoning('r3')]))
+      .toEqual([{ start: 0, end: 7 }]);
+    // 只有空白字符的正文同样不算边界。
+    expect(collectTurnProcessRuns([reasoning('r1'), { ...silentMessage, text: '  \n' }, tool('t1')])).toEqual([{ start: 0, end: 3 }]);
+    // 有内容的正文仍然是边界。
+    expect(collectTurnProcessRuns([reasoning('r1'), message, tool('t1'), reasoning('r2')])).toEqual([{ start: 2, end: 4 }]);
+  });
+
+  it('renders one process group for a real turn with empty agent messages between reasoning and tools', () => {
+    const silent = (id: string) => ({ id, type: 'agent_message', turnId: 'turn-real', text: '', status: 'completed' });
+    const html = renderToStaticMarkup(
+      React.createElement(AssistantTurnView, {
+        group: {
+          turnId: 'turn-real',
+          completedAt: '2026-08-23T00:01:00.000Z',
+          items: [
+            doneReasoning('r1'),
+            silent('s1'),
+            doneTool('t1', 'shell_command'),
+            doneReasoning('r2', 12000),
+            silent('s2'),
+            doneTool('t2', 'shell_command'),
+            doneReasoning('r3', 24000),
+          ],
+        },
+        locale: 'zh',
+      }),
+    );
+
+    expect(html.match(/<details class="turnProcessGroup"/g) ?? []).toHaveLength(1);
+    expect(html.match(/<details class="reasoningDetails"/g) ?? []).toHaveLength(3);
+    // 组外不能再有落单的思考方框：全部思考节点都在组内。
+    const groupHtml = html.slice(html.indexOf('<details class="turnProcessGroup"'), html.lastIndexOf('</details>') + 10);
+    expect(groupHtml.match(/<details class="reasoningDetails"/g) ?? []).toHaveLength(3);
+    expect(html).toContain('思考 3 段');
+    expect(html).toContain('工具 2 次');
   });
 
   it('lets the whole reasoning summary row toggle, not only the THINK label', () => {
@@ -310,7 +475,7 @@ describe('message action visibility', () => {
 });
 
 describe('reasoning live summary and active detection', () => {
-  it('shows the latest completed paragraph beside THINK while the block is live', () => {
+  it('keeps multi-paragraph reasoning out of the collapsed streaming header', () => {
     const html = renderToStaticMarkup(
       React.createElement(AssistantTurnView, {
         group: {
@@ -332,10 +497,9 @@ describe('reasoning live summary and active detection', () => {
     );
 
     expect(html).toContain('data-running="true"');
-    expect(html).toContain('reasoningPreview');
-    expect(html).toContain('第二段结论');
-    // 只剥行首/包裹标记，正文里的链接与代码符号必须保留。
-    expect(html).toContain('[ref](http://x) =&gt; y[0]');
+    expect(html).toContain('<span class="reasoningTitle">思考中</span>');
+    expect(html).not.toContain('reasoningPreview');
+    expect(html).not.toContain('第二段结论');
   });
 
   it('hides the live summary once reasoning stops', () => {

@@ -205,3 +205,29 @@ export function formatTimestamp(value: string, locale: Locale): string {
     minute: '2-digit',
   }).format(date);
 }
+
+/**
+ * 侧栏列表用的紧凑时间：按距离今天的远近换刻度，越近越精确。
+ *
+ * 原来一律 `MM/DD HH:mm`，两条同名对话（如两次「未命名对话」）只看时间
+ * 很难分辨，而且 10px 下 57px 宽的时间列把标题挤到 138px。
+ * 现在：今天 → HH:mm、昨天 → 昨天、一周内 → 周一…、今年 → M/D、
+ * 更早 → YYYY/M/D。完整时间仍在 <small title> 里。
+ * — English: distance-aware compact stamp for the sidebar list.
+ */
+export function formatListTimestamp(value: string, locale: Locale, now: Date = new Date()): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
+  const hm = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  if (days <= 0) return hm;
+  if (days === 1) return locale === 'zh' ? '昨天' : 'Yesterday';
+  if (days < 7) {
+    if (locale === 'zh') return `周${'日一二三四五六'[date.getDay()]}`;
+    return new Intl.DateTimeFormat('en', { weekday: 'short' }).format(date);
+  }
+  if (date.getFullYear() === now.getFullYear()) return `${date.getMonth() + 1}/${date.getDate()}`;
+  return `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`;
+}

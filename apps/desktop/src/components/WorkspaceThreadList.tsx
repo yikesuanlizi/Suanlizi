@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Locale } from '../config/config.js';
-import { formatTimestamp, t } from '../shared/i18n.js';
+import { formatListTimestamp, formatTimestamp, t } from '../shared/i18n.js';
 import type { ThreadMeta } from '../shared/types.js';
 import {
   buildPlainChatThreads,
@@ -20,6 +20,22 @@ type RemoteThreadBinding = {
   label: Record<Locale, string>;
   name: Record<Locale, string>;
 };
+
+const SIDEBAR_SECTIONS_KEY = 'suanlizi.sidebar.sections.v1';
+type SectionState = { chat: boolean; project: boolean; workflow: boolean; workspaces: Record<string, boolean> };
+
+function readSections(): SectionState {
+  const defaults: SectionState = { chat: true, project: true, workflow: true, workspaces: {} };
+  try {
+    const stored = JSON.parse(localStorage.getItem(SIDEBAR_SECTIONS_KEY) ?? '{}');
+    return {
+      chat: stored.chat !== false,
+      project: stored.project !== false,
+      workflow: stored.workflow !== false,
+      workspaces: stored.workspaces && typeof stored.workspaces === 'object' ? stored.workspaces : {},
+    };
+  } catch { return defaults; }
+}
 
 export function WorkspaceThreadList({
   activeThreadId,
@@ -75,10 +91,14 @@ export function WorkspaceThreadList({
 }) {
   const sidebarThemeTitle = themeShortcutTitle ?? (locale === 'zh' ? '主题：浅色，点击切换' : 'Theme: Light. Click to switch');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [plainCollapsed, setPlainCollapsed] = useState(false);
-  const [projectsCollapsed, setProjectsCollapsed] = useState(false);
-  const [workflowProjectsCollapsed, setWorkflowProjectsCollapsed] = useState(false);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [sections, setSections] = useState(readSections);
+  const { chat: plainCollapsed, project: projectsCollapsed, workflow: workflowProjectsCollapsed, workspaces: collapsed } = sections;
+  useEffect(() => {
+    try { localStorage.setItem(SIDEBAR_SECTIONS_KEY, JSON.stringify(sections)); } catch { /* 仍可在本次会话折叠。 */ }
+  }, [sections]);
+  function toggleSection(key: 'workflow' | 'chat' | 'project') {
+    setSections(current => ({ ...current, [key]: !current[key] }));
+  }
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [renaming, setRenaming] = useState<ThreadMeta | null>(null);
   const threadListScrollRef = useRef<HTMLDivElement | null>(null);
@@ -136,9 +156,10 @@ export function WorkspaceThreadList({
         <span className="sidebarBrandMark" aria-hidden="true">
           <PlumPixelMark />
         </span>
+        {/* 品牌区只留产品名：副标题「本地个人工作台」是介绍性文字，
+            用户要求去掉（顶栏已经说明这是工作台，重复一行只是噪声）。 */}
         <span className="sidebarBrandText">
           <strong>Suanlizi</strong>
-          <span>{locale === 'zh' ? '本地个人工作台' : 'Local personal workspace'}</span>
         </span>
         <button className={searchVisible ? 'searchLauncher active' : 'searchLauncher'} type="button" title={locale === 'zh' ? '搜索对话' : 'Search chats'} aria-label={locale === 'zh' ? '搜索对话' : 'Search chats'} aria-haspopup="dialog" aria-expanded={searchVisible} onClick={() => setSearchOpen(true)}>
           <SidebarIcon className="icon" name="search" />
@@ -173,7 +194,7 @@ export function WorkspaceThreadList({
             onDeleteThread={onDeleteThread}
             onRenameThread={(thread) => setRenaming(thread)}
             onSelectThread={selectThreadPreservingScroll}
-            onToggleCollapsed={() => setWorkflowProjectsCollapsed((value) => !value)}
+            onToggleCollapsed={() => toggleSection('workflow')}
           />
         <>
         <ThreadModuleView
@@ -189,11 +210,11 @@ export function WorkspaceThreadList({
           onDeleteThread={onDeleteThread}
           onRenameThread={(thread) => setRenaming(thread)}
           onSelectThread={selectThreadPreservingScroll}
-          onToggleCollapsed={() => setPlainCollapsed((value) => !value)}
+          onToggleCollapsed={() => toggleSection('chat')}
         />
 
         <div className="threadModuleTitle" data-module="project">
-          <button className="threadModuleToggle" type="button" onClick={() => setProjectsCollapsed((value) => !value)}>
+          <button className="threadModuleToggle" type="button" aria-expanded={!projectsCollapsed} onClick={() => toggleSection('project')}>
             {projectsCollapsed ? <Icon className="icon" name="chevronRight" /> : <SidebarIcon className="icon" name="chevron" />}
             <SidebarIcon className="icon moduleAccentIcon" name="folderOpen" />
             <span>{locale === 'zh' ? '项目' : 'Projects'}</span>
@@ -224,7 +245,7 @@ export function WorkspaceThreadList({
             pinned={group.pinned === true}
             onRenameThread={(thread) => setRenaming(thread)}
             onSelectThread={selectThreadPreservingScroll}
-            onToggleCollapsed={() => setCollapsed((current) => ({ ...current, [group.workspaceRoot]: !current[group.workspaceRoot] }))}
+            onToggleCollapsed={() => setSections(current => ({ ...current, workspaces: { ...current.workspaces, [group.workspaceRoot]: !current.workspaces[group.workspaceRoot] } }))}
             onToggleExpanded={() => setExpanded((current) => ({ ...current, [group.workspaceRoot]: !current[group.workspaceRoot] }))}
           />
         )) : null}
@@ -428,7 +449,7 @@ function ThreadModuleView({
   return (
     <article className="threadModule" data-module="chat">
       <div className="threadModuleHeader">
-        <button className="threadModuleToggle" type="button" onClick={onToggleCollapsed}>
+        <button className="threadModuleToggle" type="button" aria-expanded={!collapsed} onClick={onToggleCollapsed}>
           {collapsed ? <Icon className="icon" name="chevronRight" /> : <SidebarIcon className="icon" name="chevron" />}
           <SidebarIcon className="icon moduleAccentIcon" name="messages" />
           <span>{title}</span>
@@ -495,7 +516,7 @@ function WorkflowProjectList({
   return (
     <article className="threadModule" data-module="workflow">
       <div className="threadModuleHeader">
-        <button className="threadModuleToggle" type="button" onClick={onToggleCollapsed}>
+        <button className="threadModuleToggle" type="button" aria-expanded={!collapsed} onClick={onToggleCollapsed}>
           {collapsed ? <Icon className="icon" name="chevronRight" /> : <SidebarIcon className="icon" name="chevron" />}
           <SidebarIcon className="icon moduleAccentIcon" name="workflow" />
           <span>{locale === 'zh' ? '工作流项目' : 'Workflow projects'}</span>
@@ -568,7 +589,7 @@ function WorkspaceGroupView({
   return (
     <article className="workspaceGroup">
       <div className="workspaceGroupHeader" title={group.workspaceRoot || group.label}>
-        <button className="workspaceGroupMain" type="button" onClick={onToggleCollapsed}>
+        <button className="workspaceGroupMain" type="button" aria-expanded={!collapsed} onClick={onToggleCollapsed}>
           <SidebarIcon className="row-icon moduleAccentIcon" name="folderCode" />
           <span>{group.label}</span>
         </button>
@@ -642,15 +663,17 @@ function ThreadRow({
     <div className={active ? 'workspaceThreadRow active' : 'workspaceThreadRow'}>
       <button className="workspaceThreadMain" type="button" title={thread.title} onClick={() => onSelectThread(thread.threadId)}>
         <span className="workspaceThreadTitle">{thread.title || t(locale, 'untitled')}</span>
-        <small className="workspaceThreadTimestamp" title={formatTimestamp(thread.updatedAt, locale)}>
-          {formatTimestamp(thread.updatedAt, locale)}
-        </small>
-        {remoteBindings.map((binding) => (
-          <em className={binding.className} key={binding.name.en} title={`${locale === 'zh' ? '远程助手已绑定到此对话' : 'Remote assistant bound to this chat'}: ${binding.name[locale]}`}>
-            {binding.label[locale]}
-          </em>
-        ))}
-        <ThreadActivityDot state={activity} />
+        <span className="workspaceThreadMeta">
+          <small className="workspaceThreadTimestamp" title={formatTimestamp(thread.updatedAt, locale)}>
+            {formatListTimestamp(thread.updatedAt, locale)}
+          </small>
+          {remoteBindings.map((binding) => (
+            <em className={binding.className} key={binding.name.en} title={`${locale === 'zh' ? '远程助手已绑定到此对话' : 'Remote assistant bound to this chat'}: ${binding.name[locale]}`}>
+              {binding.label[locale]}
+            </em>
+          ))}
+          <ThreadActivityDot state={activity} />
+        </span>
       </button>
       <div className="workspaceThreadActions">
         <button type="button" title={t(locale, 'edit')} onClick={() => onRenameThread(thread)}>
@@ -692,8 +715,8 @@ function remoteBindingsForThread(bindings: RemoteThreadBinding[], threadId: stri
 }
 
 export function ThreadActivityDot({ state }: { state: ThreadActivityState }) {
-  if (state === 'idle') return null;
-  return <span className={state === 'running' ? 'threadActivityDot running' : 'threadActivityDot unread'} aria-hidden="true" />;
+  /* 时间、远程绑定和活动点共用同一个尾列，不产生隐式第二行。 */
+  return <span className={state === 'idle' ? 'threadActivityDot idle' : state === 'running' ? 'threadActivityDot running' : 'threadActivityDot unread'} aria-hidden="true" />;
 }
 
 function threadActivityFor(thread: ThreadMeta, activeThreadId: string, busy: boolean, runningTurnIds: Set<string>): ThreadActivityState {

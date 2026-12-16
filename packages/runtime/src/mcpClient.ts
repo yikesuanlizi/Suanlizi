@@ -303,6 +303,15 @@ export class McpStdioClient {
 export class McpRuntimeManager {
   private clients = new Map<string, { config: McpServerConfig; client?: McpStdioClient }>();
   private startPromises = new Map<string, Promise<McpStdioClient>>();
+  /** 跟随运行参数中的 toolTimeoutSeconds；未设置时保留内置 60 秒兜底。 */
+  private toolCallTimeoutMs = TOOL_CALL_TIMEOUT_MS;
+
+  /** 设置 MCP 工具调用超时（毫秒）。0/非法值退回内置默认。 */
+  setToolCallTimeoutMs(ms?: number): void {
+    this.toolCallTimeoutMs = typeof ms === 'number' && Number.isFinite(ms) && ms > 0
+      ? Math.floor(ms)
+      : TOOL_CALL_TIMEOUT_MS;
+  }
 
   // 应用最新配置列表：删除已移除/变更项；为新增启用项创建 client 并按需启动
   async configure(configs: McpServerConfig[], options: { startEnabled?: boolean } = {}): Promise<void> {
@@ -388,7 +397,7 @@ export class McpRuntimeManager {
           parameters: normalizeToolSchema(tool.inputSchema),
           requiredPolicy: 'readonly',
           requiresApproval: false,
-          timeoutMs: TOOL_CALL_TIMEOUT_MS,
+          timeoutMs: this.toolCallTimeoutMs,
           maxOutputLength: 30_000,
           execute: async (args) => {
             const result = await this.callServerTool(serverId, tool.name, args);
@@ -537,7 +546,7 @@ export class McpRuntimeManager {
     args: Record<string, unknown>,
   ): Promise<McpCallToolResult> {
     const client = await this.ensureClientStarted(serverId);
-    return client.callTool(toolName, args, TOOL_CALL_TIMEOUT_MS);
+    return client.callTool(toolName, args, this.toolCallTimeoutMs);
   }
 
   // 调用指定 MCP server 的工具（自动启动 server）

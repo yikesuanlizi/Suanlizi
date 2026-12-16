@@ -38,7 +38,7 @@ describe('workspace files layout', () => {
   it('keeps the file preview inside the right pane at compact widths', () => {
     const component = readFileSync(join(here, 'components', 'WorkspaceFilesPanel.tsx'), 'utf-8');
 
-    expect(component).toContain('minmax(0, 1fr) 7px minmax(180px, ${treeWidth}%)');
+    expect(component).toContain('minmax(0, 1fr) 7px minmax(185px, ${treeWidth}%)');
   });
 
   it('loads every ancestor directory needed to reveal an externally previewed file', () => {

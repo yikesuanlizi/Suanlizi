@@ -7,15 +7,15 @@ import { readStyleChain } from './styles/readStyleChain.js';
 const here = dirname(fileURLToPath(import.meta.url));
 
 describe('right pane sizing', () => {
-  it('drives the pane from the widest open tab and keeps the two tiers independent', () => {
+  it('drives the pane from one unified width and keeps the two tiers independent', () => {
     const source = readFileSync(join(here, 'shared', 'uiState.ts'), 'utf-8');
 
-    // 基准 = 已开标签里最宽的紧凑档需求，下限 STANDARD_RIGHT_PANE_MIN。
+    // 基准 = 统一宽度 602px（与标签无关），下限 STANDARD_RIGHT_PANE_MIN。
     expect(source).toContain('const RIGHT_PANE_MAIN_MIN = 300;');
     expect(source).toContain('const STANDARD_RIGHT_PANE_MIN = 220;');
     expect(source).toContain('export const RIGHT_PANE_WIDE_FACTOR = 2.5;');
-    expect(source).toContain('export const RIGHT_PANE_TAB_WIDTH');
-    expect(source).toContain('Math.max(STANDARD_RIGHT_PANE_MIN, compactWidth ?? RIGHT_PANE_TAB_WIDTH.activity)');
+    expect(source).toContain('export const RIGHT_PANE_UNIFIED_WIDTH = 602;');
+    expect(source).toContain('Math.max(STANDARD_RIGHT_PANE_MIN, compactWidth ?? RIGHT_PANE_UNIFIED_WIDTH)');
     expect(source).toContain('export function compactWidthForOpenTabs');
 
     // 宽度按档位记（紧凑 / 宽档），不再按标签或模式分别存。

@@ -18,7 +18,12 @@ import {
   type UtilityWorkbenchTabKind,
   type WorkbenchTab,
 } from './workbench/WorkbenchTabs.js';
-import { readStoredWorkbenchState, writeStoredWorkbenchState } from './workbench/workbenchState.js';
+import {
+  readStoredFilesPreview,
+  readStoredWorkbenchState,
+  writeStoredFilesPreview,
+  writeStoredWorkbenchState,
+} from './workbench/workbenchState.js';
 import type { RunConfig } from '../config/config.js';
 import { showItemInSystemFolder } from '../api/desktopBridge.js';
 import type { OpsTaskSession } from '@suanlizi/protocol';
@@ -57,10 +62,9 @@ export function RightPane({
   onAddFileToConversation,
   browserRequestVersion = 0,
   terminalRequestVersion = 0,
+  observerRequestVersion = 0,
   suspendBrowser = false,
   showOps = false,
-  wide = false,
-  onToggleWidth,
   opsTask = null,
   opsTaskEvents = [],
   opsTaskBusy = false,
@@ -108,11 +112,13 @@ export function RightPane({
   browserRequestVersion?: number;
   /** 终端面板请求：version 自增即切到终端标签（agent 主动打开 / 用户点击）。 */
   terminalRequestVersion?: number;
+  /** 运行观察请求：version 自增即切到活动标签（右上角菜单「运行观察」）。
+      运行观察不再是独立浮层，它是活动面板末尾的一节。
+      — English: bump to switch to the activity tab (the run observer now
+        lives inside it). */
+  observerRequestVersion?: number;
   suspendBrowser?: boolean;
   showOps?: boolean;
-  /** 侧边栏档位：紧凑（1 倍）/ 宽（2.5 倍）。 */
-  wide?: boolean;
-  onToggleWidth?(): void;
   opsTask?: OpsTaskSession | null;
   opsTaskEvents?: OpsTaskTimelineEvent[];
   opsTaskBusy?: boolean;
@@ -152,9 +158,13 @@ export function RightPane({
   });
   /* 常驻「文件」标签当前预览的文件。文件标签的路径存在标签 id 里
      （files:<路径>），常驻那枚没有 id 可存，单独放一份。
-     — Chinese: the resident Files tab's previewed file; a files:<path> tab
-       keeps its own path inside its id. */
-  const [filesPreviewPath, setFilesPreviewPath] = useState<string | null>(null);
+     初值从会话存储里取：只开一个文件时没有标签兜底，不读回来预览就是空的
+     （用户原话：「打开的文件预览没有记忆啊……两个的话有记忆」）。
+     — Chinese: the resident Files tab's previewed file, restored from the
+       per-conversation store on mount. */
+  const [filesPreviewPath, setFilesPreviewPath] = useState<string | null>(() => (
+    threadScope && workspaceRoot ? readStoredFilesPreview(threadScope, workspaceRoot) : null
+  ));
   const contextKey = `${activeThreadId}::${workspaceRoot}::${terminalWorkspaceRoot ?? ''}`;
   const previousContextKeyRef = useRef<string | null>(null);
   const contextChanged = previousContextKeyRef.current !== null && previousContextKeyRef.current !== contextKey;
@@ -177,9 +187,15 @@ export function RightPane({
     const storedTabs = stored.openUtilityTabs as UtilityWorkbenchTab[];
     setActiveTab(stored.activeTab);
     setOpenUtilityTabs(storedTabs);
-    setFilesPreviewPath(null);
+    /* 切对话时把常驻文件预览换成这个会话自己记着的那个文件，
+       而不是一律清成 null —— 否则走开再回来预览就丢了。
+       — Chinese: restore each conversation's own resident preview instead of
+         always clearing it. */
+    setFilesPreviewPath(
+      threadScope && workspaceRoot ? readStoredFilesPreview(threadScope, workspaceRoot) : null,
+    );
     onTabChange?.(stored.activeTab);
-  }, [contextKey, onTabChange, threadScope]);
+  }, [contextKey, onTabChange, threadScope, workspaceRoot]);
 
   useEffect(() => {
     if (hasActiveThread) return;
@@ -197,7 +213,7 @@ export function RightPane({
 
   const handleTabChange = useCallback((tab: RightPaneTab) => {
     if (!hasActiveThread && isUtilityWorkbenchTab(tab)) return;
-    /* 常驻五标签（活动/智能体/浏览器/文件/终端）只切换视图，不能进
+    /* 常驻标签（活动/浏览器/文件/终端）只切换视图，不能进
        openUtilityTabs —— 那里是动态标签的名单，进去就会在固定标签后面
        再复制出一枚同名、带关闭按钮的标签（用户报告的图四）。
        它们的可见性由 WorkspaceWorkbench 的 shouldRender*Panel 决定，
@@ -217,6 +233,15 @@ export function RightPane({
     }, threadScope);
     onTabChange?.(tab);
   }, [hasActiveThread, onTabChange, threadScope]);
+
+  /* 常驻「文件」标签的预览路径：状态和会话存储一起更新。
+     只写状态的话，刷新或切走再切回来就还原不出来（用户反馈的那个
+     「只开一个文件没有记忆」正是这条路径没落盘）。
+     — Chinese: keep component state and the per-conversation store in sync. */
+  const rememberFilesPreview = useCallback((path: string | null) => {
+    setFilesPreviewPath(path);
+    writeStoredFilesPreview({ scope: threadScope, workspaceRoot, path });
+  }, [threadScope, workspaceRoot]);
 
   /* 单击一个文件：把「当前标签」的预览换成这个文件。
      当前标签是文件标签（files:<路径>）→ 就地换掉它的路径（位置不变，
@@ -252,9 +277,9 @@ export function RightPane({
       }
       return;
     }
-    setFilesPreviewPath(path);
+    rememberFilesPreview(path);
     if (path && activeTab !== 'files') handleTabChange('files');
-  }, [activeTab, hasActiveThread, handleTabChange, onTabChange, threadScope]);
+  }, [activeTab, handleTabChange, hasActiveThread, onTabChange, rememberFilesPreview, threadScope]);
 
   /* 当前标签预览哪个文件：文件标签的路径存在 id 里，常驻那枚存在状态里。 */
   const activeFilePath = isFilesUtilityWorkbenchTab(activeTab)
@@ -297,7 +322,14 @@ export function RightPane({
     handleTabChange('browser');
   }, [browserRequestVersion, handleTabChange]);
 
-  // agent 详情请求（气泡名字/卡片点击/自动弹出）→ 切到智能体 tab 并下传选中请求
+  const handledObserverRequestVersion = useRef(0);
+  useEffect(() => {
+    if (observerRequestVersion === 0 || observerRequestVersion === handledObserverRequestVersion.current) return;
+    handledObserverRequestVersion.current = observerRequestVersion;
+    handleTabChange('activity');
+  }, [observerRequestVersion, handleTabChange]);
+
+  // agent 详情请求（气泡名字或输入框上方的子任务点击）→ 切到智能体 tab 并下传选中请求
   // — Chinese: agent detail request → switch to the agents tab and pass the selection down
   const handledAgentDetailNonceRef = useRef(0);
   useEffect(() => {
@@ -373,8 +405,16 @@ export function RightPane({
 
   /* 关掉某个文件标签（文件面板自己那一行里的 tab）。 */
   const handleCloseFileTab = useCallback((path: string) => {
+    /* 关掉的正好是常驻「文件」标签正在预览的那个文件时，只把它从标签
+       名单里删掉不够 —— 预览路径还在，`fileTabPaths` 下一帧又把它补回来，
+       表现为「这个标签怎么点 × 都关不掉」（用户截图：两个标签永远在）。
+       必须连预览一起清掉，关闭才是真的关闭。
+       — English: closing the tab of the file the resident Files tab is
+         previewing must also clear that preview, otherwise the tab is
+         re-added from `activeFilePath` and never actually closes. */
+    if (filesPreviewPath === path) rememberFilesPreview(null);
     handleCloseUtilityTab(createFilesUtilityWorkbenchTab(path));
-  }, [handleCloseUtilityTab]);
+  }, [filesPreviewPath, handleCloseUtilityTab, rememberFilesPreview]);
 
   return (
     <WorkspaceWorkbench
@@ -409,15 +449,12 @@ export function RightPane({
       onOpenCommandTerminal={onOpenCommandTerminal}
       suspendBrowser={suspendBrowser}
       showOps={opsVisible}
-      wide={wide}
       activeFilePath={activeFilePath}
       fileTabPaths={fileTabPaths}
       onSelectFileTab={handleSelectFileTab}
       onCloseFileTab={handleCloseFileTab}
       onSelectFile={handleSelectWorkspaceFile}
       onOpenFileTab={handleOpenWorkspaceFileTab}
-      onRestoreFile={(path) => setFilesPreviewPath(path)}
-      onToggleWidth={onToggleWidth}
       opsTask={opsTask}
       opsTaskEvents={opsTaskEvents}
       opsTaskBusy={opsTaskBusy}

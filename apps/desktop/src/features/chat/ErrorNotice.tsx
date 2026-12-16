@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { presentSuanliziError } from '@suanlizi/protocol';
+import { normalizeErrorFingerprint, presentSuanliziError } from '@suanlizi/protocol';
 import type { SuanliziErrorInfo } from '@suanlizi/protocol';
 import type { Locale } from '../../config/config.js';
 import { Icon } from '../../components/Icon.js';
@@ -16,7 +16,22 @@ interface ErrorNoticeProps {
 export function ErrorNotice({ info, message, detail: explicitDetail, locale, className }: ErrorNoticeProps) {
   const [open, setOpen] = useState(false);
   const presented = presentSuanliziError(info, message ?? undefined, locale);
-  const rawDetail = explicitDetail ?? presented.detail;
+  /* 详情必须保留真正的原始响应，而不是被一个泛化副产物覆盖（例如模型
+     超时的 errorItem 同时带 message="Model request timed out after 120000ms"
+     和 detail="The operation was aborted due to timeout"）。把三者按优先级
+     合并、去重，并剔除与摘要相同的文本，点击「详情」才一定看得到有用信息。 */
+  // — English: merge every raw candidate (message, explicit detail, presented
+  //   detail), dedupe them and drop the summary so "Detail" always reveals the
+  //   actual provider/tool response.
+  const summaryFingerprint = normalizeErrorFingerprint(presented.summary);
+  const detailCandidates = [presented.detail, explicitDetail, message ?? undefined]
+    .map((value) => (typeof value === 'string' ? value.trim() : ''))
+    .filter(Boolean)
+    .filter((value) => normalizeErrorFingerprint(value) !== summaryFingerprint);
+  const rawDetail = detailCandidates
+    .filter((value, index, list) => list.findIndex((other) =>
+      normalizeErrorFingerprint(other) === normalizeErrorFingerprint(value)) === index)
+    .join('\n\n');
 
   return (
     <div className={className} role="alert">

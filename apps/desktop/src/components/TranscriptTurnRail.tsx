@@ -38,7 +38,11 @@ export function TranscriptTurnRail({ entries, transcriptRef, onSelect }: Transcr
   const resolveScroller = (): HTMLElement | null => {
     const transcript = transcriptRef.current;
     if (!transcript) return null;
-    return transcript.querySelector<HTMLElement>('[data-virtuoso-scroller]') ?? transcript;
+    /* 消息列表换成 assistant-ui 的 Viewport 后，真正的滚动器是它。
+       旧 Virtuoso 的选择器留作回退，避免这段又变成"监听了一个不滚的容器"。 */
+    return transcript.querySelector<HTMLElement>('.transcriptViewport')
+      ?? transcript.querySelector<HTMLElement>('[data-virtuoso-scroller]')
+      ?? transcript;
   };
 
   useEffect(() => {
@@ -54,15 +58,28 @@ export function TranscriptTurnRail({ entries, transcriptRef, onSelect }: Transcr
   useEffect(() => {
     const scroller = resolveScroller();
     if (!scroller) return;
+    /* 快滚时一帧可能来好几个 scroll 事件，每次读 scrollHeight 都会强制
+       reflow——把指示同步合批到 rAF，每帧最多读一次布局。
+       — Chinese: a fast scroll batch fires several scroll events per frame;
+       reading scrollHeight forces reflow each time, so the current-turn
+       sync is coalesced into rAF, at most one layout read per frame. */
+    let frame = 0;
     const syncCurrentTurn = () => {
+      frame = 0;
       const scrollRange = scroller.scrollHeight - scroller.clientHeight;
       const progress = scrollRange > 0 ? scroller.scrollTop / scrollRange : 0;
       const nextIndex = Math.min(entries.length - 1, Math.max(0, Math.round(progress * Math.max(entries.length - 1, 0))));
       setCurrentIndex((current) => current === nextIndex ? current : nextIndex);
     };
-    syncCurrentTurn();
-    scroller.addEventListener('scroll', syncCurrentTurn, { passive: true });
-    return () => scroller.removeEventListener('scroll', syncCurrentTurn);
+    const onScroll = () => {
+      if (frame === 0) frame = requestAnimationFrame(syncCurrentTurn);
+    };
+    onScroll();
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      scroller.removeEventListener('scroll', onScroll);
+      if (frame !== 0) cancelAnimationFrame(frame);
+    };
   }, [entries.length, transcriptRef]);
 
   if (entries.length === 0 || trackHeight === 0) return null;

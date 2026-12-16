@@ -1,5 +1,5 @@
 import type { Locale } from '../../config/config.js';
-import { formatSuanliziErrorMessage, type SuanliziErrorInfo } from '@suanlizi/protocol';
+import { formatSuanliziErrorMessage, normalizeErrorFingerprint, type SuanliziErrorInfo } from '@suanlizi/protocol';
 
 export interface ThreadItemLike {
   id: string;
@@ -96,7 +96,25 @@ export function mergeThreadItems<T extends ThreadItemLike>(current: T[], incomin
     semanticAliases.set(semanticKey, key);
   }
 
-  return order.map((key) => byId.get(key)!);
+  const merged = order.map((key) => byId.get(key)!);
+  /* 本地占位用户消息（pending_user_*）只是发送瞬间的乐观占位。真实 user_message
+     落地后必须让位，否则同一回合会出现两条用户消息，并因为气泡 key 改变而
+     重挂头像 DOM（视觉上就是头像/名字闪了一下）。 */
+  // — English: drop the optimistic pending user item once the authoritative
+  //   user_message lands; otherwise the bubble remounts and flashes.
+  const authoritativeUserTurnIds = new Set(
+    incoming
+      .filter((item) => item.type === 'user_message' && typeof item.turnId === 'string' && item.turnId)
+      .map((item) => item.turnId as string),
+  );
+  if (authoritativeUserTurnIds.size === 0) return merged;
+  return merged.filter((item) => !(
+    item.type === 'user_message'
+    && typeof item.id === 'string'
+    && item.id.startsWith('pending_user_')
+    && typeof item.turnId === 'string'
+    && authoritativeUserTurnIds.has(item.turnId)
+  ));
 }
 
 /**
@@ -209,7 +227,6 @@ export function withSyntheticUserMessages<T extends ThreadItemLike>(
   ordered.push(...items.filter((item) => !consumed.has(item.id)));
   return mergeThreadItems([], ordered);
 }
-
 export function groupTranscriptItems<T extends ThreadItemLike>(
   items: T[],
   turns: TurnLike[] = [],
@@ -259,7 +276,17 @@ export function groupTranscriptItems<T extends ThreadItemLike>(
     if (orderedItems.some((item) => item.status === 'in_progress')) group.status = 'running';
     groups.push(group);
   }
-  for (const item of unscoped) groups.push({ kind: 'assistant', id: `assistant:item:${item.id}`, items: [item], status: item.status, timestamp: item.timestamp, completedAt: null });
+  for (const item of unscoped) {
+    /* 刚发出的用户消息在 turn.started 之前还没有 turnId；它必须按用户气泡渲染，
+       不能被当成 assistant 组（否则会先闪出一条「Suanlizi」头像+空回复）。 */
+    // — English: an unscoped user message is still a user bubble; grouping it
+    //   as an assistant turn made the agent header flash before turn.started.
+    if (item.type === 'user_message') {
+      groups.push({ kind: 'user', item });
+      continue;
+    }
+    groups.push({ kind: 'assistant', id: `assistant:item:${item.id}`, items: [item], status: item.status, timestamp: item.timestamp, completedAt: null });
+  }
   return groups;
 }
 
@@ -331,6 +358,22 @@ function isTranscriptItem(item: ThreadItemLike): boolean {
     && item.type !== 'project_checkpoint'
     && item.type !== 'context_compaction'
     && item.type !== 'harness_continuation';
+}
+
+/* 事件详情同时保留可操作摘要和原始报错。详情折叠面板（活动栏）里只显示
+   摘要时，用户点开「详情」看不到真正的错误，因此凡是原始文本与摘要不同，
+   都把原始文本附在摘要后面。
+   — English: keep the actionable summary and the raw error; the activity rail's
+     detail toggle must never show only the summary. */
+function withRawDetail(summary: string, raw?: string, extra?: string): string {
+  const summaryFingerprint = normalizeErrorFingerprint(summary);
+  const candidates = [raw, extra]
+    .map((value) => (typeof value === 'string' ? value.trim() : ''))
+    .filter(Boolean)
+    .filter((value) => normalizeErrorFingerprint(value) !== summaryFingerprint)
+    .filter((value, index, list) => list.findIndex((other) =>
+      normalizeErrorFingerprint(other) === normalizeErrorFingerprint(value)) === index);
+  return candidates.length > 0 ? `${summary}\n\n${candidates.join('\n\n')}` : summary;
 }
 
 export function describeEvent(event: Record<string, unknown>, locale: Locale): EventDraft | null {
@@ -406,15 +449,16 @@ export function describeEvent(event: Record<string, unknown>, locale: Locale): E
   if (type === 'model.retry') {
     const attempt = Number(event.attempt ?? 0);
     const maxAttempts = Number(event.maxAttempts ?? 0);
-    const rawRetryError = event.status ? `HTTP ${String(event.status)}` : String(event.error ?? '');
-    const status = event.status ? rawRetryError : formatSuanliziErrorMessage(undefined, rawRetryError, locale);
+    const rawRetryError = event.error ? String(event.error) : '';
+    const status = event.status ? `HTTP ${String(event.status)}` : formatSuanliziErrorMessage(undefined, rawRetryError, locale);
+    const summary = zh
+      ? `第 ${attempt}/${maxAttempts} 次请求失败，稍后重试。${status}`
+      : `Attempt ${attempt}/${maxAttempts} failed; retrying shortly. ${status}`;
     return {
       key: `${type}:${String(event.turnId ?? '')}:${attempt}`,
       kind: type,
       title: zh ? '模型重试' : 'Model retry',
-      detail: zh
-        ? `第 ${attempt}/${maxAttempts} 次请求失败，稍后重试。${status}`
-        : `Attempt ${attempt}/${maxAttempts} failed; retrying shortly. ${status}`,
+      detail: withRawDetail(summary, rawRetryError),
       tone: 'warning',
     };
   }
@@ -439,7 +483,7 @@ export function describeEvent(event: Record<string, unknown>, locale: Locale): E
       key: type,
       kind: type,
       title: zh ? '回复失败' : 'Turn failed',
-      detail: formatSuanliziErrorMessage(info, error?.message, locale),
+      detail: withRawDetail(formatSuanliziErrorMessage(info, error?.message, locale), error?.message),
       tone: 'danger',
     };
   }
@@ -453,7 +497,7 @@ export function describeEvent(event: Record<string, unknown>, locale: Locale): E
       key: type + ':' + String(event.turnId ?? ''),
       kind: type,
       title: zh ? '模型输出格式错误' : 'Model output format error',
-      detail: formatSuanliziErrorMessage(info, message ?? 'model.output.rejected', locale),
+      detail: withRawDetail(formatSuanliziErrorMessage(info, message ?? 'model.output.rejected', locale), message),
       tone: 'warning',
     };
   }
@@ -468,7 +512,7 @@ export function describeEvent(event: Record<string, unknown>, locale: Locale): E
       key: `${type}:${String(event.turnId ?? '')}`,
       kind: type,
       title: recoverable ? (zh ? '流式响应中断' : 'Stream interrupted') : (zh ? '流式响应失败' : 'Stream failed'),
-      detail: formatSuanliziErrorMessage(info, message, locale),
+      detail: withRawDetail(formatSuanliziErrorMessage(info, message, locale), message),
       tone: recoverable ? 'warning' : 'danger',
     };
   }

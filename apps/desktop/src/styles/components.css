@@ -131,7 +131,8 @@ font-size: var(--nx-text-sm);
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 2px;
+  /* 箭头与文件图标之间 5px：2px 时两者像粘在一起，看不出是「展开 + 类型」两级。 */
+  gap: 5px;
   min-width: 0;
   color: var(--sl-ink-faint);
 }
@@ -2179,13 +2180,49 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
      this grid; mirrors the prototype's three-column main-area grid. */
   .contentGrid {
     @apply grid h-full min-h-0 overflow-hidden;
+    position: relative;
+    isolation: isolate;
     grid-template-columns: minmax(0, 1fr) 7px var(--rp, 300px);
-    grid-template-rows: minmax(0, 1fr);
+    /* 输入框单独占第二行，转录区在第一行结束，不再压到消息上。
+       — English: the composer gets its own row; the transcript viewport
+         ends above it instead of being overlaid. */
+    grid-template-rows: minmax(0, 1fr) auto;
     --rp: 300px;
+  }
+
+  /* 上下两块共用同一个外层底板：::before 横跨聊天列的两行，
+     转录区与输入区都不再各自铺一层背景。
+     — English: one shared outer surface spans both rows of the chat column;
+     neither the transcript nor the composer paints its own background. */
+  .contentGrid::before {
+    content: '';
+    grid-column: 1;
+    grid-row: 1 / -1;
+    z-index: 0;
+    border-radius: 0;
+    /* 底板取消：纯白界面里这块灰底圆角就是「拼接色块」的来源。
+       伪元素保留为栅格占位，不再上色。 */
+    background: transparent;
+    background-color: transparent;
+    pointer-events: none;
   }
 
   .contentGrid.noRp {
     grid-template-columns: minmax(0, 1fr) 0 0;
+  }
+
+  /* 转录区、输入区只做上下两种内容分区，背景交给外层底板。 */
+  .appShell .contentGrid.contentGrid .transcript {
+    z-index: 1;
+    background: transparent !important;
+    background-color: transparent !important;
+  }
+
+  .appShell .contentGrid.contentGrid .composer {
+    background: transparent !important;
+    background-color: transparent !important;
+    border-top: 0 !important;
+    border-radius: 0 !important;
   }
 
   .transcript,
@@ -2230,14 +2267,11 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
      下面那条规则把滚动容器的 padding 也清成 0 是**有意为之**，见其注释；
      留白由 .transcript 的 px-5 py-4 承担，两处不能同时开，否则 gutter
      被重复计费（历史上出现过消息比可用宽度宽 50px 的问题）。 */
-  /* 「回到底部」按钮：浮在输入框顶部。
-     .contentGrid 是三列网格，第 1 行第 1 列就是聊天列；输入框是同一格里的
-     另一个网格项（align-self:end，贴底）。所以按钮要靠 margin-bottom 让出
-     输入框的高度，才落在输入框正上方而不是压在它身上。
-     输入框高度是动态的（工具条换行时会变），由 App 用 ResizeObserver
-     量出来写进 --composer-h。
-     — Chinese: float above the composer; the composer's height is measured
-       into --composer-h because the tool row can wrap. */
+  /* 「回到底部」按钮：贴在转录区第一行的底部。
+     .contentGrid 现在是「消息区 1fr + 输入框 auto」两行；按钮在第一行，
+     输入框在第二行，两者不再重叠，所以只需留出 8px 呼吸空间。
+     — Chinese: the button sits at the bottom of the transcript row; the
+       composer owns row 2, so it no longer needs to clear the composer. */
   .returnToBottomButton {
     position: relative;
     grid-column: 1;
@@ -2256,11 +2290,10 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     color: var(--sl-ink-muted);
     cursor: pointer;
     /* !important：本仓库未分层的 `*{margin:0}` 重置会压过 @layer components
-       里的同名声明 —— 实测这条 margin 被清成 0px，按钮因此贴在网格底部
-       （落在输入框内部），而不是让开输入框浮在它上方。
+       里的同名声明。输入框已独占第二行，按钮只需让出 8px 呼吸空间。
        — Chinese: !important — the unlayered margin reset outranks
-         @layer components and silently zeroed this. */
-    margin: 0 0 calc(var(--composer-h, 120px) + 8px) !important;
+         @layer components; the composer now has its own row. */
+    margin: 0 0 12px !important;
     transition: transform .15s ease, opacity .15s ease;
   }
 
@@ -2285,7 +2318,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .workflowSidePane {
     @apply grid min-h-0 min-w-0 overflow-hidden border-l border-slate-200 bg-slate-50 px-4 py-4;
     grid-column: 3;
-    grid-row: 2 / -1;
+    grid-row: 1 / -1;
   }
 
   .workflowSidePane .workflowPanel {
@@ -2301,7 +2334,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .eventPane {
     @apply grid min-w-0 self-stretch overflow-hidden border-l border-slate-200 bg-white px-4 py-3 shadow-none;
     grid-column: 3;
-    grid-row: 1;
+    grid-row: 1 / -1;
     grid-template-rows: auto minmax(0, 1fr);
     gap: 10px;
   }
@@ -2309,7 +2342,7 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
   .rightPaneDivider {
     @apply h-full w-[7px] cursor-col-resize border-0 bg-transparent p-0 shadow-none;
     grid-column: 2;
-    grid-row: 1;
+    grid-row: 1 / -1;
   }
 
   .rightPaneDivider:hover,
@@ -2386,9 +2419,17 @@ main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer .settingsNa
     align-items: stretch;
   }
 
+  /* 收起文件树：只保留预览列，分隔条和树都退出网格。 */
+  .workspaceFileBody.treeCollapsed > .workspaceFileDivider,
+  .workspaceFileBody.treeCollapsed > .workspaceFileTreePane {
+    display: none;
+  }
+
   .workspaceFileTreePane,
   .workspacePreviewPane {
-    @apply grid min-h-0 min-w-0 gap-2 overflow-hidden rounded-xl border border-slate-200 bg-white p-2;
+    /* 单层框：外层面板已经有一圈边界，里面再画 -xl 圆角 + slate-200 边框就是双层。
+       这里只保留底色与内边距。 */
+    @apply grid min-h-0 min-w-0 gap-2 overflow-hidden rounded-lg bg-white p-2;
     align-content: stretch;
     height: 100%;
   }
@@ -2475,6 +2516,16 @@ font-size: var(--nx-text-base);
     @apply text-xs leading-5 text-slate-500;
   }
 
+  /* 文件树读取状态：文件写入完成或外部预览刷新时短暂闪一下，告诉用户
+     树正在重新读取，而不是默默停在旧列表。 */
+  .workspaceFileLoading {
+    animation: workspaceFileLoadingPulse 1.1s ease-in-out infinite;
+  }
+  @keyframes workspaceFileLoadingPulse {
+    0%, 100% { opacity: .35; }
+    50% { opacity: 1; }
+  }
+
   .workspacePreview > p {
     @apply p-3;
   }
@@ -2495,10 +2546,11 @@ font-size: var(--nx-text-base);
   .workspaceFileRow {
     display: flex;
     align-items: center;
-    gap: 6px;
-    min-height: 0;
-    padding: 6px 8px;
-    padding-left: calc(8px + var(--file-depth, 0) * 14px);
+    /* 行高 30px、图标与文字 8px、缩进步长 16px：26px / 6px / 14px 的文件树密得像表格。 */
+    gap: 8px;
+    min-height: 30px;
+    padding: 5px 10px;
+    padding-left: calc(10px + var(--file-depth, 0) * 16px);
     border: 0;
     border-radius: 5px;
     background: transparent;
@@ -3348,6 +3400,8 @@ font-size: var(--nx-text-md);
 
   .assistantTurnBubble {
     @apply grid min-w-0 gap-2;
+    /* 工具或委派行的固有宽度不能决定同一回合所有正文的行宽。 */
+    grid-template-columns: minmax(0, 1fr);
     overflow-wrap: anywhere;
   }
 
@@ -3356,6 +3410,7 @@ font-size: var(--nx-text-md);
   }
 
   .richMessageText {
+    grid-template-columns: minmax(0, 1fr);
     @apply grid min-w-0 gap-2;
     overflow-wrap: anywhere;
   }
@@ -3366,7 +3421,12 @@ font-size: var(--nx-text-md);
   }
 
   .markdownMessageText {
-    @apply min-w-0 max-w-full text-sm leading-6;
+    @apply min-w-0 max-w-full;
+    /* 不要用 @apply text-sm：Tailwind 的 text-sm 是 0.875rem，而本应用根字号
+       被设成 13px（base.css --nx-font-root），实际渲染成 11.375px —— 用户气泡
+       的正文一直比助手小一号就是这个原因。字号统一走 px 档位。 */
+    font-size: var(--nx-text-md);
+    line-height: 1.7;
     white-space: normal;
     overflow-wrap: anywhere;
   }
@@ -3376,7 +3436,10 @@ font-size: var(--nx-text-md);
   }
 
   .markdownMessageText :where(h1, h2, h3, h4, h5, h6) {
-    @apply mb-2 mt-3 text-sm font-bold leading-6 text-slate-800 first:mt-0;
+    @apply mb-2 mt-3 font-bold first:mt-0;
+    font-size: var(--nx-text-lg);
+    line-height: 1.45;
+    color: var(--sl-ink);
   }
 
   .message.user .markdownMessageText :where(h1, h2, h3, h4, h5, h6) {
@@ -9814,7 +9877,7 @@ font-size: var(--nx-text-md);
   .appShell.theme-light .settingsNav,
   .appShell.theme-light .workflowPanel,
   .appShell.theme-light .workspaceFiles {
-    background: #f1f5f9;
+    background: #ffffff;
     color: #0f172a;
   }
 
@@ -11815,7 +11878,7 @@ font-size: var(--nx-text-md);
     .appShell,
     .appShell.sidebarCollapsed {
       grid-template-columns: minmax(0, 1fr) !important;
-      grid-template-rows: 56px minmax(0, 1fr) !important;
+      grid-template-rows: minmax(0, 1fr) !important;
     }
 
     /* sidebar 改为浮层抽屉：默认隐藏，.mobileOpen 时滑入
@@ -11837,6 +11900,14 @@ font-size: var(--nx-text-md);
 
     .sidebarCollapsed .conversationPane {
       width: min(320px, 85vw);
+    }
+
+    /* 侧栏已脱离网格，主区必须明确落在第 2 行；否则自动放置会把 .workspace
+       塞进 56px 的第 1 行，对话列与右栏都只剩十几像素高。 */
+    .appShell > .workspace {
+      grid-column: 1;
+      grid-row: 1;
+      min-height: 0;
     }
 
     /* scrim 仅在 sidebar 打开时显示 — Chinese: scrim visible only when sidebar open */
@@ -11919,7 +11990,7 @@ font-size: var(--nx-text-md);
 
 @layer components {
   .workbenchPane {
-    @apply relative flex h-full min-h-0 flex-col overflow-hidden border-l border-slate-200 bg-white;
+    @apply relative flex h-full min-h-0 flex-col overflow-hidden bg-white;
   }
 
   .workbenchTabs {
@@ -12549,6 +12620,31 @@ font-size: var(--nx-text-md);
   }
 }
 
+/* 窄屏（overlay / sheet）：右栏与对话列互斥。右栏打开时它占满网格第一行，
+   对话列隐藏，只保留底部输入框 —— 不再浮在对话之上，因此没有覆盖或裁切。
+   此处写成非层声明并用 !important，压过上面 @layer 里的 fixed / 尺寸规则。 */
+.contentGrid.narrowPaneOpen > .transcript,
+.contentGrid.narrowPaneOpen > .returnToBottomButton,
+.contentGrid.narrowPaneOpen > .rightPaneDivider {
+  display: none !important;
+}
+
+.contentGrid.narrowPaneOpen > .eventPane,
+.contentGrid.narrowPaneOpen > .workflowSidePane {
+  position: relative !important;
+  inset: auto !important;
+  grid-column: 1 / -1 !important;
+  grid-row: 1 !important;
+  width: auto !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  z-index: auto !important;
+}
+
 /* ─── Dark theme overrides ─── */
 
 .appShell.theme-dark .workbenchPane,
@@ -12812,10 +12908,19 @@ font-size: var(--nx-text-md);
     flex: 0 0 auto;
   }
 
+  /* 三栏配比：左「最近运行」260 固定，中「事件时间线」收窄，右「详情」放宽。
+     原来是 260 / 1fr / 300 —— 时间线每行只有「类别 + 事件名 + 时间」，
+     1248px 的面板里它独吞 686px，大半是空白；而右侧详情要放命令行、
+     错误、预格式化输出，300px 下每行只能塞十来个字符，JSON 输出疯狂折行。
+     用户要求「中间窄、右侧宽」。新配比在 1246px 可用宽下约 260 / 404 / 582。
+     中栏给 minmax(300px, …) 兜底：再窄类别标签与事件名就会互相挤。
+     — English: narrow the timeline, widen the inspector. Rows in the timeline
+       carry three short fields; the inspector carries command lines and
+       preformatted output, which needs the room. */
   .runMonitorBody {
     flex: 1 1 auto;
     display: grid !important;
-    grid-template-columns: 260px minmax(0, 1fr) 300px !important;
+    grid-template-columns: 260px minmax(300px, 0.9fr) minmax(380px, 1.3fr) !important;
     min-height: 0 !important;
     height: auto !important;
     overflow: hidden !important;
@@ -14256,6 +14361,22 @@ font-size: var(--nx-text-base);
   height: 13px;
 }
 
+/* 文件树折叠/展开：放在地址行最右侧，排在代码/预览切换之后。 */
+.workspaceFileTreeToggle {
+  flex: 0 0 auto;
+  color: var(--sl-ink-faint);
+}
+.workspaceFileTreeToggle:hover:not(:disabled) {
+  color: var(--sl-ink);
+}
+.workspaceFileTreeToggle svg {
+  width: 13px;
+  height: 13px;
+}
+.workspaceFileTreeToggle[aria-expanded="false"] {
+  color: var(--sl-ink-muted);
+}
+
 /* 正文区：复制按钮浮在正文右上角。 */
 .workspacePreviewBody {
   position: relative;
@@ -15161,7 +15282,11 @@ font-size: var(--nx-text-md);
 .runMonitorBody {
   flex: 1 1 auto;
   display: grid !important;
-  grid-template-columns: minmax(220px, 0.82fr) minmax(0, 1.2fr) minmax(260px, 0.95fr);
+  /* 回退值（无 !important，恒被上面 @layer 里那条三栏配比压过）：
+     中间窄、右侧宽。同步改这里只是防止哪天去掉了 !important 又退回
+     「时间线独大、详情挤成一条」的老样子。
+     — English: fallback mirroring the authoritative ratio. */
+  grid-template-columns: 260px minmax(300px, 0.9fr) minmax(380px, 1.3fr);
   min-height: 0 !important;
   min-width: 0;
   height: auto !important;
@@ -15237,11 +15362,21 @@ font-size: var(--nx-text-md);
 
 .runExplorer__threads,
 .runExplorer__flat,
+/* ⚠️ 这两个容器共用一条 display:grid，但列定义必须分开：
+   时间线是**单列**事件流（行内是 图标 / 类别 / 状态 / 事件名 / 时间），
+   一旦跟着 auto-fit 变网格，403px 的中栏会排成两列小卡片、事件名全被挤掉。 */
 .traceList,
 .inspectorGrid {
   display: grid;
   gap: 8px;
   min-width: 0;
+}
+
+/* 详情栏放宽到 ~580px 后，单列字段（类型 / 工具 / 状态 / 退出码）每个都只有
+   几个字符，一行一条会把 580px 拉成一串长条。auto-fit 让它自动排成 2~3 列，
+   `--full` 的字段（命令行、输出）仍然独占整行。 */
+.inspectorGrid {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
 
 .runThreadGroup {
@@ -15462,6 +15597,32 @@ font-size: var(--nx-text-md);
   font-size: 12px;
   font-weight: 760;
 }
+
+/* 技术字段（ID / Span / 序号）默认收起：它们是排查链路时才要的元数据，
+   摆在详情最上面只会挤掉「命令 / 参数 / 结果」。
+   — English: ids live behind a collapsed disclosure. */
+.traceInspector__tech {
+  display: block;
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+  padding-top: 10px;
+}
+.traceInspector__tech > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--sl-ink-faint, #8d97a3);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.traceInspector__tech > summary::-webkit-details-marker { display: none; }
+.traceInspector__tech > summary::before {
+  content: '▸';
+  font-size: 10px;
+}
+.traceInspector__tech[open] > summary::before { content: '▾'; }
+.traceInspector__tech > .inspectorGrid { margin-top: 10px; }
 
 .inspectorField {
   display: grid;
@@ -16331,6 +16492,12 @@ font-size: var(--nx-text-md);
   padding: 0;
   overflow-x: hidden;
   overflow-anchor: none;
+  /* 滚到上下边界时不要把滚动链交给外层，也不要平滑回弹；跟随滚动由
+     App 单次 scrollTop 赋值完成，回到边界后视口必须停住。
+     — English: no scroll chaining or smooth snap at the edges; the App owns
+     a single scrollTop assignment and the viewport must stay put at the end. */
+  overscroll-behavior: contain !important;
+  scroll-behavior: auto !important;
   /* Without this a flex item keeps its content-based minimum, so wide agent
      messages push past the visible edge instead of shrinking. */
   min-width: 0;
@@ -17785,10 +17952,10 @@ font-size: var(--nx-text-base);
 }
 
 .appShell.theme-light {
-  --nx-surface-canvas: #f8fafc;
+  --nx-surface-canvas: #ffffff;
   --nx-surface-raised: #ffffff;
-  --nx-surface-panel: #f8fafc;
-  --nx-surface-overlay: #f1f5f9;
+  --nx-surface-panel: #ffffff;
+  --nx-surface-overlay: #f7f8fa;
   --nx-control-bg: #ffffff;
   --nx-control-border: #cbd5e1;
   --nx-text-primary: #0f172a;
@@ -18248,6 +18415,15 @@ font-size: var(--nx-text-base);
   border-radius: 8px;
   background: var(--sl-panel);
   color: var(--sl-ink);
+}
+
+.appShell :is(.turnAgentLiveRow, .turnAgentChip) :is(.agentNameButton, .agentNameText) {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .appShell .turnAgentLiveRow {
@@ -19189,18 +19365,6 @@ font-size: var(--nx-text-xs);
     justify-content: center;
   }
 
-
-  .appShell .workbenchPane .workbenchTabs button > span:not(.workbenchTabBadge),
-  .appShell .workbenchPane .workbenchDynamicTab > button:first-child > span {
-    display: none;
-  }
-
-  .appShell .workbenchPane .workbenchDynamicTab > button:first-child {
-    width: 34px !important;
-    min-width: 34px !important;
-    padding-inline: 0 !important;
-    justify-content: center;
-  }
 
   .appShell .workbenchPane .workbenchDynamicTabClose {
     flex-basis: 27px !important;
@@ -22844,23 +23008,42 @@ font-size: var(--nx-text-md);
 font-size: var(--nx-text-xs);
 }
 
+/* 拖拽热区仍是 7px，但只画 1px 线：用户反馈「对话和右栏中间的隔离线太粗」。
+   原来 7px 的透明槽 + 右栏自己的 1px 左边框 + 1px 内边距，再叠上系统滚动条，
+   接缝处一共十几像素的灰，看起来像一条粗杠。现在只留中间 1px。 */
 .appShell .rightPaneDivider {
+  position: relative;
   width: 7px;
+  border: 0;
   background: transparent;
+  appearance: none;
 }
-
+.appShell .rightPaneDivider::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* 7px 槽里取整数 3px：用 50% + translateX(-50%) 会落在半个像素上，
+     1px 的线被抗锯齿成 2px 浅灰（实测 1136-1137 两列都有色）。 */
+  left: 3px;
+  width: 1px;
+  background: var(--sl-border);
+  transition: background-color var(--sl-motion-fast, 120ms) ease;
+}
 .appShell .rightPaneDivider:hover,
 .appShell .rightPaneDivider:focus-visible {
-  background: color-mix(in srgb, var(--sl-azure) 16%, transparent);
+  background: transparent;
+}
+.appShell .rightPaneDivider:hover::after,
+.appShell .rightPaneDivider:focus-visible::after {
+  background: var(--sl-azure);
 }
 
-/* padding:0 left the tab bar and panel flush against the 7px divider, so the
-   raised surface read as the divider thickening into the transcript rather than
-   a separate pane. 1px on the left restores a visible seam; the divider keeps
-   its full 7px so the drag target is unchanged. */
+/* 右栏自己不再画左边框、也不再留 1px 内边距 —— 那条线由 divider 统一提供，
+   否则接缝处会是「1px + 7px + 1px」三道。 */
 .appShell .eventPane,
 .appShell .workbenchPane {
-  padding: 0 0 0 1px;
+  padding: 0;
   background: var(--nx-surface-raised) !important;
 }
 
@@ -23590,6 +23773,22 @@ font-size: var(--nx-text-sm);
   background: var(--sl-panel);
 }
 
+/* 一个标签都没有时，两行网格会留下一条只放了一个「+」的空标签行
+   （用户截图：加号孤零零挂在左上，导航键甩到最右，整块像坏了）。
+   无标签状态压成一行：导航键 · 地址胶囊 · 主页 · 新建标签。
+   — English: with zero tabs the tab row is an empty band; collapse to one row. */
+.appShell .browserToolbar.noTabs {
+  grid-template-areas: "controls address home tabs";
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+}
+.appShell .browserToolbar.noTabs .browserTabStrip {
+  grid-area: tabs;
+}
+.appShell .browserToolbar.noTabs .browserTabAdd {
+  margin-left: 0;
+}
+
 /* 原型 new-ui.html:778-793：导航组、26px 方键、28px 地址胶囊、主页键归位。 */
 .appShell .browserControls {
   grid-area: controls;
@@ -23856,6 +24055,12 @@ html[data-suanlizi-theme='dark'] body.electron-shell #root {
 
 .appShell .reasoningDetails > summary::before {
   content: 'THINK';
+  flex: 0 0 auto;
+  min-width: max-content;
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+  writing-mode: horizontal-tb;
 }
 
 .appShell .reasoningDetails[data-running="true"] > summary::before {
@@ -24990,7 +25195,7 @@ html[data-custom-background='on'] .workspaceFileContextMenu {
 
 /* assistant-ui inspired chat surface: neutral canvas, unframed agent replies, compact composer. */
 .appShell {
-  --nx-chat-canvas: #f7f7f5;
+  --nx-chat-canvas: #ffffff;
   --nx-chat-paper: #ffffff;
   --nx-chat-field: rgba(24, 25, 27, .045);
   --nx-chat-ink: #202124;
@@ -28326,7 +28531,7 @@ main.appShell.theme-dark .sendButton.planningButton {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  max-width: min(100%, 340px);
+  max-width: min(calc(100% - 4px), 340px);
   margin: 1px 2px;
   padding: 0 7px;
   border: 1px solid var(--sl-border, #e4e7ec);
@@ -28473,4 +28678,254 @@ html[data-custom-background='on'] .appShell .turnFileSummaryRow {
 
 .appShell.theme-dark .approvalAllowMenu {
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   文件预览：字号放大 + VSCode 风格语法配色。
+
+   用户原话：「这个文件预览显示的字实在是有点小，
+              我也希望加上 vscode 风格多彩颜色字体。」
+   —— 之前源码视图 11.5px、渲染视图 12px（--nx-text-md 14px 只作用于外层），
+   代码块里的字更小；而且源码是纯 <pre>，一个字一个颜色都没有。
+
+   配色直接搬 VSCode 默认两套主题的取色：
+     Light+  keyword #0000FF / control #AF00DB / string #A31515 /
+             number #098658 / comment #008000 / function #795E26 /
+             type #267F99 / variable #001080 / tag #800000
+     Dark+   keyword #569CD6 / control #C586C0 / string #CE9178 /
+             number #B5CEA8 / comment #6A9955 / function #DCDCAA /
+             type #4EC9B0 / variable #9CDCFE / tag #569CD6
+   只覆盖 token 颜色，不动背景与外框 —— 预览底色沿用主题白/深。
+
+   ⚠️ 必须写在 `@layer components` 里并带 `!important`：
+   本仓库层内 !important 会压过未分层的普通声明（反过来不成立），
+   而下面这些字号要覆盖的是同层更早的 @apply 结果。
+   — English: bigger preview text plus VS Code Light+/Dark+ token colours.
+   ══════════════════════════════════════════════════════════════ */
+@layer components {
+  /* ── 源码视图：12px → 13.5px，行高跟着放到 1.7 ── */
+  .appShell .workspaceSourcePreview,
+  .appShell.theme-light .workspaceSourcePreview {
+    font-size: 13.5px !important;
+    line-height: 1.7 !important;
+    tab-size: 2 !important;
+  }
+
+  /* ── Markdown 渲染视图：正文 14px → 15px，行高 1.75 ── */
+  .appShell .workspaceMarkdownPreview,
+  .appShell.theme-light .workspaceMarkdownPreview {
+    font-size: 15px !important;
+    line-height: 1.75 !important;
+  }
+
+  /* 标题与表格按比例抬一档，避免正文变大后层级糊在一起。 */
+  .appShell .workspaceMarkdownPreview :where(h1) {
+    font-size: 22px !important;
+  }
+  .appShell .workspaceMarkdownPreview :where(h2) {
+    font-size: 18px !important;
+  }
+  .appShell .workspaceMarkdownPreview :where(h3) {
+    font-size: 16px !important;
+  }
+  .appShell .workspaceMarkdownPreview :where(table) {
+    font-size: 13.5px !important;
+  }
+
+  /* 围栏代码块：13px 等宽，与源码视图同一套 token 颜色。
+     代码块不折行（VSCode 默认）：折行会把空格对齐的列拆散，
+     表格/对齐注释直接变成一团。放不下就横向滚。 */
+  .appShell .workspaceMarkdownPreview :where(pre) {
+    font-size: 13px !important;
+    line-height: 1.65 !important;
+    padding: 12px 14px !important;
+    white-space: pre !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+  }
+  .appShell .workspaceMarkdownPreview :where(pre code) {
+    white-space: pre !important;
+    display: block !important;
+  }
+  .appShell .workspaceMarkdownPreview :where(pre code) {
+    font-size: inherit !important;
+    background: transparent !important;
+    padding: 0 !important;
+  }
+  /* 行内代码稍大一点，跟着正文走。 */
+  .appShell .workspaceMarkdownPreview :where(:not(pre) > code) {
+    font-size: 13px !important;
+    padding: 1px 5px !important;
+  }
+
+  /* ── token 配色：VSCode Light+ ── */
+  .appShell.theme-light .workspaceSourcePreview .hljs-comment,
+  .appShell.theme-light .workspaceSourcePreview .hljs-quote,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-comment,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-quote {
+    color: #008000 !important;
+    font-style: italic !important;
+  }
+  .appShell.theme-light .workspaceSourcePreview .hljs-keyword,
+  .appShell.theme-light .workspaceSourcePreview .hljs-selector-tag,
+  .appShell.theme-light .workspaceSourcePreview .hljs-literal,
+  .appShell.theme-light .workspaceSourcePreview .hljs-doctag,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-keyword,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-selector-tag,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-literal {
+    color: #0000ff !important;
+  }
+  /* 控制流（if/for/return）在 VSCode 里是紫色，与普通关键字分开。 */
+  .appShell.theme-light .workspaceSourcePreview .hljs-keyword.control,
+  .appShell.theme-light .workspaceSourcePreview .hljs-meta .hljs-keyword,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-meta .hljs-keyword {
+    color: #af00db !important;
+  }
+  .appShell.theme-light .workspaceSourcePreview .hljs-string,
+  .appShell.theme-light .workspaceSourcePreview .hljs-regexp,
+  .appShell.theme-light .workspaceSourcePreview .hljs-addition,
+  .appShell.theme-light .workspaceSourcePreview .hljs-meta .hljs-string,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-string,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-regexp {
+    color: #a31515 !important;
+  }
+  .appShell.theme-light .workspaceSourcePreview .hljs-number,
+  .appShell.theme-light .workspaceSourcePreview .hljs-symbol,
+  .appShell.theme-light .workspaceSourcePreview .hljs-bullet,
+  .appShell.theme-light .workspaceSourcePreview .hljs-link,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-number,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-symbol {
+    color: #098658 !important;
+  }
+  .appShell.theme-light .workspaceSourcePreview .hljs-title,
+  .appShell.theme-light .workspaceSourcePreview .hljs-section,
+  .appShell.theme-light .workspaceSourcePreview .hljs-title.function_,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-title,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-section {
+    color: #795e26 !important;
+  }
+  .appShell.theme-light .workspaceSourcePreview .hljs-type,
+  .appShell.theme-light .workspaceSourcePreview .hljs-built_in,
+  .appShell.theme-light .workspaceSourcePreview .hljs-title.class_,
+  .appShell.theme-light .workspaceSourcePreview .hljs-class .hljs-title,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-type,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-built_in {
+    color: #267f99 !important;
+  }
+  .appShell.theme-light .workspaceSourcePreview .hljs-attr,
+  .appShell.theme-light .workspaceSourcePreview .hljs-attribute,
+  .appShell.theme-light .workspaceSourcePreview .hljs-property,
+  .appShell.theme-light .workspaceSourcePreview .hljs-variable,
+  .appShell.theme-light .workspaceSourcePreview .hljs-template-variable,
+  .appShell.theme-light .workspaceSourcePreview .hljs-params,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-attr,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-property,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-variable {
+    color: #001080 !important;
+  }
+  .appShell.theme-light .workspaceSourcePreview .hljs-name,
+  .appShell.theme-light .workspaceSourcePreview .hljs-tag,
+  .appShell.theme-light .workspaceSourcePreview .hljs-selector-id,
+  .appShell.theme-light .workspaceSourcePreview .hljs-selector-class,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-name,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-tag {
+    color: #800000 !important;
+  }
+  .appShell.theme-light .workspaceSourcePreview .hljs-meta,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-meta {
+    color: #808080 !important;
+  }
+  .appShell.theme-light .workspaceSourcePreview .hljs-deletion,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-deletion {
+    color: #a31515 !important;
+  }
+  .appShell.theme-light .workspaceSourcePreview .hljs-emphasis,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-emphasis {
+    font-style: italic !important;
+  }
+  .appShell.theme-light .workspaceSourcePreview .hljs-strong,
+  .appShell.theme-light .workspaceMarkdownPreview .hljs-strong {
+    font-weight: 700 !important;
+  }
+
+  /* ── token 配色：VSCode Dark+ ── */
+  .appShell.theme-dark .workspaceSourcePreview .hljs-comment,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-quote,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-comment,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-quote {
+    color: #6a9955 !important;
+    font-style: italic !important;
+  }
+  .appShell.theme-dark .workspaceSourcePreview .hljs-keyword,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-selector-tag,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-literal,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-doctag,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-keyword,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-selector-tag,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-literal {
+    color: #569cd6 !important;
+  }
+  .appShell.theme-dark .workspaceSourcePreview .hljs-keyword.control,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-meta .hljs-keyword,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-meta .hljs-keyword {
+    color: #c586c0 !important;
+  }
+  .appShell.theme-dark .workspaceSourcePreview .hljs-string,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-regexp,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-addition,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-meta .hljs-string,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-string,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-regexp {
+    color: #ce9178 !important;
+  }
+  .appShell.theme-dark .workspaceSourcePreview .hljs-number,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-symbol,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-bullet,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-link,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-number,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-symbol {
+    color: #b5cea8 !important;
+  }
+  .appShell.theme-dark .workspaceSourcePreview .hljs-title,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-section,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-title.function_,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-title,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-section {
+    color: #dcdcaa !important;
+  }
+  .appShell.theme-dark .workspaceSourcePreview .hljs-type,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-built_in,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-title.class_,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-class .hljs-title,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-type,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-built_in {
+    color: #4ec9b0 !important;
+  }
+  .appShell.theme-dark .workspaceSourcePreview .hljs-attr,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-attribute,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-property,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-variable,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-template-variable,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-params,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-attr,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-property,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-variable {
+    color: #9cdcfe !important;
+  }
+  .appShell.theme-dark .workspaceSourcePreview .hljs-name,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-tag,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-selector-id,
+  .appShell.theme-dark .workspaceSourcePreview .hljs-selector-class,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-name,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-tag {
+    color: #569cd6 !important;
+  }
+  .appShell.theme-dark .workspaceSourcePreview .hljs-meta,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-meta {
+    color: #9d9d9d !important;
+  }
+  .appShell.theme-dark .workspaceSourcePreview .hljs-deletion,
+  .appShell.theme-dark .workspaceMarkdownPreview .hljs-deletion {
+    color: #ce9178 !important;
+  }
 }

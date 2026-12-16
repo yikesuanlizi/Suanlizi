@@ -31,8 +31,9 @@
   gap: 1px;
 }
 .appShell .conversationTitle strong {
-  font-size: 13px;
-  font-weight: 600;
+  /* 15px：顶栏是整屏唯一的一级标题，13px 与正文同大时读不出层级。 */
+  font-size: 15px;
+  font-weight: 650;
   color: var(--sl-ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -400,7 +401,8 @@ body.electron-shell .appShell.theme-dark .topbar {
    strong 限宽 min(46ch,52vw)、span 不换行且不参与压缩。 */
 .appShell .topbar .conversationTitle {
   align-items: baseline;
-  gap: 8px;
+  /* 标题与状态胶囊之间留 10px：6/8px 时状态字像粘在标题尾巴上。 */
+  gap: 10px;
 }
 .appShell .topbar .conversationTitle strong {
   max-width: min(46ch, 52vw);

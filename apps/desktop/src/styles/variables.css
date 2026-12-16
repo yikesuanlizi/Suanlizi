@@ -39,7 +39,7 @@
        #111315 / #0d0f11 / #16181b / #0a0e13，原生那个跟谁都不相等）。
        — English: the single outermost canvas colour; the native window
          background matches it so startup shows no flash. */
-    --nx-window-bg: #f5f7fa;
+    --nx-window-bg: #ffffff;
   }
 
   html[data-suanlizi-theme='dark'],
@@ -49,16 +49,20 @@
 
   html[data-suanlizi-theme='light'],
   :root[data-suanlizi-theme='light'] {
-    --sl-canvas: #f7f8fa;
-    --sl-panel: #f1f3f6;
+    /* 表面三档统一为纯白：侧栏 / 顶栏 / 转录区 / 输入区 / 工作台不再各铺一档灰。
+       层次只靠 1px 分割线（--sl-border）与悬浮态的极轻墨色叠加表达。
+       — English: one white surface everywhere; hierarchy comes from hairlines
+         and faint ink overlays, not from stacked greys. */
+    --sl-canvas: #ffffff;
+    --sl-panel: #ffffff;
     --sl-card: #ffffff;
     /* 浮层遮罩：浅色沿用原型的 slate 半透明，深色用纯黑，避免整窗泛蓝紫。 */
     --sl-scrim: rgb(15 23 42 / .38);
     --sl-border: #e4e7ec;
     --sl-border-strong: #cfd4dc;
-    --sl-ink: #16181c;
-    --sl-ink-muted: #5c6672;
-    --sl-ink-faint: #8d97a3;
+    --sl-ink: #14161a;
+    --sl-ink-muted: #4d5663;
+    --sl-ink-faint: #78828f;
     --sl-plum: #6b3f86;
     --sl-plum-soft: #f3ecf8;
     --sl-azure: #5b8dd6;
@@ -80,8 +84,8 @@
     --sl-border: #33363b;
     --sl-border-strong: #454950;
     --sl-ink: #edeef0;
-    --sl-ink-muted: #a3a9b2;
-    --sl-ink-faint: #767c85;
+    --sl-ink-muted: #b2b8c1;
+    --sl-ink-faint: #8b929b;
     --sl-plum: #a882c4;
     --sl-plum-soft: #2a2431;
     --sl-azure: #8fb4e0;
@@ -132,12 +136,19 @@
      behaviour where these controls do not follow --nx-font-root. */
 @layer base {
   :root {
-    --nx-text-xs: 10px;
-    --nx-text-sm: 11px;
-    --nx-text-base: 12px;
-    --nx-text-md: 13px;
-    --nx-text-lg: 15px;
-    --nx-text-xl: 17px;
+    /* 2026-12 重定标：整体上移一档。
+       旧阶梯 10/11/12/13/15/17 是在 13px 根字号下按「网页后台」密度定的，
+       在 1440 宽屏上正文只有 13px、次要信息 10–11px，整屏偏小。
+       新阶梯 11/12/13/14/16/18：正文 14、次要 13、标注 12、微标 11。
+       注意根字号仍是 13px —— Tailwind 的 text-sm/text-xs 是 rem 单位，
+       会继续按 0.875/0.75 缩到 11.4/9.75px，所以正文必须走本文件的 px 档位，
+       不要用 @apply text-* 设字号。 */
+    --nx-text-xs: 11px;
+    --nx-text-sm: 12px;
+    --nx-text-base: 13px;
+    --nx-text-md: 14px;
+    --nx-text-lg: 16px;
+    --nx-text-xl: 18px;
   }
 }
 

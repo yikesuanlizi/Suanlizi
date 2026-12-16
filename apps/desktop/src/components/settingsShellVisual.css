@@ -1240,3 +1240,348 @@ main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer .settingsNav 
   color: var(--sl-ink-faint) !important;
   white-space: nowrap !important;
 }
+
+
+/* ════════════════════════════════════════════════════════════════════
+   设置面板扁平收口（用户「轮到设置面板了」）
+   —— 同一套中性极简：去表格线、去紫、控件左对齐成列。
+
+   ⚠️ 整块必须包在 @layer components 里：本仓库的 plum 选中态
+   （components.css）写在 @layer 内 + !important。CSS 的层序对
+   `!important` 是**反转**的 —— 层内 !important 压过未分层 !important。
+   所以同样是 !important，未分层永远输给层内；写在层外怎么改都不动。
+   实测：未分层 `background: rgb(1,2,3) !important` 无效，
+   放进 @layer components 后立即生效。
+   — English: these overrides must live inside @layer components; the
+     layer cascade inverts for !important, so an unlayered !important
+     always loses to a layered one.
+   ════════════════════════════════════════════════════════════════════ */
+@layer components {
+
+/* 1. 表单行不再画表格线：`.setRow + .setRow` 的 border-top 是「表单像
+   电子表格」的元凶，行与行靠间距分组就够了。行距也收一档（8 → 7px）。 */
+.settingsLayer .settingsDrawer .setRow {
+  padding: 7px 0 !important;
+}
+.settingsLayer .settingsDrawer .setRow + .setRow {
+  border-top: 0 !important;
+}
+
+/* 2. 左导航选中态改中性（此前是 plum 李子紫底 + 紫字，全站其它列表
+   选中早已是中性墨底，这里是最后一处紫色选中态）。
+   选择器与上面那条 plum 规则完全同形（`:is(.settingsNav button.active, …)`），
+   同权重靠「更晚」赢。 */
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button[aria-current='page'], .settingsNav a[aria-current='page']),
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button[aria-current='page'], .settingsNav a[aria-current='page']) {
+  background: color-mix(in srgb, var(--sl-ink) 7%, transparent) !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  color: var(--sl-ink) !important;
+  box-shadow: none !important;
+}
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button[aria-current='page'], .settingsNav a[aria-current='page']):hover:not(:disabled),
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button[aria-current='page'], .settingsNav a[aria-current='page']):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sl-ink) 9%, transparent) !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  color: var(--sl-ink) !important;
+}
+main.appShell.theme-light .settingsLayer.theme-light .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button[aria-current='page'], .settingsNav a[aria-current='page']):hover:not(:disabled),
+main.appShell.theme-dark .settingsLayer.theme-dark .settingsDrawer :is(.settingsNav button.active, .settingsNav a.active, .settingsNav button[aria-current='page'], .settingsNav a[aria-current='page']):hover:not(:disabled) {
+  --nx-settings-panel: transparent !important;
+  --final-ui-hover: transparent !important;
+}
+
+/* 3. 分段控件选中态：语义色（只读/工作区/完全解放那三种）保留，
+   普通的开/关、档位选择改成中性墨，和全站选中一致。 */
+.settingsLayer .settingsDrawer .setSeg button[aria-pressed="true"],
+.settingsLayer .settingsDrawer .setSegItem.active {
+  background: color-mix(in srgb, var(--sl-ink) 10%, transparent) !important;
+  color: var(--sl-ink) !important;
+}
+
+/* 4. 模型页：左厂商列表中性化 —— 选中是墨底、模型行不再挂竖线、
+   「使用中」不再是蓝色药丸。 */
+.settingsLayer .settingsDrawer .prov--on {
+  background: color-mix(in srgb, var(--sl-ink) 7%, transparent) !important;
+  background-image: none !important;
+  border-color: transparent !important;
+}
+.settingsLayer .settingsDrawer .provM {
+  margin-left: 0 !important;
+  border-left: 0 !important;
+  padding-left: 12px !important;
+}
+.settingsLayer .settingsDrawer .provM:hover {
+  background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
+  color: var(--sl-ink) !important;
+}
+.settingsLayer .settingsDrawer .provM em {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  color: var(--sl-ink-faint) !important;
+  font-size: 10px !important;
+}
+
+/* 5. 模型页表单：label 定宽 + 控件左对齐成一列。
+   之前是 1fr/auto，控件被推到 574px 右栏的最右边，label 与控件中间
+   空出一大块再加一条横线，看起来像电子表格而不是表单。 */
+.settingsLayer .settingsDrawer .setSplitR .setRow {
+  grid-template-columns: 150px minmax(0, 1fr) !important;
+  gap: 12px !important;
+}
+.settingsLayer .settingsDrawer .setSplitR .setRowCtl {
+  justify-content: flex-start !important;
+}
+.settingsLayer .settingsDrawer .setSplitR .setField,
+.settingsLayer .settingsDrawer .setSplitR .modelProviderSelect {
+  width: 100% !important;
+  max-width: 520px !important;
+  flex: 1 1 auto !important;
+}
+.settingsLayer .settingsDrawer .setSplitR .modelProviderSelect {
+  flex: 0 1 520px !important;
+}
+.settingsLayer .settingsDrawer .setSplitR .modelProviderSelect > .dropdownButton {
+  width: 100% !important;
+}
+.settingsLayer .settingsDrawer .setSplitR .setField--n {
+  width: 118px !important;
+  max-width: 118px !important;
+  flex: 0 0 118px !important;
+}
+.settingsLayer .settingsDrawer .setSplitR .setField--secret {
+  width: auto !important;
+  max-width: none !important;
+  flex: 1 1 auto !important;
+}
+
+/* 6. 按钮 hover 不再冒蓝色：和全站一致，只加深墨色。 */
+.settingsLayer .settingsDrawer .setGhost:hover,
+.settingsLayer .settingsDrawer .setGhostBtn:hover,
+.settingsLayer .settingsDrawer .setIcon:hover {
+  border-color: var(--sl-border-strong) !important;
+  color: var(--sl-ink) !important;
+}
+.settingsLayer .settingsDrawer .setIcon--pri {
+  background: var(--sl-ink) !important;
+  background-image: none !important;
+  border-color: var(--sl-ink) !important;
+  color: var(--sl-on-ink, #fff) !important;
+}
+.settingsLayer .settingsDrawer .setGhost--pri,
+.settingsLayer .settingsDrawer .setGhost--pri:hover {
+  background: var(--sl-ink) !important;
+  background-image: none !important;
+  border-color: var(--sl-ink) !important;
+  color: var(--sl-on-ink, #fff) !important;
+}
+.settingsLayer .settingsDrawer .setGhost--pri:hover {
+  opacity: .92 !important;
+}
+.settingsLayer .settingsDrawer .setGhost--pri:disabled {
+  opacity: .45 !important;
+}
+
+/* 7. 模型页：整页不滚动，只有左列厂商列表滚动。
+   用户原话：「模型设置怎么整个页面都滑动了，左侧列表滑动即可啊」——
+   之前 .settingsFieldset 自己 overflow-y:auto，模型页一长（厂商多 + 表单高）
+   整个内容区就跟着滚，右边的表单被推着走。
+   现在：模型页整体钉在视口高度里，左列 .provList 自己滚，右列表单不动。
+   — English: the models page fits the drawer; only the provider list scrolls.
+
+   ⚠️ 这一段必须留在 @layer components 里：
+   被覆盖的 `.settingsFieldset { overflow-y:auto !important }` 本身就在层内
+   （components.css 的 @layer components），层内 !important 压过未分层 !important。
+   — English: these overrides must live inside @layer components. */
+.settingsLayer .settingsDrawer .settingsFieldset:has(> #settings-models) {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow-y: hidden !important;
+}
+.settingsLayer .settingsDrawer #settings-models {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.settingsLayer .settingsDrawer #settings-models .setMainScroll {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: grid !important;
+  grid-template-rows: minmax(0, 1fr) !important;
+  align-content: stretch !important;
+  overflow: hidden !important;
+}
+.settingsLayer .settingsDrawer #settings-models .setSplit {
+  min-height: 0 !important;
+  height: 100% !important;
+  align-items: stretch !important;
+  overflow: hidden !important;
+}
+/* 左列：厂商列表自己滚动；右列：表单内容超出时也只在这一列滚。
+   左列顶部那行（厂商标题 + 折叠全部）固定，不跟着列表滚走。 */
+.settingsLayer .settingsDrawer #settings-models .setSplitL {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  padding-right: 0 !important;
+  overflow: hidden !important;
+}
+.settingsLayer .settingsDrawer #settings-models .setSplitL .provList {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  padding-right: 14px !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+.settingsLayer .settingsDrawer #settings-models .setSplitR {
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+/* 这两列的滚动条沿用设置外壳的细滚动条（默认透明，悬停才显形）。 */
+.settingsLayer .settingsDrawer #settings-models :is(.setSplitL, .setSplitR) {
+  scrollbar-width: thin !important;
+}
+.settingsLayer .settingsDrawer #settings-models :is(.setSplitL, .setSplitR)::-webkit-scrollbar {
+  width: 8px !important;
+  height: 8px !important;
+}
+.settingsLayer .settingsDrawer #settings-models :is(.setSplitL, .setSplitR)::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+.settingsLayer .settingsDrawer #settings-models :is(.setSplitL, .setSplitR)::-webkit-scrollbar-thumb {
+  min-height: 38px !important;
+  height: 38px !important;
+  border: 2px solid transparent !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  background-clip: padding-box !important;
+}
+.settingsLayer .settingsDrawer #settings-models :is(.setSplitL, .setSplitR):hover::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, .58) !important;
+  background-clip: padding-box !important;
+}
+
+/* 8. 厂商折叠：厂商行前的 ▸/▾ 与左列顶部的「折叠全部」。
+   用户原话：「模型为什么不能根据厂商折叠呢？」
+   — English: each provider group folds independently; the list header
+     folds or expands every group at once. */
+.settingsLayer .settingsDrawer .provListHead {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 0 9px 6px !important;
+}
+.settingsLayer .settingsDrawer .provListHeadTitle {
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: .03em !important;
+  color: var(--sl-ink-faint) !important;
+}
+.settingsLayer .settingsDrawer .provListToggle {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  margin-left: auto !important;
+  height: 20px !important;
+  padding: 0 6px !important;
+  border: 0 !important;
+  border-radius: var(--sl-radius-sm) !important;
+  background: transparent !important;
+  color: var(--sl-ink-faint) !important;
+  font: inherit !important;
+  font-size: 10.5px !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+}
+.settingsLayer .settingsDrawer .provListToggle:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sl-ink) 6%, transparent) !important;
+  color: var(--sl-ink) !important;
+}
+.settingsLayer .settingsDrawer .provListToggle:disabled {
+  opacity: .4 !important;
+  cursor: default !important;
+}
+.settingsLayer .settingsDrawer .provListToggle svg {
+  width: 12px !important;
+  height: 12px !important;
+  stroke-width: 1.6 !important;
+}
+.settingsLayer .settingsDrawer .provToggle {
+  display: grid !important;
+  place-items: center !important;
+  flex: 0 0 14px !important;
+  width: 14px !important;
+  height: 14px !important;
+  margin-left: -3px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 3px !important;
+  background: transparent !important;
+  color: var(--sl-ink-faint) !important;
+  cursor: pointer !important;
+}
+.settingsLayer .settingsDrawer .provToggle:hover {
+  background: color-mix(in srgb, var(--sl-ink) 7%, transparent) !important;
+  color: var(--sl-ink) !important;
+}
+.settingsLayer .settingsDrawer .provToggle svg {
+  width: 11px !important;
+  height: 11px !important;
+  stroke-width: 1.7 !important;
+}
+
+/* 9. 表单下方的操作行：与表单之间留一条分隔线，视觉上属于表单的收尾。 */
+.settingsLayer .settingsDrawer .setActions--form {
+  margin-top: 14px !important;
+  padding-top: 12px !important;
+  border-top: 1px solid var(--sl-border) !important;
+}
+
+/* 10. 选中态落在模型行上，不在厂商块上。
+   用户原话：「怎么选中模型只是厂商范围不是模型行？」
+   —— 之前 .prov--on 打在整个厂商容器上，而模型行是它的子元素，
+   于是「选中 glm-5.3-flash」看起来像「nsfw 整块被选中」。
+   现在厂商容器只留一个很弱的标记（名称加粗），
+   真正的墨底选中块落在被编辑的那条模型行上。
+   — English: the selected state belongs to the model row, not the
+     provider block that happens to contain it. */
+.settingsLayer .settingsDrawer .prov--has-editing {
+  background: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+}
+.settingsLayer .settingsDrawer .prov--has-editing > .provName > .provN {
+  font-weight: 600 !important;
+}
+.settingsLayer .settingsDrawer .provM--on,
+.settingsLayer .settingsDrawer .provM--on:hover {
+  background: color-mix(in srgb, var(--sl-ink) 8%, transparent) !important;
+  color: var(--sl-ink) !important;
+  font-weight: 600 !important;
+  border-radius: var(--sl-radius-sm) !important;
+}
+/* 厂商行的操作按钮：厂商块不再常显（没有整块选中态了），
+   只在 hover / 键盘聚焦时出现，或在这一组正在编辑时出现。 */
+.settingsLayer .settingsDrawer .prov--has-editing > .provActions,
+.settingsLayer .settingsDrawer .prov:hover > .provActions,
+.settingsLayer .settingsDrawer .prov:focus-within > .provActions {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+/* 厂商容器的 hover 底色不能渗到模型行区域 —— 模型行是它的子元素，
+   容器一 hover 整块都跟着亮，又回到「厂商范围被选中」的错觉。
+   :has() 排除掉「指针在模型行上」的情况，只让厂商标题行自己亮。
+   — English: hovering a provider must not tint its model rows. */
+.settingsLayer .settingsDrawer .prov:hover:not(:has(.provM:hover)) {
+  background: color-mix(in srgb, var(--sl-ink) 4%, transparent) !important;
+}
+.settingsLayer .settingsDrawer .prov:hover:has(.provM:hover) {
+  background: transparent !important;
+}
+
+}

@@ -390,6 +390,13 @@ class ReasoningThenAnswerModel {
   }
 }
 
+class ReasoningOnlyModel {
+  async *chatStream() {
+    yield { type: 'reasoning_delta' as const, content: '先分析问题，再决定下一步。' };
+    yield { type: 'done' as const };
+  }
+}
+
 class PlaceholderToolTextModel {
   calls = 0;
 
@@ -1821,6 +1828,31 @@ describe('AgentLoop runTurn failure handling', () => {
     expect(store.items).toEqual(expect.arrayContaining([
       expect.objectContaining({ type: 'reasoning', text: '先判断是否需要工具。' }),
       expect.objectContaining({ type: 'agent_message', text: '最终回答。' }),
+    ]));
+  });
+
+  it('treats a reasoning-only response as a completed model response', async () => {
+    const threadId = 'thread-reasoning-only';
+    const store = new FakeStore(threadId, 'previous-turn');
+    const agent = new AgentLoop({
+      workspaceRoot: process.cwd(),
+      sandbox: { level: 'workspace_write', workspaceRoot: process.cwd() },
+      model: new ReasoningOnlyModel() as never,
+      store,
+      locale: 'zh',
+    });
+
+    const result = await agent.runTurn(threadId, { type: 'text', text: '继续' });
+
+    expect(result.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        type: 'reasoning',
+        text: '先分析问题，再决定下一步。',
+      }),
+    ]));
+    expect(result.items.some((item) => item.type === 'agent_message')).toBe(false);
+    expect(store.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: 'reasoning', text: '先分析问题，再决定下一步。' }),
     ]));
   });
 

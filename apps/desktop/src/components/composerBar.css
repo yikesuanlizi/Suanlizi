@@ -486,12 +486,12 @@
   }
 
   .appShell .conversationTitle strong {
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 15px;
+    font-weight: 650;
   }
 
   .appShell .conversationTitle span {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--sl-ink-muted, #5c6672);
   }
 
@@ -948,10 +948,12 @@
     grid-template-columns: minmax(0, 1fr) !important;
     align-items: end !important;
     gap: 8px !important;
-    padding: 8px 8px 8px 12px !important;
-    border: 1px solid var(--sl-border) !important;
-    border-radius: 12px !important;
-    background: var(--sl-card) !important;
+    /* 外框已上移到 .composer（它同时包住芯片行），这里不再画第二道边框，
+       否则又回到「外框 + 内框」双层。 */
+    padding: 2px 4px 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
     min-width: 0 !important;
   }
   /* 原型 new-ui.html:559 ——
@@ -1066,9 +1068,20 @@ font-size: var(--nx-text-md) !important;
      锚点，不依赖对 Virtuoso 内部层数的任何假设，也不会因为虚拟化改变。
      — English: anchor the clearance on the app's own end sentinel instead of
        guessing Virtuoso's wrapper depth. */
+  /* 输入框现在独占 .contentGrid 的第二行，转录区视口在第一行结束，
+     不再需要为输入框高度预留整块空白；但仍要留出一段可见的空白高度，
+     否则滚到底时最后一条会贴着输入区顶部。
+     — English: the composer has its own grid row now, so the spacer only
+       provides breathing room, but it must stay visible at the bottom edge. */
+  .appShell .transcript .transcriptComposerSpacer {
+    width: 100%;
+    height: 28px;
+    min-height: 28px;
+    pointer-events: none;
+  }
   .appShell .transcript .transcriptEndSentinel {
-    height: 112px;
-    min-height: 112px;
+    height: 8px;
+    min-height: 8px;
   }
   /* 原型把输入框做成 .transcript 上的 absolute 浮层，底部留白由
      .msgScroll 的 28px 内边距 + 末条 .turn 的 margin-bottom:112px 承担。
@@ -1093,10 +1106,11 @@ font-size: var(--nx-text-md) !important;
     /* 输入框已移入 .contentGrid（与对话区同一网格的第 1 列，
        右侧栏占第 3 列），所以这里按 contentGrid 的网格项落位。
        原先它是 .workspace 的子元素、被强改成 absolute，包含块是整个
-       工作区，右侧栏一开就被拉到两栏中间压下去。 */
+       工作区，右侧栏一开就被拉到两栏中间压下去。
+       现在输入框独占第二行，转录区在第一行结束，不再覆盖消息。 */
     position: relative !important;
     grid-column: 1 !important;
-    grid-row: 1 !important;
+    grid-row: 2 !important;
     align-self: end !important;
     z-index: 5 !important;
     /* 原型 .composer 是 display:block，没有行间距。现状是 grid，gap 按 em
@@ -1114,19 +1128,15 @@ font-size: var(--nx-text-md) !important;
     right: auto !important;
     bottom: auto !important;
     z-index: 5 !important;
-    padding: 8px 20px 16px !important;
-    /* 外围圆角（用户要求）：原型这里是 0，但输入区整体是一条通栏，
-       顶部边框线的两端是直角、与内部 12px 圆角的输入卡片并排时
-       "外方内圆"非常明显。给外围统一 16px，与卡片形成同心圆层次。
-       ⚠️ 必须留在 @layer components 内且带 !important：components.css:25062
-       那条 `border-radius:10px !important` 在层外，而 !important 的层序是
-       反的（已入层压过未入层），层外那条永远赢不了这里。 */
+    /* 输入区是**一个**有边框的卡片，包住输入行 + 工具芯片行（对齐期望模板：
+       模板的 .composerInner 同时装 textarea 与 .composerBottom）。
+       上一版把边框全删了，结果输入行孤零零一个框、芯片散在外面没有归属，
+       用户反馈「输入框的外围框不见了」。这里把框收回到最外层。 */
+    padding: 10px 12px 12px !important;
+    border: 1px solid var(--sl-border) !important;
     border-radius: 16px !important;
-    background: var(--sl-canvas) !important;
-    /* 原型 .composer（new-ui.html:551）只有 border-top，没有左右边框。
-       现状左右各 1px，使内容盒从 840px 缩到 838px、卡片整体右移 1px。 */
-    border: 0 !important;
-    border-top: 1px solid var(--sl-border) !important;
+    /* 不设底色：浅色下透出纯白转录区，自定义背景开启时仍能露出用户选的图。 */
+    background: transparent !important;
     /* 工具条的降级阈值要按「聊天列自身宽度」判定，而不是视口：右栏一展开，
        视口还有 1500px 而聊天列只剩 900px，此时工具条早该收窄了。
        设为查询容器后，下方 @container 的阈值都以输入区自身为准。
@@ -1134,6 +1144,19 @@ font-size: var(--nx-text-md) !important;
          not the viewport's, so opening the right pane narrows it correctly. */
     container-type: inline-size;
     container-name: composerBar;
+  }
+  /* 焦点环跟着外框走：内层卡片已经没有边框，输入时由整块输入区高亮。 */
+  .appShell .composer:focus-within {
+    border-color: color-mix(in srgb, var(--sl-azure) 52%, var(--sl-border)) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-azure) 12%, transparent) !important;
+  }
+  /* components.css:2221 的 `.appShell .contentGrid.contentGrid .composer`（0,4,0）
+     把 border-top / border-radius 清零了；上一版按 (0,2,0) 写，顶线和圆角
+     一直没生效。按同一祖先链抬到 (0,4,0) 并保持更晚加载，才拿得回来。 */
+  .appShell .contentGrid.contentGrid .composer {
+    border: 1px solid var(--sl-border) !important;
+    border-radius: 16px !important;
+    background: transparent !important;
   }
 }
 
@@ -1159,7 +1182,7 @@ font-size: var(--nx-text-md) !important;
   gap: 6px;
   row-gap: 6px;
   flex-wrap: wrap;
-  min-height: 26px;
+  min-height: 28px;
   margin-top: 8px;
   padding-left: 2px;
   border-top: 0;
@@ -1198,9 +1221,9 @@ font-size: var(--nx-text-md) !important;
 .appShell .composerBottom .permissionSelect .dropdownButton {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 5px !important;
-  height: 26px !important;
-  padding: 0 9px !important;
+  gap: 6px !important;
+  height: 28px !important;
+  padding: 0 10px !important;
 font-size: var(--nx-text-sm) !important;
   color: var(--sl-ink-muted) !important;
   background: var(--sl-card) !important;
@@ -1219,9 +1242,9 @@ font-size: var(--nx-text-sm) !important;
 .appShell .composerBottom .modelThinkingSelect .dropdownButton {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 5px !important;
-  height: 26px !important;
-  padding: 0 9px !important;
+  gap: 6px !important;
+  height: 28px !important;
+  padding: 0 10px !important;
 font-size: var(--nx-text-sm) !important;
   color: var(--sl-ink-muted) !important;
   background: var(--sl-card) !important;
@@ -1908,4 +1931,683 @@ font-size: var(--nx-text-sm);
 .appShell .composerBottom .workspaceCreateConfirm:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* ══ 待发送消息：输入框上方的目标卡 ═══════════════════════════
+   Agent 执行中回车不再丢弃：消息进入这里，回合结束后自动发出。
+   视觉沿用目标卡的左侧色条 + 轻边框，避免和临时 toast 混淆。 */
+@layer components {
+  .appShell .pendingMessageStack {
+    display: grid;
+    gap: 7px;
+    margin: 0 0 12px;
+    padding: 8px;
+    border: 1px solid color-mix(in srgb, var(--sl-plum, #6b3f86) 24%, var(--sl-border, #e4e7ec));
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--sl-plum-soft, #f3ecf8) 56%, var(--sl-panel, #f8f9fb));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sl-card, #fff) 75%, transparent);
+    max-height: 196px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .appShell .pendingMessageCard {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 10px 10px 10px 14px;
+    border: 1px solid var(--sl-border, #e4e7ec);
+    border-radius: 12px;
+    background: var(--sl-card, #fff);
+    box-shadow: 0 1px 0 rgba(16, 20, 26, 0.03);
+  }
+
+  .appShell .pendingMessageCard.priority {
+    border-color: color-mix(in srgb, var(--sl-warn, #c89034) 46%, var(--sl-border, #e4e7ec));
+    background: color-mix(in srgb, var(--sl-warn, #c89034) 7%, var(--sl-card, #fff));
+  }
+
+  .appShell .pendingMessageAccent {
+    position: absolute;
+    left: 0;
+    top: 9px;
+    bottom: 9px;
+    width: 3px;
+    border-radius: 999px;
+    background: var(--sl-plum, #6b3f86);
+  }
+
+  .appShell .pendingMessageCard.priority .pendingMessageAccent {
+    background: var(--sl-warn, #c89034);
+  }
+
+  .appShell .pendingMessageBody {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: grid;
+    gap: 3px;
+  }
+
+  .appShell .pendingMessageMeta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--sl-ink-faint, #8d97a3);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+
+  .appShell .pendingMessageMeta strong {
+    color: var(--sl-plum, #6b3f86);
+    font-weight: 650;
+    letter-spacing: 0.08em;
+  }
+
+  .appShell .pendingMessageCard.priority .pendingMessageMeta strong {
+    color: var(--sl-warn, #c89034);
+  }
+
+  .appShell .pendingMessagePhase {
+    color: var(--sl-ink-faint, #8d97a3);
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+
+  .appShell .pendingMessageBadge {
+    padding: 1px 6px;
+    border: 1px solid var(--sl-border, #e4e7ec);
+    border-radius: 999px;
+    color: var(--sl-ink-muted, #5c6672);
+    font-size: 10px;
+    line-height: 15px;
+  }
+
+  .appShell .pendingMessageText {
+    margin: 0;
+    color: var(--sl-ink, #16181c);
+    font-size: 12px;
+    line-height: 1.55;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  .appShell .pendingMessageActions {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .appShell .pendingMessageAction {
+    width: 28px;
+    height: 28px;
+    display: inline-grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--sl-border, #e4e7ec);
+    border-radius: 7px;
+    background: transparent;
+    color: var(--sl-ink-muted, #5c6672);
+    font-size: 11px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+
+  .appShell .pendingMessageAction svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .appShell .pendingMessageAction:hover {
+    border-color: var(--sl-border-strong, #cfd4dc);
+    background: var(--sl-panel, #f1f3f6);
+    color: var(--sl-ink, #16181c);
+  }
+
+  .appShell .pendingMessageAction.primary {
+    border-color: color-mix(in srgb, var(--sl-plum, #6b3f86) 45%, transparent);
+    background: var(--sl-plum-soft, #f3ecf8);
+    color: var(--sl-plum, #6b3f86);
+    font-weight: 600;
+  }
+
+  .appShell .pendingMessageAction.danger:hover {
+    border-color: color-mix(in srgb, #d9534f 45%, transparent);
+    background: color-mix(in srgb, #d9534f 8%, var(--sl-card, #fff));
+    color: #c0392b;
+  }
+
+  .appShell .pendingMessageHint {
+    margin: 0;
+    color: var(--sl-ink-faint, #8d97a3);
+    font-size: 10px;
+    line-height: 1.4;
+  }
+
+  @media (max-width: 720px) {
+    .appShell .pendingMessageCard {
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+    .appShell .pendingMessageActions {
+      width: 100%;
+      justify-content: flex-end;
+    }
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   输入区 · Codex 式简易风格（第九轮）
+
+   用户反馈：Cult UI 那版「花里胡哨」，只要一个像 Codex 那样的朴素框。
+   于是把组件撤掉，回到原生 textarea，只靠样式表达：
+
+     · 一个 1px 中性描边 + 12px 圆角，没有渐变、没有光晕、没有着色器
+     · 左「+」右「↑」，都是 24px 的小方块，不加阴影
+     · 字号 13px / 行高 1.6，占位符用最浅的墨色
+     · 焦点态只是描边加深一档，不出现彩色 ring
+
+   覆盖仍写在文件末尾的 @layer components 里：分层 !important 才能压住
+   上面那些未分层/旧分层的 !important。
+   ── English: plain Codex-like composer: one hairline border, no gradients,
+      no glow, 24px round-square actions, focus only darkens the border. */
+@layer components {
+  /* 外框只包住输入行，不包工具芯片：Codex 的框里只有「文字 + 附件 + 发送」，
+     模型/权限这些芯片落在框外下方，不再被一圈线关在一起。
+     —— 框的宿主因此从 .composer 下移到 .composerInner。 */
+  .appShell .composer,
+  .appShell .contentGrid.contentGrid .composer {
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    gap: 8px !important;
+  }
+
+  .appShell .composerInner {
+    padding: 8px 10px !important;
+    gap: 4px !important;
+    border: 1px solid var(--sl-border) !important;
+    border-radius: 12px !important;
+    background: var(--sl-card) !important;
+    box-shadow: none !important;
+  }
+
+  /* 焦点态不再扩散 3px 彩色环，只把描边加深。 */
+  .appShell .composer:focus-within {
+    box-shadow: none !important;
+    outline: none !important;
+  }
+
+  .appShell .composer:focus-within .composerInner {
+    border-color: var(--sl-border-strong) !important;
+  }
+
+  .appShell .composerInner .composerInputLine {
+    grid-template-columns: 24px minmax(0, 1fr) 24px !important;
+    align-items: end !important;
+    gap: 8px !important;
+  }
+
+  .appShell .composerInner .composerInputLine > textarea {
+    font-size: 13px !important;
+    line-height: 1.6 !important;
+    min-height: 21px !important;
+    max-height: 176px !important;
+    padding: 2px 0 !important;
+    color: var(--sl-ink) !important;
+  }
+
+  .appShell .composerInner .composerInputLine > textarea::placeholder {
+    color: var(--sl-ink-faint) !important;
+  }
+
+  /* 左下角：加号。透明底，hover 才给一点极浅的灰。 */
+  .appShell .composerInner .composerInputLine > .composerAttachButton {
+    width: 24px !important;
+    height: 24px !important;
+    border: 0 !important;
+    border-radius: 6px !important;
+    background: transparent !important;
+    color: var(--sl-ink-faint) !important;
+    box-shadow: none !important;
+  }
+
+  .appShell .composerInner .composerInputLine > .composerAttachButton:hover {
+    background: color-mix(in srgb, var(--sl-ink) 6%, transparent) !important;
+    color: var(--sl-ink) !important;
+  }
+
+  .appShell .composerInner .composerInputLine > .composerAttachButton svg {
+    width: 14px !important;
+    height: 14px !important;
+  }
+
+  /* 右下角：发送。实心墨色小方块；不可发送时退成 8% 灰；忙碌时变空心停止。 */
+  .appShell .composerInner .sendButton,
+  .appShell .composerInner .composerInputLine > .sendButton {
+    display: grid !important;
+    place-items: center !important;
+    width: 24px !important;
+    height: 24px !important;
+    min-width: 24px !important;
+    max-width: 24px !important;
+    padding: 0 !important;
+    border: 1px solid var(--sl-ink) !important;
+    border-radius: 6px !important;
+    background: var(--sl-ink) !important;
+    color: var(--sl-card) !important;
+    box-shadow: none !important;
+  }
+
+  .appShell .composerInner .sendButton:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--sl-ink) 86%, var(--sl-card)) !important;
+    border-color: color-mix(in srgb, var(--sl-ink) 86%, var(--sl-card)) !important;
+  }
+
+  .appShell .composerInner .sendButton:disabled {
+    border-color: transparent !important;
+    background: color-mix(in srgb, var(--sl-ink) 8%, transparent) !important;
+    color: var(--sl-ink-faint) !important;
+    opacity: 1 !important;
+  }
+
+  .appShell .composerInner .sendButton svg {
+    width: 14px !important;
+    height: 14px !important;
+  }
+
+  /* 忙碌 / 计划中：停止与刷新都用空心，避免整块发黑。 */
+  .appShell .composerInner .sendButton.busy {
+    border-color: var(--sl-border-strong) !important;
+    background: transparent !important;
+    color: var(--sl-ink) !important;
+  }
+
+  .appShell .composerInner .sendButton.busy svg {
+    width: 13px !important;
+    height: 13px !important;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   工具芯片行 · 去药丸化（Codex 语法）
+
+   改前实测（真机 1440）：一排 8 个 26px 药丸，各自 1px 描边 ——
+   对话(灰描边) / opus_html(绿描边) / 完全自主(橙描边+橙字) /
+   qwen4-max(紫图标) / Medium(灰槽) / 选择分支 / 远程助手 / 命令。
+   八种颜色同时出现，视觉噪音比正文还大，也正是「花里胡哨」的来源。
+
+   改后：只留文字与图标，边框/底色一律透明；hover 才浮一层 6% 墨。
+   语义色只染文字（授权档位仍然是橙字），不再当描边用。
+   ── English: flat tool row — no pill chrome; color is carried by text
+      only, hover adds a 6% ink wash.
+   ══════════════════════════════════════════════════════════════ */
+@layer components {
+  .appShell .composerBottom :is(
+    .modePill,
+    .workspacePickerButton,
+    .weixinBindingButton,
+    .developmentBranchButton,
+    .commandChip,
+    .fileButton,
+    .memoryChip,
+    .dropdownButton,
+    .modelThinkingEffort
+  ) {
+    border-color: transparent !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .appShell .composerBottom :is(
+    .modePill,
+    .workspacePickerButton,
+    .weixinBindingButton,
+    .developmentBranchButton,
+    .commandChip,
+    .fileButton,
+    .memoryChip,
+    .dropdownButton
+  ):hover {
+    background: color-mix(in srgb, var(--sl-ink) 6%, transparent) !important;
+  }
+
+  /* 模型 + 思考档位的外壳也是药丸（1px 描边 + 白底），一并透明；
+     里面的下拉与滑轨本身仍有形状，不需要再套一层框。 */
+  .appShell .composerBottom :is(.modelThinkingCapsule, .effSlider) {
+    border-color: transparent !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  /* 工作区不再用绿色描边表示「已选中项目」，靠文件夹图标认就够了。 */
+  .appShell .composerBottom .workspacePickerButton.hasWorkspace {
+    color: var(--sl-ink) !important;
+  }
+
+  /* 授权档位保留语义：橙字，但不画橙框。 */
+  .appShell .composerBottom .dropdownButton.tone-warning {
+    color: var(--sl-warn) !important;
+  }
+
+  /* 思考档位滑轨：这里曾被「工具行去装饰」一并改成中性填充、粒子画布
+     display:none、手柄去蓝环，结果是用户截图里那根灰条 —— 加速感没了。
+     用户明确要「粒子加速动画」回来，故把这一整组覆盖撤掉，交回
+     .effTrack / .effFill / .effCanvas / .effHandle 的原始定义
+     （钢青蓝渐变 + 粒子向手柄二次方加速 + 拖尾随速度变长）。
+     — English: keep the particle track; the flat pass had erased it. */
+
+  /* 图标跟随文字色，不再一人一套彩色（模型紫、文件夹绿…）。 */
+  .appShell .composerBottom :is(
+    .workspacePickerButton,
+    .dropdownButton,
+    .weixinBindingButton,
+    .developmentBranchButton,
+    .modePill,
+    .commandChip
+  ) svg {
+    color: currentColor !important;
+  }
+
+  /* ══ 斜杠命令面板：一行一条，去字形、去黑条 ══════════════════════
+     旧版面板顶上是深色渐变提示条（components.css 的深色收口写的
+     `linear-gradient(#15181c)`），浮层底色却被 overlayVisual 改成了浅色，
+     于是白色面板顶着一条黑边 —— 用户截图里的样子。行内又把标题、命令码、
+     说明挤成 10~11px 的三段，字形块还占掉 22px 宽。
+     这里统一成「标题 · 说明 · 命令码（右对齐）」的单行结构：
+     字形列收掉，说明吃掉全部剩余宽度，命令码贴右边缘，
+     提示条变成面板底色上的一行小字 + kbd 片。
+     — English: one flat row per command; the dark hint strip is gone. */
+  .appShell .slashPalette {
+    /* Tailwind 的 p-1.5 / gap-0.5 在基础层的 `*{padding:0}` 面前失效，
+       实测 padding 算成 0px、行贴死面板边缘；这里显式给值。 */
+    padding: 4px !important;
+    gap: 0 !important;
+  }
+
+  .appShell .slashPalette .slashPaletteHint {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 6px 8px 4px !important;
+    background: transparent !important;
+    font-size: 10.5px !important;
+    font-weight: 500 !important;
+    letter-spacing: .02em !important;
+    color: var(--sl-ink-faint) !important;
+  }
+
+  .appShell .slashPalette .slashPaletteHint kbd {
+    display: inline-flex;
+    align-items: center;
+    height: 17px;
+    padding: 0 5px;
+    border: 1px solid var(--sl-border) !important;
+    border-radius: 4px;
+    background: var(--sl-panel) !important;
+    color: var(--sl-ink-muted) !important;
+    font-family: inherit;
+    font-size: 9.5px;
+    font-weight: 500;
+    letter-spacing: .02em;
+    text-transform: none;
+  }
+  /* 第一个 kbd 推到右边，把「命令」这个标题留在左边。 */
+  .appShell .slashPalette .slashPaletteHintKeys {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    /* 基础层 `*{margin:0}` 是未入层的，能压过 @layer 内的普通声明 —— 必须 !important。 */
+    margin-left: auto !important;
+  }
+
+  .appShell .slashPalette .slashPaletteHintKeys kbd:first-of-type {
+    margin-left: 0 !important;
+  }
+
+  .appShell .slashPalette .slashPaletteHintKeys em {
+    font-style: normal;
+    font-size: 10px;
+    color: var(--sl-ink-faint);
+  }
+
+  .appShell .slashPalette .slashPaletteHintKeys em + kbd {
+    margin-left: 4px !important;
+  }
+
+  .appShell .slashPalette .slashOption {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0 !important;
+    min-height: 28px;
+    padding: 0 8px !important;
+    border: 0 !important;
+    border-radius: 6px !important;
+    background: transparent !important;
+  }
+
+  /* 类别字形列取消：一个 22px 灰底方块既占宽又和标题重复表意。 */
+  .appShell .slashPalette .slashOptionGlyph {
+    display: none !important;
+  }
+
+  .appShell .slashPalette .slashOptionText {
+    display: flex !important;
+    align-items: baseline !important;
+    gap: 8px !important;
+    /* 浅色主题的旧规则给 `.slashOption span` 统一刷了 #f1f5f9 底，
+       这层包裹 span 于是把每一行染成灰蓝条、行间露出白缝，看着像斑马线。 */
+    background: transparent !important;
+  }
+
+  .appShell .slashPalette .slashOption strong {
+    order: 1;
+    flex: 0 0 auto;
+    max-width: 46%;
+    font-size: 12.5px !important;
+    font-weight: 500 !important;
+    line-height: 28px !important;
+    color: var(--sl-ink) !important;
+  }
+
+  .appShell .slashPalette .slashOption small {
+    order: 2;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 11.5px !important;
+    line-height: 28px !important;
+    color: var(--sl-ink-faint) !important;
+  }
+
+  .appShell .slashPalette .slashOptionCommand {
+    order: 3;
+    flex: 0 0 auto;
+    padding: 0 !important;
+    background: transparent !important;
+    font-size: 10.5px !important;
+    line-height: 28px !important;
+    color: var(--sl-ink-faint) !important;
+  }
+
+  .appShell .slashPalette .slashOption:hover:not(:disabled) {
+    border: 0 !important;
+    background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
+  }
+
+  .appShell .slashPalette .slashOption:hover:not(:disabled) strong {
+    color: var(--sl-ink) !important;
+  }
+}
+/* ══════════════════════════════════════════════════════════════
+   工具行：定宽 chip，宽屏永不换行。
+
+   用户原话：「输入框莫名其妙会变高，而且变了全部对话都这样」
+             「切换对话底部的这些选择会因为模型、思考程度、工作区等
+              全部因为字符串长度变化的导致发生挤压移动」
+   —— 两句话同一个根因：`.composerBottom` 是 `flex-wrap: wrap`，
+   chip 宽度又完全由文字长度决定。名字一长整行装不下就换到第二行，
+   `composerBottom` 从 28px 涨到 60px，看起来像「输入框凭空长高」；
+   换一个对话名字长度变了，换不换行也跟着变。
+
+   做法：
+   1) 宽屏（≥700px，即右栏关闭的常规聊天宽度）行永不换行，
+      每枚可变 chip 给固定基准宽 —— 基准只跟布局宽度有关，
+      与文字长度无关，所以换对话、换模型都不会挪位；
+   2) 内容单行省略，完整值放在各组件的 `title` 里（悬浮可见）；
+   3) 窄屏（右栏打开时聊天列只有 ~547px）基准宽装不下 8 枚 chip，
+      这时恢复 `wrap` + 内容自适应：那是布局真的不够，
+      不是内容变长，两害相权取能读清楚的那个。
+
+   实测（1440 视口）：行可用 865px，8 枚基准合计 837px，留 28px 余量；
+   1100 视口可用 814px，收缩 23px 仍在可读范围。
+   — English: fixed-width chips in a nowrap row on wide layouts; below 700px
+     the row falls back to wrapping because eight fixed chips genuinely
+     cannot fit in a 547px chat column.
+   ══════════════════════════════════════════════════════════════ */
+@layer components {
+  /* 1) 宽屏：永不换行。 */
+  .appShell .composerBottom,
+  .appShell .composerBottom .composerToolsRow {
+    flex-wrap: nowrap !important;
+    row-gap: 0 !important;
+  }
+
+  /* 2) 固定基准宽：只跟布局宽度有关，与文字长度无关。 */
+  .appShell .composerBottom .workspacePicker {
+    flex: 0 0 100px !important;
+    width: 100px !important;
+  }
+  .appShell .composerBottom .remoteAssistantPicker {
+    flex: 0 0 88px !important;
+    width: 88px !important;
+  }
+  .appShell .composerBottom .developmentBranchPicker {
+    flex: 0 0 84px !important;
+    width: 84px !important;
+  }
+  .appShell .composerBottom .permissionSelect {
+    flex: 0 0 120px !important;
+    width: 120px !important;
+  }
+  .appShell .composerBottom .modelThinkingSelect {
+    flex: 0 0 160px !important;
+    width: 160px !important;
+  }
+
+  /* 3) 内层控件撑满各自格子，溢出裁掉。 */
+  .appShell .composerBottom .workspacePickerButton,
+  .appShell .composerBottom .remoteAssistantPicker > button,
+  .appShell .composerBottom .developmentBranchButton,
+  .appShell .composerBottom .permissionSelect > .dropdownButton,
+  .appShell .composerBottom .modelThinkingCapsule {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+
+  /* 4) 文本单行省略（完整值在 title 里，悬浮可见）。 */
+  .appShell .composerBottom .workspacePickerLabel,
+  .appShell .composerBottom .remoteBindingLabel,
+  .appShell .composerBottom .developmentBranchLabel,
+  .appShell .composerBottom .modelThinkingModelName {
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+  .appShell .composerBottom .permissionSelect .dropdownSelectedValue,
+  .appShell .composerBottom .modelThinkingCapsule .dropdownSelectedValue {
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+  .appShell .composerBottom .permissionSelect .dropdownSelectedValue > span:last-child,
+  .appShell .composerBottom .modelThinkingCapsule .dropdownSelectedValue > span:last-child {
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+}
+
+/* 3) 窄屏：不换行，按优先级把放不下的 chip 藏起来。
+   用户原话：「在可以变化聊天界面宽度的情况下固定他们的显示长度，
+   多余的隐藏，悬浮显示即可。」
+   —— 八枚定宽 chip 合计 837px（含间距）；
+   右栏打开时聊天列只有 547px，物理上放不下。
+   换行会让输入区从 87px 长到 119px（就是用户说的「莫名变高」），
+   所以这里改成：保持单行 + 定宽，把次要的整枚藏掉，留下的仍是完整可读的控件。
+   优先级（从低到高藏）：远程助手 → 命令 → 分支 → 工作区；
+   模式胶囊、权限、模型、思考滑轨这四枚永远保留。
+   阈值按实测需求定：837 / 747 / 699 / 605 / 503（px）。
+   — English: never wrap; hide the least important chips as the column narrows
+     so the remaining ones keep their fixed width and stay readable. */
+@layer components {
+  @container composerBar (max-width: 840px) {
+    .appShell .composerBottom .remoteAssistantPicker {
+      display: none !important;
+    }
+  }
+  @container composerBar (max-width: 760px) {
+    .appShell .composerBottom .commandChip {
+      display: none !important;
+    }
+  }
+  @container composerBar (max-width: 710px) {
+    .appShell .composerBottom .developmentBranchPicker {
+      display: none !important;
+    }
+  }
+  /* ≤610（右栏打开时的 547px 聊天列）：
+     工作区切换器必须留着 —— 那是切项目的常用入口，藏了就得先关右栏。
+     改为把模型 chip 与思考滑轨各收窄一档，四枚合计 543px，刚好放进 545px。 */
+  @container composerBar (max-width: 610px) {
+    .appShell .composerBottom .workspacePicker {
+      flex: 0 0 98px !important;
+      width: 98px !important;
+    }
+    .appShell .composerBottom .permissionSelect {
+      flex: 0 0 108px !important;
+      width: 108px !important;
+    }
+    .appShell .composerBottom .modelThinkingSelect {
+      flex: 0 0 116px !important;
+      width: 116px !important;
+    }
+    .appShell .composerBottom .effSlider {
+      flex: 0 0 128px !important;
+      width: 128px !important;
+    }
+    .appShell .composerBottom .effSlider .effSliderLabel {
+      min-width: 44px !important;
+    }
+    .appShell .composerBottom .effSlider .effTrack {
+      width: 52px !important;
+    }
+  }
+
+  /* ≤540（小窗口 + 右栏打开）：剩下的四枚压缩后也要 533px，
+     再窄就真的塞不下了 —— 这时只能回到换行，硬压会把控件挤成不可读的碎片。 */
+  @container composerBar (max-width: 540px) {
+    .appShell .composerBottom,
+    .appShell .composerBottom .composerToolsRow {
+      flex-wrap: wrap !important;
+      row-gap: 6px !important;
+    }
+    .appShell .composerBottom .workspacePicker,
+    .appShell .composerBottom .permissionSelect,
+    .appShell .composerBottom .modelThinkingSelect,
+    .appShell .composerBottom .effSlider {
+      flex: 0 0 auto !important;
+      width: auto !important;
+    }
+  }
 }

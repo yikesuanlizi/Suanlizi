@@ -87,14 +87,19 @@
   flex: 0 0 14px;
 }
 
+/* Codex 语法：主操作不是一块彩色，而是一枚墨色实心按钮 —— 全栏唯一的高对比元素。 */
 .appShell .sidebarActionButton.primary {
+  height: 32px;
   border-color: transparent;
-  background: var(--sl-plum);
-  color: #fff;
+  border-radius: var(--sl-radius-md);
+  background: var(--sl-ink);
+  color: var(--sl-card);
+  font-weight: 500;
 }
 
 .appShell .sidebarActionButton.primary:hover:not(:disabled) {
-  filter: brightness(1.08);
+  background: color-mix(in srgb, var(--sl-ink) 86%, var(--sl-card));
+  filter: none;
 }
 
 .appShell .sidebarActionButton:focus-visible {
@@ -384,11 +389,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  /* 会话行 34px 高、左右 10px、图标与标题 10px：29px / 8px 的旧值让整列看着发紧。 */
+  gap: 10px;
   min-width: 0;
   max-width: 100%;
-  min-height: 29px;
-  padding: 4px 8px;
+  min-height: 34px;
+  padding: 6px 10px;
   border: 0;
   border-radius: var(--sl-radius-sm);
   background: transparent;
@@ -541,6 +547,17 @@
 
 .appShell .threadActivityDot.unread {
   background: var(--sl-plum);
+  animation: none;
+}
+
+/* idle 占位：与运行/未读同尺寸，但完全不可见。
+   常驻占位的目的是让 .workspaceThreadMain 的 grid item 数量恒定 ——
+   之前 idle 直接卸载圆点，第三个 grid item 出现/消失会把 34px 的行
+   撑高再缩回，整列出现「拉伸然后恢复」的抖动。
+   — English: the idle dot keeps its footprint but stays invisible so the
+     grid item count never changes and row height cannot breathe. */
+.appShell .threadActivityDot.idle {
+  background: transparent;
   animation: none;
 }
 
@@ -1315,9 +1332,12 @@ main.appShell.theme-light .miniIconButton:hover:not(:disabled) {
   .appShell .workspaceGroupList {
     padding: 0 !important;
   }
+  .appShell .workspaceGroupList > .threadModule {
+    margin: 2px 0 !important;
+  }
   .appShell :is(.threadModuleHeader, .threadModuleTitle) {
     min-height: 0 !important;
-    padding: 10px 6px 5px !important;
+    padding: 5px 6px !important;
   }
   .appShell .threadModuleToggle {
     gap: 6px !important;
@@ -1375,8 +1395,15 @@ main.appShell.theme-light .miniIconButton:hover:not(:disabled) {
     gap: 0 !important;
     margin: 0 !important;
   }
+  .appShell .workspaceThreadMeta {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .appShell .workspaceThreadMeta .threadActivityDot.idle { display: none; }
   .appShell .workspaceThreadMain {
-    gap: 8px !important;
+    gap: 6px !important;
     padding-right: 0 !important;
   }
   .appShell .workspaceThreadTitle {
@@ -1477,4 +1504,199 @@ main.appShell .threadModuleHeader .threadModuleToggle .moduleAccentIcon,
 main.appShell .threadModuleTitle .threadModuleToggle .moduleAccentIcon,
 main.appShell .workspaceGroup .workspaceGroupMain .moduleAccentIcon {
   color: var(--module-accent, var(--sl-ink-muted)) !important;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   左侧列表 · 层级与信息增强（第六轮）
+
+   实测旧值（236px 侧栏）：
+     分组标题  11px / 600 / ink(#16181c)
+     工作区名  11.5px / 600 / ink-muted
+     会话标题  12px / 400 / ink
+     时间      10px / faint，格式统一 MM/DD HH:mm
+     会话行    30px（padding 6px 10px），与分组头之间无缩进关系
+   问题：分组标题比工作区名还重；项目内会话与工作区名同级；
+   两条同名对话只能靠 57px 宽的时间分辨。
+
+   这一轮只改排版与信息，不动分组/排序逻辑：
+     1. 分组标题降为 muted/650，工作区名升为 ink/600 —— 三级层次。
+     2. 会话标题 12.5px，选中的加 500。
+     3. 时间改按距离换刻度（见 formatListTimestamp），等宽数字。
+     4. 项目内会话左缩进 20px + 1px 竖线，形成树形归属。
+     5. 空态压到 26px，分组操作按钮 hover 才显出。
+     6. 底部三枚按钮三等分。
+   ══════════════════════════════════════════════════════════════ */
+@layer components {
+  .appShell :is(.threadModuleHeader, .threadModuleTitle) .threadModuleToggle span {
+    font-size: 11.5px !important;
+    font-weight: 650 !important;
+    letter-spacing: .02em !important;
+    color: var(--sl-ink-muted) !important;
+  }
+
+  .appShell .workspaceGroupMain > span {
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    color: var(--sl-ink) !important;
+  }
+
+  .appShell .workspaceThreadTitle {
+    font-size: 12.5px !important;
+    line-height: 18px !important;
+    color: var(--sl-ink) !important;
+  }
+
+  .appShell .workspaceThreadRow.active .workspaceThreadTitle {
+    font-weight: 500 !important;
+  }
+
+  .appShell .workspaceThreadTimestamp {
+    font-size: 10.5px !important;
+    font-variant-numeric: tabular-nums !important;
+    color: var(--sl-ink-faint) !important;
+  }
+
+  /* 项目内会话：缩进 + 竖线，读作「属于上面这个工作区」。 */
+  .appShell .workspaceGroup .workspaceThreadRows {
+    margin-left: 10px !important;
+    padding-left: 9px !important;
+    border-left: 1px solid var(--sl-border) !important;
+  }
+
+  /* 分组之间的空隙收一点：原来 margin 5/10 + padding 8 让「项目」标题到
+     第一个工作区之间有 51px，比「对话」标题到第一条会话的 39px 松。 */
+  .appShell .workspaceGroupList > .workspaceGroup {
+    margin: 2px 0 4px !important;
+    padding: 2px 0 0 !important;
+  }
+
+  .appShell .workspaceGroup .workspaceThreadRow {
+    padding-left: 8px !important;
+  }
+
+  .appShell .workspaceThreadEmptyRow {
+    min-height: 22px !important;
+    padding: 0 8px 0 10px !important;
+    font-size: 11.5px !important;
+    color: var(--sl-ink-faint) !important;
+  }
+
+  /* 分组操作：默认不显示，hover / 键盘进入才显出；保留占位避免行宽跳动。
+     「项目」用的是 .threadModuleTitle（不是 .threadModuleHeader），两种头都要覆盖。 */
+  .appShell .workspaceGroupActions,
+  .appShell .threadModuleHeader > button:not(.threadModuleToggle),
+  .appShell .threadModuleTitle > button:not(.threadModuleToggle) {
+    opacity: 0 !important;
+    transition: opacity var(--sl-motion-fast) var(--sl-ease) !important;
+  }
+
+  .appShell .workspaceGroup:hover .workspaceGroupActions,
+  .appShell .workspaceGroupHeader:focus-within .workspaceGroupActions,
+  .appShell .threadModule:hover .threadModuleHeader > button:not(.threadModuleToggle),
+  .appShell .threadModuleHeader:focus-within > button:not(.threadModuleToggle),
+  .appShell .threadModuleTitle:hover > button:not(.threadModuleToggle),
+  .appShell .threadModuleTitle:focus-within > button:not(.threadModuleToggle) {
+    opacity: 1 !important;
+  }
+
+  .appShell .threadListFooter {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    justify-items: center !important;
+    align-items: center !important;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   左栏 · 再放大一档（第十二轮）
+
+   用户反馈「左侧列表看着没什么变化」。实测确认上一轮的三级层次确实生效了
+   （分组 11.5/650、工作区 12/600、会话 12.5），但 11.5→12.5 在 236px 的
+   窄栏里几乎看不出来 —— 变的是数值，不是观感。
+
+   这一轮改的是可感知量级：
+     · 会话行 30 → 32px，字号 12.5 → 13px（正文字号，不再是"注释大小"）
+     · 工作区名 12 → 13px/600，与会话同号但更重，靠字重分层
+     · 分组标题 11.5 → 12px（仍比条目小、仍是灰色，层级不倒）
+     · 时间 10.5 → 11px，等宽数字
+     · 主按钮 32 → 34px、13px 字，空态行 22 → 24px
+   ── English: one visible size step up across the sidebar — rows 32px,
+      titles 13px, group labels 12px; the old 11.5→12.5 tweak was
+      imperceptible at 236px.
+   ══════════════════════════════════════════════════════════════ */
+@layer components {
+  .appShell :is(.threadModuleHeader, .threadModuleTitle) .threadModuleToggle span {
+    font-size: 12px !important;
+    font-weight: 650 !important;
+    color: var(--sl-ink-muted) !important;
+  }
+
+  .appShell .workspaceGroupMain > span {
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: var(--sl-ink) !important;
+  }
+
+  .appShell .workspaceThreadTitle {
+    font-size: 13px !important;
+    line-height: 19px !important;
+    color: var(--sl-ink) !important;
+  }
+
+  .appShell .workspaceThreadRow.active .workspaceThreadTitle {
+    font-weight: 500 !important;
+  }
+
+  .appShell .workspaceThreadTimestamp {
+    font-size: 11px !important;
+    font-variant-numeric: tabular-nums !important;
+    color: var(--sl-ink-faint) !important;
+  }
+
+  .appShell .workspaceGroupList .workspaceThreadRow {
+    min-height: 28px !important;
+    height: auto !important;
+    padding: 4px 8px !important;
+  }
+
+  .appShell .workspaceThreadEmptyRow {
+    min-height: 24px !important;
+    font-size: 12px !important;
+  }
+
+  .appShell .sidebarActionButton.primary {
+    height: 34px !important;
+    font-size: 13px !important;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   左栏 · 行底色去色块
+
+   上一代皮肤用「紫/蓝/绿」三色区分模块，选中行整块染成 15% 的模块色。
+   放大字号后这块色斑比文字还抢眼，和已经扁平化的对话区/输入区不是一套语言。
+
+   现在：模块身份只留在分组标题的图标上（--module-accent 不动），
+   行底色统一用墨色 —— 悬停 5%，选中 7% + 字重 500。
+   选择器带 [data-module] 是为了与 1450 行那组同权重，靠顺序取胜。
+   ── English: module identity stays in the group icon; row backgrounds go
+      neutral (5% hover / 7% active) so the sidebar matches the flat lists.
+   ══════════════════════════════════════════════════════════════ */
+@layer components {
+  main.appShell .threadModule[data-module] .workspaceThreadRow:hover,
+  main.appShell .workspaceGroup .workspaceThreadRow:hover {
+    background: color-mix(in srgb, var(--sl-ink) 5%, transparent) !important;
+    color: var(--sl-ink) !important;
+  }
+
+  main.appShell .threadModule[data-module] .workspaceThreadRow.active,
+  main.appShell .workspaceGroup .workspaceThreadRow.active {
+    background: color-mix(in srgb, var(--sl-ink) 7%, transparent) !important;
+    color: var(--sl-ink) !important;
+    box-shadow: none !important;
+  }
+
+  main.appShell .workspaceThreadRow.active .workspaceThreadTitle {
+    color: var(--sl-ink) !important;
+    font-weight: 500 !important;
+  }
 }

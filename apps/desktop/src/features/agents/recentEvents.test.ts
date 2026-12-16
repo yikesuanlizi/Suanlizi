@@ -86,4 +86,27 @@ describe('deriveRecentEvents', () => {
     expect(events[1]).toMatchObject({ name: 'browser_observe', summary: 'browser_observe' });
     expect(events.some((event) => event.name.includes('Current state') || event.summary.includes('Current state'))).toBe(false);
   });
+
+  /* 「错误详情等于没说」：以前只拼 error.message，用户看到的就是一句
+     「Shell command cancelled」。详情里必须有命令、退出码和输出。
+     — English: a failure detail must carry command, exit code and output. */
+  it('failed command items carry command, exit code and output in the detail', () => {
+    const failed: ThreadItem = {
+      id: 'cmd-1',
+      type: 'command_execution',
+      command: 'npm run build',
+      exitCode: 1,
+      aggregatedOutput: 'TS2304: Cannot find name \'foo\'\n  at src/app.ts:12',
+      message: 'Shell command failed',
+      timestamp: '2025-01-01T00:00:03Z',
+      status: 'failed',
+    };
+    const events = deriveRecentEvents('main', [], [failed], [], 'run-1', true);
+    expect(events).toHaveLength(1);
+    expect(events[0]?.detail).toContain('命令：npm run build');
+    expect(events[0]?.detail).toContain('退出码：1');
+    expect(events[0]?.detail).toContain('TS2304');
+    // 多行输出不能被压成一行
+    expect(events[0]?.detail).toContain('\n');
+  });
 });

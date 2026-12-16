@@ -25,17 +25,15 @@ describe('useRightPaneSizing', () => {
     expect(source).toContain("suanlizi.widePaneWidth");
   });
 
-  it('宽度基准取已开启标签中最宽的一个，而不是当前激活标签', () => {
+  it('所有面板共用一个统一宽度，切换标签不再改宽', () => {
     const source = readFileSync(join(here, 'uiState.ts'), 'utf-8');
-    // 遍历所有开启的标签取最大值，而不是按 activeTab 查表。
-    expect(source).toContain('let widest = RIGHT_PANE_TAB_WIDTH.activity;');
-    expect(source).toContain('widest = Math.max(widest, RIGHT_PANE_TAB_WIDTH[key]);');
-    // 终端最宽，其次浏览器、文件；活动/智能体最窄。
-    const widths = source.match(/RIGHT_PANE_TAB_WIDTH[\s\S]*?\{[\s\S]*?\};/)?.[0] ?? '';
-    expect(widths).toContain('terminal: 700');
-    expect(widths).toContain('browser: 640');
-    expect(widths).toContain('files: 620');
-    expect(widths).toContain('activity: 300');
+    // 统一档 602px（用户选定），与标签无关。
+    expect(source).toContain('export const RIGHT_PANE_UNIFIED_WIDTH = 602;');
+    expect(source).toContain('Math.min(RIGHT_PANE_UNIFIED_WIDTH, cap)');
+    // 按标签查宽度的旧表必须消失 —— 它才是切 tab 时横跳的根源。
+    expect(source).not.toContain('RIGHT_PANE_TAB_WIDTH');
+    expect(source).not.toContain('isPinnedWideWorkbenchTab');
+    expect(source).not.toContain('PINNED_WIDE_TABS');
   });
 
   /* 回归：拖拽分隔线时每帧 setState 会让 App 与 RightPane 整棵子树

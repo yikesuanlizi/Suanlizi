@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { presentSuanliziError } from '@suanlizi/protocol';
 import type { RunTraceEnvelope } from '@suanlizi/protocol';
-import type { RunRecord } from '../../shared/types.js';
+import type { RunRecord, ThreadItem } from '../../shared/types.js';
+import { toolCommand, toolExitCode, toolOutput } from '../../features/monitor/toolItemContent.js';
 import {
   formatDuration,
   traceCategoryLabel,
@@ -26,6 +27,27 @@ export function TraceInspector({
   const [zhLabelsOverride, setZhLabelsOverride] = useState<boolean | null>(null);
   const zhLabels = zhLabelsOverride ?? zh;
   const fieldLabel = (key: string) => (zhLabels && FIELD_LABELS[key]) || key;
+
+  /* item.* 事件本身只带「条目类型 / 状态」，看了等于没看。这里按 itemId 把
+     运行时条目取回来，详情里才能给出实际跑的命令、参数、输出与错误。
+     — English: item.* envelopes carry no content; fetch the runtime item so the
+       inspector can show what actually ran. */
+  const [item, setItem] = useState<ThreadItem | null>(null);
+  const itemId = selectedTrace?.itemId ?? '';
+  const runId = selectedTrace?.runId ?? '';
+  useEffect(() => {
+    if (!itemId || !runId) {
+      setItem(null);
+      return undefined;
+    }
+    const controller = new AbortController();
+    setItem(null);
+    void fetch(`/api/runs/${encodeURIComponent(runId)}/items?limit=500`, { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() as Promise<{ items?: ThreadItem[] }> : null))
+      .then((data) => setItem(data?.items?.find((entry) => entry.id === itemId) ?? null))
+      .catch(() => { /* 取不到就不显示这一节，详情退回到 trace 自带字段 */ });
+    return () => controller.abort();
+  }, [itemId, runId]);
 
   if (!selectedTrace) {
     return (
@@ -65,12 +87,21 @@ export function TraceInspector({
         </div>
       </div>
       <div className="traceInspector__body">
-        <div className="traceInspector__section">
-          <h4 className="traceInspector__sectionTitle">{zh ? '详细信息' : 'Details'}</h4>
-          <TypedFields trace={selectedTrace} zh={zhLabels} fieldLabel={fieldLabel} />
-        </div>
-        <div className="traceInspector__section">
-          <h4 className="traceInspector__sectionTitle">{zh ? '通用字段' : 'Common fields'}</h4>
+        {item ? <ItemContent item={item} zh={zhLabels} /> : null}
+        {/* 条目内容已经给出的信息，不再用 trace 的「条目类型 / 状态」重复一遍
+            （两者的状态还可能对不上：trace 是 item.completed，条目本身已 failed）。 */}
+        {item && selectedTrace.category === 'item' ? null : (
+          <div className="traceInspector__section">
+            <h4 className="traceInspector__sectionTitle">{zh ? '详细信息' : 'Details'}</h4>
+            <TypedFields trace={selectedTrace} zh={zhLabels} fieldLabel={fieldLabel} />
+          </div>
+        )}
+        {/* 序号 / 事件 ID / Span ID 这些是排查链路时才要的，不该占着正文位置。
+            折进一个默认收起的「技术字段」里，要看再点开。 */}
+        <details className="traceInspector__section traceInspector__tech">
+          <summary className="traceInspector__sectionTitle">
+            {zh ? '技术字段（ID / Span / 序号）' : 'Technical fields (IDs, span, sequence)'}
+          </summary>
           <div className="inspectorGrid">
             <Field label={fieldLabel('sequence')} value={String(selectedTrace.sequence)} mono />
             <Field label={fieldLabel('eventId')} value={selectedTrace.eventId} mono />
@@ -84,9 +115,15 @@ export function TraceInspector({
               <Field label={fieldLabel('durationMs')} value={formatDuration(selectedTrace.durationMs)} />
             ) : null}
             {selectedTrace.itemId ? <Field label={fieldLabel('itemId')} value={selectedTrace.itemId} mono /> : null}
+            {typeof (selectedTrace.payload as Record<string, unknown>).callId === 'string' ? (
+              <Field label={fieldLabel('callId')} value={String((selectedTrace.payload as Record<string, unknown>).callId)} mono />
+            ) : null}
+            {typeof (selectedTrace.payload as Record<string, unknown>).approvalId === 'string' ? (
+              <Field label={fieldLabel('approvalId')} value={String((selectedTrace.payload as Record<string, unknown>).approvalId)} mono />
+            ) : null}
             {selectedTrace.runKind ? <Field label={fieldLabel('runKind')} value={selectedTrace.runKind} /> : null}
           </div>
-        </div>
+        </details>
 
       </div>
     </div>
@@ -200,6 +237,50 @@ function PreBlock({ value, maxBytes = 2048 }: { value: unknown; maxBytes?: numbe
   const truncated = text.length > maxBytes;
   const display = truncated ? text.slice(0, maxBytes) + `… (${text.length} chars total)` : text;
   return <pre className="inspectorPre">{display}</pre>;
+}
+
+/** 条目内容：工具名 / 命令 / 退出码 / 错误 / 输出 —— 用户真正想看的东西。 */
+function ItemContent({ item, zh }: { item: ThreadItem; zh: boolean }) {
+  const command = toolCommand(item);
+  const exitCode = toolExitCode(item);
+  const output = toolOutput(item);
+  const errorText = item.error?.message?.trim();
+  const toolName = item.toolName || item.tool || item.type;
+  const resultText = output
+    ?? (item.result == null ? undefined : (typeof item.result === 'string' ? item.result : JSON.stringify(item.result, null, 2)));
+  const argsText = item.arguments == null
+    ? undefined
+    : (typeof item.arguments === 'string' ? item.arguments : JSON.stringify(item.arguments, null, 2));
+  return (
+    <div className="traceInspector__section">
+      <h4 className="traceInspector__sectionTitle">{zh ? '条目内容' : 'Item content'}</h4>
+      <div className="inspectorGrid">
+        <Field label={zh ? '类型' : 'type'} value={item.type} mono />
+        {toolName ? <Field label={zh ? '工具' : 'tool'} value={toolName} /> : null}
+        {item.status ? <Field label={zh ? '状态' : 'status'} value="" badge={item.status} badgeTone={item.status === 'failed' ? 'danger' : item.status === 'completed' ? 'success' : 'neutral'} /> : null}
+        {exitCode != null ? <Field label={zh ? '退出码' : 'exit'} value="" badge={String(exitCode)} badgeTone={exitCode === 0 ? 'success' : 'danger'} /> : null}
+      </div>
+      {command ? <CommandBlock command={command} zh={zh} /> : null}
+      {errorText ? (
+        <div className="inspectorField inspectorField--full">
+          <span className="inspectorField__label inspectorField__label--zh">{zh ? '错误' : 'error'}</span>
+          <span className="inspectorField__value inspectorField__value--prewrap" style={{ color: '#ef4444' }}>{errorText}</span>
+        </div>
+      ) : null}
+      {argsText && !command ? (
+        <div className="inspectorField inspectorField--full">
+          <span className="inspectorField__label">{zh ? '参数' : 'args'}</span>
+          <PreBlock value={argsText} maxBytes={1600} />
+        </div>
+      ) : null}
+      {resultText ? (
+        <div className="inspectorField inspectorField--full">
+          <span className="inspectorField__label">{zh ? '输出' : 'output'}</span>
+          <PreBlock value={resultText} maxBytes={2400} />
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 /**
@@ -323,9 +404,7 @@ function TypedFields({ trace, zh, fieldLabel }: {
           {resource?.tool ? <Field label={fieldLabel('tool')} value={resource.tool} /> : null}
           {resource?.skillName ? <Field label={fieldLabel('skillName')} value={resource.skillName} /> : null}
           <Field label={fieldLabel('toolName')} value={str('toolName')} />
-          <Field label={fieldLabel('callId')} value={str('callId')} mono />
           {decision ? <Field label={fieldLabel('decision')} value="" badge={decision} badgeTone={decisionTone} /> : null}
-          {has('approvalId') ? <Field label={fieldLabel('approvalId')} value={str('approvalId')} mono /> : null}
           {has('exitCode') ? (
             <Field label={fieldLabel('exitCode')} value={str('exitCode')} badge={str('exitCode')} badgeTone={num('exitCode') === 0 ? 'success' : 'danger'} />
           ) : null}
@@ -351,7 +430,6 @@ function TypedFields({ trace, zh, fieldLabel }: {
         <div className="inspectorGrid">
           <Field label={fieldLabel('itemType')} value={str('itemType')} />
           {has('status') ? <Field label={fieldLabel('status')} value={str('status')} /> : null}
-          {trace.itemId ? <Field label={fieldLabel('itemId')} value={trace.itemId} mono /> : null}
         </div>
       );
     case 'file': {

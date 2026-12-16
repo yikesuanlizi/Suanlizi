@@ -482,7 +482,8 @@ export const ModelThinkingSelect = memo(function ModelThinkingSelect({
             ariaLabel={locale === "zh" ? "模型配置" : "Model preset"}
             className="modelThinkingModelDropdown"
             portal
-            title={locale === "zh" ? "模型配置" : "Model preset"}
+            /* chip 定宽后模型名会被截断，title 放完整名字，悬浮可见全文。 */
+            title={modelLabel}
             value={modelValue}
             onChange={onModelChange}
             options={modelOptions}

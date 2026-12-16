@@ -21,21 +21,37 @@
   overflow: hidden;
   background: var(--sl-canvas);
   padding: 0;
+  /* 留白按聊天列自身宽度分档，不按视口：右栏一展开，视口还宽但聊天列已经窄了。 */
+  container-type: inline-size;
+  container-name: transcript;
 }
 
 /* 原型里滚动的是 .msgScroll（absolute inset:0 + 内边距）；
-   应用里滚动容器是 Virtuoso 的 [data-virtuoso-scroller]，
-   内边距由 .transcript 提供，等价。 */
+   应用里滚动容器是 Virtuoso 的 [data-virtuoso-scroller]。
+   ⚠️ 这里**不能**留左右内边距：Virtuoso 按 clientWidth 计算每个条目的宽度，
+   左右 padding 会让条目整体右移 20px、右端超出可视区 20px（被
+   overflow-x:hidden 裁掉，实测 scrollWidth 917 / clientWidth 897）。
+   左右留白改由 .messageBlock 自己承担（见下），上下留白仍留在这里。 */
 .appShell .transcript [data-virtuoso-scroller] {
-  padding: 16px 20px 28px;
-  scrollbar-width: thin;
+  padding: 16px 0 28px;
+  /* 不要写 scrollbar-width / scrollbar-color：这两个标准属性一旦出现，
+     Chromium 会忽略下面的 ::-webkit-scrollbar 规则、退回系统粗滚动条，
+     在接缝处形成一条 10px 的灰带（用户反馈「隔离线怎么这么粗」）。
+     只用 webkit 伪元素：8px 槽 + 透明轨道 + 内缩 4px 的细滑块。 */
 }
 .appShell .transcript [data-virtuoso-scroller]::-webkit-scrollbar {
   width: 8px;
+  background: transparent;
+}
+.appShell .transcript [data-virtuoso-scroller]::-webkit-scrollbar-track,
+.appShell .transcript [data-virtuoso-scroller]::-webkit-scrollbar-corner {
+  background: transparent;
 }
 .appShell .transcript [data-virtuoso-scroller]::-webkit-scrollbar-thumb {
-  background: var(--sl-border);
+  border: 2px solid transparent;
   border-radius: 99px;
+  background: color-mix(in srgb, var(--sl-ink) 22%, transparent);
+  background-clip: content-box;
 }
 .appShell .transcript [data-virtuoso-scroller]::-webkit-scrollbar-thumb:hover {
   background: var(--sl-ink-faint);
@@ -47,6 +63,28 @@
   margin-right: 0;
   margin-bottom: 14px !important;
   margin-left: 0;
+  /* 正文列两侧留白：8 的倍数，按聊天列自身宽度分三档
+     （≥1100 → 96px，≥760 → 64px，更窄 → 40px）。
+     用户嫌 36px 太挤，改为一档明显更大的呼吸区。
+     加在消息块上而不是滚动容器上 —— Virtuoso 按 clientWidth 计算条目宽度，
+     给滚动容器加内边距会让 scrollWidth 超出并把右侧正文裁掉（实测过）。 */
+  padding-left: 64px;
+  padding-right: 64px;
+}
+/* 8 的倍数三档：常规 96、中窄 64、窄列 40。
+   阈值按聊天列自身宽度（右侧栏展开后 1440 窗口只剩 ~900），
+   所以 900 这一档就能吃到 96px，而不是等到超宽屏。 */
+@container transcript (min-width: 880px) {
+  .appShell .messageBlock {
+    padding-left: 96px;
+    padding-right: 96px;
+  }
+}
+@container transcript (max-width: 640px) {
+  .appShell .messageBlock {
+    padding-left: 40px;
+    padding-right: 40px;
+  }
 }
 
 /* ─── 用户消息：右对齐淡蓝气泡 ──────────────────────────────── */
@@ -54,19 +92,21 @@
      border:1px solid color-mix(azure 30%);border-radius:--sl-radius-md;
      background:var(--sl-azure-soft);color:var(--sl-ink);font-size:13px;line-height:1.65} */
 .appShell .transcript .messageBlock.user {
-  /* 原型 .userMsg{max-width:74%;margin-left:auto}。右侧 44px 留给
-     应用自有的用户头像列（.messageUserAvatar 38px + 10px gap）。 */
-  width: auto !important;
-  max-width: 74% !important;
+  /* 气泡收缩到内容宽（原来强制 width:100%，四字消息也会拉成 621px 的通栏），
+     再靠 margin-left:auto 贴右。上限仍是 74%，长消息才会占满这一档。 */
+  width: fit-content !important;
+  max-width: min(74%, 620px) !important;
   margin-left: auto;
-  margin-right: 44px !important;
+  /* 头像本身就是网格第 2 列，不再额外留 44px ——
+     否则右侧会多出一段 44px 的空带（实测头像离面板块边 80px，左侧只有 36px）。 */
+  margin-right: 0 !important;
   justify-items: end;
 }
-/* 原型 .userMsg 是块级 div：即使文字很短，气泡也铺满 74% 上限，
-   不会收缩到文字宽度。 */
+/* 气泡本身也按内容收缩：外层的 fit-content 会被右侧操作行撑宽。 */
 .appShell .message.user {
+  width: fit-content;
   max-width: 100%;
-  width: 100%;
+  justify-self: end;
   margin-left: auto;
   padding: 8px 12px;
   border: 1px solid color-mix(in srgb, var(--sl-azure) 30%, transparent) !important;
@@ -123,26 +163,65 @@ font-size: var(--nx-text-md);
 .appShell .agentTurnRail {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   /* 原型 .agentTurnRail 是 .turn 的块级子元素，宽度随行满铺；
      这里显式给 100%，避免收缩成内容宽度（否则 .agentMeta 的
      margin-left:auto 无处可推，右侧摘要会贴在名字后面）。 */
   width: 100%;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
+/* 助手头像：28px 圆角方块 + 极淡的双色底，图形只有天线条、头、两眼、嘴。
+   旧版是 20px 盒子里塞 12px 的全身机器人（5px 黑描边），缩到 12px 只剩一团黑。 */
 .appShell .agentTurnRail .agentAvatar {
-  width: 20px;
-  height: 20px;
-  flex: 0 0 20px;
-  border-radius: 5px;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: 9px;
   display: grid;
   place-items: center;
-  background: var(--sl-plum-soft);
-  color: var(--sl-plum);
+  border: 1px solid color-mix(in srgb, var(--sl-azure) 18%, var(--sl-border));
+  background:
+    radial-gradient(120% 120% at 18% 8%, color-mix(in srgb, var(--sl-azure) 24%, transparent), transparent 64%),
+    color-mix(in srgb, var(--sl-plum) 12%, var(--sl-card));
+  color: color-mix(in srgb, var(--sl-ink) 78%, transparent);
 }
 .appShell .agentTurnRail .agentAvatar svg {
-  width: 12px;
-  height: 12px;
+  width: 18px;
+  height: 18px;
+  overflow: visible;
+}
+/* 机器人线段：统一取 currentColor，深色主题自动跟随。 */
+.appShell .agentAvatar :is(.robotAntenna, .robotEyeLine, .robotMouth) {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+.appShell .agentAvatar .robotHead {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+}
+.appShell .agentAvatar .robotEye {
+  fill: currentColor;
+  stroke: none;
+}
+.appShell .agentAvatar .robotBulb {
+  fill: var(--sl-azure);
+  stroke: none;
+}
+/* 运行中：天线灯呼吸。其余变体保持静态。 */
+.appShell .agentAvatar .robotMoodSvg.robot-working .robotBulb {
+  animation: agentBulbPulse 1.6s var(--sl-ease) infinite;
+}
+@keyframes agentBulbPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .appShell .agentAvatar .robotMoodSvg.robot-working .robotBulb {
+    animation: none;
+  }
 }
 .appShell .agentTurnRail .agentName {
 font-size: var(--nx-text-sm);
@@ -238,36 +317,28 @@ font-size: var(--nx-text-xs);
 .appShell .message.tool,
 .appShell .message.inlineTool,
 .appShell .toolBatchDetails {
-  /* 用户反馈工具块与正文之间的空带过宽。真正的原因是整条消息区
-     没有任何 gutter（见 components.css 的 .transcript padding），
-     已在那里修复；此处保持上周能正常工作的 6px，不动。
+  /* 工具行默认就是无框的轻量行：摘要行 + 可展开的明细。
+     方框只在「过程组」里由纵轨承担，单个工具批不再画一张卡片。
      padding:0 是真实修复：.message 基础样式带 8px 12px（用户气泡尺寸），
-     与摘要行自身的 5px 9px 叠加成 13px/21px，原型 .toolRow 只有单层。
-     — Chinese: the wide gap came from the missing gutter, fixed upstream.
-       Only the doubled padding is corrected here. */
+     与摘要行自身的 padding 叠加成两层。
+     — Chinese: tool rows are frameless by default; the box is gone for good,
+       not overridden per-context. */
   padding: 0 !important;
-  margin: 6px 0;
-  border: 1px solid var(--sl-border) !important;
-  border-radius: var(--sl-radius-sm);
-  background: var(--sl-card) !important;
+  margin: 2px 0;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
   box-shadow: none !important;
   color: var(--sl-ink);
-  font-size: 11.5px;
-  transition: background-color var(--sl-motion-fast) var(--sl-ease),
-              border-color var(--sl-motion-fast) var(--sl-ease);
-}
-.appShell .message.tool[open],
-.appShell .message.inlineTool[open],
-.appShell .toolBatchDetails[open] {
-  background: color-mix(in srgb, var(--sl-ink) 4%, var(--sl-card)) !important;
+  font-size: var(--nx-text-md);
 }
 .appShell :is(.message.tool, .message.inlineTool) > summary.toolSummary,
 .appShell .toolBatchDetails > summary {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 0;
-  padding: 5px 9px;
+  gap: 10px;
+  min-height: 30px;
+  padding: 4px 10px 4px 0;
   border-radius: var(--sl-radius-sm);
   color: var(--sl-ink-muted);
   cursor: pointer;
@@ -367,10 +438,20 @@ font-size: var(--nx-text-xs);
   color: var(--sl-danger);
 font-size: var(--nx-text-xs);
 }
-/* 展开后的载荷区：原型同族的卡片底色 */
+/* 展开后的载荷区：不再用顶部分割线画出「卡片下半截」 */
 .appShell .toolBatchItems {
-  border-top: 1px solid var(--sl-border);
+  border-top: 0;
   color: var(--sl-ink-muted);
+}
+
+/* 命令执行块：同样是无框行（components.css 的 border-left 竖条在这里取消） */
+.appShell .commandExecBlock {
+  margin: 2px 0;
+  padding: 0;
+  border-left: 0;
+}
+.appShell .commandExecBlock.failed {
+  border-left: 0;
 }
 
 /* ─── 思维链（原型 .think*）─────────────────────────────────── */
@@ -378,17 +459,46 @@ font-size: var(--nx-text-xs);
      background:var(--sl-card);overflow:hidden;margin:8px 0}
      .think.solving{border-color:color-mix(azure 38%);
        background:color-mix(azure 4%, var(--sl-card))} */
+/* ─── 思维链：同样是无框的轻量行 ───────────────────────────────
+   旧版是一张白底描边卡片（border + --sl-card + 8px 圆角），和工具批各成一张卡，
+   连续出现时就是用户截图里那列方框。现在默认无框：一行「思考过程 · 耗时」，
+   展开后正文缩进在标题之下；方框由「过程组」的纵轨承担。 */
 .appShell .reasoningDetails {
-  margin: 8px 0;
-  border: 1px solid var(--sl-border);
-  border-radius: var(--sl-radius-md);
-  background: var(--sl-card);
+  margin: 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--sl-ink-muted);
-  overflow: hidden;
+  overflow: visible;
 }
+/* 进行中不再给整张卡片换底色/加左竖条：状态由过程组的呼吸点表示。 */
 .appShell .reasoningDetails[data-running='true'] {
-  border-color: color-mix(in srgb, var(--sl-azure) 38%, transparent);
-  background: color-mix(in srgb, var(--sl-azure) 4%, var(--sl-card));
+  border-color: transparent;
+  background: transparent;
+  border-inline-start: 0;
+}
+/* 脑图标胶囊已经连同 DOM 一起去掉（无框行里只会多一个色块）。 */
+.appShell .reasoningDetails .reasoningKindIcon {
+  display: none;
+}
+.appShell .toolBatchItems :is(.message.tool, .message.inlineTool) {
+  border: 0 !important;
+  border-bottom: 1px solid var(--sl-border) !important;
+  margin: 0;
+  border-radius: 0;
+  background: transparent !important;
+}
+@keyframes slReasoningFrameBreathe {
+  0%, 100% {
+    border-color: color-mix(in srgb, var(--sl-azure) 28%, var(--sl-border));
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    border-color: color-mix(in srgb, var(--sl-azure) 68%, var(--sl-border));
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--sl-azure) 22%, transparent),
+      0 0 16px color-mix(in srgb, var(--sl-azure) 14%, transparent);
+  }
 }
 
 /* 原型 .thinkHead{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;
@@ -397,10 +507,11 @@ font-size: var(--nx-text-xs);
 .appShell .reasoningDetails > summary {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  min-height: 0;
-  padding: 6px 9px;
+  min-height: 30px;
+  padding: 4px 10px 4px 0;
+  border-radius: var(--sl-radius-sm);
   background: transparent;
   color: var(--sl-ink-muted);
   text-align: left;
@@ -432,7 +543,44 @@ font-size: var(--nx-text-base);
   outline: none;
   box-shadow: var(--sl-azure-focus);
 }
-/* 原型的伪元素装饰（THINKING 字样与三点）不保留：换成语义状态点。 */
+/* 无框行里的状态圆点与展开箭头：所有过程条目共用同一套标记，
+   不管是单独一段思考、单独一批工具，还是过程组里的节点。 */
+.appShell .nodeDot {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border: 1.5px solid var(--sl-ink-faint);
+  border-radius: 50%;
+  background: transparent;
+}
+.appShell .reasoningDetails[data-running='true'] .nodeDot,
+.appShell .toolBatchDetails[data-running='true'] .nodeDot {
+  border-color: var(--sl-azure);
+  background: var(--sl-azure);
+  animation: slThinkBreathe 1.6s var(--sl-ease) infinite;
+}
+.appShell .nodeChevron {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  color: var(--sl-ink-faint);
+  transition: transform var(--sl-motion-fast) var(--sl-ease);
+}
+.appShell .nodeChevron svg {
+  width: 14px;
+  height: 14px;
+}
+.appShell .reasoningDetails[open] > summary .nodeChevron {
+  transform: rotate(90deg);
+}
+/* 进组后由纵轨上的点接管，行首的圆点不再重复。 */
+.appShell .assistantTurnBubble .turnProcessGroup .nodeDot {
+  display: none;
+}
+
+/* 原型的伪元素装饰（THINKING 字样与三点）不保留。
+   状态圆点由 summary 里的 .nodeDot 承担；组内则由轨上的点承担。 */
 .appShell .reasoningDetails > summary::before,
 .appShell .reasoningDetails > summary::after {
   content: none;
@@ -451,16 +599,9 @@ font-size: var(--nx-text-xs);
   color: var(--sl-ink-faint);
   font-variant-numeric: tabular-nums;
 }
-/* 原型 .thinkDot.think-d：呼吸状态点 */
+/* 原型 .thinkDot.think-d 的呼吸点：无框行里不再重复画一个点（组内有轨上的点）。 */
 .appShell .reasoningDetails .reasoningElapsed::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  flex: 0 0 7px;
-  border-radius: 50%;
-  background: var(--sl-azure);
-  opacity: .35;
-  animation: slThinkBreathe 1.6s var(--sl-ease) infinite;
+  content: none;
 }
 @keyframes slThinkBreathe {
   0%, 100% { opacity: .35; transform: scale(1); }
@@ -493,13 +634,15 @@ font-size: var(--nx-text-xs);
      is explicit, so we re-assert the prototype values. */
 .appShell .reasoningDetailsBody {
   margin: 0;
-  border-top: 1px solid var(--sl-border);
-  padding: 8px 10px;
+  /* 无框行：不再用顶部分割线，正文靠缩进挂在标题下面 */
+  border-top: 0;
+  border-left: 0;
+  padding: 4px 0 8px 20px;
   max-height: 30vh !important;
   overflow-y: auto !important;
   overscroll-behavior: contain !important;
   color: var(--sl-ink-muted) !important;
-  font-size: 11.5px;
+  font-size: var(--nx-text-base);
   line-height: 1.7;
   scrollbar-width: thin;
 }
@@ -719,9 +862,11 @@ font-size: var(--nx-text-sm);
    ══════════════════════════════════════════════════════════════ */
 .appShell .messageBlock.user > .message.user {
   padding: 8px 12px !important;
-  border: 1px solid color-mix(in srgb, var(--sl-azure) 30%, transparent) !important;
+  /* 用户气泡回到模板的中性灰：整屏纯白后，淡蓝气泡是第二块「色块」。
+     近白灰 + 极轻描边，靠形状和位置区分「我」与「助手」，不靠色相。 */
+  border: 1px solid color-mix(in srgb, var(--sl-ink) 8%, transparent) !important;
   border-radius: var(--sl-radius-md) !important;
-  background: var(--sl-azure-soft) !important;
+  background: color-mix(in srgb, var(--sl-ink) 4%, var(--sl-card)) !important;
   color: var(--sl-ink) !important;
 }
 .appShell .messageBlock.agent > .message.agent {
@@ -751,15 +896,13 @@ font-size: var(--nx-text-sm);
   background: var(--sl-canvas) !important;
 }
 
-/* 正文内部的段落 / 列表间距也一起收紧。
-   .markdownMessageText 的块级子元素带 `my-2`（8px），与外层刚收窄的
-   2px gap 叠加后，正文内部反而成了整页最宽的缝隙。用户要求整体
-   「紧挨着」，所以正文内部也压到 2px。
-   — Chinese: block margins inside the body were 8px, now larger than the
-     gaps we just tightened outside. Drop them to match. */
+/* 正文内部的段落 / 列表间距：回到可读的呼吸量。
+   早前为「紧挨着」压到 2px / 1px，实测读起来段落连成一片、列表没有分组感。
+   段落 10px、列表项 4px、行高 1.72 —— 与期望模板一致。
+   — English: paragraph rhythm back to 10px; list items 4px; line-height 1.72. */
 .appShell .assistantTurnText > .markdownMessageText :where(p, ul, ol, blockquote, table, hr) {
-  margin-top: 2px;
-  margin-bottom: 2px;
+  margin-top: 10px;
+  margin-bottom: 10px;
 }
 .appShell .assistantTurnText > .markdownMessageText :where(p, ul, ol, blockquote, table, hr):first-child {
   margin-top: 0;
@@ -768,35 +911,19 @@ font-size: var(--nx-text-sm);
   margin-bottom: 0;
 }
 .appShell .assistantTurnText > .markdownMessageText li {
-  margin-top: 1px;
-  margin-bottom: 1px;
+  margin-top: 4px;
+  margin-bottom: 4px;
+}
+.appShell .assistantTurnText > .markdownMessageText :where(ul, ol) {
+  padding-left: 22px;
 }
 
-/* ─── 正文首位的装饰 ─────────────────────────────────────────
-   用户反馈「正文首位缺点装饰」。回合抬头（.agentTurnRail）已经带了
-   20px 头像 + 名字，但那是整回合的标识；紧接着的第一段正文是纯文字
-   起头，视觉上「贴」在上一块工具卡的下面，读起来像两块内容粘在一起，
-   而不是一段新的发言。
-
-   给首段加一道 2px 的 --sl-plum 竖条 + 左侧留白。李子紫是这个应用
-   的身份色（侧栏 logo、空态、modePill 都在用），用在正文起首能把
-   「这句是新发言的开头」这件事标出来，同时与抬头一起构成回合的首饰。
-   仅限首段：后续段落不再重复，否则整篇正文会变成一列色条。
-   只在 :first-child 上生效；正文以列表/代码块开头时不加，避免错位。
-   — English: a plum rule marks where a new utterance starts, so the body
-     no longer reads as glued to the tool card above it. First paragraph
-     only; skipped when the body opens with a list or code block. */
-/* 注意：真实 DOM 是 .assistantTurnText > .markdownMessageText > p
-   （ItemView 的 MarkdownMessageText 自带这一层，:1039）。
-   先前写成 `.assistantTurnText > p` 匹配不到任何节点，所以这道竖条
-   从来没显示过 —— 这正是「首位没装饰」的直接原因。
-   — Chinese: the p lives one level deeper, under .markdownMessageText. */
-.appShell .assistantTurnText > .markdownMessageText > p:first-child,
-.appShell .assistantTurnText > p:first-child {
-  margin-left: 10px;
-  padding-left: 10px;
-  border-left: 2px solid var(--sl-plum, #6b3f86);
-}
+/* ─── 正文首段：不再加装饰 ───────────────────────────────────
+   曾给首段加过一道 2px 李子紫竖条，想把「新发言的开头」标出来。
+   实机上它和纯白界面格格不入（用户截图里最扎眼的一笔），而且过程组
+   本身已经用间距把正文与过程分开。这里直接去掉，首段与其余段落同宽。
+   — English: the plum rule on the first paragraph is gone; the process
+     group and spacing already separate the body from the steps above. */
 
 
 /* 助手正文（.assistantTurnText）的入场层次。
@@ -818,13 +945,12 @@ font-size: var(--nx-text-sm);
      flattening paragraphs and lists into flush-left runs with no bullets. */
 .appShell .assistantTurnText {
   white-space: normal;
-  animation: assistantTextBlockIn 0.42s var(--sl-ease, cubic-bezier(.2, .8, .2, 1)) both;
-  /* 回合气泡是 grid 容器（components.css 的 .richMessageText
-     `@apply grid gap-2`），8px 的行间距会与工具卡自身的 margin 相邻，
-     形成一条过宽的空带 —— 用户反馈「紧挨着不行吗」指的正是这里。
-     收到 2px。
-     — Chinese: the 8px grid gap stacked with block margins; drop to 2px. */
-  gap: 2px !important;
+  animation: none;
+  /* 回合气泡是 grid 容器，这里给出正文各块之间的呼吸量。
+     2px 是「紧挨着」时代的遗留值，整段读起来没有分段感；回到 10px，
+     与期望模板一致。行高同时提到 1.72，长回复更好读。 */
+  gap: 10px !important;
+  line-height: 1.72;
 }
 /* 逐块入场动画。段落等块级子元素住在 .markdownMessageText 里
    （ItemView.tsx:1039），不是 .assistantTurnText 的直接子元素；
@@ -859,11 +985,11 @@ font-size: var(--nx-text-sm);
    逐块动画交给完成后的重排（流式结束后 DOM 结构稳定，自然只播一次）。 */
 .appShell .assistantTurnText > .markdownMessageText > pre,
 .appShell .assistantTurnText > pre {
-  animation-name: assistantCodeBlockIn;
-  animation-duration: 0.5s;
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .appShell .assistantTurnText > .markdownMessageText > *,
   .appShell .assistantTurnText,
   .appShell .assistantTurnText > p,
   .appShell .assistantTurnText > ul,
@@ -906,4 +1032,310 @@ font-size: var(--nx-text-sm);
 .appShell .transcriptEarlierButton:disabled {
   cursor: default;
   opacity: 0.6;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   回合过程组（.turnProcessGroup）
+   一段没有正文隔开的连续「思考 / 工具 / 命令」合成一组：折叠后只有一行
+   摘要，展开后由左侧 1.5px 纵轨串联各节点。组内的 .reasoningDetails /
+   .toolBatchDetails / .commandExecBlock 仍是原来的 <details>，只是去掉
+   各自的边框与底色 —— 不再是一列独立方框。
+   层叠说明：本文件在 components.css 之后引入且未分层；这里的规则特异性
+   更高（.assistantTurnBubble .turnProcessGroup …），与既有 !important
+   冲突的属性同样带 !important，靠特异度取胜。
+   — English: one summary line for a run of process items; the inner
+     <details> keep their markup and only lose their boxes.
+   ══════════════════════════════════════════════════════════════ */
+.appShell .assistantTurnBubble .turnProcessGroup {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--sl-ink-muted);
+  font-size: var(--nx-text-base);
+}
+
+/* 摘要行：inline-flex、不换行；左侧 12px 让状态点落在纵轨上（纵轨中心 x=12.5）。 */
+.appShell .assistantTurnBubble .turnProcessGroup > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: auto;
+  max-width: 100%;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 6px 0 0;
+  border-radius: var(--sl-radius-md);
+  color: var(--sl-ink-muted);
+  font-size: var(--nx-text-base);
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  list-style: none;
+  cursor: pointer;
+  transition: background-color var(--sl-motion-fast) var(--sl-ease);
+}
+.appShell .assistantTurnBubble .turnProcessGroup > summary::-webkit-details-marker,
+.appShell .assistantTurnBubble .turnProcessGroup > summary::marker {
+  content: '';
+  display: none;
+}
+.appShell .assistantTurnBubble .turnProcessGroup > summary:hover {
+  background: color-mix(in srgb, var(--sl-ink) 4%, transparent);
+}
+.appShell .assistantTurnBubble .turnProcessGroup > summary:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-azure-focus);
+}
+.appShell .assistantTurnBubble .turnProcessGroup > summary > * {
+  flex: 0 0 auto;
+  margin: 0;
+}
+/* Codex 语法里过程行没有常驻圆点：只有正在跑的时候才亮一个，
+   跑完就什么都不留（状态信息已经在「过程 4m44s」里）。 */
+.appShell .assistantTurnBubble .pgDot {
+  display: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sl-azure);
+}
+.appShell .assistantTurnBubble .turnProcessGroup[data-live='true'] .pgDot {
+  display: inline-block;
+  animation: slThinkBreathe 1.6s var(--sl-ease) infinite;
+}
+.appShell .assistantTurnBubble .pgTitle {
+  color: var(--sl-ink-muted);
+  font-size: var(--nx-text-base);
+  font-weight: 500;
+}
+.appShell .assistantTurnBubble .pgPart,
+.appShell .assistantTurnBubble .pgElapsed {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sl-ink-muted);
+  font-size: var(--nx-text-base);
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* 分隔点与耗时用更浅一档，让「过程 / 思考 N 段 / 工具 N 次」成为阅读主体。 */
+.appShell .assistantTurnBubble .pgPart > span,
+.appShell .assistantTurnBubble .pgElapsed {
+  color: var(--sl-ink-faint);
+}
+.appShell .assistantTurnBubble .pgChevron {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  color: var(--sl-ink-faint);
+  transition: transform var(--sl-motion-fast) var(--sl-ease);
+}
+.appShell .assistantTurnBubble .pgChevron svg {
+  width: 14px;
+  height: 14px;
+}
+.appShell .assistantTurnBubble .turnProcessGroup[open] > summary .pgChevron {
+  transform: rotate(90deg);
+}
+
+/* 展开后是纯文字行：没有纵轨、没有节点圆点，靠行距和 hover 区分条目。 */
+.appShell .assistantTurnBubble .turnProcessGroup > .pgBody {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0;
+  margin: 2px 0 4px;
+  padding: 0;
+}
+.appShell .assistantTurnBubble .turnProcessGroup > .pgBody::before {
+  content: none;
+}
+
+/* 过程组里的节点只补两件基础样式没有的事：几何位置和轨上的圆点。
+   边框 / 底色 / 圆角已经在基础规则里改掉了，不再在这里逐项覆盖。
+   components.css:16356 的旧规则给这些 details 强制了 overflow-x:hidden !important，
+   盒子外的圆点会被裁掉。解决：把 details 盒子向左延伸到纵轨外侧
+   （margin-left -26 + padding-left 26，文字位置不变），圆点用 summary::after 画在
+   left:-22.5px —— 落在 details 盒子内（距其左缘 3.5px），不会被裁，且正好压在轨心上。 */
+.appShell .assistantTurnBubble .turnProcessGroup :is(.reasoningDetails, .toolBatchDetails, .commandExecBlock) {
+  position: relative;
+  width: 100%;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.appShell .assistantTurnBubble .turnProcessGroup :is(.reasoningDetails, .toolBatchDetails, .commandExecBlock) > summary {
+  position: relative;
+}
+.appShell .assistantTurnBubble .turnProcessGroup :is(.reasoningDetails, .toolBatchDetails, .commandExecBlock) > summary::after {
+  content: none !important;
+}
+.appShell .assistantTurnBubble .turnProcessGroup .reasoningDetails[data-running='true'] > summary::after,
+.appShell .assistantTurnBubble .turnProcessGroup .toolBatchDetails[data-running='true'] > summary::after {
+  border-color: var(--sl-azure);
+  background: var(--sl-azure);
+  animation: slThinkBreathe 1.6s var(--sl-ease) infinite;
+}
+.appShell .assistantTurnBubble .turnProcessGroup .commandExecBlock.failed > summary::after {
+  border-color: var(--sl-danger);
+  background: var(--sl-canvas);
+}
+
+/* 节点展开后的内容 */
+.appShell .assistantTurnBubble .turnProcessGroup .reasoningDetailsBody {
+  margin: 0;
+  padding: 2px 0 10px;
+  border-top: 0 !important;
+  border-left: 0 !important;
+  color: var(--sl-ink-muted) !important;
+  font-size: var(--nx-text-base);
+  line-height: 1.7;
+}
+.appShell .assistantTurnBubble .turnProcessGroup .toolBatchItems {
+  display: grid;
+  gap: 1px;
+  margin: 0 0 2px;
+  padding: 0;
+  border-top: 0 !important;
+  border-left: 0 !important;
+}
+.appShell .assistantTurnBubble .turnProcessGroup .toolBatchItems :is(.message.tool, .message.inlineTool) {
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: var(--sl-radius-sm);
+  background: transparent !important;
+}
+.appShell .assistantTurnBubble .turnProcessGroup .toolBatchItems :is(.message.tool, .message.inlineTool) > summary {
+  border-radius: var(--sl-radius-sm);
+}
+.appShell .assistantTurnBubble .turnProcessGroup .toolBatchItems :is(.message.tool, .message.inlineTool) > summary:hover {
+  background: color-mix(in srgb, var(--sl-ink) 4%, transparent) !important;
+}
+.appShell .assistantTurnBubble .turnProcessGroup .commandExecBlock > :not(summary) {
+  margin-left: 12px;
+}
+
+/* 过程组与正文、文件摘要之间留出呼吸空间 */
+.appShell .assistantTurnBubble .turnProcessGroup + :is(.assistantTurnText, .turnFileSummary, .turnAgentChip, .turnAgentLiveRow),
+.appShell .assistantTurnBubble :is(.assistantTurnText, .turnFileSummary) + .turnProcessGroup {
+  margin-top: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appShell .assistantTurnBubble .turnProcessGroup .pgDot,
+  .appShell .assistantTurnBubble .turnProcessGroup > summary::after,
+  .appShell .assistantTurnBubble .pgChevron {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* ── 消息列表视口（assistant-ui）──────────────────────────────────
+   滚动、吸底、锚定都归库所有：.transcript 只是布局壳，真正的滚动器是
+   这里的 .transcriptViewport。App 不再手写 rAF 贴底。 */
+.appShell .transcriptRoot,
+.appShell .transcriptViewport {
+  height: 100%;
+  min-height: 0;
+}
+
+.appShell .transcriptViewport {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* 视口自己不做左右留白：留白仍由 .messageBlock 按容器宽度分档，
+     否则 Virtuoso 时代的 917/897 裁字问题会换个位置重演。 */
+  padding: 0;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   转录区滚动条 · 常驻占位
+
+   现象：正文右侧有一条细滚动条，加载上下文时先出现再消失，正文跟着
+   横向重排一次 —— 那是滚动条出现/消失改变内容宽度造成的跳动。
+
+   做法：常驻滚动槽（overflow-y:scroll + scrollbar-gutter:stable），宽度永远
+   留着；滑块平时全透明、只在滚动时显形 —— 既不跳动，也不常驻一根竖条。
+   ── English: reserve the scrollbar gutter permanently so the transcript
+      never reflows when content grows; the track stays transparent.
+   ══════════════════════════════════════════════════════════════ */
+@layer components {
+  /* 整块对话区：**任何一级**都不再画滚动条。
+     用户反复看到的是「正文右缘一条带上下三角的灰条」——它不止一个来源：
+     视口本身、以及消息内部那些 max-height 的可滚动块（工具载荷
+     .toolPayloadValue 220px、思考正文 30vh、代码块…）各自都有一条原生
+     滚动条。上一轮只关了视口那条，所以内层的那几条还在，看着就是「还是不行」。
+     这里从 .transcript 起整棵子树一律 scrollbar-width:none：
+     内容照样能滚（滚轮/触控板/键盘），只是不再画条。
+     ⚠️ !important 必须带：base.css 有一条未分层的 `*{scrollbar-width:thin}`，
+     未分层的普通声明优先级高于任何 @layer 内的声明。
+     — English: no scrollbar anywhere inside the transcript subtree. Inner
+       max-height blocks (tool payloads, reasoning bodies, code) each painted
+       their own native bar; hiding only the viewport's was not enough. */
+  .appShell .transcript,
+  .appShell .transcript * {
+    scrollbar-width: none !important;
+  }
+  /* 老引擎（不认识 scrollbar-width）走 webkit 兜底。现代 Chromium 一旦看到
+     非 auto 的 scrollbar-width 就会忽略 ::-webkit-scrollbar，所以两者并存安全。 */
+  .appShell .transcript *::-webkit-scrollbar,
+  .appShell .transcriptViewport::-webkit-scrollbar {
+    width: 0 !important;
+    height: 0 !important;
+  }
+
+  .appShell .transcriptViewport {
+    /* 滚动照样能用，但**不画任何滑块**。
+       之前是「透明 thumb + 常驻槽位 + 滚动时显形」：在 Chromium 的 overlay
+       滚动条下确实看不见，可 Electron 用的是经典滚动条，透明 thumb 仍会
+       把槽位与滑块画在正文右缘 —— 用户截图里那条紧贴文字的灰条就是它。
+       位置指示已经由左侧轮次梯子承担，这里直接不要滑块。
+       ⚠️ 必须 !important：base.css 有一条未分层的
+       `* { scrollbar-width: thin; scrollbar-color: … }`，未分层的普通声明
+       优先级高于任何 @layer 内的声明。
+       — English: no scrollbar at all; the transcript still scrolls, position
+         is shown by the turn rail on the left. */
+    overflow-y: scroll !important;
+    scrollbar-width: none !important;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   助手正文 · 占满正文列
+
+   原型里 .agentMsg 是 88% 宽，因为那是一块带底色的气泡；现在助手消息
+   是纯文字列，88% 只会让右端留出 84px 参差的空白（实测正文 608px，
+   而正文列 695px），左边贴 96px、右边却空 180px，看着像"挤在右边"。
+
+   改成满宽后左右留白都是 96px（滚动条另占 10px），段落右端对齐。
+   ── English: the 88% cap dates from the bubble era; on a plain text
+      column it only creates a ragged 84px gap on the right.
+   ══════════════════════════════════════════════════════════════ */
+@layer components {
+  .appShell .message.agent {
+    max-width: 100% !important;
+  }
+}
+
+/* 长代码在块内横向滚动，正文的列宽由 .assistantTurnBubble 控制。 */
+.appShell .codeBlock {
+  max-width: 100%;
+  min-width: 0;
+}
+.appShell .codeBlock pre {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-wrap: normal;
+}
+.appShell .codeBlock code {
+  white-space: pre;
 }

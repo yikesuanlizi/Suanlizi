@@ -103,12 +103,30 @@ export class ModelGateway {
     req: Omit<ChatCompletionRequest, 'model' | 'stream'>,
     options?: ModelRequestOptions,
   ): AsyncGenerator<StreamEvent> {
-    const stream = this.protocol === 'anthropic'
-      ? this.anthropicChatStream(req, options)
-      : this.profile.transport === 'openai_responses'
-        ? this.openaiResponsesStream(req, options)
-        : this.openaiChatStream(req, options);
-    yield* this.withStreamIdleWatchdog(stream, options);
+    /* 父级取消与空闲看门狗必须作用在同一条 fetch 上：旧实现让 watchdog
+       abort 自己新建的 controller，却没有把它交给 fetch，所以「流空闲超时」
+       根本无法中断底层读取，只能等总超时误杀。 */
+    // — English: share one controller between the parent signal, the idle
+    //   watchdog and the fetch; aborting a private controller never cancelled
+    //   the actual response body.
+    const parentSignal = options?.signal;
+    const controller = new AbortController();
+    const abortFromParent = () => controller.abort(parentSignal?.reason);
+    if (parentSignal) {
+      if (parentSignal.aborted) abortFromParent();
+      else parentSignal.addEventListener('abort', abortFromParent, { once: true });
+    }
+    const requestOptions: ModelRequestOptions = { ...options, signal: controller.signal };
+    try {
+      const stream = this.protocol === 'anthropic'
+        ? this.anthropicChatStream(req, requestOptions)
+        : this.profile.transport === 'openai_responses'
+          ? this.openaiResponsesStream(req, requestOptions)
+          : this.openaiChatStream(req, requestOptions);
+      yield* this.withStreamIdleWatchdog(stream, controller);
+    } finally {
+      parentSignal?.removeEventListener('abort', abortFromParent);
+    }
   }
 
   getProfile(): ProviderProfile {
@@ -364,7 +382,7 @@ export class ModelGateway {
       : this.config;
     const body = buildResponsesRequest(request, responseConfig, options, false);
     if (this.profile.id === 'llama_cpp') await this.assertLlamaRequestFitsContext(body);
-    const response = await this.openaiResponsesFetch(body, options);
+    const response = await this.openaiResponsesFetch(body, options, true);
     if (!response.ok) {
       const text = await response.text().catch(() => '');
       if (isResponsesUnsupported(response.status, text)) {
@@ -411,25 +429,23 @@ export class ModelGateway {
 
   /**
    * 流式空闲看门狗：只在等待下一帧时计时。任何 delta/tool/usage 帧都会重置；
-   * 长思考不应被旧的“总响应超时”误杀。
+   * 长思考不应被旧的“总响应超时”误杀。controller 与真实 fetch 共用，
+   * 所以空闲超时能真正中断读取。
+   * — English: idle watchdog shares the request controller so an idle stream is
+   * actually cancelled, while any incoming frame resets the timer.
    */
   private async *withStreamIdleWatchdog(
     stream: AsyncGenerator<StreamEvent>,
-    options?: ModelRequestOptions,
+    controller: AbortController,
   ): AsyncGenerator<StreamEvent> {
     const idleTimeoutMs = Math.max(1_000, this.config.streamIdleTimeoutMs ?? 300_000);
-    const controller = new AbortController();
-    const parentSignal = options?.signal;
-    const abortFromParent = () => controller.abort(parentSignal?.reason);
-    if (parentSignal) {
-      if (parentSignal.aborted) abortFromParent();
-      else parentSignal.addEventListener('abort', abortFromParent, { once: true });
-    }
+    let idleError: ModelStreamIdleTimeoutError | null = null;
     let idleTimer: ReturnType<typeof setTimeout> | null = null;
     const armIdleTimer = () => {
       if (idleTimer !== null) clearTimeout(idleTimer);
       idleTimer = setTimeout(() => {
-        controller.abort(new ModelStreamIdleTimeoutError(idleTimeoutMs));
+        idleError = new ModelStreamIdleTimeoutError(idleTimeoutMs);
+        controller.abort(idleError);
       }, idleTimeoutMs);
     };
     const iterator = stream[Symbol.asyncIterator]();
@@ -440,8 +456,7 @@ export class ModelGateway {
         try {
           result = await iterator.next();
         } catch (error) {
-          const idleError = controller.signal.reason;
-          if (controller.signal.aborted && idleError instanceof ModelStreamIdleTimeoutError) throw idleError;
+          if (idleError) throw idleError;
           throw error;
         }
         if (result.done) return;
@@ -450,18 +465,22 @@ export class ModelGateway {
       }
     } finally {
       if (idleTimer !== null) clearTimeout(idleTimer);
-      parentSignal?.removeEventListener('abort', abortFromParent);
       await iterator.return?.(undefined).catch(() => undefined);
     }
   }
   /** POST /responses for remote OpenAI-compatible gateways and llama-server. */
-  private openaiResponsesFetch(body: ResponsesRequest, options?: ModelRequestOptions): Promise<Response> {
+  private openaiResponsesFetch(
+    body: ResponsesRequest,
+    options?: ModelRequestOptions,
+    stream = false,
+  ): Promise<Response> {
     if (this.profile.id === 'llama_cpp') {
       const client = this.llamaClient;
       if (!client) return Promise.reject(new Error('llama.cpp client is unavailable'));
       return client.responses(body as unknown as Record<string, unknown>, {
         signal: options?.signal,
         onRetry: options?.onRetry,
+        releaseTimeoutOnHeaders: stream,
       });
     }
     // DeepSeek 的 Responses 官方基址不带 /v1，Chat 仍沿用 /v1。
@@ -473,7 +492,7 @@ export class ModelGateway {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...this.baseHeaders() },
       body: JSON.stringify(body),
-    }, options, this.config.timeoutMs ?? 120_000);
+    }, options, this.config.timeoutMs ?? 120_000, stream);
   }
 
   // OpenAI 非流式补全：补齐 model/max_tokens/temperature/top_p/reasoning_effort 后请求
@@ -496,7 +515,7 @@ export class ModelGateway {
   ): AsyncGenerator<StreamEvent> {
     const body = this.buildOpenAiChatRequest(req, true, options);
     await this.assertLlamaRequestFitsContext(body);
-    const resp = await this.openaiFetch(body, options);
+    const resp = await this.openaiFetch(body, options, true);
     const reader = resp.body?.getReader();
     if (!reader) {
       yield { type: 'error', error: new Error('Response body is not readable') };
@@ -506,13 +525,18 @@ export class ModelGateway {
   }
 
   // OpenAI POST /chat/completions：带超时与错误文本截断
-  private async openaiFetch(body: ChatCompletionRequest, options?: ModelRequestOptions): Promise<Response> {
+  private async openaiFetch(
+    body: ChatCompletionRequest,
+    options?: ModelRequestOptions,
+    stream = false,
+  ): Promise<Response> {
     if (this.profile.id === 'llama_cpp') {
       const client = this.llamaClient;
       if (!client) throw new Error('llama.cpp client is unavailable');
       return client.chat(body, {
         signal: options?.signal,
         onRetry: options?.onRetry,
+        releaseTimeoutOnHeaders: stream,
       });
     }
     const chatBaseUrl = this.profile.id === 'deepseek'
@@ -523,7 +547,7 @@ export class ModelGateway {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...this.baseHeaders() },
       body: JSON.stringify(body),
-    }, options, this.config.timeoutMs ?? 120_000);
+    }, options, this.config.timeoutMs ?? 120_000, stream);
     if (!resp.ok) {
       const text = await resp.text().catch(() => '');
       throw new Error(`${this.profile.displayName} gateway error (${resp.status}): ${formatGatewayErrorBody(text)}`);
@@ -619,7 +643,7 @@ export class ModelGateway {
     options?: ModelRequestOptions,
   ): Promise<ChatCompletionResponse> {
     const anthroReq = convertToAnthropic(req, this.config, this.cacheStrategy);
-    const resp = await this.anthropicFetch(anthroReq, options);
+    const resp = await this.anthropicFetch(anthroReq, options, true);
     const anthroResp = (await resp.json()) as AnthropicMessageResponse;
     return convertAnthropicResponse(anthroResp, this.config.model, this.cacheStrategy);
   }
@@ -643,7 +667,11 @@ export class ModelGateway {
   }
 
   // Anthropic POST /messages：需要带 anthropic-version header
-  private async anthropicFetch(body: AnthropicMessageRequest, options?: ModelRequestOptions): Promise<Response> {
+  private async anthropicFetch(
+    body: AnthropicMessageRequest,
+    options?: ModelRequestOptions,
+    stream = false,
+  ): Promise<Response> {
     const url = `${this.baseUrl}/messages`;
     const resp = await this.fetchWithRetry(url, {
       method: 'POST',
@@ -653,7 +681,7 @@ export class ModelGateway {
         ...this.baseHeaders(),
       },
       body: JSON.stringify(body),
-    }, options, this.config.timeoutMs ?? 120_000);
+    }, options, this.config.timeoutMs ?? 120_000, stream);
     if (!resp.ok) {
       const text = await resp.text().catch(() => '');
       throw new Error(`Anthropic gateway error (${resp.status}): ${text.slice(0, 500)}`);
@@ -667,6 +695,7 @@ export class ModelGateway {
     init: RequestInit,
     options?: ModelRequestOptions,
     timeoutMs = this.config.timeoutMs ?? 120_000,
+    releaseTimeoutOnHeaders = false,
   ): Promise<Response> {
     const policy = {
       maxAttempts: Math.max(1, Math.floor(this.config.retry?.maxAttempts ?? 3)),
@@ -674,26 +703,50 @@ export class ModelGateway {
       maxDelayMs: Math.max(0, Math.floor(this.config.retry?.maxDelayMs ?? 3_000)),
     };
     let lastError: unknown;
+    const parentSignal = options?.signal;
     for (let attempt = 1; attempt <= policy.maxAttempts; attempt++) {
-      // 每次重试都创建新的超时 signal。复用第一次请求的 signal 会让后续
+      // 每次重试都创建独立控制器与计时器。复用第一次请求的 signal 会让后续
       // 重试在旧计时器到期后立即失败，表现为“连续意外报错”。
-      const attemptSignal = withTimeoutSignal(options?.signal, timeoutMs);
+      // — English: each attempt gets its own controller/timer.
+      const controller = new AbortController();
+      const abortFromParent = () => controller.abort(parentSignal?.reason);
+      if (parentSignal) {
+        if (parentSignal.aborted) abortFromParent();
+        else parentSignal.addEventListener('abort', abortFromParent, { once: true });
+      }
+      let timedOut = false;
+      const timeoutTimer = setTimeout(() => {
+        timedOut = true;
+        controller.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+      }, timeoutMs);
+      let response: Response | null = null;
       try {
-        const response = await fetch(url, { ...init, signal: attemptSignal });
+        response = await fetch(url, { ...init, signal: controller.signal });
+        /* 流式请求只要拿到响应头就放开「总超时」：之后由空闲看门狗决定是否
+           卡死。否则一个持续输出但总时长超过 120 秒的思考/回复会被误杀。 */
+        // — English: for streaming calls the request timeout covers headers only;
+        //   the idle watchdog owns the rest of the stream.
+        if (releaseTimeoutOnHeaders) clearTimeout(timeoutTimer);
         if (!isRetryableStatus(response.status) || attempt >= policy.maxAttempts) {
           return response;
         }
+        clearTimeout(timeoutTimer);
         lastError = new HttpRetryError(response.status);
       } catch (error) {
         // 用户主动取消不能进入重试链，否则停止按钮会被误显示成流中断。
-        if (options?.signal?.aborted) throw error;
-        if (isTimeoutAbort(attemptSignal, error)) {
+        if (parentSignal?.aborted) throw error;
+        if (timedOut || isTimeoutAbort(controller.signal, error)) {
           lastError = new ModelRequestTimeoutError(timeoutMs, { cause: error });
         } else {
           lastError = error;
         }
         if (!isRetryableFetchError(error) || attempt >= policy.maxAttempts) {
           throw lastError;
+        }
+      } finally {
+        if (!response) {
+          clearTimeout(timeoutTimer);
+          parentSignal?.removeEventListener('abort', abortFromParent);
         }
       }
       const delayMs = backoffDelay(attempt, policy.initialDelayMs, policy.maxDelayMs);
@@ -705,7 +758,7 @@ export class ModelGateway {
         error: lastError instanceof Error && !(lastError instanceof HttpRetryError) ? lastError.message : undefined,
       });
       await sleep(delayMs);
-      if (options?.signal?.aborted) throw options.signal.reason ?? new DOMException('The operation was aborted', 'AbortError');
+      if (parentSignal?.aborted) throw parentSignal.reason ?? new DOMException('The operation was aborted', 'AbortError');
     }
     throw lastError instanceof Error ? lastError : new Error(String(lastError));
   }

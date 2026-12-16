@@ -1,0 +1,80 @@
+name: Windows 安装包发布
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: 核对标签与版本
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "标签与 package.json 版本不一致" }
+      - name: 安装依赖
+        run: npm ci
+      - name: 检查源码与构建
+        run: |
+          npm run check:source-artifacts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build
+      - name: 核心回归
+        run: npx vitest run tests/packaging apps/desktop/src apps/api/src/routes/modelCatalogRoute.test.ts packages/protocol/src packages/model-gateway/src packages/runtime/src/agent.test.ts --reporter=dot
+      - name: 构建 Windows x64 安装包
+        run: npm run desktop:build
+      - name: 生成 SHA256 校验文件
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem apps/desktop/release -Filter *.exe)
+          if ($installers.Count -ne 1) { throw "安装包数量异常：$($installers.Count)" }
+          if ($installers[0].Length -lt 10000000) { throw "安装包大小异常" }
+          $hash = (Get-FileHash -LiteralPath $installers[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($installers[0].Name)" | Set-Content apps/desktop/release/SHA256SUMS.txt -Encoding utf8NoBOM
+      - name: 保存构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-${{ github.ref_name }}
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.blockmap
+            apps/desktop/release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: 发布 Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $version = $tag.TrimStart('v')
+          $notes = "docs/releases/$tag.md"
+          if (!(Test-Path -LiteralPath $notes)) { throw "缺少发行说明：$notes" }
+          $existing = gh release view $tag --json isDraft 2>$null
+          if ($LASTEXITCODE -eq 0 -and !($existing | ConvertFrom-Json).isDraft) { throw "该版本已公开发布，禁止覆盖附件，请递增版本" }
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --verify-tag --draft --title "Suanlizi $version" --notes-file $notes
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          $assets = @(Get-ChildItem apps/desktop/release -File | Where-Object { $_.Extension -in '.exe', '.blockmap' -or $_.Name -eq 'SHA256SUMS.txt' } | ForEach-Object { $_.FullName })
+          gh release upload $tag @assets --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit $tag --draft=false --latest --title "Suanlizi $version" --notes-file $notes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

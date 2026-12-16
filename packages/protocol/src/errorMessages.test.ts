@@ -12,10 +12,24 @@ describe('formatSuanliziErrorMessage', () => {
     expect(formatSuanliziErrorMessage(undefined, 'The operation was aborted due to timeout', 'zh')).toContain('超时');
   });
   it('formats a raw timeout for the toast path', () => {
+    /* 通用 abort 文案没有工具上下文：它来自 HTTP 请求被取消，应归为模型响应超时，
+       否则用户会以为工具超时并反复调整工具超时设置。 */
+    // — English: a generic abort has no tool context; it belongs to the model
+    //   response, not to the tool timeout setting.
     expect(formatSuanliziErrorMessage(undefined, 'The operation was aborted due to timeout', 'zh'))
-      .toContain('操作超时');
+      .toContain('模型响应超时');
     expect(formatSuanliziErrorMessage(undefined, 'The operation was aborted due to timeout', 'en'))
+      .toContain('model response timed out');
+    expect(formatSuanliziErrorMessage(undefined, 'Tool shell_command timed out after 600000ms', 'zh'))
+      .toContain('操作超时');
+    expect(formatSuanliziErrorMessage(undefined, 'Tool shell_command timed out after 600000ms', 'en'))
       .toContain('operation timed out');
+  });
+  it('names the idle stream timeout instead of blaming the tool', () => {
+    expect(formatSuanliziErrorMessage(undefined, 'Model stream was idle for more than 300000ms', 'zh'))
+      .toContain('空闲超时');
+    expect(formatSuanliziErrorMessage({ kind: 'ResponseStreamDisconnected', reason: 'timeout', timeoutMs: 300_000 }, 'stream stalled', 'zh'))
+      .toContain('模型响应超时（300 秒）');
   });
   it('formats structured Ops and request-boundary codes instead of leaking internal codes', () => {
     expect(formatSuanliziErrorMessage(undefined, 'OPS_KNOWLEDGE_REQUIRED: Select a knowledge base', 'zh'))

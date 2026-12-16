@@ -40,9 +40,14 @@ const COLOUR_TOKENS = [
 
 /** 原型里出现的具体取值，防止"变量在但值被换掉"。 */
 const EXPECTED_LIGHT: Record<string, string> = {
-  '--sl-canvas': '#f7f8fa', '--sl-panel': '#f1f3f6', '--sl-card': '#ffffff',
+  '--sl-canvas': '#ffffff', '--sl-panel': '#ffffff', '--sl-card': '#ffffff',
   '--sl-border': '#e4e7ec', '--sl-border-strong': '#cfd4dc',
-  '--sl-ink': '#16181c', '--sl-ink-muted': '#5c6672', '--sl-ink-faint': '#8d97a3',
+  // 墨色三档比原型再深一档（#16181c/#5c6672/#8d97a3 → 下面这组）：
+  // 用户反馈"字小、发灰、找不到重点"。字号已抬到 13/14px，墨色同步压深，
+  // 正文对比度从 12.6:1 提到 15.1:1，辅助文字从 4.6:1 提到 6.6:1。
+  // — English: one notch darker than the prototype's ink triple, paired with
+  //   the larger font tiers; body contrast 12.6→15.1, muted 4.6→6.6.
+  '--sl-ink': '#14161a', '--sl-ink-muted': '#4d5663', '--sl-ink-faint': '#78828f',
   '--sl-plum': '#6b3f86', '--sl-plum-soft': '#f3ecf8',
   '--sl-azure': '#5b8dd6', '--sl-azure-strong': '#3f6fb5', '--sl-azure-soft': '#e8f0fb',
   '--sl-ok': '#4b9b73', '--sl-warn': '#c89034', '--sl-danger': '#c25c62',
@@ -51,7 +56,8 @@ const EXPECTED_LIGHT: Record<string, string> = {
 const EXPECTED_DARK: Record<string, string> = {
   '--sl-canvas': '#16181b', '--sl-panel': '#1b1d20', '--sl-card': '#232528',
   '--sl-border': '#33363b', '--sl-border-strong': '#454950',
-  '--sl-ink': '#edeef0', '--sl-ink-muted': '#a3a9b2', '--sl-ink-faint': '#767c85',
+  // 深色同理：辅助两档提亮，避免深底上的灰字糊成一片。
+  '--sl-ink': '#edeef0', '--sl-ink-muted': '#b2b8c1', '--sl-ink-faint': '#8b929b',
   '--sl-plum': '#a882c4', '--sl-plum-soft': '#2a2431',
   '--sl-azure': '#8fb4e0', '--sl-azure-strong': '#a8c6e8', '--sl-azure-soft': '#1f2a38',
   '--sl-ok': '#6cbb92', '--sl-warn': '#d9a441', '--sl-danger': '#dd7a80',
@@ -114,18 +120,19 @@ describe('suanlizi token layer', () => {
   });
 
   it('defines the six font-size tiers with the exact prototype values', () => {
-    // 文档 §四 任务D 的阶梯：10 / 11 / 12 / 13 / 15 / 17。
+    // 2026-12 重定标：10/11/12/13/15/17 → 11/12/13/14/16/18（整体上移一档）。
+    // 起因：根字号是 13px，Tailwind 的 text-sm=0.875rem 实际渲染成 11.375px，
+    // 正文比设计值小了一整档；只在旧阶梯上微调救不回来。
     // 值必须精确 —— 档位少 1px 就会让整块界面缩水，而且 token 被"看起来差不多"
     // 的值悄悄改写时，下游全部 font-size 都会跟着变、却没有任何测试报错。
-    // — English: exact values, because a silent 1px drift here changes every
-    //   consumer at once and no other test would catch it.
+    // — English: exact values; a silent 1px drift here changes every consumer.
     const TIERS: Record<string, string> = {
-      '--nx-text-xs': '10px',
-      '--nx-text-sm': '11px',
-      '--nx-text-base': '12px',
-      '--nx-text-md': '13px',
-      '--nx-text-lg': '15px',
-      '--nx-text-xl': '17px',
+      '--nx-text-xs': '11px',
+      '--nx-text-sm': '12px',
+      '--nx-text-base': '13px',
+      '--nx-text-md': '14px',
+      '--nx-text-lg': '16px',
+      '--nx-text-xl': '18px',
     };
     for (const [token, value] of Object.entries(TIERS)) {
       expect(variables).toContain(`${token}: ${value};`);

@@ -35,6 +35,7 @@ function validTask(overrides: Record<string, unknown> = {}) {
     id: 'task-1',
     threadId: 'thread-1',
     objective: '把鉴权缺口审计清楚',
+    origin: 'explicit_goal',
     acceptanceCriteria: ['所有缺口都有证据结论'],
     status: 'pending',
     runIds: [],

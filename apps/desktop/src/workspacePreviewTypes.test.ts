@@ -92,4 +92,29 @@ describe('workspace preview types', () => {
     expect(component).toContain('复制文件地址');
     expect(component).toContain('复制文件名');
   });
+
+  it('highlights source and fenced blocks with VSCode-style token colours', () => {
+    const component = readFileSync(join(here, 'components', 'WorkspaceFilesPanel.tsx'), 'utf-8');
+    const styles = readStyleChain(join(here, 'styles.css'));
+
+    // 用户原话：「这个文件预览显示的字实在是有点小，我也希望加上 vscode 风格多彩颜色字体。」
+    // 源码视图按扩展名推断语言后走 highlight.js；Markdown 的围栏代码块同一套。
+    expect(component).toContain('highlightCode');
+    expect(component).toContain('languageForFileName');
+    expect(component).toContain('languageFromClassName');
+    expect(component).toContain('dangerouslySetInnerHTML');
+
+    // 字号放大：源码 13.5px、渲染正文 15px、围栏代码 13px。
+    expect(styles).toMatch(/\.workspaceSourcePreview[\s\S]{0,200}font-size:\s*13\.5px\s*!important/);
+    expect(styles).toMatch(/\.workspaceMarkdownPreview[\s\S]{0,200}font-size:\s*15px\s*!important/);
+    expect(styles).toMatch(/\.workspaceMarkdownPreview :where\(pre\)[\s\S]{0,200}font-size:\s*13px\s*!important/);
+
+    // VSCode Light+ / Dark+ 的关键取色各抽查一条，防止被后续样式覆盖成单色。
+    expect(styles).toContain('#a31515'); // Light+ 字符串
+    expect(styles).toContain('#0000ff'); // Light+ 关键字
+    expect(styles).toContain('#ce9178'); // Dark+ 字符串
+    expect(styles).toContain('#569cd6'); // Dark+ 关键字
+    expect(styles).toContain('.hljs-comment');
+    expect(styles).toContain('.hljs-keyword');
+  });
 });

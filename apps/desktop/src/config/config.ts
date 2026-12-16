@@ -201,7 +201,7 @@ export function normalizeCustomBackground(
  * 内置主题的画布底色；自定义背景首次开启时用它播种，切主题时用它判断是否跟随。
  * — English: built-in canvas colours used to seed and follow the theme.
  */
-export const THEME_CANVAS_COLOURS = { light: '#f5f7fa', dark: '#18191b' } as const;
+export const THEME_CANVAS_COLOURS = { light: '#ffffff', dark: '#18191b' } as const;
 
 /** 界面切换动画的三个独立开关。 */
 export interface TransitionAnimationConfig {

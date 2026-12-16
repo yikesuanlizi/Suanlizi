@@ -183,7 +183,7 @@ export function deriveSurfacePalette(backgroundColor: string, options: DeriveOpt
   const background = parseHex(backgroundColor);
   if (!background) {
     if (options.fallback) return options.fallback;
-    return deriveSurfacePalette('#f5f7fa', { isDark: options.isDark, imagePresent: options.imagePresent });
+    return deriveSurfacePalette('#ffffff', { isDark: options.isDark, imagePresent: options.imagePresent });
   }
   const isDark = options.isDark ?? luminance(background) < 0.5;
 

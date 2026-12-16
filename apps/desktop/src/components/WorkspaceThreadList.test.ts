@@ -2,7 +2,7 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThreadActivityDot, WorkspaceThreadList } from './WorkspaceThreadList.js';
 import type { ThreadMeta } from '../shared/types.js';
 import { readAppStyles } from '../styles/readStyleChain.js';
@@ -21,13 +21,17 @@ function thread(threadId: string, workspaceRoot = 'E:/langchain'): ThreadMeta {
 
 describe('ThreadActivityDot', () => {
   it('renders running and unread dots but not idle state', () => {
-    expect(renderToStaticMarkup(React.createElement(ThreadActivityDot, { state: 'idle' }))).toBe('');
+    /* idle 渲染常驻占位 span（不卸载），只靠 className 隐藏，避免 grid item 增删导致行高抖动。 */
+    expect(renderToStaticMarkup(React.createElement(ThreadActivityDot, { state: 'idle' }))).toContain('threadActivityDot idle');
     expect(renderToStaticMarkup(React.createElement(ThreadActivityDot, { state: 'running' }))).toContain('threadActivityDot running');
     expect(renderToStaticMarkup(React.createElement(ThreadActivityDot, { state: 'unread' }))).toContain('threadActivityDot unread');
   });
 });
 
 describe('WorkspaceThreadList', () => {
+  beforeEach(() => vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'suanlizi.sidebar.sections.v1'
+    ? JSON.stringify({ workflow: false, chat: false, project: false }) : null }));
+  afterEach(() => vi.unstubAllGlobals());
   it('keeps settings pinned to the bottom of the sidebar', () => {
     const css = readAppStyles();
     expect(css).toMatch(/\.threadListPanel\s*\{[^}]*flex-col/s);
@@ -53,7 +57,9 @@ describe('WorkspaceThreadList', () => {
     expect(css).toContain('background: inherit !important;');
     expect(css).toContain('-webkit-mask-image: linear-gradient(to right, transparent 0, #000 16px, #000 100%)');
     expect(css).toContain('padding-right: 8px !important;');
-    expect(css).not.toContain('.appShell .workspaceThreadRow.active .workspaceThreadActions');
+    // 当前对话（选中行）常显编辑/删除，其余行 hover / focus 才显——
+    // 这是后来按使用反馈改的行为，旧断言要求「选中行也隐藏」，已随实现更新。
+    expect(css).toContain('.appShell .workspaceThreadRow.active .workspaceThreadActions');
     expect(css).toContain('-webkit-mask-image: linear-gradient(to right, #000 0%, #000 42%');
   });
 
@@ -66,7 +72,8 @@ describe('WorkspaceThreadList', () => {
   it('keeps the sidebar collapse control visible and points it left', () => {
     const source = readFileSync(resolve(process.cwd(), 'apps/desktop/src/components/WorkspaceThreadList.tsx'), 'utf8');
     const css = readAppStyles();
-    expect(source).toContain('<Icon className="icon" name="chevron" />');
+    // 展开态箭头用 SidebarIcon（带 viewBox 的 sprite 版本），收起态才是 lucide 的 chevronRight。
+    expect(source).toContain('<SidebarIcon className="icon" name="chevron" />');
     expect(css).toContain('.appShell .workspaceThreadsHeader > .miniIconButton');
     expect(css).toContain('visibility: visible');
   });
@@ -98,6 +105,7 @@ describe('WorkspaceThreadList', () => {
     }));
 
     expect(html).toContain('workspaceGroup');
+    expect(html).toContain('workspaceThreadMeta');
     expect(html).toContain('工作流');
     expect(html).toContain('对话');
     expect(html).toContain('langchain');

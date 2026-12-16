@@ -97,4 +97,62 @@ describe('ModelsPage flat list', () => {
     expect(html).not.toContain('默认模型');
     expect(html).toContain('modelProviderSelect');
   });
+
+  it('folds provider groups and keeps the actions under the form', () => {
+    const html = render();
+
+    // 用户原话：「模型为什么不能根据厂商折叠呢？」
+    // 每个厂商行前一个 ▸/▾ 折叠箭头，并且带 aria-expanded，
+    // 折叠状态由 React state 管，不靠 CSS 隐藏。
+    expect((html.match(/class="provToggle"/g) ?? []).length).toBe(4);
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('折叠 忆AI');
+    // 折叠后的文案是渲染时才出现的（默认全部展开）。
+    expect(html).not.toContain('展开 忆AI');
+    // 左列顶部有批量折叠开关。
+    expect(html).toContain('provListHead');
+    expect(html).toContain('provListToggle');
+    expect(html).toContain('折叠全部');
+
+    // 用户原话：「这个保存修改和折叠放在表单下面」——
+    // 操作区必须在右列表单内部，且排在最后一个表单项之后。
+    const splitRight = html.slice(html.indexOf('setSplitR'));
+    expect(splitRight).toContain('setActions setActions--form');
+    expect(splitRight.indexOf('setActions setActions--form')).toBeGreaterThan(splitRight.indexOf('已保存密钥'));
+    // 顶部不再有独立的操作栏（保存按钮不在 .setMainScroll 顶层）。
+    const mainScroll = html.slice(html.indexOf('setMainScroll'));
+    expect(mainScroll.indexOf('setActions setActions--form')).toBeGreaterThan(mainScroll.indexOf('setSplitR'));
+  });
+
+  it('marks the edited model row, not the whole provider block', () => {
+    const html = render();
+    const source = readFileSync(new URL('./ModelsPage.tsx', import.meta.url), 'utf-8');
+
+    // 用户原话：「怎么选中模型只是厂商范围不是模型行？」
+    // 之前 .prov--on 打在厂商容器上，模型行是它的子元素，
+    // 于是「选中一个模型」看起来像「整块厂商被选中」。
+    // 现在厂商容器只有 prov--has-editing（弱标记），选中态落在模型行的 provM--on 上。
+    expect(html).not.toContain('prov--on');
+    expect(html).toContain('prov--has-editing');
+
+    // 选中态挂到模型行上（editingPresetId 命中哪一行，哪一行才有 provM--on）。
+    expect(source).toContain("isEditing ? 'provM--on' : ''");
+    expect(source).toContain('editingPresetId === preset.id');
+    // 厂商容器只保留「这一组里有正在编辑的模型」这个弱标记。
+    expect(source).toContain("groupHasEditing ? 'prov--has-editing' : ''");
+  });
+
+  it('persists the collapsed provider state across settings drawer sessions', () => {
+    const source = readFileSync(new URL('./ModelsPage.tsx', import.meta.url), 'utf-8');
+
+    // 用户原话：「这个折叠不是存储状态，我关了设置页面下次就重置展开了」
+    // 折叠状态必须落到存储里，不能只活在组件 state。
+    expect(source).toContain('suanlizi.settings.models.collapsedProviders');
+    expect(source).toContain('localStorage.getItem');
+    expect(source).toContain('localStorage.setItem');
+    // 读回来的折叠集合要喂给初始 state。
+    expect(source).toContain('useState<Record<string, boolean>>(() => loadCollapsedProviders())');
+    // 改动后要立刻写回，不必等面板关闭。
+    expect(source).toContain('saveCollapsedProviders(collapsedProviders)');
+  });
 });

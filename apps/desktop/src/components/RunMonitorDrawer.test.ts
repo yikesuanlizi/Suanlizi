@@ -185,12 +185,13 @@ describe('RunMonitorDrawer', () => {
       selectedTrace: skillTrace,
     }));
 
-    expect(mcpHtml).toContain('resourceKind');
+    /* 字段标签走中文（FIELD_LABELS），不再断言原始 key。 */
+    expect(mcpHtml).toContain('资源类型');
     expect(mcpHtml).toContain('MCP');
-    expect(mcpHtml).toContain('server');
+    expect(mcpHtml).toContain('服务');
     expect(mcpHtml).toContain('example-mcp');
     expect(mcpHtml).toContain('search_code');
-    expect(skillHtml).toContain('resourceKind');
+    expect(skillHtml).toContain('资源类型');
     expect(skillHtml).toContain('Skill');
     expect(skillHtml).toContain('frontend-design');
   });
@@ -210,7 +211,8 @@ describe('RunMonitorDrawer', () => {
   it('queues activity trace jumps until trace data is available', () => {
     const monitorSource = readFileSync(join(here, '..', 'features', 'monitor', 'runMonitor.ts'), 'utf-8');
     const stateSource = readFileSync(join(here, '..', 'features', 'monitor', 'runMonitorState.ts'), 'utf-8');
-    const appSource = readFileSync(join(here, '..', 'main.tsx'), 'utf-8');
+    /* 入口已经收敛成 createRoot，跳转接线在 App.tsx。 */
+    const appSource = readFileSync(join(here, '..', 'App.tsx'), 'utf-8');
 
     expect(monitorSource).toContain('focusTraceTarget');
     expect(monitorSource).toContain("dispatch({ type: 'queue-trace-target'");
@@ -266,7 +268,10 @@ describe('RunMonitorDrawer', () => {
     const guard = styles.slice(styles.lastIndexOf('/* Desktop shell regression guard */'));
 
     expect(guard).toContain('max-width: calc(100vw - 24px);');
-    expect(guard).toContain('grid-template-columns: minmax(220px, 0.82fr) minmax(0, 1.2fr) minmax(260px, 0.95fr);');
+    /* 三栏配比：中间时间线窄、右侧详情宽（用户要求）。
+       旧值是 0.82fr / 1.2fr / 0.95fr —— 时间线独吞 686px，详情被挤到 300px。 */
+    expect(guard).toContain('grid-template-columns: 260px minmax(300px, 0.9fr) minmax(380px, 1.3fr);');
+    expect(guard).not.toContain('minmax(220px, 0.82fr)');
     expect(guard).toContain('@media (max-width: 1180px)');
     expect(guard).toContain('.runMonitorBody--medium');
     expect(guard).toContain('@media (max-width: 760px)');

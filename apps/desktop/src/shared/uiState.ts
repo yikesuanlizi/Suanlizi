@@ -11,52 +11,22 @@ export type RightPaneSizingMode = 'standard' | 'wide' | 'files' | 'browser' | 't
 /** 宽档倍率：宽档 = 紧凑档 × 该系数。 */
 export const RIGHT_PANE_WIDE_FACTOR = 2.5;
 
-/** 永远用 2.5 倍宽的面板：浏览器、文件预览、终端。 */
-const PINNED_WIDE_TABS = new Set(['browser', 'files', 'terminal']);
+/** 右栏统一宽度：所有面板共用同一个值 —— 用户明确选定「全部统一到宽档 602px」。
+ *  历史：先前按标签给宽度（活动/智能体 300、文件 620、浏览器 640、终端 700），
+ *  并且文件/终端/浏览器还被钉在 2.5 倍宽档上；于是切一次 tab，右栏在 300px
+ *  与 777px 之间横跳，中间正文列从 897px 被挤到 420px，读正文的人眼前一黑。
+ *  现在宽度与标签无关，切 tab 纹丝不动；用户仍可拖分隔条或用右上角宽档按钮改。
+ *  — English: one width for every tab. Switching tabs must not resize the
+ *    pane; dragging and the width toggle stay available. */
+export const RIGHT_PANE_UNIFIED_WIDTH = 602;
 
-export function isPinnedWideWorkbenchTab(tab: string): boolean {
-  if (PINNED_WIDE_TABS.has(tab)) return true;
-  /* 动态实例：files:<路径> / terminal:<id>。 */
-  return tab.startsWith('files:') || tab.startsWith('terminal:');
-}
-
-/** 各工具标签的「紧凑档」需求宽度。侧边栏宽度取已开启标签里最宽的一个，
- *  这样打开终端再打开文件时，面板不会因为先开的窄而把后开的宽内容挤扁。
- *  — English: each tab declares a compact width; the pane adopts the widest
- *  requirement among the tabs currently open. */
-/* 原型 new-ui.html:435-441 给每个面板定了宽度档：默认 --rp:300px，宽档
-   .grid.wide 为 720px，而智能体面板单独再宽一档 .grid.wideAgents 为 900px
-   （new-ui.html:3074 切到 agents 时无条件加上，与用户宽档开关无关）——
-   因为它是左列表 + 右聊天并排，300px 装不下。之前这里把 agents 也写成 300，
-   聊天列会被压到读不了。
-   — Chinese: the prototype reserves 900px for the agents pane; it is applied
-     unconditionally on tab switch, independent of the user's width toggle. */
-export const RIGHT_PANE_TAB_WIDTH: Record<'activity' | 'agents' | 'files' | 'browser' | 'terminal', number> = {
-  activity: 300,
-  agents: 900,
-  files: 620,
-  browser: 640,
-  terminal: 700,
-};
-
-export function compactWidthForOpenTabs(tabs: readonly string[], viewportWidth: number): number {
-  let widest = RIGHT_PANE_TAB_WIDTH.activity;
-  for (const tab of tabs) {
-    const key = tab.startsWith('terminal:') ? 'terminal'
-      : tab.startsWith('new-tab:') || tab === 'files' ? 'files'
-        : tab === 'browser' ? 'browser'
-          : tab === 'agents' ? 'agents' : 'activity';
-    widest = Math.max(widest, RIGHT_PANE_TAB_WIDTH[key]);
-  }
-  /* 超过工作区一半时收敛，避免聊天列被压到读不了；宽档再乘WIDE_FACTOR。
-     智能体是例外：原型 new-ui.html:441 的 .grid.wideAgents 硬写 --rp:900px，
-     且 new-ui.html:3074 切到该标签时无条件生效，不受视口宽度约束。若在这里
-     按一半视口收敛（1500px 窗口只剩 632px），分栏就退回单列，与原型不符。
-     — Chinese: the agents pane keeps its prototype width; the half-viewport
-       clamp applies to the other tabs. */
+/** 右栏宽度基准。参数保留是为了兼容旧调用点（App 传「已开启标签」），
+ *  实际不再读取标签集合 —— 宽度只跟视口有关。
+ *  视口过窄时按「工作区一半」收敛，保证正文列还读得下去。
+ *  — English: the tab list is ignored; only the viewport can shrink the base. */
+export function compactWidthForOpenTabs(_tabs: readonly string[], viewportWidth: number): number {
   const cap = Math.round((viewportWidth - SIDEBAR_WIDTH) * 0.5);
-  if (widest === RIGHT_PANE_TAB_WIDTH.agents) return widest;
-  return Math.min(widest, Math.max(RIGHT_PANE_TAB_WIDTH.activity, cap));
+  return Math.max(STANDARD_RIGHT_PANE_MIN, Math.min(RIGHT_PANE_UNIFIED_WIDTH, cap));
 }
 
 export interface ToastNotice {
@@ -97,16 +67,20 @@ export function useRightPaneSizing(
   mode: RightPaneSizingMode = 'standard',
   compactWidth?: number,
   gridRef?: React.RefObject<HTMLElement | null>,
+  /* overlay/sheet modes float the pane as `position: fixed`, removing it from
+     grid flow. Returning the three-column template there compresses the chat
+     column while the fixed pane overlaps it — so the grid collapses to a
+     single column and lets the pane float free. */
+  responsiveMode?: 'side' | 'overlay' | 'sheet',
 ) {
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
   const wide = mode === 'wide';
-  const base = Math.max(STANDARD_RIGHT_PANE_MIN, compactWidth ?? RIGHT_PANE_TAB_WIDTH.activity);
-  /* 宽档 = 基准宽 × 2.5。这是「默认」不是「固定」：用户拖过的宽度按档位
-     单独记住（manualWidth），拖拽随时生效。浏览器 / 文件预览 / 终端切到
-     这些标签时默认落在宽档（见 App 的 rightPaneSizingModeForTab），
-     但宽度档按钮照样能切、拖拽也照样能用。
-     — English: the wide tier is the default for three panes, not a lock —
-       the toggle and dragging both still work. */
+  const base = Math.max(STANDARD_RIGHT_PANE_MIN, compactWidth ?? RIGHT_PANE_UNIFIED_WIDTH);
+  /* 宽档 = 基准宽 × 2.5，只由用户显式切换（右上角宽度按钮），切标签不会触发。
+     用户拖过的宽度按档位单独记住（manualWidth），拖拽随时生效。
+     基准宽默认就是统一档 602px —— 所有面板同一个宽度，切 tab 不跳。
+     — English: the wide tier is user-initiated only; the base is the unified
+       602px, so switching tabs never resizes the pane. */
   const [manualWidth, setManualWidth] = useState<{ wide: boolean; width: number } | null>(null);
   /* 拖拽中的实时宽度。拖拽期间刻意不 setState（见 startResize），但期间
      任何别的 state 更新（SSE 流式事件、模型状态、窗口 resize）仍会让 React
@@ -259,7 +233,15 @@ export function useRightPaneSizing(
 
   return {
     rightPaneWidth: layout.width,
-    rightPaneGridTemplateColumns: visible ? rightPaneGridTemplate(layout) : 'minmax(0, 1fr)',
+    /* overlay/sheet modes float the pane as position: fixed — it does not
+       participate in grid flow, so collapsing to a single column avoids
+       compressing the chat area only to have the fixed pane overlap it. */
+    rightPaneGridTemplateColumns:
+      visible && responsiveMode !== 'side'
+        ? 'minmax(0, 1fr)'
+        : visible
+          ? rightPaneGridTemplate(layout)
+          : 'minmax(0, 1fr)',
     startRightPaneResize: startResize,
   };
 }

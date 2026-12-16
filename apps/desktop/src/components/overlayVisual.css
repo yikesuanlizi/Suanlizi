@@ -113,7 +113,9 @@
     border: 1px solid var(--sl-border) !important;
     border-radius: var(--sl-radius-lg) !important;
     background: var(--sl-panel) !important;
-    box-shadow: 0 16px 48px color-mix(in srgb, var(--sl-ink) 26%, transparent) !important;
+    /* 阴影收一档：48px/26% 在浅色画布上像一圈灰雾，浮层边界本来就是
+       1px 描边，投影只需要把面板托起来。 */
+    box-shadow: 0 12px 32px -8px color-mix(in srgb, var(--sl-ink) 18%, transparent) !important;
   }
 
   /* ══ 深色内置主题：所有浮层共用一套中性灰阶 ══════════════════════

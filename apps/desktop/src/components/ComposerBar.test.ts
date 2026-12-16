@@ -77,6 +77,41 @@ describe('ComposerBar', () => {
     expect(html).toContain('disabled=""');
   });
 
+  it('renders the workspace picker below the composer input', () => {
+    const html = renderComposer({
+      workspaceOptions: ['D:/nexus'],
+      workspaceRoot: '',
+    });
+
+    expect(html).toContain('workspacePicker');
+    expect(html).toContain('选择工作区');
+  });
+
+  it('renders queued messages above the input with send / edit / delete actions', () => {
+    const html = renderComposer({
+      busy: true,
+      pendingMessages: [{
+        id: 'pending_1',
+        threadId: 'thread_current',
+        text: '先检查一下测试再继续',
+        images: [],
+        fileReferences: [],
+        mode: 'chat',
+        createdAt: 1,
+        sendNow: false,
+      }],
+    });
+
+    expect(html).toContain('pendingMessageStack');
+    expect(html).toContain('待发送');
+    expect(html).toContain('先检查一下测试再继续');
+    expect(html.indexOf('pendingMessageStack')).toBeLessThan(html.indexOf('composerMain'));
+    for (const label of ['本轮结束后优先发送', '编辑待发送消息', '删除待发送消息']) {
+      expect(html).toContain(`aria-label="${label}"><svg`);
+    }
+    expect(html).toContain('不操作时将在当前回合结束后自动发送，不中断任务');
+  });
+
   it('marks the composer action button with explicit running-state classes', () => {
     const idleHtml = renderComposer({ input: '你好' });
     const busyHtml = renderComposer({ busy: true });
@@ -177,6 +212,7 @@ describe('ComposerBar', () => {
     expect(finalContract).toContain('border-radius: 10px;');
   });
 
+  // 新输入区每次 SSR 约 1–2s（motion + 着色器），这两个用例要放宽超时。
   it('shows the execution mode only in the pill, without a second indicator next to it', () => {
     const chatHtml = renderComposer();
     const planHtml = renderComposer({ executionMode: 'plan' });
@@ -309,6 +345,36 @@ describe('ComposerBar', () => {
     for (const banned of ['保存为草稿', '保存为正式预设', '恢复草稿', '当前编辑草稿', '__draft__']) {
       expect(models).not.toContain(banned);
     }
+  });
+
+  it('keeps the tool row on one line with fixed-width chips', () => {
+    const css = readFileSync(join(here, 'composerBar.css'), 'utf-8');
+    const source = readFileSync(join(here, 'ComposerBar.tsx'), 'utf-8');
+
+    // 用户原话：「输入框莫名其妙会变高，而且变了全部对话都这样」
+    //          「切换对话底部的这些选择会因为模型、思考程度、工作区等
+    //           全部因为字符串长度变化的导致发生挤压移动」
+    // 根因：`.composerBottom` 是 flex-wrap:wrap，chip 宽度由文字长度决定，
+    // 名字一长整行装不下就换行，底栏从 28px 涨到 60px。
+    //
+    // 1) 工具行不再换行
+    expect(css).toContain('flex-wrap: nowrap !important');
+    // 2) 每枚可变 chip 固定基准宽（基准与文字长度无关）
+    for (const chip of ['workspacePicker', 'remoteAssistantPicker', 'developmentBranchPicker', 'permissionSelect', 'modelThinkingSelect']) {
+      expect(css).toMatch(new RegExp(`\\.${chip}\\s*\\{[^}]*flex:\\s*0 0 \\d+px !important`));
+      expect(css).toMatch(new RegExp(`\\.${chip}\\s*\\{[^}]*width:\\s*\\d+px !important`));
+    }
+    // 3) 内容单行省略，完整值靠 title 悬浮显示
+    expect(css).toContain('text-overflow: ellipsis !important');
+    // 4) 窄屏按优先级隐藏整枚 chip，而不是换行
+    expect(css).toContain('@container composerBar (max-width: 840px)');
+    expect(css).toContain('@container composerBar (max-width: 760px)');
+    expect(css).toContain('@container composerBar (max-width: 710px)');
+    expect(css).toContain('@container composerBar (max-width: 610px)');
+
+    // 权限 chip 的 title 是当前选项的完整名字（截断后仍可悬浮看全文）
+    expect(source).toContain('const permissionLabel = permissionOptions.find');
+    expect(source).toContain('title={permissionLabel}');
   });
 
 });

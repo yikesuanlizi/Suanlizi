@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { presentSuanliziError } from '@suanlizi/protocol';
 import type { Locale } from '../../config/config.js';
-import { formatDuration, formatRelativeTime, runStatusColor, runStatusLabel } from '../../features/monitor/traceFormatters.js';
+import { formatDuration, runStatusColor, runStatusLabel } from '../../features/monitor/traceFormatters.js';
+import { formatListTimestamp } from '../../shared/i18n.js';
 import type { CurrentPhase, RecentTraceEvent } from '../../features/agents/agentWorkbenchModel.js';
 import type { RunControlCapabilities, RunTraceSummary } from '@suanlizi/protocol';
 
@@ -27,13 +28,6 @@ const PHASE_PATHS: Record<string, string> = {
   checkpoint: 'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
   idle: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z',
   error: 'M12 8v5m0 3.5v.5M12 3 2.5 20.5h19Z',
-};
-
-/* 原型 .agentRow 的工具类图标：读/写类用列表，命令类用终端方框。 */
-const TOOL_PATHS: Record<string, string> = {
-  read: LIST_PATH,
-  shell: 'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2.5 4.5L11 11l-2.5 2.5M12.5 14h4',
-  write: 'M5 19h14M7 15l8-8 2.5 2.5-8 8L6 18Z',
 };
 
 export function LiveActivityHud({
@@ -106,7 +100,8 @@ export function LiveActivityHud({
         <div className="liveActivityHeader">
           <OutlineIcon className="liveActivityHeaderIcon" d={PULSE_PATH} />
           <strong>{zh ? '本轮运行' : 'Current run'}</strong>
-          <span className="liveActivityHeaderRun">{runId?.slice(0, 8) ?? '—'}</span>
+          {/* 没有 run id 时不要留一个孤零零的破折号 —— 它看着像渲染错误。 */}
+          {runId ? <span className="liveActivityHeaderRun">{runId.slice(0, 8)}</span> : null}
         </div>
 
         <div className="liveActivityRunBody">
@@ -202,62 +197,57 @@ export function LiveActivityHud({
                 <span className="liveActivityHeaderRun">{zh ? `${visibleEvents.length} 条` : `${visibleEvents.length}`}</span>
               </div>
               <div className="liveActivityEventList">
-                {visibleEvents.map(event => (
-                  <div
-                    key={event.eventId ?? event.itemId}
-                    className={`liveActivityEvent level-${event.level}${expandedEventId === (event.eventId ?? event.itemId) ? ' expanded' : ''}`}
-                  >
-                    <OutlineIcon className="liveActivityEventIcon" d={eventIconPath(event)} />
-                    <span className="liveActivityEventText">
-                      <span className="liveActivityEventName">
-                        <span className="liveActivityEventAgent" title={event.agent.label}>{event.agent.label}</span>
-                        {event.status ? (
-                          <span
-                            className={`liveActivityEventPill pill-${event.status}`}
-                            title={statusDescription(event.status, zh)}
-                            aria-label={statusDescription(event.status, zh)}
-                          >
-                            {statusPillLabel(event.status, zh)}
-                          </span>
-                        ) : null}
-                        {event.resource ? (
-                          <span className={`liveActivityEventResource resource-${event.resource.kind.toLowerCase()}`}>
-                            <span className="liveActivityEventResourceKind">{event.resource.kind}</span>
-                            <span className="liveActivityEventResourceLabel" title={event.resource.label}>{event.resource.label}</span>
-                          </span>
-                        ) : (
-                          <span className="liveActivityEventTitle" title={event.name}>{event.name}</span>
-                        )}
+                {visibleEvents.map((event) => {
+                  const eventKey = event.eventId ?? event.itemId;
+                  const expanded = expandedEventId === eventKey;
+                  const subject = event.resource?.label ?? event.name;
+                  /* 摘要经常与主体同名（工具名在 resource.label 与 summary 各写一次），
+                     同名就不再重复第二遍。 */
+                  const summary = event.summary
+                    && event.summary !== subject
+                    && event.summary !== event.agent.label
+                    ? event.summary
+                    : '';
+                  /* 主 agent 是这一栏的隐含主体，标题里已写明；只有子 agent 才逐行标注，
+                     否则八行里会重复八次「Suanlizi 主控 Agent」。 */
+                  const owner = event.agent.depth > 0 ? event.agent.label : '';
+                  return (
+                    <div key={eventKey} className={`liveActivityEvent level-${event.level}${expanded ? ' expanded' : ''}`}>
+                      <span className={`liveActivityEventKind kind-${event.category}`}>{eventKindLabel(event, zh)}</span>
+                      <span className="liveActivityEventText" title={summary ? `${subject} · ${summary}` : subject}>
+                        {owner ? <span className="liveActivityEventOwner" title={owner}>{owner}</span> : null}
+                        <span className="liveActivityEventSubject">{subject}</span>
+                        <span
+                          className={`liveActivityEventPill${event.status ? ` pill-${event.status}` : ' pill-none'}`}
+                          title={event.status ? statusDescription(event.status, zh) : undefined}
+                        >
+                          {event.status ? statusPillLabel(event.status, zh) : ''}
+                        </span>
                       </span>
-                      <span className="liveActivityEventDetail">
-                        <span className="liveActivityEventSummary" title={event.summary}>{event.summary}</span>
-                        <span className="liveActivityEventTime">{formatRelativeTime(event.occurredAt, zh)}</span>
-                      </span>
-                    </span>
-                    <span className="liveActivityEventActions">
-                      <button
-                        type="button"
-                        className="liveActivityEventJump"
-                        onClick={() => onJumpToTrace?.({ itemId: event.itemId, runId: event.runId, eventId: event.eventId })}
-                      >
-                        {zh ? '定位' : 'Go'}
-                      </button>
-                      {event.detail ? (
+                      <span className="liveActivityEventTime" title={event.occurredAt}>{formatListTimestamp(event.occurredAt, locale)}</span>
+                      <span className="liveActivityEventActions">
+                        <button
+                          type="button"
+                          className="liveActivityEventJump"
+                          onClick={() => onJumpToTrace?.({ itemId: event.itemId, runId: event.runId, eventId: event.eventId })}
+                        >
+                          {zh ? '定位' : 'Go'}
+                        </button>
                         <button
                           type="button"
                           className="liveActivityEventDetailToggle"
-                          onClick={() => setExpandedEventId(current => current === (event.eventId ?? event.itemId) ? null : (event.eventId ?? event.itemId))}
-                          aria-expanded={expandedEventId === (event.eventId ?? event.itemId)}
+                          title={event.detail ? (expanded ? (zh ? '收起原始数据' : 'Hide raw data') : (zh ? '查看原始数据' : 'Raw data')) : undefined}
+                          onClick={() => { if (event.detail) setExpandedEventId(current => current === eventKey ? null : eventKey); }}
+                          aria-expanded={expanded}
+                          disabled={!event.detail}
                         >
-                          {expandedEventId === (event.eventId ?? event.itemId) ? (zh ? '收起' : 'Hide') : (zh ? '详情' : 'Detail')}
+                          {event.detail ? (expanded ? (zh ? '收起' : 'Hide') : (zh ? '详情' : 'Detail')) : ''}
                         </button>
-                      ) : null}
-                    </span>
-                    {expandedEventId === (event.eventId ?? event.itemId) && event.detail ? (
-                      <pre className="liveActivityEventRaw">{event.detail}</pre>
-                    ) : null}
-                  </div>
-                ))}
+                      </span>
+                      {expanded && event.detail ? <pre className="liveActivityEventRaw">{event.detail}</pre> : null}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           ) : null}
@@ -293,14 +283,23 @@ function statusPillLabel(status: RecentTraceEvent['status'], zh: boolean): strin
   return '';
 }
 
-function eventIconPath(event: RecentTraceEvent): string {
-  if (event.category === 'tool') {
-    const name = event.name.toLowerCase();
-    if (name.includes('shell') || name.includes('bash') || name.includes('exec')) return TOOL_PATHS.shell;
-    if (name.includes('write') || name.includes('edit') || name.includes('patch')) return TOOL_PATHS.write;
-    return TOOL_PATHS.read;
-  }
-  return PHASE_PATHS[event.category] ?? LIST_PATH;
+
+/* 事件类型只留一种表达：文字。旧版是「14px 图标 + TOOL 徽标」两套并存，
+   图标还小到看不清 —— 现在统一成一个小号灰字，图标不再出现。 */
+function eventKindLabel(event: RecentTraceEvent, zh: boolean): string {
+  const kind = (event.resource?.kind ?? event.category).toLowerCase();
+  const labels: Record<string, [string, string]> = {
+    tool: ['工具', 'Tool'],
+    model: ['模型', 'Model'],
+    approval: ['审批', 'Approve'],
+    file: ['文件', 'File'],
+    checkpoint: ['断点', 'Break'],
+    mcp: ['MCP', 'MCP'],
+    skill: ['技能', 'Skill'],
+    shell: ['命令', 'Shell'],
+  };
+  const hit = labels[kind] ?? labels[event.category];
+  return hit ? hit[zh ? 0 : 1] : (zh ? '事件' : 'Event');
 }
 
 function statusDescription(status: RecentTraceEvent['status'], zh: boolean): string {

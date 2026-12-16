@@ -8,7 +8,7 @@ import { upsertById } from '../features/chat/threadItems.js';
 import { readDesktopCapabilities, type DesktopCapabilities } from '../api/desktopBridge.js';
 import type { RecommendedMcp, RecommendedSkill } from '../features/settings/pluginCatalog.js';
 import type { ApiKeyState, BotConfig, BotStatus, McpConfig, McpServerStatus, ModelPreset, ProviderEntry, SkillEntry, WebProviderPublicConfig } from '../shared/types.js';
-import { formatSuanliziErrorMessage, type AccessPolicyConfig, type ModelPresetConfig } from '@suanlizi/protocol';
+import { formatSuanliziErrorMessage, type ModelPresetConfig } from '@suanlizi/protocol';
 import { SettingsShell } from './settings/SettingsShell.js';
 import { AppearancePage } from './settings/AppearancePage.js';
 import { ModelsPage } from './settings/ModelsPage.js';
@@ -22,7 +22,7 @@ import { AccessPolicyPage } from './settings/AccessPolicyPage.js';
 import { McpConfigDialog } from './settings/McpConfigDialog.js';
 import { FirecrawlKeyDialog } from './settings/FirecrawlKeyDialog.js';
 import { useSettingsController } from '../features/settings/useSettingsController.js';
-import { fetchThreadAccessPolicy, patchThreadAccessPolicy } from '../api/threadConfigClient.js';
+import { useAccessPolicyActions } from '../features/settings/useAccessPolicyActions.js';
 
 const defaultBotConfig: BotConfig = {
   weixin: {
@@ -63,21 +63,6 @@ const defaultBotConfig: BotConfig = {
 };
 
 const defaultWeixinBridgeUrl = 'http://127.0.0.1:18790/api/v1/admin/rpc';
-
-function accessModeFromPermissions(config: RunConfig): AccessPolicyConfig['mode'] {
-  if (config.permissions === 'read_only') return 'chat';
-  if (config.permissions === 'danger_full_access') return 'danger_full_access';
-  return 'workspace';
-}
-
-function accessPolicyFromConfig(config: RunConfig): AccessPolicyConfig {
-  return {
-    mode: config.accessPolicy?.mode ?? accessModeFromPermissions(config),
-    workspaceRoot: config.accessPolicy?.workspaceRoot || config.workspaceRoot || '',
-    persistentRules: config.accessPolicy?.persistentRules ?? [],
-    temporaryGrants: [],
-  };
-}
 
 function preferDesktopBotConfig(config: BotConfig): BotConfig {
   return {
@@ -216,9 +201,6 @@ export function SettingsDrawer({
   const [webKeyDraft, setWebKeyDraft] = useState('');
   const [firecrawlDialogOpen, setFirecrawlDialogOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('agent');
-  const [accessPolicyDraft, setAccessPolicyDraft] = useState<AccessPolicyConfig>(() => accessPolicyFromConfig(config));
-  const [accessPolicySaving, setAccessPolicySaving] = useState(false);
-  const [accessPolicyNotice, setAccessPolicyNotice] = useState('');
   const [pluginNotice, setPluginNotice] = useState('');
   const modelCloseGuardRef = useRef<(() => boolean) | null>(null);
 
@@ -265,9 +247,14 @@ export function SettingsDrawer({
     consumePendingMcpDraft?.();
   }, [consumePendingMcpDraft, pendingMcpDraft]);
 
+  /* 权限：只管「新对话的默认权限」这一件事，逻辑在 features 层。
+     用户原话：「它只需要一个开关，权限在新对话的默认模式。」
+     — English: one switch for the default permission of new chats. */
+  const accessPolicy = useAccessPolicyActions({ config, locale, setConfig });
+
   useEffect(() => {
-    if (activeSection === 'accessPolicy') void loadAccessPolicy();
-  }, [activeSection, activeThreadId]);
+    if (activeSection === 'accessPolicy') accessPolicy.reload();
+  }, [activeSection, accessPolicy.reload]);
 
   async function ensureSkillsRoot() {
     const response = await fetch('/api/settings');
@@ -282,46 +269,6 @@ export function SettingsDrawer({
   function saveSkillsRoot() {
     setConfig({ ...config, skillsRoot: skillsRootDraft });
     settings.markDirty('skillsRoot', false);
-  }
-
-  async function loadAccessPolicy() {
-    setAccessPolicyNotice('');
-    if (activeThreadId) {
-      const threadPolicy = await fetchThreadAccessPolicy(activeThreadId);
-      setAccessPolicyDraft(threadPolicy ?? {
-        mode: accessModeFromPermissions(config),
-        workspaceRoot: config.workspaceRoot || '',
-        persistentRules: [],
-        temporaryGrants: [],
-      });
-      return;
-    }
-    setAccessPolicyDraft({
-      mode: accessModeFromPermissions(config),
-      workspaceRoot: config.workspaceRoot || '',
-      persistentRules: [],
-      temporaryGrants: [],
-    });
-  }
-
-  async function handleAccessModeChange(mode: AccessPolicyConfig['mode']) {
-    const next = { ...accessPolicyDraft, mode };
-    setAccessPolicyDraft(next);
-    if (!activeThreadId) {
-      setAccessPolicyNotice(locale === 'zh' ? '请先选择一个对话。' : 'Select a conversation first.');
-      return;
-    }
-    setAccessPolicySaving(true);
-    setAccessPolicyNotice('');
-    try {
-      const saved = await patchThreadAccessPolicy(activeThreadId, next);
-      setAccessPolicyDraft(saved ?? { ...next, temporaryGrants: [] });
-      setAccessPolicyNotice(locale === 'zh' ? '已保存到当前对话。' : 'Saved to this conversation.');
-    } catch (error) {
-      setAccessPolicyNotice(formatSuanliziErrorMessage(undefined, error instanceof Error ? error.message : String(error), locale));
-    } finally {
-      setAccessPolicySaving(false);
-    }
   }
 
   async function updateWeixinConfig(patch: Partial<BotConfig['weixin']>) {
@@ -562,12 +509,10 @@ export function SettingsDrawer({
         return (
           <AccessPolicyPage
             locale={locale}
-            value={accessPolicyDraft}
-            currentThreadAvailable={Boolean(activeThreadId)}
-            saving={accessPolicySaving}
-            notice={accessPolicyNotice}
-            onModeChange={(mode) => void handleAccessModeChange(mode)}
-            onReload={() => void loadAccessPolicy()}
+            value={accessPolicy.value}
+            saving={accessPolicy.saving}
+            notice={accessPolicy.notice}
+            onModeChange={(mode) => void accessPolicy.changeMode(mode)}
           />
         );
 
@@ -679,7 +624,7 @@ export function SettingsDrawer({
         activeSection={activeSection}
         setActiveSection={setActiveSection}
         saveState={activeSection === 'accessPolicy'
-          ? { dirty: false, saving: accessPolicySaving, error: null, savedToastAt: null }
+          ? { dirty: false, saving: accessPolicy.saving, error: null, savedToastAt: null }
           : settings.saveState}
         onCancel={settings.handleCancel}
         pluginMode={activeSection === 'plugins'}

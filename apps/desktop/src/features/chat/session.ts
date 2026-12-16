@@ -16,7 +16,7 @@ import { useWorkflowStore } from '../workflow/workflowStore.js';
 import type { ApprovalRequest, ThreadChildInfo, ThreadItem, ThreadMeta, ThreadUsage, TurnMeta } from '../../shared/types.js';
 import type { RunConfig } from '../../config/config.js';
 import { mergeThreadSnapshotConfig, pickAppearanceConfig } from '../../config/appearanceSync.js';
-import { mergeIncomingItems } from './threadItems.js';
+import { finalizeSnapshotItems, mergeIncomingItems } from './threadItems.js';
 import { describeEvent, applyAgentMessageDelta, applyCommandOutputDelta, removeThreadItem, withSyntheticUserMessages, type EventDraft } from './threadView.js';
 import { resolveSnapshotBusy } from '../thread/snapshotBusy.js';
 import { loadThreadWorkflow } from '../workflow/workflow.js';
@@ -99,13 +99,98 @@ export async function refreshApprovals(): Promise<void> {
   useShellStore.getState().setPendingApprovals(data.approvals ?? []);
 }
 
+let childSnapshotRequest = 0;
 export async function refreshThreadChildren(id: string): Promise<void> {
-  const setThreadChildren = useTranscriptStore.getState().setThreadChildren;
-  if (!id) return setThreadChildren([]);
-  const response = await fetch(`/api/threads/${id}/children?recursive=1`);
-  if (!response.ok) return setThreadChildren([]);
-  const data = (await response.json()) as { children?: ThreadChildInfo[] };
-  setThreadChildren(data.children ?? []);
+  if (!id) return useTranscriptStore.getState().setThreadChildren([]);
+  const request = ++childSnapshotRequest;
+  try {
+    const response = await fetch(`/api/threads/${id}/children?recursive=1`);
+    if (!response.ok || request !== childSnapshotRequest) return;
+    const data = (await response.json()) as { children?: ThreadChildInfo[] };
+    const transcript = useTranscriptStore.getState();
+    if (request === childSnapshotRequest && transcript.threadId === id) transcript.setThreadChildren(data.children ?? []);
+  } catch { /* 连接中断时保留上次快照，后续事件会重新拉取。 */ }
+}
+
+/**
+ * 忙碌态校准：只读 `/state`，不重拉 transcript。
+ *
+ * 改造前回合运行期间每 2.5 秒调用一次 `reloadThreadSnapshot`，而那条路径
+ * 会用「已经落盘的快照」整份替换 items —— 流式回复、思考块和用户占位消息
+ * 都还没持久化，于是每 2.5 秒被抹掉一次，下一个 delta 再从零重建。界面上
+ * 就表现为思考条/头像/回复文字反复闪烁、消失。校准只需要知道回合是否还在
+ * 运行，不需要（也不应该）覆盖正在流式渲染的内容。
+ *
+ * — English: reconcile busy state from `/state` only. The old 2.5s snapshot
+ * reload replaced in-flight items with the persisted (still incomplete)
+ * snapshot, wiping streaming text, reasoning blocks and the pending user item
+ * every cycle. That is the visible flicker. Busy reconciliation does not need
+ * the transcript at all.
+ */
+export async function reconcileThreadBusy(
+  id: string,
+  guard: { isCurrent: () => boolean; requestEpoch?: number },
+): Promise<void> {
+  let state: RuntimeStateSnapshot | null = null;
+  try {
+    const response = await fetch(`/api/threads/${id}/state`);
+    if (!response.ok) return;
+    const data = (await response.json()) as { state?: RuntimeStateSnapshot | null };
+    state = data?.state ?? null;
+  } catch {
+    return;
+  }
+  if (!guard.isCurrent() || threadIdRef.current !== id) return;
+  const store = useTranscriptStore.getState();
+  const watch = turnWatchRef.current;
+  const activeId = activeTurnThreadIdRef.current === id ? activeTurnIdRef.current : '';
+  const decision = resolveSnapshotBusy({
+    turns: store.turns,
+    runtimeStatus: state?.executionStatus,
+    reconcileBusy: true,
+    knownTurnIds: watch?.threadId === id ? watch.knownTurnIds : undefined,
+    requestEpoch: guard.requestEpoch,
+    watchEpoch: turnWatchEpochRef.current,
+  });
+  if (!decision.applyLifecycle || threadIdRef.current !== id) return;
+  useComposerStore.getState().setBusy(decision.busy);
+  if (decision.clearPreparingTurn) {
+    useComposerStore.getState().setPreparingTurn(null);
+    activeTurnIdRef.current = '';
+    activeTurnThreadIdRef.current = '';
+    useTranscriptStore.getState().setRunningTurnIds((current) => {
+      const next = new Set(current);
+      if (activeId) next.delete(activeId);
+      return next;
+    });
+    useTranscriptStore.getState().setStatus(t(useConfigStore.getState().config.locale, 'idle'));
+  }
+}
+
+/** 回合开始时把本地占位用户消息挂到真实 turnId，避免快照落地后出现两条用户消息。 */
+function attachPendingUserItemToTurn(threadId: string, turnId: string): void {
+  if (threadIdRef.current !== threadId) return;
+  useTranscriptStore.getState().setItems((current) => {
+    let changed = false;
+    const next = current.map((item) => {
+      if (item.type !== 'user_message' || item.turnId || !item.id.startsWith('pending_user_')) return item;
+      changed = true;
+      return { ...item, turnId };
+    });
+    return changed ? next : current;
+  });
+}
+
+/** 快照里缺少本地仍在运行的回合时保留旧 turn 元数据，避免 running 状态瞬间丢失。 */
+function mergeSnapshotTurns(
+  current: TurnMeta[],
+  incoming: TurnMeta[],
+  activeTurnId: string,
+): TurnMeta[] {
+  if (!activeTurnId || incoming.some((turn) => turn.turnId === activeTurnId)) return incoming;
+  const keep = current.filter((turn) => turn.turnId === activeTurnId || turn.status === 'running');
+  const missing = keep.filter((turn) => !incoming.some((candidate) => candidate.turnId === turn.turnId));
+  return missing.length > 0 ? [...incoming, ...missing] : incoming;
 }
 
 export type ThreadSnapshotGuard = {
@@ -251,12 +336,6 @@ export async function reloadThreadSnapshot(id: string, guard?: ThreadSnapshotGua
     firstSequence?: number;
     hasEarlier?: boolean;
   };
-  let runtimeState: RuntimeStateSnapshot | null = null;
-  {
-    const stateData = await runtimeStatePromise;
-    if (stateAborted) return;
-    runtimeState = stateData?.state ?? null;
-  }
   if (guard && !guard.isCurrent()) return;
   // Reconciliation can finish after the user switches away; it must never
   // write the old thread into the newly selected transcript.
@@ -264,31 +343,49 @@ export async function reloadThreadSnapshot(id: string, guard?: ThreadSnapshotGua
   if (data.thread) {
     transcript.setThreads((current) => current.map((thread) => thread.threadId === id ? data.thread! : thread));
   }
-  transcript.setTurns(data.turns ?? []);
+  /* 本地仍在运行的回合必须保留：快照可能在回合结束事件之后、落盘之前被读取，
+     直接整份替换 turns / runningTurnIds 会让 live 状态瞬间消失，思考条和头像
+     随之下线再上线。 */
+  // — English: keep the locally running turn if the snapshot lags behind it.
+  const activeTurnId = activeTurnThreadIdRef.current === id ? activeTurnIdRef.current : '';
+  const snapshotTurns = data.turns ?? [];
+  const effectiveTurns = mergeSnapshotTurns(transcript.turns, snapshotTurns, activeTurnId);
+  transcript.setTurns(effectiveTurns);
   transcript.setThreadUsage(data.usage ?? null);
-  const runningTurns = (data.turns ?? []).filter((turn) => turn.status === 'running');
-  transcript.setRunningTurnIds(new Set(runningTurns.map((turn) => turn.turnId)));
+  const runningTurnIds = new Set(effectiveTurns.filter((turn) => turn.status === 'running').map((turn) => turn.turnId));
+  if (activeTurnId) runningTurnIds.add(activeTurnId);
+  transcript.setRunningTurnIds(runningTurnIds);
   // Rehydrate the lightweight pre-first-event marker after a thread switch
   // or SSE reconnect. Preserve a locally-started turn until its first
   // persisted turn metadata arrives, but clear a known turn once the
   // snapshot reports it as terminal.
   composer.setPreparingTurn((current) => {
-    const runningTurn = runningTurns[0];
+    if (activeTurnId) return { threadId: id, turnId: activeTurnId };
+    const runningTurn = effectiveTurns.find((turn) => turn.status === 'running');
     if (runningTurn) return { threadId: id, turnId: runningTurn.turnId };
     if (!current || current.threadId !== id || !current.turnId) return current?.threadId === id ? current : null;
-    return (data.turns ?? []).some((turn) => turn.turnId === current.turnId) ? null : current;
+    return snapshotTurns.some((turn) => turn.turnId === current.turnId) ? null : current;
   });
-  const snapshotItems = withSyntheticUserMessages(data.turns ?? [], data.items ?? []) as ThreadItem[];
+  const snapshotItems = finalizeSnapshotItems(
+    withSyntheticUserMessages(effectiveTurns, data.items ?? []) as ThreadItem[],
+    new Map(effectiveTurns.map((turn) => [turn.turnId, turn])),
+  );
   // A failed turn can finish persisting just after the snapshot request was
   // read. Keep terminal error items already visible for turns that still
   // exist in this thread, so a refresh cannot make the failure disappear.
-  const snapshotTurnIds = new Set((data.turns ?? []).map((turn) => turn.turnId));
+  const snapshotTurnIds = new Set(snapshotTurns.map((turn) => turn.turnId));
+  /* 回合仍在运行（本地有活跃 turn 或仍有 in_progress 条目）时，快照只能合并，
+     不能替换：实时内容尚未落盘，整份替换会把流式回复、思考块和占位用户消息
+     清空，下一次 delta 只能从零重建，于是出现「输出一下就闪一下」。 */
+  // — English: while a turn is live, snapshots may only merge into the current
+  // transcript. Replacing it with the not-yet-persisted snapshot is exactly
+  // what made streamed text, reasoning and pending user messages flicker.
   transcript.setItems((current) => {
     if (threadIdRef.current !== id) return snapshotItems;
-    // A terminal event or SSE reconnect can race the storage write that
-    // produced the snapshot. Keep the live stream first so a stale read
-    // cannot make the beginning or middle of the answer disappear.
-    if (guard?.preserveCurrentItems) return mergeIncomingItems(current, snapshotItems);
+    const hasLiveItems = current.some((item) => item.status === 'in_progress');
+    if (guard?.preserveCurrentItems || activeTurnId || hasLiveItems) {
+      return mergeIncomingItems(current, snapshotItems);
+    }
     const visibleErrors = current.filter((item) =>
       item.type === 'error' && typeof item.turnId === 'string' && snapshotTurnIds.has(item.turnId),
     );
@@ -306,9 +403,11 @@ export async function reloadThreadSnapshot(id: string, guard?: ThreadSnapshotGua
   transcript.setEarlierCursor(earlierCursor);
   transcript.setHasEarlierItems(hasEarlier);
   transcript.setLoadingEarlier(false);
+  const runtimeState = (await runtimeStatePromise)?.state ?? null;
+  if (stateAborted || threadIdRef.current !== id || (guard && !guard.isCurrent())) return;
   useShellStore.getState().setPendingDecision(runtimeState?.decisionRequest ?? null);
   const busyDecision = resolveSnapshotBusy({
-    turns: data.turns ?? [],
+    turns: effectiveTurns,
     runtimeStatus: runtimeState?.executionStatus,
     reconcileBusy: guard?.reconcileBusy,
     knownTurnIds: turnWatchRef.current?.threadId === id ? turnWatchRef.current.knownTurnIds : undefined,
@@ -317,7 +416,7 @@ export async function reloadThreadSnapshot(id: string, guard?: ThreadSnapshotGua
     watchEpoch: turnWatchEpochRef.current,
   });
   if (busyDecision.applyLifecycle) {
-    transcript.setRunningTurnIds(new Set(runningTurns.map((turn) => turn.turnId)));
+    transcript.setRunningTurnIds(runningTurnIds);
     composer.setBusy(busyDecision.busy);
     if (busyDecision.clearPreparingTurn) composer.setPreparingTurn(null);
   }
@@ -369,15 +468,83 @@ export type LoadThreadHooks = {
   runMonitorRefresh: (runId?: string) => void | Promise<unknown>;
   /** 运行监控当前选中的 runId */
   runMonitorSelectedRunId: string | null;
-  /** spawn_agent 后自动打开右侧 agent 详情（组件内 hook，DOM/右栏相关） */
-  autoRevealAgentDetail: (item: ThreadItem) => void;
-  /** agent 详情自动弹出抑制集合（组件内 ref，运行中手动收起后不再弹） */
-  agentDetailSuppressedTurnIds: Set<string>;
-  /** 草稿恢复后调整输入框高度（DOM ref 留在组件内） */
-  resizeComposerInput: () => void;
 };
 
-export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<void> {      if (!id) return;
+/**
+ * 线程事件的待应用队列（模块级）。
+ *
+ * 事件按动画帧批量提交，但动画帧在两种情况下不会触发：窗口最小化 / 被遮挡时
+ * 浏览器暂停 rAF，以及 disconnect / 切换对话时调用方主动 cancelAnimationFrame。
+ * 队列放在模块级，才能在这些取消点把已入队的事件应用掉；放在 loadThread 闭包
+ * 里的话，取消点根本拿不到它，只能任其丢弃。
+ * — English: module-level so every cancel site can flush instead of dropping.
+ */
+const queuedThreadEvents: Record<string, unknown>[] = [];
+let queuedThreadEventHandler: ((event: Record<string, unknown>) => void) | null = null;
+/* 当前事件流已收到的最大序号。断线重连时作为 afterSequence 传给服务端，
+   让服务端补发断线期间的事件；否则 /api/events/:id 在无游标时不回放任何历史，
+   断线窗口里的 item.completed 只能靠快照兜底（而快照要等下一次事件或定时器）。
+   — English: resume cursor so a reconnect replays the gap instead of losing it. */
+let lastThreadEventSequence = 0;
+let lastThreadEventSequenceThreadId = '';
+/* 同步镜像，供重连时读取当前流已收到的最大序号。 */
+const lastEventSequenceRef = { current: 0 };
+/* 离线重试的定时器。必须在切换对话 / 重新 loadThread 时清掉：否则它会带着
+   旧线程 id 触发一次 loadThread，把用户已经切走的对话重新加载回来。 */
+const offlineRetryTimerRef = { current: null as number | null };
+
+/* ── 事件流诊断日志 ──────────────────────────────────────────────────────
+   长任务（几十上百次工具调用）里回合会莫名停住，而服务端记录显示回合已完成。
+   光读代码定位不到断点，这里把连接生命周期、去重丢弃、队列冲刷、条目状态
+   变化全部打到控制台，格式统一为 [sse] 开头，方便按时间线排查。
+   排查完可把 SSE_DEBUG 改成 false 关掉。 */
+const SSE_DEBUG = true;
+function sseLog(phase: string, detail?: Record<string, unknown>): void {
+  if (!SSE_DEBUG) return;
+  const t = new Date().toISOString().slice(11, 23);
+  if (detail) console.log(`[sse ${t}] ${phase}`, JSON.stringify(detail));
+  else console.log(`[sse ${t}] ${phase}`);
+}
+
+/** 入队并安排下一帧冲刷。同一帧内多次入队只排一次 rAF。 */
+export function enqueueThreadEventForFlush(
+  event: Record<string, unknown>,
+  handler: (event: Record<string, unknown>) => void,
+): void {
+  queuedThreadEvents.push(event);
+  queuedThreadEventHandler = handler;
+  if (eventStreamRafRef.current === null) {
+    eventStreamRafRef.current = requestAnimationFrame(() => flushQueuedThreadEvents(handler));
+  }
+}
+
+/**
+ * 立即应用队列里的全部事件。取消动画帧之前必须先调用它，否则队列里的
+ * item.completed / turn.completed 会随取消一起消失。
+ * `handler` 省略时使用最后一次入队记录的处理器（切换对话时的冲刷走这条路径）。
+ */
+export function flushQueuedThreadEvents(handler?: (event: Record<string, unknown>) => void): void {
+  eventStreamRafRef.current = null;
+  const apply = handler ?? queuedThreadEventHandler;
+  const events = queuedThreadEvents.splice(0);
+  if (events.length > 0) sseLog('flush', { count: events.length, hasHandler: !!apply });
+  if (!apply) return;
+  for (const event of events) apply(event);
+}
+
+/* 窗口最小化 / 被遮挡时浏览器暂停 rAF，队列里的事件会一直积压到恢复可见。
+   工具其实早已跑完，用户切回来却看到「进行中」。页面转为隐藏时立即应用一次。 */
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      sseLog('hidden', { queued: queuedThreadEvents.length });
+      flushQueuedThreadEvents();
+    }
+  });
+}
+
+export async function loadThread(id: string, hooks: LoadThreadHooks, options: { preserveComposer?: boolean } = {}): Promise<void> {
+      if (!id) return;
       const switchingThread = threadIdRef.current !== id;
       if (switchingThread) {
         if (opsStartLoadTargetRef.current !== id) opsStartGenerationRef.current += 1;
@@ -387,8 +554,20 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
         window.clearTimeout(eventSourceRecoveryTimerRef.current);
         eventSourceRecoveryTimerRef.current = null;
       }
+      if (offlineRetryTimerRef.current !== null) {
+        window.clearTimeout(offlineRetryTimerRef.current);
+        offlineRetryTimerRef.current = null;
+      }
       eventSourceRef.current?.close();
       eventSourceRef.current = null;
+      /* 取消挂起的动画帧之前必须把队列里的事件应用掉。此前三处
+         cancelAnimationFrame 都只把 ref 置空而不冲刷，队列里的
+         item.completed / turn.completed 会被永久丢弃：工具一直显示
+         「进行中」、回合永远停在「思考中」。先冲刷再取消。
+         — English: flush before cancelling the frame. Cancelling without
+           flushing dropped queued item.completed / turn.completed events, so
+           tools stayed "in progress" and turns stayed "thinking" forever. */
+      flushQueuedThreadEvents();
       if (eventStreamRafRef.current !== null) {
         cancelAnimationFrame(eventStreamRafRef.current);
         eventStreamRafRef.current = null;
@@ -411,12 +590,14 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
           hasEarlierItems: false,
           loadingEarlier: false,
         });
-        const switchingComposer = useComposerStore.getState();
-        switchingComposer.setInput('');
-        switchingComposer.setImages([]);
-        switchingComposer.setComposerFileReferences([]);
-        switchingComposer.setComposerTextFiles([]);
-        switchingComposer.setComposerTextPreview(null);
+        if (!options.preserveComposer) {
+          const switchingComposer = useComposerStore.getState();
+          switchingComposer.setInput('');
+          switchingComposer.setImages([]);
+          switchingComposer.setComposerFileReferences([]);
+          switchingComposer.setComposerTextFiles([]);
+          switchingComposer.setComposerTextPreview(null);
+        }
       }
       useTranscriptStore.getState().setThreadId(id);
       threadIdRef.current = id;
@@ -428,11 +609,22 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
       const isCurrent = () => threadLoadGuardRef.current.isCurrent(request.generation);
       const sourceGeneration = request.generation;
       threadEventSourceGenerationRef.current = sourceGeneration;
-      const source = new EventSource(`/api/events/${id}`);
+      /* 重连续传：只在同一线程、且本次会话确实收到过事件时才带游标。
+         全新加载时必须不带（afterSequence=0 会让服务端回放全部历史，把早已
+         结束的 item.started 重新写成 in_progress，工具于是永远「进行中」）。
+         threadIdRef 在切换时已被更新，不能用它判断是否同线程。 */
+      const resumeSequence = lastThreadEventSequenceThreadId === id ? lastEventSequenceRef.current : 0;
+      if (lastThreadEventSequenceThreadId !== id) lastEventSequenceRef.current = 0;
+      lastThreadEventSequenceThreadId = id;
+      lastThreadEventSequence = resumeSequence;
+      const eventsUrl = resumeSequence > 0
+        ? `/api/events/${id}?afterSequence=${resumeSequence}`
+        : `/api/events/${id}`;
+      const source = new EventSource(eventsUrl);
       // Subscribe before the snapshot request. Events can arrive while the
       // thread payload is loading; replay them after the initial state is set.
       const preSnapshotMessages: MessageEvent[] = [];
-      let lastEventSequence = 0;
+      let lastEventSequence = lastThreadEventSequence;
       let connectionFailedBeforeSubscription = false;
       const cfg = useConfigStore.getState().config;
       const locale = cfg.locale;
@@ -440,17 +632,17 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
       const offlineReconnectLimit = Math.max(0, Math.floor(cfg.offlineReconnectLimit ?? 5));
       const offlineBackoffMs = Math.max(500, cfg.streamIdleTimeoutSeconds ? 1_000 : 1_000);
       let preSubscriptionReconnects = 0;
-      let offlineTimer: number | null = null;
       const closeForOfflineRetry = () => {
-        if (offlineTimer !== null) return;
+        if (offlineRetryTimerRef.current !== null) return;
+        flushQueuedThreadEvents();
         if (eventStreamRafRef.current !== null) {
           cancelAnimationFrame(eventStreamRafRef.current);
           eventStreamRafRef.current = null;
         }
         source.close();
         eventSourceRef.current = null;
-        offlineTimer = window.setTimeout(() => {
-          offlineTimer = null;
+        offlineRetryTimerRef.current = window.setTimeout(() => {
+          offlineRetryTimerRef.current = null;
           void loadThread(id, hooks);
         }, offlineBackoffMs);
       };
@@ -473,6 +665,9 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
         }
         connectionFailedBeforeSubscription = true;
       };
+      source.addEventListener('stream.heartbeat', () => {
+        lastByteAt = Date.now();
+      });
       source.addEventListener('thread.replay.gap', () => {
         if (!isCurrent()) return;
         void reloadThreadSnapshot(id, { isCurrent, preserveCurrentItems: true }).catch(() => undefined);
@@ -507,19 +702,20 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
       } catch {
         if (!isCurrent()) return;
       }
-      try {
-        const draft = await fetchComposerDraft(id);
-        if (!isCurrent() || threadIdRef.current !== id) return;
-        useComposerStore.getState().setInput(draft.text);
-        useComposerStore.getState().setComposerFileReferences(draft.fileReferences);
-        useComposerStore.getState().setComposerTextFiles(draft.textFiles);
-        const draftImages = draft.images.map((image) => ({ name: image.name, dataUrl: image.url, draftId: image.id }));
-        useComposerStore.getState().setImages(draftImages);
-        window.requestAnimationFrame(() => hooks.resizeComposerInput());
-      } catch {
-        // Draft loading is non-blocking for the transcript, but it must finish
-        // before the switch buffer is released so the composer appears with
-        // the rest of the thread state instead of popping in later.
+      if (!options.preserveComposer) {
+        try {
+          const draft = await fetchComposerDraft(id);
+          if (!isCurrent() || threadIdRef.current !== id) return;
+          useComposerStore.getState().setInput(draft.text);
+          useComposerStore.getState().setComposerFileReferences(draft.fileReferences);
+          useComposerStore.getState().setComposerTextFiles(draft.textFiles);
+          const draftImages = draft.images.map((image) => ({ name: image.name, dataUrl: image.url, draftId: image.id }));
+          useComposerStore.getState().setImages(draftImages);
+        } catch {
+          // Draft loading is non-blocking for the transcript, but it must finish
+          // before the switch buffer is released so the composer appears with
+          // the rest of the thread state instead of popping in later.
+        }
       }
       void (async () => {
         try {
@@ -536,7 +732,6 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
       })();
       // 流式 delta 事件按动画帧批量提交，避免每个 token 触发整棵树重渲染。
       // Chinese: batch streaming events per animation frame.
-      const pendingEvents: Record<string, unknown>[] = [];
       const processThreadEvent = (event: Record<string, unknown>) => {
         try {
           if ((event.type === 'ops.task.updated' || event.type === 'ops.task.state.updated') && event.threadId === id && typeof event.taskId === 'string') {
@@ -555,6 +750,7 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
           if (described) addEvent(described);
           if (event.type === 'turn.started' && typeof event.turnId === 'string') {
             activeTurnIdRef.current = event.turnId;
+            attachPendingUserItemToTurn(id, event.turnId);
             updatePreparingTurnId(id, event.turnId);
             useTranscriptStore.getState().setRunningTurnIds((current) => new Set([...current, event.turnId as string]));
           }
@@ -562,6 +758,12 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
             (event.type === 'turn.completed' || event.type === 'turn.failed')
             && typeof event.turnId === 'string'
           ) {
+            /* 回合终止时若有条目仍停在 in_progress，就是「任务断了」的现场：
+               记录下来，方便和上面的 apply 日志对齐。 */
+            const dangling = useTranscriptStore.getState().items
+              .filter((i) => i.status === 'in_progress')
+              .map((i) => ({ id: i.id, type: i.type, turnId: i.turnId }));
+            sseLog('turn-terminal', { type: event.type, turnId: event.turnId, danglingCount: dangling.length, dangling: dangling.slice(0, 8) });
             useTranscriptStore.getState().setRunningTurnIds((current) => {
               const next = new Set(current);
               next.delete(event.turnId as string);
@@ -675,11 +877,6 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
           if (event.type === 'harness.state.updated' && typeof event.harnessRunId === 'string') {
             if ((event.status as string) !== 'active') void refreshThreadChildren(id);
           }
-          // 回合结束清空 agent 详情自动弹出的抑制标记
-          // — Chinese: clear auto-reveal suppression when the turn ends
-          if ((event.type === 'turn.completed' || event.type === 'turn.failed') && typeof event.turnId === 'string') {
-            hooks.agentDetailSuppressedTurnIds.delete(event.turnId);
-          }
           if (isTaskRuntimeEvent(event)) hooks.taskRuntimeApplyEvent(event as never);
           if (event.type === 'agent_message.delta') {
             clearPreparingTurn(id, event.turnId);
@@ -705,10 +902,16 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
           ) {
             useTranscriptStore.getState().setItems((current) => mergeIncomingItems(current, [event.item as ThreadItem]));
             const item = event.item as ThreadItem;
+            /* 记录合并前后状态：条目卡在 in_progress 的根因就在这一行，
+               前后对比能看出是事件没到、还是合并时被旧状态覆盖。 */
+            sseLog('apply', {
+              type: event.type, itemId: item.id, itemType: item.type, incoming: item.status,
+              merged: useTranscriptStore.getState().items.find((i) => i.id === item.id)?.status,
+              totalItems: useTranscriptStore.getState().items.length,
+            });
             if (item.type !== 'user_message') clearPreparingTurn(id, event.turnId ?? item.turnId);
             if (item.type === 'collab_tool_call') {
               void refreshThreadChildren(id);
-              hooks.autoRevealAgentDetail(item);
             }
           }
         } catch {
@@ -722,27 +925,31 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
         }
       };
       const flushPendingEvents = () => {
-        eventStreamRafRef.current = null;
-        const events = pendingEvents.splice(0);
-        for (const event of events) processThreadEvent(event);
+        flushQueuedThreadEvents(processThreadEvent);
       };
       const enqueueThreadEvent = (event: Record<string, unknown>) => {
-        pendingEvents.push(event);
-        if (eventStreamRafRef.current === null) {
-          eventStreamRafRef.current = requestAnimationFrame(flushPendingEvents);
-        }
+        enqueueThreadEventForFlush(event, processThreadEvent);
       };
       source.onmessage = (message) => {
         if (!threadLoadGuardRef.current.isCurrent(sourceGeneration)) return;
-        try {
-          const event = JSON.parse(message.data) as Record<string, unknown>;
+        lastByteAt = Date.now();
+        try {          const event = JSON.parse(message.data) as Record<string, unknown>;
           if (event.type === 'connected') return;
           // 去重保留在同步路径，保证 lastEventSequence 立即更新、重复事件不入队。
           // Chinese: dedupe stays synchronous so repeats never enter the queue.
           if (typeof event.sequence === 'number' && Number.isSafeInteger(event.sequence)) {
-            if (event.sequence <= lastEventSequence) return;
+            if (event.sequence <= lastEventSequence) {
+              sseLog('dedupe-drop', { seq: event.sequence, last: lastEventSequence, type: event.type });
+              return;
+            }
             lastEventSequence = event.sequence;
+            lastEventSequenceRef.current = event.sequence;
           }
+          const item = event.item as { id?: string; type?: string; status?: string } | undefined;
+          sseLog('recv', {
+            seq: event.sequence, type: event.type, turnId: event.turnId,
+            itemId: item?.id, itemType: item?.type, itemStatus: item?.status,
+          });
           enqueueThreadEvent(event);
         } catch {
           addEvent({
@@ -756,11 +963,41 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
       };
       let recovering = connectionFailedBeforeSubscription;
       let reconnectAttempts = 0;
+      sseLog('connect', { threadId: id, resumeSequence, generation: sourceGeneration });
+
+      /* ── 静默断线看门狗 ────────────────────────────────────────────────
+         长任务里观测到：连接在服务端仍在推送时静默死亡（序号 562 之后服务端
+         又发了 583-597 共 35 条，前端一条没收到），且 onerror 始终不触发。
+         浏览器不知道连接已死，重连逻辑不会启动，任务就停在半路。
+         服务端每 15 秒写一次心跳，所以 45 秒没有任何字节即可判定连接已死，
+         主动关闭并重建连接；重建时带上 lastEventSequence 续传缺失的事件。 */
+      let lastByteAt = Date.now();
+      const WATCHDOG_INTERVAL_MS = 5_000;
+      const WATCHDOG_SILENCE_MS = 45_000;
+      const watchdogTimer = window.setInterval(() => {
+        const isCurrent = threadLoadGuardRef.current.isCurrent(sourceGeneration);
+        const isActive = eventSourceRef.current === source;
+        if (!isCurrent || !isActive) {
+          sseLog('watchdog-exit', { threadId: id, isCurrent, isActive, hasRef: !!eventSourceRef.current });
+          window.clearInterval(watchdogTimer);
+          return;
+        }
+        const silence = Date.now() - lastByteAt;
+        if (silence < WATCHDOG_SILENCE_MS) return;
+        sseLog('watchdog-dead', { threadId: id, silenceMs: silence, lastSeq: lastEventSequence });
+        window.clearInterval(watchdogTimer);
+        source.close();
+        eventSourceRef.current = null;
+        flushQueuedThreadEvents();
+        void loadThread(id, hooks);
+      }, WATCHDOG_INTERVAL_MS);
+
       source.onopen = () => {
         if (!threadLoadGuardRef.current.isCurrent(sourceGeneration) || eventSourceRef.current !== source) return;
         const wasRecovering = recovering;
         recovering = false;
         reconnectAttempts = 0;
+        sseLog('open', { threadId: id, wasRecovering });
         if (wasRecovering) {
           void reloadThreadSnapshot(id, {
             isCurrent: () => threadLoadGuardRef.current.isCurrent(sourceGeneration),
@@ -771,6 +1008,11 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
       source.onerror = () => {
         if (!threadLoadGuardRef.current.isCurrent(sourceGeneration) || eventSourceRef.current !== source) return;
         reconnectAttempts += 1;
+        sseLog('error', {
+          threadId: id, attempt: reconnectAttempts, online: navigator.onLine,
+          queued: queuedThreadEvents.length, lastSeq: lastEventSequence,
+        });
+        flushQueuedThreadEvents();
         if (eventStreamRafRef.current !== null) {
           cancelAnimationFrame(eventStreamRafRef.current);
           eventStreamRafRef.current = null;
@@ -779,23 +1021,17 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
           closeForOfflineRetry();
           return;
         }
-        if (reconnectAttempts > reconnectLimit) {
-          source.close();
-          eventSourceRef.current = null;
+        /* 超过重连次数后不再永久关闭事件流。原先这里直接 source.close()，
+           界面只剩一条「连接已停止重试」记录，用户看到的是回合永远停在
+           「思考中」，只能刷新或手动输入「继续」。改为持续退避重试：浏览器
+           自带的 EventSource 会按 retry 间隔重新连接，这里只在每次失败后
+           按指数退避补拉一次快照，保证重连后状态与服务端一致。 */
+        const backoffMs = Math.min(30_000, 700 * 2 ** Math.min(reconnectAttempts, 6));
+        if (reconnectAttempts === reconnectLimit + 1) {
           addEvent({
             kind: 'events',
-            title: locale === 'zh' ? '连接已停止重试' : 'Reconnect stopped',
-            detail: locale === 'zh' ? `事件连接重试 ${reconnectLimit} 次后停止；刷新或重新选择对话可恢复。` : `Stopped after ${reconnectLimit} reconnect attempts. Reload or reopen the thread.`,
-            tone: 'danger',
-          });
-          return;
-        }
-        if (!recovering) {
-          recovering = true;
-          addEvent({
-            kind: 'events',
-            title: locale === 'zh' ? '连接恢复中' : 'Reconnecting',
-            detail: locale === 'zh' ? '事件连接断开，正在重新拉取当前对话。' : 'The event stream disconnected; reloading the current thread.',
+            title: locale === 'zh' ? '连接不稳定，持续重试中' : 'Connection unstable, still retrying',
+            detail: locale === 'zh' ? '事件连接多次断开，正在后台持续重连并同步当前对话。' : 'The event stream keeps dropping; retrying in the background and resyncing the thread.',
             tone: 'warning',
           });
         }
@@ -807,7 +1043,7 @@ export async function loadThread(id: string, hooks: LoadThreadHooks): Promise<vo
             isCurrent: () => threadLoadGuardRef.current.isCurrent(sourceGeneration),
             preserveCurrentItems: true,
           }).catch(() => undefined);
-        }, 700);
+        }, backoffMs);
       };
       // Apply messages received between subscription and snapshot completion.
       // Keep this after the full handler is installed so no lifecycle event is lost.
@@ -941,14 +1177,13 @@ export async function sendMessage(
     const isTurnWatchCurrent = () => threadIdRef.current === activeThreadId
       && turnWatchEpochRef.current === turnWatchEpoch;
     turnWatch.timer = window.setInterval(() => {
-      void reloadThreadSnapshot(activeThreadId, {
+      void reconcileThreadBusy(activeThreadId, {
         isCurrent: isTurnWatchCurrent,
-        reconcileBusy: true,
         requestEpoch: turnWatchEpoch,
       }).catch(() => {});
     }, 2500);
     turnWatchRef.current = turnWatch;
-    composer.setInput('');
+    if (!options.imagesOverride) composer.setInput('');
     const sentImages = [...outgoingImages];
     if (options.clearComposerImages ?? !options.imagesOverride) {
       composer.setImages([]);

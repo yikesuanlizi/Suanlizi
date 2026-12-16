@@ -10,7 +10,7 @@ import { defaultConfig } from '../../config/defaults.js';
 import { saveGlobalDefaults } from './settingsClient.js';
 import { contextTokensForSelectedModel } from '../../api/modelContextReferencesClient.js';
 import { patchThreadConfigOverrides, type ThreadConfigOverrides } from '../../api/threadConfigClient.js';
-import { parseProviderEnvVarSaveFailure } from '@suanlizi/app-core';
+import { parseApiErrorMessage, parseProviderEnvVarSaveFailure } from '@suanlizi/app-core';
 import type { AppDialogState } from '../../components/Dialogs.js';
 import type { EventDraft } from '../chat/threadView.js';
 import { globalConfigRef, threadIdRef } from '../chat/sessionRefs.js';
@@ -176,7 +176,11 @@ export function useModelActions(input: UseModelActionsInput) {
 
   async function deleteCustomProvider(providerId: string): Promise<void> {
     const response = await fetch('/api/providers/' + encodeURIComponent(providerId), { method: 'DELETE' });
-    if (!response.ok) throw new Error('Provider delete failed');
+    if (!response.ok) {
+      // 透出后端真实原因（如 404 孤儿厂商），不要把所有失败压成固定文案。
+      const payload = await response.json().catch(() => undefined);
+      throw new Error(parseApiErrorMessage(payload, locale === 'zh' ? '删除厂商失败' : 'Provider delete failed', locale));
+    }
     const data = (await response.json()) as { providers?: ProviderEntry[]; presets?: ModelPreset[] };
     setProviders(data.providers ?? []);
     setModelPresets(data.presets ?? []);

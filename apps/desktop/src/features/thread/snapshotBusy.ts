@@ -51,6 +51,14 @@ export function resolveSnapshotBusy(input: BusySnapshotDecisionInput): BusySnaps
   if (ACTIVE_RUNTIME_STATUSES.has(input.runtimeStatus ?? '')) {
     return { applyLifecycle: true, busy: true, clearPreparingTurn: false };
   }
+  /* 已落盘但状态仍是 running 的回合同样意味着忙碌。旧逻辑在 reconcile 分支里
+     只看「是否出现了新 turn」，于是快照/校准一到就把正在流式输出的回合误判成
+     结束，思考条和头像随之闪烁下线。 */
+  // — English: a persisted turn that is still running also means busy; the old
+  // reconcile branch ignored it and briefly marked a live turn as finished.
+  if (runningTurns.length > 0) {
+    return { applyLifecycle: true, busy: true, clearPreparingTurn: false };
+  }
   const knownTurnIds = input.knownTurnIds ?? new Set<string>();
   if (!turns.some((turn) => !knownTurnIds.has(turn.turnId))) {
     return { applyLifecycle: true, busy: true, clearPreparingTurn: false };

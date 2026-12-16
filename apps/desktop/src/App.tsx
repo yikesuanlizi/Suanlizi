@@ -16,7 +16,6 @@ import { useModelActions } from './features/settings/useModelActions.js';
 import { useOpsTask } from './features/ops/useOpsTask.js';
 import { useSkillActions } from './features/settings/useSkillActions.js';
 import { ComposerBar, type PaletteOption } from './components/ComposerBar.js';
-import type { VirtuosoHandle } from 'react-virtuoso';
 import type { TranscriptTurnRailEntry } from './components/TranscriptTurnRail.js';
 import { TranscriptRegion } from './components/TranscriptRegion.js';
 import { ApprovalPanel } from './components/ApprovalPanel.js';
@@ -36,11 +35,9 @@ import { openInSystemEditor, pickComposerFiles, readLocalFilePath } from './api/
 import type { KnowledgeScopeSelection } from './api/knowledgeClient.js';
 import { WorkflowPanel } from './components/WorkflowPanel.js';
 import { RunMonitorDrawer } from './components/RunMonitorDrawer.js';
-import { TaskCenterDrawer } from './components/tasks/TaskCenterDrawer.js';
 import { WorkspaceThreadList } from './components/WorkspaceThreadList.js';
 import { useBotControls, type WeixinLoginState } from './api/botClient.js';
-import { resizeTextareaToContent } from './shared/composer.js';
-import { useRightPaneSizing, useToastNotice, compactWidthForOpenTabs, isPinnedWideWorkbenchTab } from './shared/uiState.js';
+import { useRightPaneSizing, useToastNotice, compactWidthForOpenTabs } from './shared/uiState.js';
 import { resolveCanvasColor } from './shared/theme.js';
 import { applySurfacePalette, clearSurfacePalette, deriveSurfacePalette } from './shared/surfacePalette.js';
 import { defaultConfig, defaultMcps } from './config/defaults.js';
@@ -56,6 +53,15 @@ import { buildChildActivityByThread, buildSubagentDirectory } from './features/a
 import { buildSubagentStatusRows } from './features/agents/subagents.js';
 import { modeInstructionFor } from './config/taskModes.js';
 import {
+  appendPendingMessage,
+  createPendingComposerMessage,
+  markPendingSendNow,
+  nextPendingMessageForThread,
+  pendingMessagesForThread,
+  removePendingMessage,
+  type PendingComposerMessage,
+} from './features/composer/pendingMessage.js';
+import {
   buildTokenTooltip,
   buildTokenUsageSummary,
   contextUsagePercent,
@@ -69,7 +75,7 @@ import { useRunMonitor } from './features/monitor/runMonitor.js';
 import { useTaskRuntimeMonitor, isTaskRuntimeEvent } from './features/monitor/taskRuntimeMonitor.js';
 import { useWebProviderSettings, type SettingsResponseWithWebProvider } from './api/webProviderClient.js';
 import { fetchThreadConfigOverrides, patchThreadConfigOverrides, type ThreadConfigOverrides } from './api/threadConfigClient.js';
-import { clearComposerDraftRemote, fetchComposerDraft, fetchComposerDraftText, patchComposerDraft, removeComposerDraftTextFile, saveComposerDraftTextFile, type ComposerDraftTextFile } from './api/composerDraftClient.js';
+import { clearComposerDraftRemote, fetchComposerDraftText, patchComposerDraft, removeComposerDraftTextFile, saveComposerDraftTextFile, type ComposerDraftTextFile } from './api/composerDraftClient.js';
 import { createTask, startTask } from './api/taskClient.js';
 import { proposeWorkflowRun } from './api/workflowScriptClient.js';
 import { HIGH_AUTONOMY_OVERRIDES, createInitialWorkflowScript, type ComposerExecutionMode, type ComposerThinkingMode } from './features/composer/executionMode.js';
@@ -81,7 +87,7 @@ import {
 import { actionDetail, actionTitle, completeLocalSkillDraftItem, createLocalSkillDraftItems, mergeIncomingItems, removeLocalThreadItems } from './features/chat/threadItems.js';
 import { buildTranscriptTurnSummaries, latestRollbackTurnIdFor } from './features/chat/transcriptTurnSummaries.js';
 import { optimisticDeleteThread } from './features/chat/threads.js';
-import { decideTemporaryConversationAction, hasComposerDraftContent } from './features/chat/temporaryConversation.js';
+import { captureConversationDraft, type LocalConversationDraft } from './features/chat/temporaryConversation.js';
 import { compactWorkspaceRoots, forgetWorkspaceRoot, pickWorkspaceRoot, readRememberedWorkspaceRoots, readWorkspaceNames, rememberWorkspaceRoots, saveRememberedWorkspaceRoots, setWorkspaceName, threadsInWorkspace, workspaceKey, workspacePickerNotice, workspacePickerStatus } from './features/workspaces/workspaces.js';
 import { controlThreadWorkflow, createWorkflowDraftErrorItem, createWorkflowDraftReplyItem, createWorkflowDraftUserItem, createWorkflowThread, isUntitledWorkflowProjectTitle, isWorkflowProjectThread, loadThreadWorkflow, parseThreadWorkflow, parseWorkflowCheckpointItems, planWorkflowDraft, saveThreadWorkflow, workflowThreadTitleFromGoal, type WorkflowBlueprintCompileResult, type WorkflowComponentDefinition, type WorkflowPlanDraft, type WorkflowSnapshot, type WorkflowRuntimeAction } from './features/workflow/workflow.js';
 import { applyAgentMessageDelta, applyCommandOutputDelta, describeEvent, groupTranscriptItems, removeThreadItem, withSyntheticUserMessages, type EventDraft } from './features/chat/threadView.js';
@@ -95,7 +101,7 @@ import { useShellStore } from './features/shell/shellStore.js';
 import type { ApiKeyState, ApprovalRequest, EventLine, McpConfig, McpServerStatus, ModelPreset, ProviderEntry, SkillDraft, SkillEntry, ThreadChildInfo, ThreadItem, ThreadMeta, ThreadUsage, TurnMeta } from './shared/types.js';
 import { formatSuanliziErrorMessage, type AgentDecisionRequest, type AgentDecisionResponse, type ModelPresetConfig, type OpsTaskSession, type PersistentAccessScope, type TemporaryAccessScope } from '@suanlizi/protocol';
 import type { AppearanceSettingsRecord } from '@suanlizi/protocol';
-import { resolveThemeShortcutMode, nextThemeMode, useSystemTheme, parseProviderEnvVarSaveFailure, parseApiErrorMessage, eventItemId, runtimeConfigPayload, mergeComposerFileReferences } from '@suanlizi/app-core';
+import { resolveThemeShortcutMode, nextThemeMode, useSystemTheme, parseProviderEnvVarSaveFailure, parseApiErrorMessage, eventItemId, mergeComposerFileReferences } from '@suanlizi/app-core';
 type ComposerImage = { name: string; dataUrl: string; draftId?: string };
 type ComposerTextFile = ComposerDraftTextFile;
 type PreparingTurn = { threadId: string; turnId?: string };
@@ -190,18 +196,11 @@ export function App() {
   const thinkingMode = useComposerStore((s) => s.thinkingMode); const setThinkingMode = useComposerStore((s) => s.setThinkingMode);
   const images = useComposerStore((s) => s.images); const setImages = useComposerStore((s) => s.setImages);
   const composerTextFiles = useComposerStore((s) => s.composerTextFiles); const setComposerTextFiles = useComposerStore((s) => s.setComposerTextFiles);
-  /* 新建后还没发送的临时对话：再次点「新建对话」时，空白的删除，有草稿的回到原对话。
-     — English: an unsent new thread is either discarded when empty or reopened
-       with its full draft state instead of creating another empty thread. */
-  const temporaryNewThreadRef = useRef<{ threadId: string; hadDraftContent: boolean } | null>(null);
-  const composerHasContent = hasComposerDraftContent({
-    text: input,
-    imageCount: images.length,
-    fileReferenceCount: composerFileReferences.length,
-    textFileCount: composerTextFiles.length,
-  });
-  const composerHasContentRef = useRef(composerHasContent);
-  composerHasContentRef.current = composerHasContent;
+  const [draftOpen, setDraftOpen] = useState(false);
+  const localDraft = useRef<LocalConversationDraft | null>(null);
+  const draftGeneration = useRef(0);
+  const creatingDraft = useRef(false);
+  const isLocalDraft = draftOpen && !threadId;
   const composerDraftTextTimersRef = useRef(new Map<string, number>());
   const composerDraftImagesRef = useRef<ComposerImage[]>([]);
   const composerDraftFileReferencesRef = useRef<string[]>([]);
@@ -220,7 +219,15 @@ export function App() {
   composerDraftFileReferencesRef.current = composerFileReferences;
   composerTextFilesRef.current = composerTextFiles;
   const composerTextPreview = useComposerStore((s) => s.composerTextPreview); const setComposerTextPreview = useComposerStore((s) => s.setComposerTextPreview);
-  const draggingImage = useComposerStore((s) => s.draggingImage); const setDraggingImage = useComposerStore((s) => s.setDraggingImage); const busy = useComposerStore((s) => s.busy); const setBusy = useComposerStore((s) => s.setBusy); const preparingTurn = useComposerStore((s) => s.preparingTurn); const setPreparingTurn = useComposerStore((s) => s.setPreparingTurn); const actionBusy = useComposerStore((s) => s.actionBusy); const setActionBusy = useComposerStore((s) => s.setActionBusy);
+  const draggingImage = useComposerStore((s) => s.draggingImage); const setDraggingImage = useComposerStore((s) => s.setDraggingImage); const busy = useComposerStore((s) => s.busy); const setBusy = useComposerStore((s) => s.setBusy);
+  /* 中文注释：Agent 执行期间回车输入进入待发送队列，显示在输入框上方；
+     回合结束自动发出，不打断任务。 — English: pending user messages queued
+     while the agent is busy, shown above the composer and auto-sent when idle. */
+  const [pendingMessages, setPendingMessages] = React.useState<PendingComposerMessage[]>([]);
+  const pendingMessagesRef = useRef<PendingComposerMessage[]>([]);
+  pendingMessagesRef.current = pendingMessages;
+  const deliveringPendingRef = useRef<Set<string>>(new Set());
+  const preparingTurn = useComposerStore((s) => s.preparingTurn); const setPreparingTurn = useComposerStore((s) => s.setPreparingTurn); const actionBusy = useComposerStore((s) => s.actionBusy); const setActionBusy = useComposerStore((s) => s.setActionBusy);
   const workflowPlanning = useWorkflowStore((s) => s.workflowPlanning); const setWorkflowPlanning = useWorkflowStore((s) => s.setWorkflowPlanning);
   const workflowSaving = useWorkflowStore((s) => s.workflowSaving); const setWorkflowSaving = useWorkflowStore((s) => s.setWorkflowSaving);
   const workflowRuntimeBusy = useWorkflowStore((s) => s.workflowRuntimeBusy); const setWorkflowRuntimeBusy = useWorkflowStore((s) => s.setWorkflowRuntimeBusy);
@@ -237,6 +244,7 @@ export function App() {
   // — Chinese: external preview request — drives right file panel to load a file when "preview" is clicked from chat
   const previewRequest = useShellStore((s) => s.previewRequest); const setPreviewRequest = useShellStore((s) => s.setPreviewRequest);
   const rightPaneSizingMode = useShellStore((s) => s.rightPaneSizingMode); const setRightPaneSizingMode = useShellStore((s) => s.setRightPaneSizingMode);
+  const responsiveMode = useShellStore((s) => s.responsiveMode); const setResponsiveMode = useShellStore((s) => s.setResponsiveMode);
   const browserRequest = useShellStore((s) => s.browserRequest); const setBrowserRequest = useShellStore((s) => s.setBrowserRequest);
   const terminalRequest = useShellStore((s) => s.terminalRequest); const setTerminalRequest = useShellStore((s) => s.setTerminalRequest);
   const pendingApprovals = useShellStore((s) => s.pendingApprovals); const setPendingApprovals = useShellStore((s) => s.setPendingApprovals);
@@ -248,10 +256,8 @@ export function App() {
   // 中文注释：命令终端面板的打开回调（由 RightPane 注入），主流程经 ref 转发
   // — Chinese: open-callback for the command-terminal pane (injected by RightPane), relayed via ref
   const openCommandTerminalRef = useRef<((itemId: string) => void) | null>(null);
-  // 中文注释：运行中用户手动收起右侧栏后，同一回合内不再自动弹出
-  // — Chinese: after the user manually closes the pane mid-run, do not auto-reopen within the same turn
-  const agentDetailSuppressedTurnIdsRef = useRef<Set<string>>(new Set());
-  const autoOpenedAgentItemIdsRef = useRef<Set<string>>(new Set());
+  const [agentDetailVisible, setAgentDetailVisible] = useState(false);
+  const trackWorkbenchTab = useCallback((tab: string) => setAgentDetailVisible(tab === 'agents'), []);
   const agentDetailNonceRef = useRef(0);
 
   useEffect(() => {
@@ -262,24 +268,13 @@ export function App() {
   useEffect(() => {
     setPreparingTurn((current) => current && current.threadId === threadId ? current : null);
   }, [threadId]);
-  /* 临时新对话的生命周期：输入过内容后清空、或已产生用户消息，就不再算临时对话。
-     空白且从未输入过的临时对话保留标记，下一次点「新建对话」时删除。 */
   useEffect(() => {
-    const temporary = temporaryNewThreadRef.current;
-    if (!temporary || temporary.threadId !== threadId) return;
-    if (composerHasContent) {
-      temporary.hadDraftContent = true;
-      return;
-    }
-    if (temporary.hadDraftContent) temporaryNewThreadRef.current = null;
-  }, [composerHasContent, threadId]);
+    if (threadId) setDraftOpen(false);
+  }, [threadId]);
   useEffect(() => {
-    const temporary = temporaryNewThreadRef.current;
-    if (!temporary || temporary.threadId !== threadId) return;
-    if (items.some((item) => item.type === 'user_message' && item.status !== 'failed')) {
-      temporaryNewThreadRef.current = null;
-    }
-  }, [items, threadId]);
+    if (isLocalDraft) localDraft.current = captureConversationDraft(config, useComposerStore.getState());
+    // 草稿只保留未发送的内容；清空后再次新建按默认选项开始。
+  }, [isLocalDraft, config, input, images, composerFileReferences, activeSlashOption, executionMode, thinkingMode]);
   const taskRuntimeMonitor = useTaskRuntimeMonitor();
   const providers = useConfigStore((s) => s.providers); const setProviders = useConfigStore((s) => s.setProviders);
   const keyStates = useConfigStore((s) => s.keyStates); const setKeyStates = useConfigStore((s) => s.setKeyStates); const modelPresets = useConfigStore((s) => s.modelPresets); const setModelPresets = useConfigStore((s) => s.setModelPresets); const skillsList = useConfigStore((s) => s.skillsList); const setSkillsList = useConfigStore((s) => s.setSkillsList);
@@ -296,14 +291,12 @@ export function App() {
   const skillDraft = useShellStore((s) => s.skillDraft); const setSkillDraft = useShellStore((s) => s.setSkillDraft); const dialog = useShellStore((s) => s.dialog); const setDialog = useShellStore((s) => s.setDialog); const weixinConnectState = useShellStore((s) => s.weixinConnectState); const setWeixinConnectState = useShellStore((s) => s.setWeixinConnectState);
   const eventCounter = useRef(0);
   const transcriptRef = useRef<HTMLElement | null>(null);
-  const virtuosoRef = useRef<VirtuosoHandle | null>(null);
   const transcriptScrollParentRef = useRef<HTMLElement | null>(null);
+  /* 滚动条只在滚动时显形，停下 700ms 后隐去；用它来取消上一条计时。 */
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
   const transcriptTurnRefs = useRef(new Map<string, HTMLElement>());
-  const transcriptAutoScrollFrameRef = useRef<number | null>(null);
   const transcriptFollowRef = useRef(transcriptFollow);
   transcriptFollowRef.current = transcriptFollow;
-  const transcriptContentAnchorRef = useRef<number | null>(null);
   const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
   /* contentGrid 的引用：用来量输入框高度、给「回到底部」按钮定位。 */
   const contentGridRef = useRef<HTMLDivElement | null>(null);
@@ -329,11 +322,9 @@ export function App() {
        template straight to this element while dragging; React takes over
        again only on release. */
     contentGridRef,
+    responsiveMode,
   );
   /* 侧边栏只有两档：紧凑（1 倍）与宽（2.5 倍）。 */
-  const toggleRightPaneWidth = useCallback(() => {
-    setRightPaneSizingMode((current) => (current === 'wide' ? 'standard' : 'wide') as typeof rightPaneSizingMode);
-  }, [setRightPaneSizingMode]);
   const { toast, showToast } = useToastNotice();
   const { botConfig, botStatus, bindRemoteAssistant, refreshBotStatus, saveBotConfig, connectWeixin, logoutWeixin, startDingtalkStream, stopDingtalkStream, testDingtalkMessage } = useBotControls();
   const { applyWebProviderState, clearWebProviderKey, saveWebProviderKey, webProviderState } = useWebProviderSettings();
@@ -349,7 +340,6 @@ export function App() {
       return;
     }
     setRightPaneVisible(readStoredWorkbenchVisibility(threadId));
-    setRightPaneSizingMode(rightPaneSizingModeForTab(readStoredWorkbenchState(threadId).activeTab));
   }, [hasActiveThread, threadId]);
 
   const revealRightPaneForThread = useCallback((mode: 'standard' | 'files' | 'browser' | 'terminal' = 'standard'): boolean => {
@@ -398,12 +388,18 @@ export function App() {
     }
   }, [agentPanelRequest, revealRightPaneForThread, setAgentPanelRequest, setBrowserRequest, setPreviewRequest, setTerminalRequest, setWorkspaceView, threadId]);
 
-  // 中文注释：打开某子 agent 的右侧详情（气泡名字点击 / 卡片点击 / 自动弹出共用）
-  // — Chinese: open an agent's right-pane detail (shared by bubble name / card click / auto-reveal)
+  // 详情只响应点击，不因后台委派自动展开工作台。
+  useEffect(() => { setAgentDetailRequest(null); }, [threadId, setAgentDetailRequest]);
+  useEffect(() => {
+    if (!rightPaneVisible) {
+      setAgentDetailRequest(null);
+      setAgentDetailVisible(false);
+    }
+  }, [rightPaneVisible, setAgentDetailRequest]);
   const openAgentDetail = useCallback((targetThreadId: string) => {
     if (!hasActiveThread || !threadId) return;
     agentDetailNonceRef.current += 1;
-    setAgentDetailRequest({ threadId: targetThreadId, nonce: agentDetailNonceRef.current });
+    setAgentDetailRequest({ ownerThreadId: threadId, threadId: targetThreadId, nonce: agentDetailNonceRef.current });
     writeStoredWorkbenchVisibility(true, threadId);
     setRightPaneVisible(true);
     setRightPaneSizingMode('standard');
@@ -416,25 +412,8 @@ export function App() {
       writeStoredWorkbenchVisibility(next, threadId);
       return next;
     });
-    // 运行中手动收起 → 本回合不再自动弹出 agent 详情
-    // — Chinese: manual close mid-run → no auto agent-detail reveal for this turn
-    if (busy && activeTurnIdRef.current) {
-      agentDetailSuppressedTurnIdsRef.current.add(activeTurnIdRef.current);
-    }
-  }, [busy, hasActiveThread, threadId]);
+  }, [hasActiveThread, threadId]);
 
-  // 中文注释：spawn 后自动打开右侧详情；同一 item 只弹一次，用户收起后本回合不再弹
-  // — Chinese: auto-open agent detail on spawn; once per item, suppressed within the turn after a manual close
-  const autoRevealAgentDetail = useCallback((item: ThreadItem) => {
-    const target = (item as ThreadItem & { newThreadId?: string }).newThreadId
-      ?? (item as ThreadItem & { receiverThreadId?: string }).receiverThreadId;
-    if (!target || !threadId || !activeTurnIdRef.current) return;
-    if (item.tool !== 'spawn_agent' && item.tool !== 'spawn_remote_agent') return;
-    if (autoOpenedAgentItemIdsRef.current.has(item.id)) return;
-    autoOpenedAgentItemIdsRef.current.add(item.id);
-    if (agentDetailSuppressedTurnIdsRef.current.has(activeTurnIdRef.current)) return;
-    openAgentDetail(target);
-  }, [openAgentDetail, threadId]);
 
   useEffect(() => {
     const browser = (window as unknown as { suanliziDesktop?: { browser?: BrowserDesktopRequestApi } }).suanliziDesktop?.browser;
@@ -526,18 +505,18 @@ export function App() {
     [transcriptGroups],
   );
   const scrollToTranscriptTurn = useCallback((turnId: string) => {
-    const index = transcriptGroupsRef.current.findIndex((group) =>
-      (group.kind === 'user' ? (group.item.turnId ?? group.item.id) : group.turnId) === turnId);
-    if (index < 0) return;
-    virtuosoRef.current?.scrollToIndex({ index, align: 'start', behavior: 'smooth' });
+    const scroller = transcriptScrollParentRef.current;
+    if (!scroller) return;
+    const anchor = [...scroller.querySelectorAll<HTMLElement>('[data-turn-id]')]
+      .find((element) => element.dataset.turnId === turnId);
+    if (!anchor) return;
+    scroller.scrollTo({ top: anchor.offsetTop - 12, behavior: 'smooth' });
   }, []);
   const latestRollbackTurnId = useMemo(() => latestRollbackTurnIdFor(items), [items]);
   const subagentRows = useMemo(() => buildSubagentStatusRows(threadChildren, config.locale), [config.locale, threadChildren]);
-  void subagentRows; // 保留以维持现有 import；新工作台直接消费 threadChildren
-  // Agent 工作台直接消费 threadChildren + runtimeItems + busy，不再需要 buildAgentStageRows 派生
   const activeWorkspaceRoot = threadId
     ? (activeThread?.tags?.conversationKind === 'chat' ? '' : (activeThread?.workspaceRoot || ''))
-    : '';
+    : isLocalDraft ? config.workspaceRoot : '';
   // Personal knowledge selection is independent of the active project/thread.
   // A task freezes its own ids on creation; this is only the user's next-task
   // selection and must not disappear when they switch conversations.
@@ -662,6 +641,8 @@ export function App() {
   const runMonitor = useRunMonitor({ threadId, threadIds: threadChildren.map((child) => child.thread.threadId), locale: config.locale, addEvent });
   // 任务中心（P1 只读）：跨线程任务抽屉；打开时同监控一样暂停原生浏览器视图，避免被遮挡。
   const taskCenterOpen = useShellStore((s) => s.taskCenterOpen); const setTaskCenterOpen = useShellStore((s) => s.setTaskCenterOpen);
+  /* 运行观察请求：自增即让右栏切到活动标签（观察栏在那里，不再是浮层）。 */
+  const [observerRequestVersion, setObserverRequestVersion] = useState(0);
   const suspendNativeBrowser = settingsOpen || settingsHelpOpen || runMonitor.open || taskCenterOpen || dialog !== null || skillDraft !== null || weixinConnectState !== null;
   const monitorButtonActive = runMonitor.open;
 
@@ -795,7 +776,7 @@ export function App() {
     }
   }, [runMonitor, workbenchSelectedRun]);
 
-  const responsiveMode = useShellStore((s) => s.responsiveMode); const setResponsiveMode = useShellStore((s) => s.setResponsiveMode);
+
   useEffect(() => {
     function update() {
       const w = window.innerWidth;
@@ -810,12 +791,7 @@ export function App() {
   const handleCloseWorkbench = useCallback(() => {
     if (hasActiveThread && threadId) writeStoredWorkbenchVisibility(false, threadId);
     setRightPaneVisible(false);
-    // 运行中手动收起 → 本回合不再自动弹出 agent 详情
-    // — Chinese: manual close mid-run → no auto agent-detail reveal for this turn
-    if (busy && activeTurnIdRef.current) {
-      agentDetailSuppressedTurnIdsRef.current.add(activeTurnIdRef.current);
-    }
-  }, [busy, hasActiveThread, threadId]);
+  }, [hasActiveThread, threadId]);
 
 
 
@@ -892,9 +868,6 @@ export function App() {
     runMonitorOpen: runMonitor.open,
     runMonitorRefresh: runMonitor.refresh,
     runMonitorSelectedRunId: runMonitor.selectedRunId,
-    autoRevealAgentDetail,
-    agentDetailSuppressedTurnIds: agentDetailSuppressedTurnIdsRef.current,
-    resizeComposerInput: () => resizeTextareaToContent(composerInputRef.current),
   };
   const { createSkillDraft, installSkillsFromGitHub, saveSkillDraft, deleteSkill } = useSkillActions({
     locale: config.locale, threadId, threadApiConfig, loadThreadHooks, setInput, setItems, setBusy, setStatus,
@@ -913,21 +886,17 @@ export function App() {
   } = opsTask;
   const sendMessageHooks: SendMessageHooks = { ...loadThreadHooks, showToast, threadApiConfig };
   const selectThreadFromSidebar = useCallback((id: string) => {
-    const temporary = temporaryNewThreadRef.current;
-    /* 离开从未输入内容的临时新对话：后台删掉，避免侧栏积一堆空的「未命名」。 */
-    if (temporary
-      && temporary.threadId === threadIdRef.current
-      && temporary.threadId !== id
-      && !temporary.hadDraftContent
-      && !composerHasContentRef.current) {
-      temporaryNewThreadRef.current = null;
-      void discardTemporaryConversation(temporary.threadId);
-    }
+    draftGeneration.current += 1;
+    setDraftOpen(false);
     opsStartGenerationRef.current += 1;
     resetWorkflowState();
     setWorkspaceView(isWorkflowProjectThread(threads.find((thread) => thread.threadId === id)) ? 'workflow' : 'chat');
     void loadThread(id, loadThreadHooks);
-  }, [loadThreadHooks, threads]); const createWorkflowProjectDraft = useCallback(async () => {
+  }, [loadThreadHooks, threads]);
+  const createWorkflowProjectDraft = useCallback(async () => {
+    draftGeneration.current += 1;
+    setDraftOpen(false);
+    setInput(''); setImages([]); setComposerFileReferences([]); setComposerTextFiles([]);
     if (eventSourceRecoveryTimerRef.current !== null) {
       window.clearTimeout(eventSourceRecoveryTimerRef.current);
       eventSourceRecoveryTimerRef.current = null;
@@ -1097,7 +1066,7 @@ export function App() {
     if (!configHydrated) return;
     // Do not persist the effective config while a thread override is active.
     // When the thread is cleared, retain the last known global snapshot.
-    if (!threadId && !persistedThreadIdRef.current) {
+    if (!threadId && !isLocalDraft && !persistedThreadIdRef.current) {
       /* 开发分支是线程级字段：不能进全局快照，否则下一个对话会莫名
          继承上一条线程选过的分支。
          — English: the branch is thread-scoped and must not enter the global
@@ -1108,7 +1077,7 @@ export function App() {
     }
     persistedThreadIdRef.current = threadId;
     localStorage.setItem(RUN_CONFIG_STORAGE_KEY, JSON.stringify(globalConfigRef.current));
-  }, [config, configHydrated, threadId]);
+  }, [config, configHydrated, threadId, isLocalDraft]);
   useEffect(() => {
     if (!configHydrated) return;
     (window as unknown as { suanliziDesktop?: { menu?: { setLocale(locale: 'zh' | 'en'): Promise<void> } } })
@@ -1365,86 +1334,42 @@ export function App() {
         });
       });
   }, [addEvent, config.locale, mcpHydrated, mcps]);
-  function scheduleTranscriptFollow(force = false): void {
-    if (!force && !transcriptFollowRef.current.following) return;
-    if (transcriptAutoScrollFrameRef.current !== null) return;
-    transcriptAutoScrollFrameRef.current = requestAnimationFrame(() => {
-      transcriptAutoScrollFrameRef.current = null;
-      if (!transcriptFollowRef.current.following) return;
-      // Virtuoso renders only the visible window; use its API to pin the last row
-      // to the bottom instead of measuring scrollHeight directly.
-      virtuosoRef.current?.scrollToIndex({
-        index: transcriptGroupsRef.current.length - 1,
-        align: 'end',
-        behavior: 'auto',
-      });
-    });
-  }
-  useEffect(() => {
-    if (!transcriptFollow.following) {
-      if (transcriptAutoScrollFrameRef.current !== null) {
-        cancelAnimationFrame(transcriptAutoScrollFrameRef.current);
-        transcriptAutoScrollFrameRef.current = null;
-      }
-      return;
-    }
-    scheduleTranscriptFollow();
-  }, [transcriptContentSignature, transcriptFollow.following]);
-  useEffect(() => {
-    return () => {
-      if (transcriptAutoScrollFrameRef.current !== null) {
-        cancelAnimationFrame(transcriptAutoScrollFrameRef.current);
-        transcriptAutoScrollFrameRef.current = null;
-      }
-    };
-  }, []);
-  function handleTranscriptScrollElement(transcript: HTMLElement) {
-    const expectedAnchor = transcriptContentAnchorRef.current;
-    if (transcriptFollowRef.current.following && expectedAnchor !== null) {
-      // A resize or streamed item can increase scrollHeight before rAF runs.
-      // Ignore that content displacement; the scheduled rAF will re-anchor to
-      // the exact follow gap.
-      if (transcript.scrollHeight - transcript.scrollTop > expectedAnchor + 1) return;
-    }
+  /* 自动跟随（吸底、锚定、用户上滚后不拽回）已交给 assistant-ui 的
+     ThreadPrimitive.Viewport，App 这里只保留「回到底部按钮显不显示」。
+     原先那一套 rAF 贴底 + wheel/touch 意图锁 + distance 状态机，正是
+     "刚贴底又弹回、上滚被拽回" 的来源。
+     — English: auto-follow now belongs to assistant-ui's viewport; App only
+       keeps the return-to-bottom affordance. */
+  function handleTranscriptScrollElement(transcript: HTMLElement): void {
+    /* 正文不再有滑块（见 transcriptVisual.css 的 scrollbar-width:none），
+       所以这里只维护「回到底部」按钮的显隐，不再打 data-scrolling。
+       — English: no scrollbar to reveal anymore; only the return-to-bottom
+         affordance is tracked here. */
     const distanceFromBottom = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight;
-    const nextFollow = nextTranscriptFollowState({
-      following: transcriptFollowRef.current.following,
-      distanceFromBottom,
-      source: 'user',
-    });
-    transcriptFollowRef.current = nextFollow;
-    setTranscriptFollow(nextFollow);
-  }
-  function handleReturnToBottom() {
-    const nextFollow = nextTranscriptFollowState({
-      following: false,
-      distanceFromBottom: 0,
-      source: 'return-action',
-    });
-    transcriptFollowRef.current = nextFollow;
-    setTranscriptFollow(nextFollow);
-    scheduleTranscriptFollow(true);
-  }
-  useEffect(() => { resizeTextareaToContent(composerInputRef.current); }, [activeSlashOption, images.length, input]);
-  /* 把输入框的高度量出来写进 --composer-h：「回到底部」按钮靠它让出
-     输入框的位置，落在输入框正上方。工具条换行时高度会变，所以用
-     ResizeObserver 跟着量。
-     — Chinese: publish the composer's height so the return-to-bottom button
-       can sit just above it; the tool row wraps, so observe it. */
-  useEffect(() => {
-    const grid = contentGridRef.current;
-    if (!grid) return undefined;
-    const sync = (): void => {
-      const composer = grid.querySelector<HTMLElement>('.composer');
-      if (!composer) return;
-      grid.style.setProperty('--composer-h', `${Math.round(composer.getBoundingClientRect().height)}px`);
+    const next = {
+      following: distanceFromBottom <= 24,
+      showReturnToBottom: distanceFromBottom > 64,
     };
-    sync();
-    const observer = new ResizeObserver(sync);
-    const composer = grid.querySelector<HTMLElement>('.composer');
-    if (composer) observer.observe(composer);
-    return () => observer.disconnect();
-  }, [threadId, workspaceView]);
+    if (transcriptFollowRef.current.following === next.following
+      && transcriptFollowRef.current.showReturnToBottom === next.showReturnToBottom) return;
+    transcriptFollowRef.current = next;
+    setTranscriptFollow(next);
+  }
+
+  function handleReturnToBottom(): void {
+    const scroller = transcriptScrollParentRef.current;
+    if (!scroller) return;
+    scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
+    const next = { following: true, showReturnToBottom: false };
+    transcriptFollowRef.current = next;
+    setTranscriptFollow(next);
+  }
+
+  /* 输入框独占 .contentGrid 的第二行；观察它的高度变化，在工具条换行、
+     文字变多或待发送卡片出现时，如果用户仍在跟随最新输出，就重新贴到
+     转录区底部。
+     — Chinese: the composer owns its own grid row now; when its height
+       changes, re-pin following transcripts to the bottom. */
   // 窄屏下窗口变宽时自动收起 sidebar 抽屉 — Chinese: auto-close sidebar drawer when resizing to wide
   useEffect(() => {
     function onResize() { if (window.innerWidth >= 768) setSidebarOpen(false); }
@@ -1452,148 +1377,95 @@ export function App() {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
-  async function readTemporaryDraftContent(threadId: string): Promise<boolean | null> {
-    try {
-      const draft = await fetchComposerDraft(threadId);
-      return hasComposerDraftContent({
-        text: draft.text,
-        imageCount: draft.images.length,
-        fileReferenceCount: draft.fileReferences.length,
-        textFileCount: draft.textFiles.length,
-      });
-    } catch {
-      // 读不到草稿时宁可保留旧线程，也不能误删用户还没发出的内容。
-      return null;
+  // 新建只打开本地编辑页。切走无需 DELETE，更不会误删已有对话或正在提交的回合。
+  function createConversation(workspaceRoot = '', conversationKind: 'chat' | 'project' = 'project') {
+    if (creatingDraft.current || busy) return;
+    draftGeneration.current += 1;
+    opsStartGenerationRef.current += 1;
+    threadLoadGuardRef.current.dispose();
+    if (eventSourceRecoveryTimerRef.current !== null) {
+      window.clearTimeout(eventSourceRecoveryTimerRef.current);
+      eventSourceRecoveryTimerRef.current = null;
     }
-  }
-
-  function clearDiscardedTemporaryConversation(threadId: string): void {
-    if (threadIdRef.current !== threadId) return;
     eventSourceRef.current?.close();
     eventSourceRef.current = null;
+    const root = conversationKind === 'project' ? workspaceRoot.trim() : '';
+    const draft = localDraft.current;
+    const defaults = globalConfigRef.current;
+    const next = draft?.config ?? {
+      ...defaults, workspaceRoot: root, hasWorkspace: Boolean(root), developmentBranch: '',
+      accessPolicy: defaults.accessPolicy ? { ...defaults.accessPolicy, workspaceRoot: root } : defaults.accessPolicy,
+    };
+    setConfig(current => ({ ...next, ...pickAppearanceConfig(current) }));
+    if (root) setRememberedWorkspaceRoots(current => rememberWorkspaceRoots(current, [root]));
     threadIdRef.current = '';
-    setThreadId('');
-    useTranscriptStore.getState().setLoading(false);
-    setTurns([]);
-    setItems([]);
-    setThreadUsage(null);
-    setThreadChildren([]);
-    setRunningTurnIds(new Set());
-    setPreparingTurn(null);
-    setInput('');
-    setImages([]);
-    setComposerFileReferences([]);
-    setComposerTextFiles([]);
-    setComposerTextPreview(null);
+    setDraftOpen(true);
+    setWorkspaceView('chat');
+    resetWorkflowState();
+    setEvents([]);
+    setPendingDecision(null);
+    setRightPaneVisible(false);
+    useTranscriptStore.setState({
+      threadId: '', loading: false, turns: [], items: [], threadUsage: null, threadChildren: [],
+      runningTurnIds: new Set(), compactionPressure: null, itemsWindowed: false, earlierCursor: 0,
+      hasEarlierItems: false, loadingEarlier: false, status: t(config.locale, 'ready'),
+    });
+    useComposerStore.setState({
+      input: '', images: [], composerFileReferences: [], composerTextFiles: [], composerTextPreview: null,
+      activeSlashOption: null, preparingTurn: null, busy: false, executionMode: 'chat', thinkingMode: next.reasoningEffort,
+      ...draft?.composer,
+    });
+    window.requestAnimationFrame(() => composerInputRef.current?.focus());
   }
 
-  async function discardTemporaryConversation(threadId: string): Promise<void> {
-    let deleted = false;
+  async function commitLocalDraft(): Promise<boolean> {
+    if (!isLocalDraft) return true;
+    if (creatingDraft.current || threadIdRef.current) return false;
+    const generation = draftGeneration.current;
+    creatingDraft.current = true;
+    setActionBusy(true);
     try {
-      const response = await fetch(`/api/threads/${encodeURIComponent(threadId)}`, { method: 'DELETE' });
-      deleted = response.ok;
-    } catch {
-      // API 不可达时先保留列表项，等 refreshThreads 对齐真实状态。
-    }
-    if (!deleted) {
-      void refreshThreads();
-      return;
-    }
-    setThreads((current) => current.filter((thread) => thread.threadId !== threadId));
-    clearDiscardedTemporaryConversation(threadId);
-  }
-
-  async function createConversation(workspaceRoot = config.workspaceRoot, conversationKind: 'chat' | 'project' = 'project') {
-    const temporary = temporaryNewThreadRef.current;
-    if (temporary) {
-      const activeDraft = temporary.threadId === threadIdRef.current
-        ? composerHasContentRef.current
-        : await readTemporaryDraftContent(temporary.threadId);
-      if (activeDraft === null) {
-        // 无法确认远端草稿内容：不删除、不劫持，按普通新建继续。
-        temporaryNewThreadRef.current = null;
-      } else {
-        const action = decideTemporaryConversationAction({
-          hasTemporaryThread: true,
-          hasDraftContent: activeDraft,
-          hadDraftContent: temporary.hadDraftContent,
-        });
-        if (action === 'reload-draft') {
-          temporary.hadDraftContent = true;
-          if (temporary.threadId !== threadIdRef.current) {
-            await loadThread(temporary.threadId, loadThreadHooks);
-          }
-          setStatus(t(config.locale, 'ready'));
-          window.requestAnimationFrame(() => {
-            composerInputRef.current?.focus();
-            resizeTextareaToContent(composerInputRef.current);
-          });
-          return;
-        }
-        temporaryNewThreadRef.current = null;
-        if (action === 'discard-empty') await discardTemporaryConversation(temporary.threadId);
-      }
-    }
-    setBusy(true);
-    setStatus(t(config.locale, 'creating'));
-    try {
-      const runConfig = { ...runtimeConfigPayload(globalConfigRef.current) };
-      if (conversationKind === 'chat') {
-        runConfig.hasWorkspace = false;
-        runConfig.workspaceRoot = '';
-      } else {
-        /* 必须把 workspaceRoot 写进 runConfig。
-           旧代码只设 hasWorkspace，workspaceRoot 沿用 globalConfig 里上一个线程的值
-           （通常为空），后端因此回退到默认 dataDir——表现为在 rag 工作区点
-           「新建对话」却弹出了 D:\nexus。
-           — English: assigning only hasWorkspace left workspaceRoot stale, so the
-           server fell back to the default dataDir. */
-        runConfig.workspaceRoot = workspaceRoot;
-        runConfig.hasWorkspace = Boolean(workspaceRoot.trim());
-        /* accessPolicy 内也镜像一份，否则权限判定仍指向旧工作区 */
-        if (runConfig.accessPolicy) {
-          runConfig.accessPolicy = { ...runConfig.accessPolicy, workspaceRoot };
-        }
-      }
-      if (conversationKind === 'project') {
-        setRememberedWorkspaceRoots((current) => rememberWorkspaceRoots(current, [workspaceRoot]));
-      }
+      const root = activeWorkspaceRoot.trim();
       const response = await fetch('/api/threads', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: t(config.locale, 'untitled'), config: runConfig, conversationKind }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: t(config.locale, 'untitled'), conversationKind: root ? 'project' : 'chat',
+          config: { ...threadApiConfig, workspaceRoot: root, hasWorkspace: Boolean(root), developmentBranch: config.developmentBranch ?? '' },
+        }),
       });
       if (!response.ok) throw new Error('Create thread failed');
-      const data = (await response.json()) as { thread: ThreadMeta };
-      if (!data.thread?.threadId) throw new Error('Create thread failed');
-      temporaryNewThreadRef.current = { threadId: data.thread.threadId, hadDraftContent: false };
-      await refreshThreads();
-      await loadThread(data.thread.threadId, loadThreadHooks);
-      setStatus(t(config.locale, 'ready'));
-    } finally { setBusy(false); }
-  }
-  /* 紫色主按钮 = 新建任务：只打开一个新的对话页，不弹目录选择器。
-     工作区由输入框底部的工作区面板决定 —— 选已有工作区即为任务，
-     选「不使用工作区」即保持对话模式（用户要求）。 */
-  async function createPlainConversation() {
-    if (busy) return;
-    try {
-      await createConversation('', 'chat');
+      const { thread } = await response.json() as { thread: ThreadMeta };
+      if (!thread?.threadId) throw new Error('Create thread failed');
+      if (generation !== draftGeneration.current || threadIdRef.current) return false;
+      writeStoredWorkbenchVisibility(false, thread.threadId);
+      setThreads(current => [thread, ...current.filter(t => t.threadId !== thread.threadId)]);
+      localDraft.current = null;
+      await loadThread(thread.threadId, loadThreadHooks, { preserveComposer: true });
+      return threadIdRef.current === thread.threadId;
     } catch (error) {
-      addEvent({
-        kind: 'error',
-        title: config.locale === 'zh' ? '新建任务失败' : 'Failed to create task',
-        detail: error instanceof Error ? error.message : String(error),
-        tone: 'danger',
-      });
-      setStatus(t(config.locale, 'ready'));
+      showToast(error instanceof Error ? error.message : String(error));
+      return false;
+    } finally {
+      creatingDraft.current = false;
+      setActionBusy(false);
     }
+  }
+  function createPlainConversation() {
+    if (!busy) createConversation('', 'chat');
   }
 
   /* 输入框底部的工作区切换：写回当前线程元信息与全局默认。 */
   async function selectComposerWorkspace(root: string): Promise<void> {
     const target = root.trim();
     const hasWorkspace = Boolean(target);
+    if (isLocalDraft) {
+      setConfig(current => ({
+        ...current, hasWorkspace, workspaceRoot: target, developmentBranch: '',
+        accessPolicy: current.accessPolicy ? { ...current.accessPolicy, workspaceRoot: target } : current.accessPolicy,
+      }));
+      if (target) setRememberedWorkspaceRoots(current => rememberWorkspaceRoots(current, [target]));
+      return;
+    }
     setConfig((current) => {
       globalConfigRef.current = { ...globalConfigRef.current, hasWorkspace, workspaceRoot: target };
       return { ...current, hasWorkspace, workspaceRoot: target };
@@ -1612,7 +1484,15 @@ export function App() {
       const response = await fetch(`/api/threads/${encodeURIComponent(targetThreadId)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ hasWorkspace, workspaceRoot: target }),
+        // 中文注释：工作区一旦选定，线程就必须从「对话」组移到对应工作区/项目组；
+        // 只改 hasWorkspace/workspaceRoot 不够，tags.conversationKind 仍是 chat
+        // 时 buildPlainChatThreads 会继续把它当纯对话。 — English: also flip the
+        // conversation kind so the sidebar regroups the thread immediately.
+        body: JSON.stringify({
+          hasWorkspace,
+          workspaceRoot: target,
+          tags: { conversationKind: hasWorkspace ? 'project' : 'chat' },
+        }),
       });
       if (!response.ok) throw new Error('patch workspace failed');
       await refreshThreads();
@@ -1652,7 +1532,7 @@ export function App() {
     try {
       const workspaceRoot = await pickWorkspaceRoot(); if (!workspaceRoot) { setStatus(t(config.locale, 'ready')); return; }
       setRememberedWorkspaceRoots((current) => rememberWorkspaceRoots(current, [workspaceRoot]));
-      await createConversation(workspaceRoot, 'project');
+      createConversation(workspaceRoot, 'project');
     } catch (error) {
       setDialog(workspacePickerNotice(config.locale, error)); setStatus(t(config.locale, 'ready'));
     }
@@ -1937,6 +1817,7 @@ export function App() {
    * 分支切换本身已由服务端完成并校验（见 /api/workspaces/branches/activate）。
    */
   async function selectDevelopmentBranch(branch: string): Promise<void> {
+    if (isLocalDraft) { setConfig(current => ({ ...current, developmentBranch: branch })); return; }
     const targetThreadId = threadIdRef.current;
     if (!targetThreadId) {
       throw new Error(config.locale === 'zh' ? '当前对话尚未创建，无法保存开发分支' : 'No active conversation to store the branch');
@@ -2000,7 +1881,9 @@ export function App() {
   ): Promise<boolean> {
     const fileReferences = attachments?.fileReferences ?? composerFileReferences;
     let objective = mergeComposerFileReferences(rawObjective, fileReferences);
-    if (!objective.trim()) return true;
+    const imageOnlyTurn = (mode === 'chat' || mode === 'plan') && images.length > 0;
+    if (!objective.trim() && !imageOnlyTurn) return false;
+    if ((mode === 'chat' || mode === 'plan') && !await commitLocalDraft()) return false;
     if ((mode === 'chat' || mode === 'plan') && !fileReferences.length && rawObjective.trim().length > 1000) {
       const converted = await convertLongComposerText(rawObjective.trim());
       if (converted) {
@@ -2016,7 +1899,7 @@ export function App() {
     const sentTextFileId = sentTextFile?.[1];
 
     if (mode === 'chat') {
-      await sendMessage(sendMessageHooks, objective);
+      await sendMessage(sendMessageHooks, undefined, objective);
       if (sentTextFileId) {
         const threadIdForCleanup = threadIdRef.current;
         if (threadIdForCleanup) await removeComposerDraftTextFile(threadIdForCleanup, sentTextFileId).catch(() => undefined);
@@ -2050,6 +1933,7 @@ export function App() {
       return false;
     }
 
+    if (!(await commitLocalDraft())) return false;
     const targetThreadId = threadIdRef.current;
     if (!targetThreadId) {
       const message = config.locale === 'zh'
@@ -2099,6 +1983,7 @@ export function App() {
       showToast(message);
       return false;
     }
+    if (!await commitLocalDraft()) return false;
     const targetThreadId = threadIdRef.current;
     if (!targetThreadId) {
       const message = config.locale === 'zh'
@@ -2232,6 +2117,7 @@ export function App() {
           window.requestAnimationFrame(() => composerInputRef.current?.focus());
           return;
         }
+        if (!await commitLocalDraft()) return false;
         await sendMessage(sendMessageHooks, modeInstructionFor(command.mode, config.locale), command.args);
         return;
       case 'none':
@@ -2342,6 +2228,138 @@ export function App() {
       imageNames: images.map((image) => image.name),
     });
   }
+  /** 把当前输入放进待发送队列。忙时回车、以及用户主动暂存都走这里。 */
+  function queueComposerMessage(): boolean {
+    const targetThreadId = threadIdRef.current;
+    if (!targetThreadId) return false;
+    const foldedFileRefs = composerTextFiles.map((file) => file.path).filter(Boolean);
+    const mergedRefs = [...new Set([...composerFileReferences, ...foldedFileRefs])];
+    const message = createPendingComposerMessage({
+      threadId: targetThreadId,
+      text: input,
+      // 队列消息自带 dataUrl，不依赖已被清空的草稿 id。
+      images: images.map((image) => ({ name: image.name, dataUrl: image.dataUrl })),
+      fileReferences: mergedRefs,
+      mode: executionMode,
+    });
+    if (!message) return false;
+    setPendingMessages((current) => appendPendingMessage(current, message).slice(-20));
+    setInput('');
+    setImages([]);
+    setComposerFileReferences([]);
+    clearComposerDraftNow(targetThreadId);
+    showToast(config.locale === 'zh' ? '消息已暂存，回合结束后自动发送' : 'Message queued; it will send after this turn');
+    return true;
+  }
+
+  /** 编辑：把待发送消息放回输入框，并从队列中移除。 */
+  function editPendingMessage(id: string): void {
+    const message = pendingMessagesRef.current.find((item) => item.id === id);
+    if (!message) return;
+    setPendingMessages((current) => removePendingMessage(current, message.threadId, id));
+    setInput(message.text);
+    setImages(message.images);
+    setComposerFileReferences(message.fileReferences);
+    saveComposerDraftText(message.text);
+    saveComposerDraftImages(message.images);
+    saveComposerDraftFileReferences(message.fileReferences);
+    window.requestAnimationFrame(() => composerInputRef.current?.focus());
+  }
+
+  function deletePendingMessage(id: string): void {
+    const message = pendingMessagesRef.current.find((item) => item.id === id);
+    if (!message) return;
+    setPendingMessages((current) => removePendingMessage(current, message.threadId, id));
+    showToast(config.locale === 'zh' ? '待发送消息已删除' : 'Pending message deleted');
+  }
+
+  /**
+   * 立即发送：空闲时马上发出；本回合仍在执行时标记为优先，
+   * 在该回合自然结束后第一时间发出，绝不为了发消息而强行中断任务。
+   */
+  function sendPendingMessageNow(id: string): void {
+    const message = pendingMessagesRef.current.find((item) => item.id === id);
+    if (!message) return;
+    if (busy || actionBusy) {
+      setPendingMessages((current) => markPendingSendNow(current, message.threadId, id));
+      showToast(config.locale === 'zh'
+        ? '当前任务执行中：本回合结束后立即发送，不中断任务'
+        : 'Task is running: will send right after this turn without interrupting it');
+      return;
+    }
+    void deliverPendingMessage(id);
+  }
+
+  /** 真正把队列消息交出去。只在当前线程空闲时调用。 */
+  async function deliverPendingMessage(id: string): Promise<void> {
+    if (deliveringPendingRef.current.has(id)) return;
+    const message = pendingMessagesRef.current.find((item) => item.id === id);
+    if (!message) return;
+    if (message.threadId !== threadIdRef.current) return;
+    if (busy || actionBusy) return;
+    deliveringPendingRef.current.add(id);
+    setPendingMessages((current) => removePendingMessage(current, message.threadId, id));
+    try {
+      const objective = mergeComposerFileReferences(message.text, message.fileReferences);
+      await sendMessage(sendMessageHooks, message.mode === 'plan' ? modeInstructionFor('plan', config.locale) : undefined, objective, {
+        imagesOverride: message.images,
+        clearComposerImages: false,
+      });
+      addEvent({
+        kind: 'config',
+        title: config.locale === 'zh' ? '待发送消息已发出' : 'Pending message sent',
+        detail: message.text.slice(0, 160),
+        tone: 'success',
+      });
+    } catch (reason) {
+      // 发送失败就把消息放回队首，下一次空闲再试，绝不静默吞掉。
+      setPendingMessages((current) => [message, ...current]);
+      addEvent({
+        kind: 'error',
+        title: config.locale === 'zh' ? '待发送消息发送失败' : 'Pending message failed',
+        detail: reason instanceof Error ? reason.message : String(reason),
+        tone: 'danger',
+      });
+    } finally {
+      deliveringPendingRef.current.delete(id);
+    }
+  }
+
+  const deliverPendingMessageRef = useRef(deliverPendingMessage);
+  deliverPendingMessageRef.current = deliverPendingMessage;
+
+  // 回合结束（busy 变 false）后自动发出队首消息；留 600ms 让状态落定。
+  useEffect(() => {
+    if (!threadId || busy || actionBusy || pendingMessages.length === 0) return undefined;
+    const next = nextPendingMessageForThread(pendingMessages, threadId);
+    if (!next) return undefined;
+    let cancelled = false;
+    let timer = 0;
+
+    /* 中文注释：不能只看客户端的 busy 标志。Goal / 任务型 agent 可能在
+       后台 harness 里继续跑，此时发消息会被服务端以 409 拒绝。这里在真正
+       发送前做一次只读健康探测；仍在执行就每 3 秒重试，等任务自然停下
+       的第一个安全窗口再发，绝不主动中断任务。
+       — English: probe thread health before delivering; retry while the
+         background harness is still running so we never interrupt it. */
+    const attempt = async (): Promise<void> => {
+      if (cancelled) return;
+      const health = await probeThreadHealth(next.threadId);
+      if (cancelled) return;
+      if (health && (health.executionStatus === 'running' || health.executionStatus === 'stopping' || health.executionStatus === 'waiting_user_input')) {
+        timer = window.setTimeout(() => void attempt(), 3000);
+        return;
+      }
+      void deliverPendingMessageRef.current(next.id);
+    };
+
+    timer = window.setTimeout(() => void attempt(), next.sendNow ? 0 : 600);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [threadId, busy, actionBusy, pendingMessages]);
+
   function setWebSearchMode(mode: WebSearchMode) {
     setConfig((current) => ({ ...current, webSearchMode: mode }));
     addEvent({
@@ -2419,7 +2437,7 @@ export function App() {
   function saveComposerDraftImages(next: ComposerImage[]): void {
     composerDraftImagesRef.current = next;
     const currentThreadId = threadIdRef.current;
-    if (!currentThreadId) return;
+    if (!currentThreadId) { setImages(next); return; }
     void patchComposerDraft(currentThreadId, { images: next }).then((draft) => {
       if (threadIdRef.current === currentThreadId) setImages(draft.images.map((image) => ({ name: image.name, dataUrl: image.url, draftId: image.id })));
     }).catch(() => undefined);
@@ -2499,10 +2517,7 @@ export function App() {
     const userText = items.find((item) => item.type === 'user_message' && item.turnId === turnId)?.text;
     if (userText) {
       setInput(userText);
-      window.requestAnimationFrame(() => {
-        composerInputRef.current?.focus();
-        resizeTextareaToContent(composerInputRef.current);
-      });
+      window.requestAnimationFrame(() => composerInputRef.current?.focus());
     }
     void threadAction(sendMessageHooks, 'rollback', count);
   }
@@ -2658,13 +2673,21 @@ export function App() {
       setStaleTurnId(health?.stale ? health.turnId ?? 'stale' : null);
     });
     return () => { cancelled = true; };
+    /* busy 从 true 收敛到 false（回合结束 / 失败 / 中断）时也要重新探测：
+       服务端异常让回合卡死后，用户不再切对话，旧的「只在挂载时探测一次」
+       就永远不会点亮「继续」横幅，用户看到的是卡死。探测是只读的，
+       busy 本身不进探测条件，只作为「回合刚结束」的重探触发器。
+       — English: re-probe when busy settles to false. A server-side failure
+         can leave a turn wedged; without re-probing the resume banner never
+         lights up because the user never switches threads. */
   }, [hasActiveThread, threadId, workspaceView, busy]);
 
   const showResumeBanner = Boolean(
     hasActiveThread
     && staleTurnId
     && staleTurnId !== resumeBannerDismissedFor
-    && !busy
+    /* busy 不再拦截：staleTurnId 来自服务端 /state 探测，比本地 busy 更可信。
+       服务端异常让 busy 卡死时，横幅必须能出现，否则用户永远等不到「继续」。 */
     && workspaceView === 'chat'
   );
   const handleResumeInterruption = useCallback(async () => {
@@ -2700,7 +2723,6 @@ export function App() {
   }, [threadId, staleTurnId, config.locale]);
   async function deleteConversation(id: string) {
     if (!id) return;
-    if (temporaryNewThreadRef.current?.threadId === id) temporaryNewThreadRef.current = null;
     const accepted = await requestDecisionDialog({
       title: t(config.locale, 'deleteConversation'),
       message: config.locale === 'zh' ? '此操作会删除这个对话和本地记录。' : 'This will delete the chat and its local records.',
@@ -2886,7 +2908,7 @@ export function App() {
       >
         <header className="topbar">
           <div className="conversationTitle">
-            <strong>{activeThread?.title || workflowTitle || t(config.locale, 'noConversation')}</strong>
+            <strong>{activeThread?.title || workflowTitle || t(config.locale, isLocalDraft ? 'untitled' : 'noConversation')}</strong>
             {hasActiveThread ? <span>{status}</span> : null}
           </div>
           <div className="actions">
@@ -2912,7 +2934,12 @@ export function App() {
                 <div className="topbarMenu" role="menu" aria-label={config.locale === 'zh' ? '更多操作' : 'More actions'}>
                   <button type="button" role="menuitem" onClick={() => { setTopbarMenuOpen(false); void threadAction(sendMessageHooks, 'compact'); }} disabled={!threadId || busy || actionBusy}><Icon name="refresh" /><span>{t(config.locale, 'compact')}</span></button>
                   {config.monitorPanelVisible !== false ? <button type="button" role="menuitem" onClick={() => { setTopbarMenuOpen(false); openUnifiedMonitor(); }}><Icon name="activity" /><span>{config.locale === 'zh' ? '任务监控' : 'Task monitor'}</span></button> : null}
-                  <button type="button" role="menuitem" onClick={() => { setTopbarMenuOpen(false); setTaskCenterOpen(true); }}><Icon name="workflow" /><span>{config.locale === 'zh' ? '运行观察' : 'Run observer'}</span></button>
+                  {/* 运行观察不再是独立浮层：它是右栏「活动」面板末尾的一节
+                      （Goal 与动态工作流，一行一条、点开看详情）。这里只负责把
+                      右栏打开并切到活动标签。
+                      — English: the run observer now lives inside the activity
+                        pane; this entry just opens that tab. */}
+                  <button type="button" role="menuitem" onClick={() => { setTopbarMenuOpen(false); setRightPaneVisible(true); setObserverRequestVersion((n) => n + 1); }}><Icon name="workflow" /><span>{config.locale === 'zh' ? '运行观察' : 'Run observer'}</span></button>
                   <button type="button" role="menuitem" onClick={() => { setTopbarMenuOpen(false); setSettingsHelpOpen(true); }}><Icon name="question" /><span>{config.locale === 'zh' ? '设置说明' : 'Settings guide'}</span></button>
                 </div>
               ) : null}
@@ -2928,13 +2955,18 @@ export function App() {
             两套三列互相打架——会话区被压到 650px、右栏内的卡片反叠到
             会话区上方。现改为挂在 .contentGrid 上，与原型层级一致。
             — Chinese: the three-column template belongs on .contentGrid, not .workspace. */}
-        <div className="contentGrid" ref={contentGridRef} style={{ gridTemplateColumns: rightPaneGridTemplateColumns }}>
+        {/* overlay/sheet mode lifts RightPane out of the grid: it is a fixed
+           sibling positioned outside .contentGrid so the transcript column
+           stays full width without being compressed by a phantom third grid
+           track. In side mode, RightPane stays inside .contentGrid as a normal
+           grid cell. */}
+        <div className={['contentGrid', showRightPane && responsiveMode !== 'side' ? 'narrowPaneOpen' : ''].filter(Boolean).join(' ')} ref={contentGridRef} style={{ gridTemplateColumns: rightPaneGridTemplateColumns }}>
           <section className="transcript" ref={transcriptRef}>
-            {/* 转录区四屏（空闲 / 骨架 / 空态 / 内容）的分支判定已收进
-                TranscriptRegion 的 resolveTranscriptView；这里只做布局接线。
-                — English: branch resolution lives in TranscriptRegion; this is layout wiring. */}
-            <TranscriptRegion
-              hasActiveThread={hasActiveThread}
+                {/* 转录区四屏（空闲 / 骨架 / 空态 / 内容）的分支判定已收进
+                    TranscriptRegion 的 resolveTranscriptView；这里只做布局接线。
+                    — English: branch resolution lives in TranscriptRegion; this is layout wiring. */}
+                <TranscriptRegion
+                  hasActiveThread={hasActiveThread}
               loading={transcriptLoading}
               itemCount={items.length}
               preparing={preparingTurn?.threadId === threadId}
@@ -2950,11 +2982,8 @@ export function App() {
               groups={transcriptGroups}
               runningTurnIds={runningTurnIds}
               transcriptRef={transcriptRef}
-              virtuosoRef={virtuosoRef}
               scrollerRef={transcriptScrollParentRef}
               endRef={transcriptEndRef}
-              followStateRef={transcriptFollowRef}
-              onFollowStateChange={setTranscriptFollow}
               onSelectTurn={scrollToTranscriptTurn}
               onScroll={handleTranscriptScrollElement}
               opsAnchor={currentOpsTaskAnchor}
@@ -2987,6 +3016,7 @@ export function App() {
           </section>
           {showRightPane ? (
             <>
+              {responsiveMode === 'side' ? (
               <button
                 type="button"
                 className="rightPaneDivider"
@@ -2994,6 +3024,7 @@ export function App() {
                 title={config.locale === 'zh' ? '拖拽调整右侧栏宽度' : 'Drag to resize right panel'}
                 onPointerDown={startRightPaneResize}
               />
+              ) : null}
               {workspaceView === 'workflow' ? (
                 <section className="workflowSidePane">
                   <WorkflowPanel
@@ -3019,6 +3050,7 @@ export function App() {
                 </section>
               ) : (
                 <RightPane
+                  observerRequestVersion={observerRequestVersion}
                   key={`${hasActiveThread ? threadId : 'no-thread'}:${activeWorkspaceRoot}`}
                   activeThread={hasActiveThread ? activeThread : null}
                   activeThreadId={hasActiveThread ? threadId : ''}
@@ -3033,9 +3065,6 @@ export function App() {
                   browserRequestVersion={browserRequest?.threadId === threadId ? browserRequest.version : 0}
                   terminalRequestVersion={terminalRequest?.threadId === threadId ? terminalRequest.version : 0}
                   suspendBrowser={suspendNativeBrowser}
-                  wide={rightPaneSizingMode === 'wide'}
-                  onToggleWidth={toggleRightPaneWidth}
-                  onTabChange={(tab) => setRightPaneSizingMode(rightPaneSizingModeForTab(tab))}
                   onJumpToMonitor={jumpToMonitor}
                   onAddFileToConversation={addWorkspaceFileToComposer}
                   traceSummary={hasActiveThread ? workbenchTraceSummary as Parameters<typeof RightPane>[0]['traceSummary'] : null}
@@ -3053,8 +3082,9 @@ export function App() {
                   onInterrupt={handleControlInterrupt}
                   onResume={handleControlResume}
                   onRollback={handleControlRollback}
-                  responsiveMode={responsiveMode === 'side' ? undefined : responsiveMode}
-                  agentDetailRequest={agentDetailRequest}
+                  responsiveMode={responsiveMode}
+                  onTabChange={trackWorkbenchTab}
+                  agentDetailRequest={agentDetailRequest?.ownerThreadId === threadId ? agentDetailRequest : null}
                   onOpenCommandTerminal={(handler) => { openCommandTerminalRef.current = handler; }}
                   onCloseRequest={handleCloseWorkbench}
                   showOps={hasActiveThread && opsSessionActive}
@@ -3073,7 +3103,11 @@ export function App() {
               )}
             </>
           ) : null}
-          <ComposerBar activeSlashOption={activeSlashOption} activeThreadId={threadId} actionBusy={actionBusy} addFileReference={addWorkspaceFileToComposer} applyModelPreset={applyModelPreset} botConfig={botConfig} botStatus={botStatus} busy={busy} composerInputRef={composerInputRef} config={config} executionMode={executionMode} thinkingMode={thinkingMode} onThinkingModeChange={(mode) => { void selectThinkingMode(mode).catch(reportThinkingModeError); }} onExecutionModeChange={selectExecutionMode} draggingImage={draggingImage} filteredSlashOptions={filteredSlashOptions} handleDrop={handleDrop} handleFileSelect={handleFileSelect} pickComposerFiles={pickLocalComposerFiles} handlePaste={handlePaste} images={images} input={input} fileReferences={composerFileReferences} composerTextFiles={composerTextFiles} composerTextPreview={composerTextPreview} onOpenTextFile={(file) => { void openComposerTextFile(file); }} onRemoveTextFile={removeComposerTextFile} modelPresets={modelPresets} providers={providers} openRemoteAssistants={openRemoteAssistants} persistThreadConfigOverrides={saveThreadModelOverrides} saveDraftText={saveComposerDraftText} saveDraftImages={saveComposerDraftImages} saveDraftFileReferences={saveComposerDraftFileReferences} removeImage={removeImage} removeFileReference={(path) => { const next = composerDraftFileReferencesRef.current.filter((item) => item !== path); setComposerFileReferences(next); saveComposerDraftFileReferences(next); }} rightPaneVisible={showRightPane} selectSlashOption={selectSlashOption} setActiveSlashOption={setActiveSlashOption} setConfig={setConfig} setDraggingImage={setDraggingImage} setInput={setInput} slashVisible={slashVisible} stopTurn={() => stopTurn(sendMessageHooks)} submitComposer={submitComposer} workflowMode={workspaceView === 'workflow'} workflowPlanning={workflowPlanning} workspaceRoot={activeWorkspaceRoot} workspaceOptions={rememberedWorkspaceRoots} workspaceNames={workspaceNames} onSelectWorkspace={(root) => void selectComposerWorkspace(root)} onPickWorkspaceFolder={pickComposerWorkspaceFolder} onCreateWorkspace={(root, name) => void createComposerWorkspace(root, name)} developmentBranch={config.developmentBranch ?? ''} onSelectDevelopmentBranch={selectDevelopmentBranch} onDevelopmentBranchError={reportDevelopmentBranchError} usageStrip={hasActiveThread && usagePanelVisible ? (
+          <ComposerBar
+            subagents={hasActiveThread ? subagentRows : []}
+            selectedSubagentId={agentDetailVisible && agentDetailRequest?.ownerThreadId === threadId ? agentDetailRequest.threadId : undefined}
+            onOpenSubagent={openAgentDetail}
+            activeSlashOption={activeSlashOption} activeThreadId={threadId} actionBusy={actionBusy} addFileReference={addWorkspaceFileToComposer} applyModelPreset={applyModelPreset} botConfig={botConfig} botStatus={botStatus} busy={busy} pendingMessages={pendingMessagesForThread(pendingMessages, threadId ?? '')} onQueueMessage={queueComposerMessage} onSendPendingMessage={(id) => sendPendingMessageNow(id)} onEditPendingMessage={editPendingMessage} onDeletePendingMessage={deletePendingMessage} composerInputRef={composerInputRef} config={config} executionMode={executionMode} thinkingMode={thinkingMode} onThinkingModeChange={(mode) => { void selectThinkingMode(mode).catch(reportThinkingModeError); }} onExecutionModeChange={selectExecutionMode} draggingImage={draggingImage} filteredSlashOptions={filteredSlashOptions} handleDrop={handleDrop} handleFileSelect={handleFileSelect} pickComposerFiles={pickLocalComposerFiles} handlePaste={handlePaste} images={images} input={input} fileReferences={composerFileReferences} composerTextFiles={composerTextFiles} composerTextPreview={composerTextPreview} onOpenTextFile={(file) => { void openComposerTextFile(file); }} onRemoveTextFile={removeComposerTextFile} modelPresets={modelPresets} providers={providers} openRemoteAssistants={openRemoteAssistants} persistThreadConfigOverrides={saveThreadModelOverrides} saveDraftText={saveComposerDraftText} saveDraftImages={saveComposerDraftImages} saveDraftFileReferences={saveComposerDraftFileReferences} removeImage={removeImage} removeFileReference={(path) => { const next = composerDraftFileReferencesRef.current.filter((item) => item !== path); setComposerFileReferences(next); saveComposerDraftFileReferences(next); }} rightPaneVisible={showRightPane} selectSlashOption={selectSlashOption} setActiveSlashOption={setActiveSlashOption} setConfig={setConfig} setDraggingImage={setDraggingImage} setInput={setInput} slashVisible={slashVisible} stopTurn={() => stopTurn(sendMessageHooks)} submitComposer={submitComposer} workflowMode={workspaceView === 'workflow'} workflowPlanning={workflowPlanning} workspaceRoot={activeWorkspaceRoot} workspaceOptions={rememberedWorkspaceRoots} workspaceNames={workspaceNames} onSelectWorkspace={(root) => void selectComposerWorkspace(root)} onPickWorkspaceFolder={pickComposerWorkspaceFolder} onCreateWorkspace={(root, name) => void createComposerWorkspace(root, name)} developmentBranch={config.developmentBranch ?? ''} onSelectDevelopmentBranch={selectDevelopmentBranch} onDevelopmentBranchError={reportDevelopmentBranchError} usageStrip={hasActiveThread && usagePanelVisible ? (
               <div className="usage-strip" title={buildTokenTooltip(tokenUsage, displayCompactionPressure, config.locale)}>
                 <button className="usageClose" type="button" title={config.locale === 'zh' ? '关闭' : 'Close'} aria-label={config.locale === 'zh' ? '关闭' : 'Close'} onClick={() => setUsagePanelVisible(false)}>×</button>
                 <span className={["usage-item", "cache", tokenUsage?.cacheReported !== true ? "unknown" : ""].filter(Boolean).join(' ')}>
@@ -3172,15 +3206,6 @@ export function App() {
         onAutoRefreshIntervalChange={runMonitor.setAutoRefreshInterval}
         onLoadOlder={() => void runMonitor.loadOlder()}
       />
-      <TaskCenterDrawer
-        open={taskCenterOpen}
-        locale={config.locale}
-        onClose={() => setTaskCenterOpen(false)}
-        onOpenThread={(jumpThreadId) => {
-          setTaskCenterOpen(false);
-          if (jumpThreadId !== threadId) void loadThread(jumpThreadId, loadThreadHooks);
-        }}
-      />
       {dialog ? <AppDialog dialog={dialog} onClose={() => setDialog(null)} /> : null}
       {toast ? <div className="toastNotice" key={toast.id} role="alert"><Icon name="alert" /><span>{toast.text}</span></div> : null}
       {weixinConnectState ? <WeixinConnectDialog locale={config.locale} state={weixinConnectState} onClose={() => setWeixinConnectState(null)} /> : null}
@@ -3196,16 +3221,6 @@ export function App() {
   );
 }
 
-
-/** 侧边栏只有两档宽度：紧凑（1 倍）与宽（2.5 倍）。标签类型不再决定档位——
- *  基准宽度由「已开启标签里最宽的那个」提供（见 compactWidthForOpenTabs），
- *  档位只由用户显式选择。保留旧标签名分支只为读取历史存储时兼容。
- *  例外：浏览器 / 文件预览 / 终端这三个面板永远停在 2.5 倍（用户要求），
- *  它们的宽度开关是锁住的。
- *  — English: two tiers, but browser/files/terminal are pinned to 2.5x. */
-function rightPaneSizingModeForTab(tab: string): 'standard' | 'wide' {
-  return isPinnedWideWorkbenchTab(tab) ? 'wide' : 'standard';
-}
 
 /* resolveCanvasColor 已外移到 shared/theme.ts —— 入口文件只接线，不写实现。
    — English: the implementation moved to shared/theme.ts; App only wires it. */

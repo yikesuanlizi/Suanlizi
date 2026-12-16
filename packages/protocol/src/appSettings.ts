@@ -27,6 +27,8 @@
 /** 设置项的值类型。 */
 export type AppSettingKind = 'boolean' | 'number' | 'string' | 'enum' | 'color' | 'object';
 
+import { RUNTIME_TIMEOUT_LIMITS } from './runtimeLimits.js';
+
 /** 设置项的作用域。 */
 export type AppSettingScope = 'appearance' | 'runtime' | 'local';
 
@@ -591,10 +593,10 @@ export const APP_SETTINGS_CATALOG: readonly AppSettingDescriptor[] = [
     group: 'runtime',
     kind: 'number',
     label: { zh: '模型超时（秒）', en: 'Model timeout (s)' },
-    description: { zh: '单次模型调用超时。', en: 'Timeout for a single model call.' },
+    description: { zh: '等待模型开始响应（响应头）的时间；不再限制整段流式输出的总时长。', en: 'Time allowed for the model to start responding (headers); no longer caps the whole stream.' },
     scope: 'runtime',
-    min: 5,
-    max: 3600,
+    min: RUNTIME_TIMEOUT_LIMITS.modelTimeoutSeconds.min,
+    max: RUNTIME_TIMEOUT_LIMITS.modelTimeoutSeconds.max,
     agentWritable: true,
   },
   {
@@ -602,10 +604,10 @@ export const APP_SETTINGS_CATALOG: readonly AppSettingDescriptor[] = [
     group: 'runtime',
     kind: 'number',
     label: { zh: '流空闲超时（秒）', en: 'Stream idle timeout (s)' },
-    description: { zh: '模型流多久无增量判定为卡死。', en: 'Idle stream seconds before the call is considered stuck.' },
+    description: { zh: '模型流多久没有新内容判定为卡死；任何增量都会重置。', en: 'Idle stream seconds before the call is considered stuck; every chunk resets it.' },
     scope: 'runtime',
-    min: 5,
-    max: 3600,
+    min: RUNTIME_TIMEOUT_LIMITS.streamIdleTimeoutSeconds.min,
+    max: RUNTIME_TIMEOUT_LIMITS.streamIdleTimeoutSeconds.max,
     agentWritable: true,
   },
   {
@@ -613,10 +615,10 @@ export const APP_SETTINGS_CATALOG: readonly AppSettingDescriptor[] = [
     group: 'runtime',
     kind: 'number',
     label: { zh: '工具超时（秒）', en: 'Tool timeout (s)' },
-    description: { zh: '单个工具执行超时。', en: 'Timeout for a single tool execution.' },
+    description: { zh: '单个工具执行超时；MCP 工具同样遵循。', en: 'Timeout for a single tool execution; MCP tools follow it too.' },
     scope: 'runtime',
-    min: 1,
-    max: 3600,
+    min: RUNTIME_TIMEOUT_LIMITS.toolTimeoutSeconds.min,
+    max: RUNTIME_TIMEOUT_LIMITS.toolTimeoutSeconds.max,
     agentWritable: true,
   },
   {

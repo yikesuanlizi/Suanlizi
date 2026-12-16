@@ -31,3 +31,11 @@ export const eventStreamRafRef: { current: number | null } = { current: null };
 export const opsStartGenerationRef: { current: number } = { current: 0 };
 export const opsActionOwnerRef: { current: number | null } = { current: null };
 export const opsStartLoadTargetRef: { current: string | null } = { current: null };
+/* 诊断钩子：把事件流相关的 ref 挂到 window，便于在浏览器控制台里人为掐断连接、
+   复现「静默断线」并验证看门狗。排查完可整段删除。 */
+if (typeof window !== 'undefined') {
+  (window as unknown as Record<string, unknown>).__sseRefs = {
+    eventSourceRef,
+    eventStreamRafRef,
+  };
+}

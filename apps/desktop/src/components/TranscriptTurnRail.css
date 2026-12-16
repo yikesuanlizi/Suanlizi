@@ -5,14 +5,14 @@ main.appShell .turnRailAnchor {
   margin-bottom: calc(-1 * var(--turn-rail-viewport-height) - 16px);
 }
 
-/* 梯子落在滚动容器的 20px 左留白里（消息从 256 开始，梯子 236~256）。
-   left 必须是 0：这条 main.appShell 选择器的特异性高于 components.css
-   里的 .appShell .turnRail，写成 8px 会把梯子推进正文 8px。
-   — Chinese: the rail must sit in the 20px gutter; this selector outranks
-     the one in components.css, so left has to be 0 here. */
+/* 梯子落在滚动容器的左留白里。左右留白已从滚动容器的 padding（20px）
+   改到 .messageBlock 的 padding（36px），梯子跟着内移 10px，
+   不再贴着侧栏边缘；正文从 36px 处开始，梯子仍完整落在留白内。
+   — English: the gutter moved from the scroller padding to the message
+     block padding, so the rail shifts 10px inward to stay inside it. */
 main.appShell .turnRail {
   top: 50%;
-  left: 0;
+  left: 10px;
   width: 20px;
   z-index: 12;
   transform: translateY(-50%);

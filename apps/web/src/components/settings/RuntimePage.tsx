@@ -1,6 +1,7 @@
 // 设置面板：运行时参数。对齐原型 new-ui.html:4317-4330 —— 一张 .setGroup
 // （任务与 Agent），行是「标签左 · 控件右」；保存动作落在分组底部的 .setActions。
 import React from 'react';
+import { RUNTIME_TIMEOUT_LIMITS } from '@suanlizi/protocol';
 import type { Locale, RunConfig } from '../../config/config.js';
 import { SettingsPageHeader } from './SettingsPageHeader.js';
 import { SetActions, SetGhostButton, SetGroup, SetNumberRow } from './SetPrimitives.js';
@@ -63,19 +64,30 @@ export function RuntimePage({ locale, config, setConfig, markDirty, onSave }: Ru
           />
           <SetNumberRow
             label={text(locale, '单次工具超时', 'Tool timeout')}
+            sub={text(locale, '只影响单次工具执行（含 MCP 工具），不影响模型输出时长。', 'Applies to one tool execution (including MCP tools), not to model output duration.')}
             unit="s"
-            min={10}
-            max={600}
+            min={RUNTIME_TIMEOUT_LIMITS.toolTimeoutSeconds.min}
+            max={RUNTIME_TIMEOUT_LIMITS.toolTimeoutSeconds.max}
             value={config.toolTimeoutSeconds}
             onChange={(v) => update('toolTimeoutSeconds', Number(v))}
           />
           <SetNumberRow
             label={text(locale, '模型响应超时', 'Model response timeout')}
+            sub={text(locale, '等待模型开始响应（响应头）的时间；长流式回复不再被它截断。', 'Time allowed for the model to start responding (headers); long streams are no longer cut by it.')}
             unit="s"
-            min={10}
-            max={3600}
+            min={RUNTIME_TIMEOUT_LIMITS.modelTimeoutSeconds.min}
+            max={RUNTIME_TIMEOUT_LIMITS.modelTimeoutSeconds.max}
             value={config.modelTimeoutSeconds}
             onChange={(v) => update('modelTimeoutSeconds', Number(v))}
+          />
+          <SetNumberRow
+            label={text(locale, '流空闲超时', 'Stream idle timeout')}
+            sub={text(locale, '多久没收到新的流式内容判定为卡死；每个增量都会重置，长思考模型建议调大。', 'How long without a new streamed chunk before the call is considered stuck; every chunk resets it. Raise it for long-thinking models.')}
+            unit="s"
+            min={RUNTIME_TIMEOUT_LIMITS.streamIdleTimeoutSeconds.min}
+            max={RUNTIME_TIMEOUT_LIMITS.streamIdleTimeoutSeconds.max}
+            value={config.streamIdleTimeoutSeconds}
+            onChange={(v) => update('streamIdleTimeoutSeconds', Number(v))}
           />
           <SetNumberRow
             label={text(locale, '上下文压缩阈值', 'Compaction threshold')}

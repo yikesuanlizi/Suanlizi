@@ -437,6 +437,11 @@ ${agentControlSystemPrompt(config.locale ?? 'zh')}`;
     const webProviderSecrets = await tenantStore.getSetting<WebProviderSecrets>(WEB_PROVIDER_SECRETS_KEY) ?? {};
     const webProvider = resolveWebProviderRuntimeConfig(config, webProviderSecrets);
     await mcpManager.configure(await tenantRepo.listMcpServers(), { startEnabled: false });
+    /* MCP 工具原先固定 60 秒超时，设置里的「单次工具超时」对它们无效。这里把
+       运行参数同步给 MCP 管理器，让慢接口/长查询也能按用户设置执行。 */
+    // — English: MCP calls used a hard-coded 60s timeout that ignored the tool
+    //   timeout setting; pass the runtime value through.
+    mcpManager.setToolCallTimeoutMs(config.toolTimeoutSeconds ? config.toolTimeoutSeconds * 1_000 : undefined);
     // 已启用的 MCP 服务器预启动，把具体工具直接暴露给 Agent
     // 未启用的 server 不会启动，也不会暴露任何工具
     // — Chinese: pre-start enabled MCP servers so concrete tools are exposed to the agent;

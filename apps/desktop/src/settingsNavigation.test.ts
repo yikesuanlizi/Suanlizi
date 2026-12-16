@@ -30,10 +30,14 @@ describe('settings navigation', () => {
     const appearance = readFileSync(join(here, 'components', 'settings', 'AppearancePage.tsx'), 'utf-8');
     const avatar = readFileSync(join(here, 'components', 'UserAvatar.tsx'), 'utf-8');
 
-    // 头像相关 UI 已迁到 AppearancePage.tsx。原型 new-ui.html:4281-4285 的
-    // 「用户头像」只有一行：当前头像 + 上传自定义 + 恢复默认头像，
-    // 没有内置头像九宫格（内置头像列表是 web 端才有的功能）。
-    expect(appearance).not.toContain('USER_AVATAR_OPTIONS.map');
+    // 内置头像选择在独立组件里，外观页只挂一行 <UserAvatarPicker />。
+    // 原型 new-ui.html:4281-4285 这一组只有「当前头像 + 上传 + 恢复默认」，
+    // 对齐原型时把 14 款内置头像的 map 删了，桌面端因此一个都选不到；
+    // 用户要求恢复，用独立组件承载以免外观页继续膨胀。
+    const picker = readFileSync(join(here, 'components', 'settings', 'UserAvatarPicker.tsx'), 'utf-8');
+    expect(picker).toContain('USER_AVATAR_OPTIONS.map');
+    expect(picker).toContain('role="radiogroup"');
+    expect(appearance).toContain('<UserAvatarPicker');
     expect(appearance).toContain('accept="image/*"');
     expect(appearance).toContain('customUserAvatarDataUrl');
     expect(appearance).toContain('恢复默认头像');

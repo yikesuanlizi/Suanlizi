@@ -61,6 +61,39 @@ function text(locale: Locale, zh: string, en: string): string {
   return locale === 'zh' ? zh : en;
 }
 
+/** 厂商折叠状态的存储键。 */
+const COLLAPSED_PROVIDERS_STORAGE_KEY = 'suanlizi.settings.models.collapsedProviders';
+
+/** 读回上次折叠的厂商集合；坏数据当没折叠，不让设置页打不开。 */
+function loadCollapsedProviders(): Record<string, boolean> {
+  try {
+    const raw = window.localStorage.getItem(COLLAPSED_PROVIDERS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const next: Record<string, boolean> = {};
+    for (const [providerId, collapsed] of Object.entries(parsed as Record<string, unknown>)) {
+      if (collapsed === true) next[providerId] = true;
+    }
+    return next;
+  } catch {
+    return {};
+  }
+}
+
+/** 写回折叠状态。localStorage 在隐私模式 / 受限环境可能抛错，静默忽略。 */
+function saveCollapsedProviders(collapsedProviders: Record<string, boolean>): void {
+  try {
+    const onlyCollapsed: Record<string, boolean> = {};
+    for (const [providerId, collapsed] of Object.entries(collapsedProviders)) {
+      if (collapsed) onlyCollapsed[providerId] = true;
+    }
+    window.localStorage.setItem(COLLAPSED_PROVIDERS_STORAGE_KEY, JSON.stringify(onlyCollapsed));
+  } catch {
+    /* 存不下就当没存：折叠只是视图偏好，不该因此报错。 */
+  }
+}
+
 function imageLoads(url: string): Promise<boolean> {
   return new Promise((resolve) => {
     const image = new Image();
@@ -135,6 +168,32 @@ export function ModelsPage({
     groups.set(providerId, existing);
     return groups;
   }, new Map<string, ModelPreset[]>()).entries()).map(([providerId, presets]) => ({ providerId, presets }));
+  // 厂商分组可折叠：用户原话「模型为什么不能根据厂商折叠呢？」——
+  // 左列按厂商分组，每组前面一个 ▸/▾，点它只收起该厂商下面的模型。
+  // 折叠状态要跨会话保留：用户原话「这个折叠不是存储状态，我关了设置页面
+  // 下次就重置展开了」—— 纯组件 state 活不过一次设置面板开关，
+  // 所以落到 localStorage，按厂商 id 记「哪些收起了」。
+  // — English: collapse state is persisted per provider id, so it survives
+  //   closing and reopening the settings drawer.
+  const [collapsedProviders, setCollapsedProviders] = React.useState<Record<string, boolean>>(() => loadCollapsedProviders());
+  const isProviderCollapsed = (providerId: string) => collapsedProviders[providerId] === true;
+  const toggleProviderCollapsed = (providerId: string) => {
+    setCollapsedProviders((current) => ({ ...current, [providerId]: !current[providerId] }));
+  };
+  const allProvidersCollapsed = groupedPresets.length > 0
+    && groupedPresets.every((group) => collapsedProviders[group.providerId] === true);
+  const toggleAllProviders = () => {
+    setCollapsedProviders((current) => {
+      const next: Record<string, boolean> = {};
+      if (allProvidersCollapsed) return next;
+      for (const group of groupedPresets) next[group.providerId] = true;
+      return next;
+    });
+  };
+  // 写回存储：折叠是用户的长期偏好，改完立刻落盘，不等面板关闭。
+  React.useEffect(() => {
+    saveCollapsedProviders(collapsedProviders);
+  }, [collapsedProviders]);
   const modelListId = React.useId();
   const availableProviders = providers.filter((provider) => !provider.id.startsWith('custom_') || modelPresets.some((preset) => preset.config.provider === provider.id));
   const presetModels = modelPresets.filter((preset) => preset.config.provider === modelConfigDraft.provider)
@@ -418,84 +477,100 @@ export function ModelsPage({
 
   return (
     <section className="setMain" id="settings-models">
-      <SettingsPageHeader
-        title={locale === 'zh' ? '模型' : 'Model'}
-        hint={locale === 'zh' ? '厂商 · 模型 · 上下文' : 'Providers · models · context'}
-      />
+      {/* 「厂商 · 模型 · 上下文」这类副标题只是把页面功能重复一遍，
+          不提供任何信息，按极简风格去掉。 */}
+      <SettingsPageHeader title={locale === 'zh' ? '模型' : 'Model'} />
       <div className="setMainScroll">
-      {/* 原型 new-ui.html:4231-4252：操作栏是 .setActions（左对齐），下面左厂商列表 / 右编辑表单两栏。 */}
-      <div className="setActions">
-        <button className="setGhost" type="button" onClick={() => void submitPanel()} disabled={busyAction}>
-          <Icon name="check" />
-          <span>{isCreating ? (locale === 'zh' ? '创建' : 'Create') : (locale === 'zh' ? '保存修改' : 'Save changes')}</span>
-        </button>
-        <button className="setIcon" type="button" onClick={() => setReferenceEditorOpen(true)} disabled={busyAction}
-                title={locale === 'zh' ? '编辑上下文参考' : 'Edit context references'}
-                aria-label={locale === 'zh' ? '编辑上下文参考' : 'Edit context references'}>
-          <Icon name="fileText" />
-        </button>
-        <button className="setIcon" type="button" onClick={() => beginCreate()} disabled={busyAction}
-                title={locale === 'zh' ? '新建模型配置' : 'New model configuration'}
-                aria-label={locale === 'zh' ? '新建模型配置' : 'New model configuration'}>
-          <Icon name="plus" />
-        </button>
-        {matchedCurrentPreset && !isCreating ? (
-          <button className="setIcon" type="button" disabled={busyAction || deletingPresetId === matchedCurrentPreset.id}
-                  onClick={() => setPendingDeletePreset(matchedCurrentPreset)}
-                  title={locale === 'zh' ? '删除此模型' : 'Delete this model'}
-                  aria-label={locale === 'zh' ? '删除 ' + (matchedCurrentPreset.config.model ?? '') : 'Delete ' + (matchedCurrentPreset.config.model ?? '')}>
-            <Icon name="trash" />
-          </button>
-        ) : null}
-        <button className="setIcon setIcon--pri" type="button" onClick={() => closePanel()} disabled={busyAction}
-                title={locale === 'zh' ? '取消' : 'Cancel'}
-                aria-label={locale === 'zh' ? '取消' : 'Cancel'}>
-          <Icon name="x" />
-        </button>
-      </div>
-
+      {/* 左厂商列表 / 右编辑表单（原型 new-ui.html:4231-4252 的 .setSplit 两栏）。
+          操作按钮不再浮在两栏之上：它们属于「当前编辑的模型」，
+          所以放在表单下方（用户原话：「这个保存修改和折叠放在表单下面」）。 */}
       <div className="setSplit">
         <div className="setSplitL">
+          {/* 左列顶部：厂商分组可以整体折叠 / 展开。
+              用户原话：「模型为什么不能根据厂商折叠呢？」
+              — English: collapse every provider group at once. */}
+          <div className="provListHead">
+            <span className="provListHeadTitle">{locale === 'zh' ? '厂商' : 'Providers'}</span>
+            <button
+              type="button"
+              className="provListToggle"
+              onClick={toggleAllProviders}
+              disabled={groupedPresets.length === 0}
+              title={allProvidersCollapsed ? (locale === 'zh' ? '展开全部厂商' : 'Expand all providers') : (locale === 'zh' ? '折叠全部厂商' : 'Collapse all providers')}
+            >
+              <Icon name={allProvidersCollapsed ? 'chevronRight' : 'chevronDown'} />
+              <span>{allProvidersCollapsed ? (locale === 'zh' ? '展开全部' : 'Expand all') : (locale === 'zh' ? '折叠全部' : 'Collapse all')}</span>
+            </button>
+          </div>
           <div className="provList">
             {modelPresets.length === 0 ? (
               <p className="setNote">{locale === 'zh' ? '暂无模型，点击上方加号新建。' : 'No models yet. Use the plus button to add one.'}</p>
             ) : groupedPresets.map(({ providerId, presets }) => {
             const provider = providers.find((item) => item.id === providerId);
-            const selected = editingPresetId
+            // 厂商行本身不承载选中态。之前把 prov--on 打在厂商容器上，
+            // 而模型行是它的子元素，于是「选中一个模型」看起来像「整块厂商被选中」——
+            // 用户原话：「怎么选中模型只是厂商范围不是模型行？」
+            // 现在：厂商行只标记「这一组里有正在编辑的模型」（弱化），真正的选中态
+            // 落在具体模型行上（provM--on）。
+            const groupHasEditing = editingPresetId
               ? presets.some((preset) => preset.id === editingPresetId)
               : modelConfigDraft.provider.trim() === providerId;
+            const collapsed = isProviderCollapsed(providerId);
+            const groupLabel = provider?.name ?? providerId;
             return (
               <div
                 key={providerId}
-                className={['prov', selected ? 'prov--on' : ''].filter(Boolean).join(' ')}
+                className={['prov', groupHasEditing ? 'prov--has-editing' : ''].filter(Boolean).join(' ')}
                 role="button"
                 tabIndex={0}
-                onClick={() => beginCreate(providerId)}
+                aria-expanded={!collapsed}
+                onClick={() => toggleProviderCollapsed(providerId)}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); beginCreate(providerId); }
+                  if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleProviderCollapsed(providerId); }
                 }}
-                aria-label={provider?.name ?? providerId}
+                aria-label={groupLabel}
               >
                 <span className="provName">
-                  <span className="provIcon"><ModelBrandIcon provider={providerId} providerName={provider?.name ?? providerId} iconUrl={provider?.iconUrl} baseUrl={provider?.baseUrl} /></span>
-                  <span className="provN">{provider?.name ?? providerId}</span>
+                  {/* 折叠箭头：只收起这一组模型，不触发「新建该厂商的模型」。
+                      用户原话：「模型为什么不能根据厂商折叠呢？」
+                      — English: collapse one provider's models without
+                        starting a new model for that provider. */}
+                  <button
+                    className="provToggle"
+                    type="button"
+                    aria-expanded={!collapsed}
+                    title={collapsed
+                      ? (locale === 'zh' ? `展开 ${groupLabel}` : `Expand ${groupLabel}`)
+                      : (locale === 'zh' ? `折叠 ${groupLabel}` : `Collapse ${groupLabel}`)}
+                    aria-label={collapsed
+                      ? (locale === 'zh' ? `展开 ${groupLabel}` : `Expand ${groupLabel}`)
+                      : (locale === 'zh' ? `折叠 ${groupLabel}` : `Collapse ${groupLabel}`)}
+                    onClick={(event) => { event.stopPropagation(); toggleProviderCollapsed(providerId); }}
+                  >
+                    <Icon name={collapsed ? 'chevronRight' : 'chevronDown'} />
+                  </button>
+                  <span className="provIcon"><ModelBrandIcon provider={providerId} providerName={groupLabel} iconUrl={provider?.iconUrl} baseUrl={provider?.baseUrl} /></span>
+                  <span className="provN">{groupLabel}</span>
                 </span>
                 <span className="provC">{presets.length}</span>
                 <span className="provActions">
-                  <button className="miniIconButton" type="button" title={locale === 'zh' ? '添加模型' : 'Add model'} aria-label={locale === 'zh' ? '为' + (provider?.name ?? providerId) + '添加模型' : 'Add model to ' + (provider?.name ?? providerId)} onClick={(event) => { event.stopPropagation(); beginCreate(providerId); }}><Icon name="plus" /></button>
+                  <button className="miniIconButton" type="button" title={locale === 'zh' ? '添加模型' : 'Add model'} aria-label={locale === 'zh' ? '为' + groupLabel + '添加模型' : 'Add model to ' + groupLabel} onClick={(event) => { event.stopPropagation(); beginCreate(providerId); }}><Icon name="plus" /></button>
                   {/* ⚠️ 自定义厂商的"设置厂商图标"按钮——用户明确要求保留此入口，禁止擅自删除。 */}
                   {providerId.startsWith('custom_') && provider ? <button className="miniIconButton" type="button" title={locale === 'zh' ? '设置厂商图标' : 'Set provider icon'} aria-label={locale === 'zh' ? '设置 ' + provider.name + ' 的图标' : 'Set icon for ' + provider.name} onClick={(event) => { event.stopPropagation(); void openIconEditor(provider); }}><Icon name="images" /></button> : null}
-                  {providerId.startsWith('custom_') ? <button className="miniIconButton danger" type="button" title={locale === 'zh' ? '删除厂商' : 'Delete provider'} aria-label={locale === 'zh' ? '删除厂商 ' + (provider?.name ?? providerId) : 'Delete provider ' + (provider?.name ?? providerId)} onClick={(event) => { event.stopPropagation(); setPendingDeleteProvider(providerId); }}><Icon name="trash" /></button> : null}
+                  {providerId.startsWith('custom_') ? <button className="miniIconButton danger" type="button" title={locale === 'zh' ? '删除厂商' : 'Delete provider'} aria-label={locale === 'zh' ? '删除厂商 ' + groupLabel : 'Delete provider ' + groupLabel} onClick={(event) => { event.stopPropagation(); setPendingDeleteProvider(providerId); }}><Icon name="trash" /></button> : null}
                 </span>
-                {presets.map((preset) => {
+                {collapsed ? null : presets.map((preset) => {
                   const isActive = matchedCurrentPreset?.id === preset.id;
+                  // 正在编辑的模型行才是真正被选中的那一行。
+                  const isEditing = editingPresetId === preset.id;
                   const rowLabel = modelPresetDisplayName(preset, providers);
                   return (
                     <span
-                      className={['provM', isActive ? 'provM--use' : ''].filter(Boolean).join(' ')}
+                      className={['provM', isEditing ? 'provM--on' : '', isActive ? 'provM--use' : ''].filter(Boolean).join(' ')}
                       key={preset.id}
                       role="button"
                       tabIndex={0}
+                      aria-current={isEditing ? 'true' : undefined}
                       onClick={(event) => { event.stopPropagation(); beginEdit(preset); }}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); beginEdit(preset); }
@@ -635,6 +710,41 @@ export function ModelsPage({
             </SetRow>
           )}
           {modelKeyNotice ? <SetNote>{modelKeyNotice}</SetNote> : null}
+
+          {/* 操作区：表单下方一排。用户原话：「这个保存修改和折叠放在表单下面」。
+              「全部折叠 / 展开」在左列顶部（那里才是它作用的对象），
+              这里只留与「当前编辑的模型」有关的动作。 */}
+          <div className="setActions setActions--form">
+            <button className="setGhost setGhost--pri" type="button" onClick={() => void submitPanel()} disabled={busyAction}>
+              <Icon name="check" />
+              <span>{isCreating ? (locale === 'zh' ? '创建' : 'Create') : (locale === 'zh' ? '保存修改' : 'Save changes')}</span>
+            </button>
+            <button className="setIcon" type="button" onClick={() => setReferenceEditorOpen(true)} disabled={busyAction}
+                    title={locale === 'zh' ? '编辑上下文参考' : 'Edit context references'}
+                    aria-label={locale === 'zh' ? '编辑上下文参考' : 'Edit context references'}>
+              <Icon name="fileText" />
+            </button>
+            <button className="setIcon" type="button" onClick={() => beginCreate()} disabled={busyAction}
+                    title={locale === 'zh' ? '新建模型配置' : 'New model configuration'}
+                    aria-label={locale === 'zh' ? '新建模型配置' : 'New model configuration'}>
+              <Icon name="plus" />
+            </button>
+            {matchedCurrentPreset && !isCreating ? (
+              <button className="setIcon" type="button" disabled={busyAction || deletingPresetId === matchedCurrentPreset.id}
+                      onClick={() => setPendingDeletePreset(matchedCurrentPreset)}
+                      title={locale === 'zh' ? '删除此模型' : 'Delete this model'}
+                      aria-label={locale === 'zh' ? '删除 ' + (matchedCurrentPreset.config.model ?? '') : 'Delete ' + (matchedCurrentPreset.config.model ?? '')}>
+                <Icon name="trash" />
+              </button>
+            ) : null}
+            {/* 「取消」退回普通图标按钮：实心主按钮应当是「保存修改」，
+                之前主次反了，黑色 X 看着像关闭窗口的主按钮，容易误点。 */}
+            <button className="setIcon" type="button" onClick={() => closePanel()} disabled={busyAction}
+                    title={locale === 'zh' ? '取消' : 'Cancel'}
+                    aria-label={locale === 'zh' ? '取消' : 'Cancel'}>
+              <Icon name="x" />
+            </button>
+          </div>
         </div>
       </div>
       </div>

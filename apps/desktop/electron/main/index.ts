@@ -6,8 +6,9 @@
 //   state restore, browser management and desktop-service IPC. The render layer is
 //   selected via SUANLIZI_ELECTRON_LOAD: dev → the 5178 Vite dev server; file → the
 //   built UI (dist/index.html).
-import { app, BrowserWindow, nativeTheme, protocol } from 'electron';
+import { app, BrowserWindow, nativeTheme, protocol, net } from 'electron';
 import { extname } from 'node:path';
+import { forwardApiRequest } from './forwardApiRequest.js';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BrowserViewManager } from '../browser/BrowserViewManager.js';
@@ -146,7 +147,7 @@ app.whenReady().then(() => {
     // 禁止擅自改回 frame:true 或加 titleBarStyle/titleBarOverlay，否则顶部会出现系统色标题栏断层。
     // — English: frameless window; the React topbar renders window controls. Do not add back a native title bar.
     frame: false,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#18191b' : '#f5f7fa',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#18191b' : '#ffffff',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -280,6 +281,10 @@ app.whenReady().then(() => {
     //   unavailable under file://).
     protocol.handle('app', (request) => {
       const { pathname } = new URL(request.url);
+      if (pathname === '/api' || pathname.startsWith('/api/')) {
+        return forwardApiRequest(request, process.env.SUANLIZI_API_URL ?? 'http://127.0.0.1:4127',
+          (url, init) => net.fetch(url, init));
+      }
       const rel = pathname === '/' || pathname === '' ? 'dist/index.html' : `dist/${pathname.replace(/^\/+/, '')}`;
       const filePath = join(APP_ROOT, rel);
       try {

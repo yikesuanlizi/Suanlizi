@@ -3,6 +3,7 @@
 export * from './types.js';
 export * from './schemas.js';
 export * from './runConfig.js';
+export * from './runtimeLimits.js';
 export * from './runControl.js';
 export * from './threadInteraction.js';
 export * from './runTrace.js';

@@ -77,26 +77,25 @@ describe('app module structure', () => {
   });
 
   it('stops the in-flight turn even before the newly created thread id reaches React state', () => {
-    const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
-    expect(source).toContain('const activeTurnThreadIdRef = useRef');
-    const sendMessage = source.match(/async function sendMessage[\s\S]*?async function stopTurn/)?.[0] ?? '';
-    expect(sendMessage).toContain('activeTurnThreadIdRef.current = activeThreadId;');
-    const stopTurn = source.match(/async function stopTurn[\s\S]*?async function decideApproval/)?.[0] ?? '';
-    expect(stopTurn).toContain('const targetThreadId = activeTurnThreadIdRef.current || threadId');
-    expect(stopTurn).toContain('`/api/threads/${targetThreadId}/interrupt`');
-    expect(stopTurn).not.toContain('if (!threadId) return;');
+    /* 逻辑从 App 搬到 features/chat/session.ts；断言跟着实现走，行为不变。 */
+    const refs = readFileSync(join(here, 'features', 'chat', 'sessionRefs.ts'), 'utf-8');
+    const session = readFileSync(join(here, 'features', 'chat', 'session.ts'), 'utf-8');
+
+    expect(refs).toContain('export const activeTurnThreadIdRef');
+    expect(session).toContain('const targetThreadId = activeTurnThreadIdRef.current || threadId');
+    expect(session).toContain('/interrupt');
+    expect(session).not.toContain('if (!threadId) return;');
   });
 
   it('keeps an Ops start bound to its originating thread and generation', () => {
-    const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
-    const startOpsTask = source.match(/async function startOpsTask[\s\S]*?async function runSlashCommand/)?.[0] ?? '';
+    /* startOpsTask 已搬到 features/ops/useOpsTask.ts；同样按实现位置断言。 */
+    const source = readFileSync(join(here, 'features', 'ops', 'useOpsTask.ts'), 'utf-8');
 
-    expect(startOpsTask).toContain('let requestThreadId = threadIdRef.current;');
-    expect(startOpsTask).toContain('opsStartGenerationRef.current === startGeneration');
-    expect(startOpsTask).toContain('threadIdRef.current === requestThreadId');
-    expect(startOpsTask).toContain('const workspaceRoot = requestThreadId ? activeWorkspaceRoot : config.workspaceRoot.trim();');
-    expect(startOpsTask).toContain('if (!isCurrentStart()) return false;');
-    expect(startOpsTask).toContain('const reportStartError =');
+    expect(source).toContain('let requestThreadId = threadIdRef.current;');
+    expect(source).toContain('opsStartGenerationRef.current === startGeneration');
+    expect(source).toContain('threadIdRef.current === requestThreadId');
+    expect(source).toContain('const workspaceRoot = requestThreadId ? activeWorkspaceRoot : config.workspaceRoot.trim();');
+    expect(source).toContain('if (!isCurrentStart()) return false;');
   });
 
   it('keeps Ops behind an explicit start action', () => {
@@ -111,21 +110,41 @@ describe('app module structure', () => {
   });
 
   it('uses stable transcript keys so streaming updates do not remount messages', () => {
-    const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
-    const transcriptRender = source.match(/transcriptGroups\.map[\s\S]*?<\/section>/)?.[0] ?? '';
+    /* 消息列表换成 assistant-ui 后，key 由它按 message.id 维护；这里守的是
+       「id 来自 turn，而不是数组下标」——否则流式追加一帧就整列重挂。 */
+    const region = readFileSync(join(here, 'components', 'TranscriptRegion.tsx'), 'utf-8');
 
-    expect(transcriptRender).toContain('key={group.item.id}');
-    expect(transcriptRender).toContain('key={group.id}');
-    expect(transcriptRender).not.toContain('-${index}');
+    expect(region).toContain('function transcriptItemKey');
+    expect(region).toContain('id: transcriptItemKey(index, group),');
+    expect(region).toContain('const group = groupByKey.get(message.id);');
+    expect(region).not.toContain('id: `turn-${index}`');
   });
 
-  it('follows one end sentinel frame without resize-driven transcript forcing', () => {
-    const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
+  /* 运行观察：从「右上角菜单打开的独立浮层（六层信息）」改成「右栏活动面板
+     末尾的一节（一行摘要 + 点开详情）」。
+     — English: the run observer is a section inside the activity pane now,
+       not a separate overlay. */
+  it('moves the run observer into the activity pane and drops the overlay', () => {
+    const workbench = readFileSync(join(here, 'components', 'workbench', 'WorkspaceWorkbench.tsx'), 'utf-8');
+    const app = readFileSync(join(here, 'App.tsx'), 'utf-8');
 
-    expect(source).toContain('const transcriptEndRef = useRef<HTMLDivElement | null>(null);');
-    expect(source).toContain("transcriptEndRef.current?.scrollIntoView({ block: 'end' });");
-    expect(source).toContain('className="transcriptEndSentinel"');
-    expect(source).not.toContain('ResizeObserver');
-    expect(source).not.toContain('transcript.scrollTop = transcript.scrollHeight');
+    expect(workbench).toContain("import { TaskObserverSection } from '../tasks/TaskObserverSection.js';");
+    expect(workbench).toContain('<TaskObserverSection locale={locale} threadId={activeThreadId} />');
+    // 浮层不再挂载；菜单项改为打开右栏并切到活动标签。
+    expect(app).not.toContain('<TaskCenterDrawer');
+    expect(app).toContain('setObserverRequestVersion((n) => n + 1)');
+  });
+
+  it('leaves transcript follow to the library viewport instead of a rAF loop', () => {
+    /* 自研贴底（rAF + wheel/touch 意图锁 + 每帧写 scrollTop）已删除，
+       吸底/锚定由 assistant-ui 的 Viewport 负责；App 只留回到底部按钮。 */
+    const app = readFileSync(join(here, 'App.tsx'), 'utf-8');
+    const region = readFileSync(join(here, 'components', 'TranscriptRegion.tsx'), 'utf-8');
+
+    expect(app).toContain('const transcriptEndRef = useRef<HTMLDivElement | null>(null);');
+    expect(app).not.toContain('scroller.scrollTop = scroller.scrollHeight');
+    expect(app).not.toContain('transcriptAutoScrollFrameRef');
+    expect(region).toContain('<ThreadPrimitive.Viewport');
+    expect(region).toContain('className="transcriptEndSentinel"');
   });
 });

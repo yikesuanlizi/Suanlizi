@@ -391,10 +391,10 @@ export function useRunMonitor(options: {
         return;
       }
       void refresh(undefined, { autoExpandThread: true });
-    } else {
-      abortControllerRef.current?.abort();
-      abortControllerRef.current = null;
+      return;
     }
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
   }, [open, refresh, threadId, threadIdsKey]);
 
   useEffect(() => {

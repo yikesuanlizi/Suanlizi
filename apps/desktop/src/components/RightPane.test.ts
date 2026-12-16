@@ -25,7 +25,7 @@ describe('RightPane', () => {
     }));
 
     expect(html).toContain('活动');
-    expect(html).toContain('智能体');
+    expect(html).not.toContain('aria-label="智能体"');
     expect(html).toContain('disabled=""');
     expect(html).not.toContain('workbenchDynamicTab');
     expect(html).not.toContain('browserWorkbench');
@@ -56,7 +56,7 @@ describe('RightPane', () => {
     }));
 
     expect(html).toContain('活动');
-    expect(html).toContain('智能体');
+    expect(html).not.toContain('aria-label="智能体"');
     expect(html).toContain('文件');
     expect(html).toContain('workbenchUtilityTabs');
     expect(html).not.toContain('workbenchDynamicTab');
@@ -87,33 +87,25 @@ describe('RightPane', () => {
     expect(html).toContain('等待开始');
   });
 
-  it('renders agents tab with the split list and main-agent handoff', () => {
+  it('renders only the requested child in the on-demand detail tab', () => {
+    const thread = { threadId: 'main', title: 'Main', status: 'idle', turnCount: 1, createdAt: '', updatedAt: '' };
     const html = renderToStaticMarkup(React.createElement(RightPane, {
-      activeTab: 'agents',
-      activeThreadId: 'thread_1',
-      activeThreadTitle: 'Test',
-      busy: false,
-      threadChildren: [],
-      runtimeItems: [],
-      activeThread: {
-        threadId: 'thread_1',
-        title: 'Test',
-        status: 'idle',
-        turnCount: 0,
-        createdAt: '2026-07-18T00:00:00.000Z',
-        updatedAt: '2026-07-18T00:00:00.000Z',
-      },
-      locale: 'zh',
-      workspaceRoot: 'E:/langchain',
+      activeTab: 'agents', activeThreadId: 'main', activeThreadTitle: 'Main', activeThread: thread,
+      agentDetailRequest: { threadId: 'child', nonce: 1 }, busy: false, locale: 'zh', workspaceRoot: '',
       onTabChange: vi.fn(),
+      threadChildren: ['other', 'child'].map(id => ({
+        thread: { ...thread, threadId: id, title: id, parentThreadId: 'main' },
+        state: { status: 'terminal' }, edge: { parentThreadId: 'main' }, latestTurn: { status: 'completed' },
+        items: [{ id, type: 'agent_message', text: id + '-reply' }],
+      })) as never[],
     }));
-
-    expect(html).toContain('Suanlizi 主控 Agent');
-    expect(html).toContain('agSplit');
-    expect(html).toContain('子 Agent');
-    expect(html).toContain('主 Agent 的对话就在中间主栏');
-    expect(html).not.toContain('在监控中查看');
-    expect(html).not.toContain('深度');
+    expect(html).toContain('workbenchDynamicTab');
+    expect(html).toContain('class="agentDetail"');
+    expect(html).toContain('已完成');
+    expect(html).toContain('child-reply');
+    expect(html).not.toContain('other-reply');
+    expect(html).not.toContain('agSplit');
+    expect(html).not.toContain('0 / ');
   });
 
   it('does not open the Ops tab from historical thread metadata alone', () => {
@@ -141,22 +133,6 @@ describe('RightPane', () => {
     expect(html).not.toContain('运维');
   });
 
-  it('keeps the agent split panel bound to the main thread and selected agent', () => {
-    const workbenchSource = readFileSync(join(here, 'workbench', 'WorkspaceWorkbench.tsx'), 'utf-8');
-    const splitPanelSource = readFileSync(join(here, 'AgentsSplitPanel.tsx'), 'utf-8');
-
-    expect(workbenchSource).toContain("const mainAgentThreadId = activeThreadId || 'main'");
-    expect(workbenchSource).toContain('mainThreadId: mainAgentThreadId');
-    expect(workbenchSource).toContain('if (!selectedAgentId) return [];');
-    expect(workbenchSource).toContain('setSelectedAgentId((current) => current === threadId ? null : threadId)');
-    expect(workbenchSource).toContain('<AgentsSplitPanel');
-    expect(workbenchSource).toContain('selectedThreadId={selectedAgentId}');
-    expect(workbenchSource).toContain('selectedIsMain={selectedAgentId === null || selectedAgentId === mainAgentThreadId}');
-    expect(splitPanelSource).toContain('className="agSplit"');
-    expect(splitPanelSource).toContain('主 Agent 的对话就在中间主栏');
-    expect(splitPanelSource).toContain('selectedIsMain ?');
-    expect(splitPanelSource).not.toContain('textarea');
-  });
 
   it('routes item trace jumps through the monitor with the active thread scope', () => {
     const appSource = readFileSync(join(here, '..', 'App.tsx'), 'utf-8');
@@ -271,7 +247,8 @@ describe('RightPane', () => {
     expect(rightPaneSource).toContain('const nextActiveTab: RightPaneTab');
     expect(rightPaneSource).toContain('onTabChange?.(nextActiveTab)');
     expect(appSource).not.toContain('setRightPaneTab');
-    expect(appSource).toContain('setRightPaneSizingMode(rightPaneSizingModeForTab(tab))');
+    /* 切标签不再改右栏宽度：宽度是「一个值」，不是每个面板各一份。 */
+    expect(appSource).not.toContain('setRightPaneSizingMode(rightPaneSizingModeForTab(tab))');
     expect(appSource).not.toContain('onTabChange={setRightPaneTab}');
     expect(appSource).toContain('readStoredWorkbenchVisibility(threadId)');
     expect(appSource).toContain('pendingAgentRequestTaskIds()');
@@ -341,13 +318,20 @@ describe('RightPane', () => {
 
     expect(html).not.toContain('资源使用');
     expect(html).toContain('最近事件');
-    expect(html).toContain('Suanlizi 主控 Agent');
-    expect(html).toContain('MCP');
+    expect(html).not.toContain('agSplit');
     expect(html).toContain('example-mcp / search_code');
-    expect(html).toContain('Skill');
     expect(html).toContain('frontend-design');
-    expect(html).toContain('Shell');
     expect(html).toContain('npm test');
+    /* 事件类型现在只有一种表达：本地化后的文字标签（旧版是图标 + TOOL 徽标
+       两套并存，而图标小到看不清）。 */
+    expect(html).toContain('liveActivityEventKind');
+    expect(html).toContain('MCP');
+    expect(html).toContain('技能');
+    expect(html).toContain('命令');
+    expect(html).not.toContain('liveActivityEventIcon');
+    expect(html).not.toContain('liveActivityEventResourceKind');
+    /* 主 agent 是这一栏的隐含主体，不再每行重复一次归属标签。 */
+    expect(html).not.toContain('liveActivityEventAgent');
   });
 
   it('keeps exact event-to-trace linkage and original animated agent entry points', () => {
@@ -359,5 +343,38 @@ describe('RightPane', () => {
     expect(liveActivitySource).toContain('onJumpToTrace?.({ itemId: event.itemId, runId: event.runId, eventId: event.eventId })');
     expect(agentStageSource).toContain('<RobotMoodIcon variant="main"');
     expect(agentStageSource).toContain('InteractiveMainRobot');
+  });
+
+  it('persists the resident files preview per conversation', () => {
+    const rightPaneSource = readFileSync(join(here, 'RightPane.tsx'), 'utf-8');
+    const filesPanelSource = readFileSync(join(here, 'WorkspaceFilesPanel.tsx'), 'utf-8');
+
+    /* 用户原话：「打开的文件预览没有记忆啊，是我只打开了一个的问题吗，
+       两个的话有记忆。」—— 只开一个文件时路径留在常驻「文件」标签的
+       临时 state 里，刷新或切走再切回来就没了；第二个文件双击成独立
+       标签才会随标签落盘。现在常驻预览路径按会话单独存。
+       — English: the resident preview path is persisted per conversation. */
+    expect(rightPaneSource).toContain('readStoredFilesPreview');
+    expect(rightPaneSource).toContain('writeStoredFilesPreview');
+    // 单击文件（含从对话点「预览」）走这条路径，状态与存储一起更新。
+    expect(rightPaneSource).toContain('rememberFilesPreview(path)');
+    // 面板不再自己维护一份全局文件会话：权威来源只有上层的按会话存储。
+    expect(filesPanelSource).not.toContain('suanlizi.workspace.file.session');
+    expect(filesPanelSource).not.toContain('writeStoredWorkspaceFileSession');
+  });
+
+  it('clears the resident preview when its tab is closed', () => {
+    const rightPaneSource = readFileSync(join(here, 'RightPane.tsx'), 'utf-8');
+
+    /* 用户截图：两个文件标签怎么关都在，刷新后照样回来。
+       根因是常驻「文件」标签的预览路径还在 —— 标签名单里删掉之后，
+       `fileTabPaths` 用 activeFilePath 又把它补回来，关闭等于没关；
+       再加上预览路径会落盘，重启后这对标签永远复活。
+       — English: closing the tab of the resident preview must clear the
+         preview, otherwise the tab is re-added and survives restarts. */
+    expect(rightPaneSource).toContain('if (filesPreviewPath === path) rememberFilesPreview(null)');
+    // 关闭动作必须先清预览、再走通用关闭，否则名单与预览会打架。
+    const closeFn = rightPaneSource.slice(rightPaneSource.indexOf('const handleCloseFileTab'));
+    expect(closeFn.indexOf('rememberFilesPreview(null)')).toBeLessThan(closeFn.indexOf('handleCloseUtilityTab(createFilesUtilityWorkbenchTab(path))'));
   });
 });

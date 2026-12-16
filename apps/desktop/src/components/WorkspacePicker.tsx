@@ -68,9 +68,10 @@ export const WorkspacePicker = memo(function WorkspacePicker({
   const selectedName = selected
     ? (workspaceNames[selected.toLowerCase().replace(/\\/g, '/').replace(/\/+$/, '')]
       || workspaceBaseName(selected))
-    : (locale === 'zh' ? '不使用工作区' : 'No workspace');
+    : (locale === 'zh' ? '选择工作区' : 'Select workspace');
 
-  const uniqueOptions = Array.from(new Set(options.map((item) => item.trim()).filter(Boolean)));
+  // 当前工作区即使还没进入 rememberedRoots，也必须出现在列表里。
+  const uniqueOptions = Array.from(new Set([selected, ...options].map((item) => item.trim()).filter(Boolean)));
   const defaultName = folder ? workspaceBaseName(folder) : '';
 
   function close(): void {

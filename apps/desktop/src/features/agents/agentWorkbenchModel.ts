@@ -176,6 +176,7 @@ function buildChildNode(
   childrenByParent: Map<string, ThreadChildInfo[]>,
   threadItemsMap: Map<string, ThreadItem[]>,
   now: number,
+  tokensByThread: Map<string, number>,
 ): AgentWorkbenchNode {
   const childItems = threadItemsMap.get(child.thread.threadId) ?? child.items ?? [];
   const latest = latestOperationalItem(childItems);
@@ -200,13 +201,16 @@ function buildChildNode(
     updatedAt,
     elapsedMs: elapsedSince(startedAt, now),
     toolCalls: countToolCalls(childItems),
-    tokens: estimateTokens(childItems),
+    /* 运行监控按 threadId 记录了真实 input/output tokens，优先用它；
+       estimateTokens 只认 context_compaction 条目（tokensBefore/After），
+       普通对话永远加出 0 —— 这就是子 agent 上下文条一直 0 的根因。 */
+    tokens: tokensByThread.get(child.thread.threadId) ?? estimateTokens(childItems),
     error: hasError ? (child.latestTurn?.status === 'failed' ? 'Task failed' : undefined) : undefined,
     children: [],
   };
 
   const nestedChildren = childrenByParent.get(child.thread.threadId) ?? [];
-  node.children = nestedChildren.map(nested => buildChildNode(nested, depth + 1, childrenByParent, threadItemsMap, now));
+  node.children = nestedChildren.map(nested => buildChildNode(nested, depth + 1, childrenByParent, threadItemsMap, now, tokensByThread));
   return node;
 }
 
@@ -399,6 +403,8 @@ export function buildAgentWorkbench(input: {
   zh?: boolean;
   currentRunId?: string;
   recentTraces?: RunTraceEnvelope[];
+  /** 运行监控的按线程用量；子 agent 卡片的 token 条用它取真实值。 */
+  runs?: Array<{ threadId: string; inputTokens: number; outputTokens: number }>;
 }): {
   nodes: AgentWorkbenchNode[];
   rootNode: AgentWorkbenchNode | null;
@@ -410,6 +416,11 @@ export function buildAgentWorkbench(input: {
   const zh = input.zh ?? true;
   const { mainThreadId, threadChildren, traceSummary, runtimeItems, busy, currentRunId } = input;
   const recentTraces = input.recentTraces ?? [];
+  const tokensByThread = new Map<string, number>();
+  for (const run of input.runs ?? []) {
+    const tokens = (run.inputTokens ?? 0) + (run.outputTokens ?? 0);
+    tokensByThread.set(run.threadId, (tokensByThread.get(run.threadId) ?? 0) + tokens);
+  }
 
   const childrenByParent = new Map<string, ThreadChildInfo[]>();
   const threadItemsMap = new Map<string, ThreadItem[]>();
@@ -451,11 +462,15 @@ export function buildAgentWorkbench(input: {
     updatedAt: runtimeItems[runtimeItems.length - 1]?.timestamp ?? new Date(now).toISOString(),
     elapsedMs: mainElapsed,
     toolCalls: traceSummary?.tools.calls ?? countToolCalls(runtimeItems),
-    tokens: (traceSummary?.model.inputTokens ?? 0) + (traceSummary?.model.outputTokens ?? 0) || estimateTokens(runtimeItems),
+    /* 主 agent 同样优先用 runMonitor 按线程聚合的真实用量：
+       traceSummary.model 依赖"已选中某个 run"（drawer 打开才有），
+       关闭时为空 → 首屏上下文条永远 0。 */
+    tokens: tokensByThread.get(mainThreadId)
+      ?? (((traceSummary?.model.inputTokens ?? 0) + (traceSummary?.model.outputTokens ?? 0)) || estimateTokens(runtimeItems)),
     error: traceSummary?.lastError ? formatSuanliziErrorMessage(undefined, `${traceSummary.lastError.code}: ${traceSummary.lastError.message}`, zh ? 'zh' : 'en') : undefined,
     children: (childrenByParent.get(mainThreadId) ?? [])
       .filter(c => childIds.has(c.thread.threadId))
-      .map(c => buildChildNode(c, 1, childrenByParent, threadItemsMap, now)),
+      .map(c => buildChildNode(c, 1, childrenByParent, threadItemsMap, now, tokensByThread)),
   };
 
   const nodes = [rootNode];
@@ -469,7 +484,7 @@ export function buildAgentWorkbench(input: {
 
   for (const child of threadChildren) {
     if (!nodes.some(n => n.threadId === child.thread.threadId)) {
-      const orphan = buildChildNode(child, 1, childrenByParent, threadItemsMap, now);
+      const orphan = buildChildNode(child, 1, childrenByParent, threadItemsMap, now, tokensByThread);
       orphan.parentThreadId = mainThreadId;
       rootNode.children.push(orphan);
       nodes.push(orphan);

@@ -8,12 +8,9 @@ import { describe, expect, it } from 'vitest';
 import { TranscriptRegion, resolveTranscriptView } from './TranscriptRegion.js';
 import type { TranscriptGroup } from '../features/chat/threadView.js';
 import type { ThreadItem } from '../shared/types.js';
-import type { TranscriptFollowState } from '../features/chat/transcriptFollow.js';
-import type { VirtuosoHandle } from 'react-virtuoso';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-const followState = { following: true, showReturnToBottom: false } satisfies TranscriptFollowState;
 const noop = (): void => {};
 
 function baseProps(overrides: Partial<Parameters<typeof TranscriptRegion>[0]> = {}): Parameters<typeof TranscriptRegion>[0] {
@@ -32,11 +29,8 @@ function baseProps(overrides: Partial<Parameters<typeof TranscriptRegion>[0]> = 
     groups: [],
     runningTurnIds: new Set<string>(),
     transcriptRef: { current: null },
-    virtuosoRef: { current: null as VirtuosoHandle | null },
     scrollerRef: { current: null },
     endRef: { current: null },
-    followStateRef: { current: followState },
-    onFollowStateChange: noop,
     onSelectTurn: noop,
     onScroll: noop,
     opsAnchor: null,
@@ -210,6 +204,24 @@ describe('TranscriptRegion 源码约束', () => {
     expect(source).not.toContain('useWorkflowStore');
     expect(source).not.toContain('useConfigStore');
     expect(source).not.toContain('useShellStore');
+  });
+
+  /* 回归：正文右缘那条紧贴文字的滚动滑块。
+     曾经用「透明 thumb + 滚动时显形」：Chromium 的 overlay 滚动条下确实
+     看不见，但 Electron 是经典滚动条，槽位与滑块照样画在正文右边。现在
+     直接不画滑块（scrollbar-width:none），滚动本身不受影响。
+     — English: the transcript must not paint a scrollbar at all. */
+  it('正文不画滚动滑块，也不再靠 data-scrolling 显形', () => {
+    const css = readFileSync(join(here, 'transcriptVisual.css'), 'utf-8');
+    // 注释里也出现了 `}`，不能按第一个大括号切片，直接用正则跨行匹配。
+    expect(css).toMatch(/\.appShell \.transcriptViewport \{[\s\S]*?overflow-y: scroll !important;[\s\S]*?scrollbar-width: none !important;[\s\S]*?\n  \}/);
+    /* 只关视口不够：消息内部 max-height 的可滚动块（工具载荷 220px、思考
+       正文 30vh…）各自还会画一条原生滚动条。整棵子树一律不画。 */
+    expect(css).toMatch(/\.appShell \.transcript,\s*\n  \.appShell \.transcript \* \{\s*\n    scrollbar-width: none !important;/);
+    expect(css).not.toContain("[data-scrolling='true']");
+
+    const app = readFileSync(join(here, '..', 'App.tsx'), 'utf-8');
+    expect(app).not.toContain('dataset.scrolling');
   });
 
   it('App 不再内联转录区分支判定，只交出值 props', () => {

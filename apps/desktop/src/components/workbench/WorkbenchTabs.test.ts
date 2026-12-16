@@ -121,14 +121,14 @@ describe('WorkbenchTabs', () => {
     expect(pane).toMatch(/\.workbenchTabs button::after,[\s\S]*?content: none !important;/);
   });
 
-  it('collapses the width-toggle to a bare icon so the tab strip stays uncluttered', () => {
+  it('keeps only the new-tab button in the tab strip (no width toggle)', () => {
     const pane = readFileSync(new URL('../rightPaneVisual.css', import.meta.url), 'utf8');
+    const tabs = readFileSync(new URL('./WorkbenchTabs.tsx', import.meta.url), 'utf8');
 
-    // 原型 .tabRow 末尾只有一枚 26×26 的 .tabAdd，没有并排的宽度档位按钮，
-    // 更没有「1×/2.5×」徽标文字挤在图标格里。倍率只保留在 title/aria-label。
-    expect(pane).toContain('.appShell .workbenchTabs .workbenchUtilityActions > .workbenchWidthToggle {');
-    expect(pane).toContain('.appShell .workbenchTabs .workbenchWidthToggleLabel {');
-    expect(pane).toContain('display: none !important;');
+    /* 宽度已经是全局面板一个值（统一 602px），「1× / 2.5×」按钮失去意义，
+       用户要求撤掉；标签条末尾只留「新建标签页」。 */
+    expect(tabs).not.toContain('workbenchWidthToggle');
+    expect(tabs).toContain("className={isNewTabWorkbenchTab(activeTab) ? 'active' : ''}");
     // 原型 .tabAdd（new-ui.html:714-717）不设边框。
     expect(pane).toMatch(/\.workbenchTabs \.workbenchUtilityActions > button\s*\{[^}]*border: 0 !important;/s);
   });

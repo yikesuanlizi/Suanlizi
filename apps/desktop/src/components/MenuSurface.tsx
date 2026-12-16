@@ -33,6 +33,8 @@ export interface MenuSurfaceItem {
   /** 稳定 key */
   key: string;
   label: React.ReactNode;
+  /** 完整内容的悬浮提示，长名称截断后仍可查看。 */
+  title?: string;
   /** 左侧图标（已由调用方决定尺寸与配色） */
   icon?: React.ReactNode;
   /** 右侧的次要说明文字 */
@@ -133,6 +135,7 @@ export function MenuSurface({
                     item.tone ? `tone-${item.tone}` : '',
                     itemClassName,
                   ].filter(Boolean).join(' ')}
+                  title={item.title}
                   disabled={item.disabled}
                   onClick={item.onSelect}
                   role={item.role ?? itemProps?.role}
@@ -154,6 +157,7 @@ export function MenuSurface({
                     item.tone ? `menuSurfaceItem-${item.tone}` : '',
                     itemClassName,
                   ].filter(Boolean).join(' ')}
+                  title={item.title}
                   disabled={item.disabled}
                   onClick={item.onSelect}
                   role={item.role ?? itemProps?.role}

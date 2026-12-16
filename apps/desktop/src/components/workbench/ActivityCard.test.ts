@@ -24,17 +24,19 @@ describe('助手正文', () => {
     // 位置搞错了，且用户明确否定「加上下间距」的做法。
     expect(TRANSCRIPT).not.toContain('reasoningParaIn');
     expect(ANIMATIONS).toContain('@keyframes assistantTextBlockIn');
-    expect(ANIMATIONS).toContain('@keyframes assistantCodeBlockIn');
+    // 流式代码块不重播入场动画，正文块才错开淡入。
 
-    expect(TRANSCRIPT).toMatch(/\.assistantTurnText\s*\{\s*animation: assistantTextBlockIn[^}]*\}/);
+    expect(TRANSCRIPT).toMatch(/\.assistantTurnText > \.markdownMessageText > p,[\s\S]*?animation: assistantTextBlockIn/);
     // 段落、列表、引用、代码块、表格都参与错开入场。
     expect(TRANSCRIPT).toMatch(/\.assistantTurnText > p,\s*\n[\s\S]*?\.assistantTurnText > table\s*\{[^}]*animation: assistantTextBlockIn/s);
     expect(TRANSCRIPT).toMatch(/nth-child\(2\)\s*\{ animation-delay: 105ms; \}/);
     expect(TRANSCRIPT).toMatch(/nth-child\(n \+ 9\)\s*\{ animation-delay: 420ms; \}/);
     // 代码块走独立曲线，与正文段落区分。
-    expect(TRANSCRIPT).toMatch(/\.assistantTurnText > pre\s*\{\s*animation-name: assistantCodeBlockIn;/);
+    expect(TRANSCRIPT).toMatch(/\.assistantTurnText > pre\s*\{\s*animation: none;/);
     // 排版不受动画影响：不得写 margin / padding / line-height。
-    const block = TRANSCRIPT.match(/\.assistantTurnText\s*\{\s*animation: assistantTextBlockIn[^}]*\}/)?.[0] ?? '';
+    const block = TRANSCRIPT.match(/\.assistantTurnText > table\s*\{[^}]*animation: assistantTextBlockIn[^}]*\}/)?.[0] ?? '';
+    expect(block).not.toBe('');
+    expect(TRANSCRIPT).toContain('.assistantTurnText > .markdownMessageText > *');
     expect(block).not.toMatch(/margin|padding|line-height/);
 
     expect(TRANSCRIPT).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.assistantTurnText,[\s\S]*?animation: none;/);

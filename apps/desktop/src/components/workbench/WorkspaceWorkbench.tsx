@@ -18,9 +18,9 @@ import {
   type WorkbenchTab,
 } from './WorkbenchTabs.js';
 import { LiveActivityHud } from './LiveActivityHud.js';
+import { TaskObserverSection } from '../tasks/TaskObserverSection.js';
 import { CommandTerminalPane } from './CommandTerminalPane.js';
-import { AgentsSplitPanel } from '../AgentsSplitPanel.js';
-import { resolveModelCapabilities } from '../../features/chat/usageDisplay.js';
+import { AgentDetailPanel } from '../AgentDetailPanel.js';
 import { BrowserWorkbench } from '../BrowserWorkbench.js';
 import { TerminalPanel } from './TerminalPanel.js';
 import { OpsTaskInspector, type OpsTaskTimelineEvent } from './OpsTaskInspector.js';
@@ -68,8 +68,6 @@ export function WorkspaceWorkbench({
   onCloseFileTab,
   onSelectFile,
   onOpenFileTab,
-  onRestoreFile,
-  onToggleWidth,
   opsTask = null,
   opsTaskEvents = [],
   opsTaskBusy = false,
@@ -91,9 +89,6 @@ export function WorkspaceWorkbench({
   traceSummary?: RunTraceSummary | null;
   currentRunId?: string;
   controlCapabilities?: RunControlCapabilities;
-  /** 运行配置；卡片 token 进度条的分母由它解析（已配置值优先，其次已知模型规则）。 */
-  // — Chinese: run config; the card token meter's denominator resolves from it
-  //   (configured value first, then known-model capability rules).
   runConfig?: RunConfig;
   locale: Locale;
   workspaceRoot: string;
@@ -134,9 +129,6 @@ export function WorkspaceWorkbench({
   onSelectFile?(path: string | null): void;
   /** 双击一个文件：新开一枚文件标签。 */
   onOpenFileTab?(path: string): void;
-  /** 恢复上次预览的文件（只影响常驻「文件」标签）。 */
-  onRestoreFile?(path: string | null): void;
-  onToggleWidth?(): void;
   opsTask?: OpsTaskSession | null;
   opsTaskEvents?: OpsTaskTimelineEvent[];
   opsTaskBusy?: boolean;
@@ -150,7 +142,6 @@ export function WorkspaceWorkbench({
   onOpsSaveIncident?(): void;
 }) {
   const zh = locale === 'zh';
-  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [terminalRoots, setTerminalRoots] = useState<Record<string, string>>({});
   // 命令终端预览：气泡命令块"终端"按钮选中的命令条目 id（null = 面板关闭）
   // — Chinese: command-terminal preview state — the selected command item id (null = closed)
@@ -164,19 +155,9 @@ export function WorkspaceWorkbench({
   const opsVisible = hasActiveThread && (showOps || Boolean(opsTask));
   const mainAgentThreadId = activeThreadId || 'main';
 
-  useEffect(() => {
-    setSelectedAgentId(null);
-  }, [activeThreadId]);
-
-  // agent 详情请求 → 若该 agent 在节点树中，选中并进入详情视图
-  // — Chinese: agent detail request → select the agent (if present) and open its detail view
-  const handledAgentDetailNonceRef = useRef(0);
-  useEffect(() => {
-    if (!agentDetailRequest || agentDetailRequest.nonce === handledAgentDetailNonceRef.current) return;
-    handledAgentDetailNonceRef.current = agentDetailRequest.nonce;
-    if (!hasActiveThread) return;
-    setSelectedAgentId((current) => current === agentDetailRequest.threadId ? current : agentDetailRequest.threadId);
-  }, [agentDetailRequest, hasActiveThread]);
+  const selectedAgentId = agentDetailRequest?.threadId;
+  const selectedChild = threadChildren.find(child => child.thread.threadId === selectedAgentId);
+  const selectedRow = useMemo(() => selectedChild ? buildSubagentStatusRows([selectedChild], locale)[0] : null, [selectedChild, locale]);
 
   useEffect(() => {
     setTerminalRoots({});
@@ -239,70 +220,26 @@ export function WorkspaceWorkbench({
     currentRunId,
   }), [mainAgentThreadId, threadChildren, traceSummary, runtimeItems, recentTraces, busy, zh, currentRunId]);
 
+  /* 文件变更完成后刷新文件树：新建文件写入结束时树会重新读根目录，
+     顶部随之闪一下「读取中」。runtimeItems 是当前线程的实时条目，
+     不会因为面板是否可见而丢事件。 */
+  const workspaceRefreshKey = useMemo(() => {
+    let completedChanges = 0;
+    for (const item of runtimeItems) {
+      if (item.type === 'file_change' && item.status !== 'in_progress' && item.status !== 'failed') completedChanges += 1;
+    }
+    return completedChanges;
+  }, [runtimeItems]);
+
 
   const runningAgentCount = useMemo(() => {
-    return workbench.nodes.filter(n => n.status === 'running' || n.status === 'waiting').length;
+    return workbench.nodes.filter(n => n.depth > 0 && (n.status === 'running' || n.status === 'waiting')).length;
   }, [workbench.nodes]);
 
-  /* 分栏左列需要一棵主 Agent 节点：workbench.nodes 的根。未选中时用根节点，
-     选中子 agent 时仍是同一棵根，只是右列换人。
-     — Chinese: the split's left column needs the root node. */
-  /* 原型 new-ui.html:2291-2311 每张卡的分母来自真实模型上下文（30000/16000 等），
-     不是固定值。已配置值优先，其次走已知模型能力规则；两者都没有时才为 0，
-     此时卡片不画进度条。resolveModelCapabilities 就是这条既有链路，
-     不另造默认值。
-     — Chinese: the prototype's denominators come from the real model context
-       window; reuse the existing capability resolution rather than inventing one. */
-  const agentTokenBudget = useMemo(() => {
-    if (!runConfig) return 0;
-    const caps = resolveModelCapabilities({
-      provider: runConfig.provider,
-      model: runConfig.model,
-      baseUrl: runConfig.baseUrl,
-      modelContextTokens: runConfig.modelContextTokens,
-      modelMaxOutputTokens: runConfig.modelMaxOutputTokens,
-    });
-    return caps.contextTokens ?? 0;
-  }, [runConfig]);
-
-  const mainWorkbenchNode = useMemo(
-    () => workbench.nodes.find((node) => node.depth === 0) ?? workbench.nodes[0] ?? null,
-    [workbench.nodes],
-  );
-
-
-  // 详情视图数据：子 agent 取 child.items，主 agent 取 runtimeItems
-  // — Chinese: detail-view data — child.items for sub-agents, runtimeItems for the primary agent
-  const selectedAgentItems = useMemo<ThreadItem[]>(() => {
-    if (!selectedAgentId) return [];
-    if (selectedAgentId === mainAgentThreadId) return runtimeItems;
-    return threadChildren.find((child) => child.thread.threadId === selectedAgentId)?.items ?? [];
-  }, [selectedAgentId, mainAgentThreadId, runtimeItems, threadChildren]);
-
-
-  /* 用户指示：活动栏一点没改、右侧只见「新建标签页」。
-     根因：选中对话后 openUtilityTabs 从空数组回退成一个
-     createNewTabWorkbenchTab()，而活动面板的渲染条件要求
-     openUtilityTabs.includes('activity')，于是永不挂载（实测右栏内
-     只有 workbenchNewTab 一个节点）。原型里「活动」是右栏的常驻
-     首个标签，选中对话就该能看到它。
-     同理，智能体 / 浏览器 / 文件 / 终端也是原型 .tabRow 固定组的五枚
-     常驻标签：它们不进 openUtilityTabs（那是动态标签名单），否则点击
-     常驻标签就会在固定组后面复制出一枚同名、可关闭的副本。
-
-     但不能五枚常驻面板一上来全部挂载：浏览器与文件面板初始化就碰
-     localStorage / Electron WebContentsView（SSR 与 Node 下直接抛错），
-     而且没必要。改为「活动」常驻挂载，其余四枚首次被点开才挂载，
-     之后一直保留 —— 与原型一致：切到过的面板不会被卸载。
-     — Chinese: activity stays mounted; the other four mount on first
-       activation and are then kept alive. */
+  // 活动常驻；文件、浏览器和终端首次访问后保持挂载。
   const shouldRenderActivityPanel = hasActiveThread;
   const [visitedResidentTabs, setVisitedResidentTabs] = useState<ReadonlySet<string>>(
-    // 首屏若就落在「智能体」，必须立刻挂载：服务端渲染不跑 useEffect，
-    // 只靠 effect 补种会让首帧缺少面板内容。
-    // 只预置 activity 与 agents —— 浏览器/文件/终端的初始化会碰
-    // localStorage 与 Electron WebContentsView，在无 DOM 环境下会抛错。
-    () => new Set<string>(['activity', 'agents']),
+    () => new Set<string>(['activity']),
   );
   useEffect(() => {
     setVisitedResidentTabs((current) => {
@@ -314,7 +251,7 @@ export function WorkspaceWorkbench({
     });
   }, [activeTab]);
   const residentMounted = (id: UtilityWorkbenchTab): boolean => visitedResidentTabs.has(id);
-  const shouldRenderAgentsPanel = hasActiveThread && residentMounted('agents');
+  const shouldRenderAgentsPanel = hasActiveThread && activeTab === 'agents' && openUtilityTabs.includes('agents');
   const shouldRenderFilesPanel = hasActiveThread
     && (residentMounted('files') || openUtilityTabs.some(isFilesUtilityWorkbenchTab));
   /* files:<路径> 是文件面板的动态标签，与 'files' 共用同一块面板。 */
@@ -339,9 +276,6 @@ export function WorkspaceWorkbench({
     onTabChange(tab);
   };
 
-  const handleSelectAgent = (threadId: string) => {
-    setSelectedAgentId((current) => current === threadId ? null : threadId);
-  };
 
   const handleJumpToTrace = (opts: { itemId: string; runId: string; eventId?: string }) => {
     onJumpToMonitor?.({ itemId: opts.itemId, eventId: opts.eventId, runId: opts.runId, threadId: activeThreadId });
@@ -358,8 +292,6 @@ export function WorkspaceWorkbench({
         runningAgentCount={hasActiveThread ? runningAgentCount : 0}
         utilitiesEnabled={hasActiveThread}
         showOps={opsVisible}
-        wide={wide}
-        onToggleWidth={onToggleWidth}
         locale={locale}
       />
 
@@ -395,6 +327,11 @@ export function WorkspaceWorkbench({
             onJumpToTrace={handleJumpToTrace}
             locale={locale}
           /> : null}
+          {/* 运行观察：原来是右上角菜单打开的独立浮层，六层信息叠在一起。
+              现在是活动面板末尾的一节「Goal 与动态工作流」，一行一条、点开看详情。
+              — English: the run observer now lives as a section at the bottom of
+                the activity pane, instead of a separate overlay. */}
+          <TaskObserverSection locale={locale} threadId={activeThreadId} />
         </div>
         ) : null}
 
@@ -405,27 +342,9 @@ export function WorkspaceWorkbench({
           aria-hidden={activeTab !== 'agents'}
           inert={activeTab !== 'agents'}
         >
-          {hasActiveThread && mainWorkbenchNode ? (
-            /* 原型 new-ui.html:2679-2691 是左右分栏：左边 agent 卡列表，右边该
-               agent 的对话。旧的机器人舞台卡（AgentStagePanel）在原型里没有对
-               应物，已由 AgentsSplitPanel 取代。选中 agent 时右列换内容，左列
-               保持不动 —— 不再有"卡片视图 / 详情视图"互斥切换。
-               — Chinese: the prototype's agents panel is a two-column split (agent
-               cards left, that agent's chat right); selecting an agent only swaps
-               the right column, the card list stays put. */
-            <div className="workbenchAgentTreeWrap">
-              <AgentsSplitPanel
-                locale={locale}
-                mainNode={mainWorkbenchNode}
-                childNodes={workbench.nodes.filter((node) => node.depth > 0)}
-                selectedThreadId={selectedAgentId}
-                onSelectAgent={handleSelectAgent}
-                selectedItems={selectedAgentId === null ? runtimeItems : selectedAgentItems}
-                selectedIsMain={selectedAgentId === null || selectedAgentId === mainAgentThreadId}
-                tokenBudget={agentTokenBudget}
-              />
-            </div>
-          ) : null}
+          {selectedRow && selectedChild ? (
+            <AgentDetailPanel key={selectedRow.threadId} row={selectedRow} items={selectedChild.items ?? []} locale={locale} />
+          ) : <p>{zh ? '当前对话中没有该子智能体的记录' : 'Sub-agent unavailable in this chat'}</p>}
         </div>
         ) : null}
 
@@ -489,12 +408,12 @@ export function WorkspaceWorkbench({
               onSelectFileTab={onSelectFileTab}
               onCloseFileTab={onCloseFileTab}
               onSelectFile={onSelectFile}
-              onRestoreFile={onRestoreFile}
               onOpenFileTab={onOpenFileTab ?? ((path) => onOpenUtilityTab(createFilesUtilityWorkbenchTab(path)))}
               onOpenTerminalAt={handleOpenTerminalAt}
               onOpenSystemLocation={onOpenSystemLocation}
               onOpenHtmlInBrowser={handleOpenHtmlInBrowser}
               onAddFileToConversation={onAddFileToConversation}
+              refreshKey={workspaceRefreshKey}
             />
           </div>
         ) : null}
@@ -575,7 +494,6 @@ export function WorkspaceWorkbench({
                   // 原型本身即如此不一致，此处照搬不擅自统一。
                   // — Chinese: label copied from the prototype; it says 变更 here but 活动 on the tab strip.
                   { id: 'activity' as const, icon: 'pulse' as const, label: zh ? '变更' : 'Changes', desc: zh ? '运行轨迹与实时事件' : 'Run timeline and live events' },
-                    { id: 'agents' as const, icon: 'agentGroup' as const, label: zh ? '智能体' : 'Agents', desc: zh ? '子智能体状态与对话' : 'Sub-agent status and chats' },
                     { id: 'browser' as const, icon: 'browser' as const, label: zh ? '浏览器' : 'Browser', desc: zh ? '内置浏览器与页面操作' : 'Built-in browser and pages' },
                     { id: 'files' as const, icon: 'folderOpen' as const, label: zh ? '文件' : 'Files', desc: zh ? '工作区文件与预览' : 'Workspace files and preview' },
                     { id: 'knowledge' as const, icon: 'knowledge' as const, label: zh ? '知识' : 'Knowledge', desc: zh ? '记忆与个人知识库' : 'Memory and knowledge bases' },
@@ -605,7 +523,6 @@ export function WorkspaceWorkbench({
                 <div className="ntRec">
                   {([
                     { id: 'activity' as const, glyph: '⌘', variant: 'ntRecIco--azure', name: zh ? '运行活动' : 'Activity' },
-                    { id: 'agents' as const, glyph: '◎', variant: 'ntRecIco--plain', name: zh ? '智能体' : 'Agents' },
                     { id: 'browser' as const, glyph: '⬡', variant: 'ntRecIco--plum', name: zh ? '内置浏览器' : 'Built-in browser' },
                     { id: 'files' as const, glyph: '⌘', variant: 'ntRecIco--azure', name: zh ? '工作区文件' : 'Workspace files' },
                   ]).map((item) => (
@@ -634,8 +551,7 @@ export function WorkspaceWorkbench({
   );
 }
 
-/* 原型 new-ui.html:2016-2025 固定组的五枚常驻标签。 */
-const RESIDENT_TAB_IDS: readonly UtilityWorkbenchTab[] = ['activity', 'agents', 'browser', 'files', 'terminal'];
+const RESIDENT_TAB_IDS: readonly UtilityWorkbenchTab[] = ['activity', 'browser', 'files', 'terminal'];
 
 function workbenchPanelClassName(tab: WorkbenchTab, activeTab: WorkbenchTab): string {
   /* 常驻那枚终端的 id 就是字面量 'terminal'，而 isTerminalUtilityWorkbenchTab

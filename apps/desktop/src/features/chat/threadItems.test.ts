@@ -45,7 +45,7 @@ describe('local skill draft transcript items', () => {
 describe('skills add slash command routing', () => {
   it('uses the thread-level skill install endpoint for GitHub URLs', async () => {
     const main = await import('node:fs').then(({ readFileSync }) => readFileSync(
-      new URL('../../main.tsx', import.meta.url),
+      new URL('../settings/useSkillActions.ts', import.meta.url),
       'utf-8',
     ));
 

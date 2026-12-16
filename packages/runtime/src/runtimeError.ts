@@ -30,6 +30,15 @@ export function toSuanliziErrorInfo(error: unknown): SuanliziErrorInfo {
       httpStatusCode: status,
     };
   }
+  if (code === 'MODEL_STREAM_IDLE_TIMEOUT') {
+    const idleTimeoutMs = error && typeof error === 'object' ? (error as { idleTimeoutMs?: unknown }).idleTimeoutMs : undefined;
+    return {
+      kind: 'ResponseStreamDisconnected',
+      reason: 'timeout',
+      timeoutMs: Number.isFinite(idleTimeoutMs) && Number(idleTimeoutMs) > 0 ? Number(idleTimeoutMs) : parseIdleTimeoutMs(message),
+      httpStatusCode: status,
+    };
+  }
   if (typeof timeoutMs !== 'number' && /^(?:model request|model response)/i.test(message)) {
     const parsed = parseTimeoutMs(message);
     if (parsed) timeoutMs = parsed;
@@ -72,6 +81,13 @@ export function isRecoverableStreamError(error: unknown): boolean {
 // 从错误对象自身提取 status/statusCode/httpStatusCode 字段；未找到则返回 undefined
 function parseTimeoutMs(message: string): number | undefined {
   const match = /after\s+(\d+)\s*ms\b/i.exec(message);
+  if (!match) return undefined;
+  const value = Number(match[1]);
+  return Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+function parseIdleTimeoutMs(message: string): number | undefined {
+  const match = /idle for more than\s+(\d+)\s*ms\b/i.exec(message);
   if (!match) return undefined;
   const value = Number(match[1]);
   return Number.isFinite(value) && value > 0 ? value : undefined;

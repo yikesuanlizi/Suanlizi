@@ -17,6 +17,8 @@ export interface LlamaCppClientOptions {
 export interface LlamaCppRequestOptions {
   signal?: AbortSignal;
   onRetry?: (notice: ModelRetryNotice) => void | Promise<void>;
+  /** 流式请求只要拿到响应头就放开总超时，交给上层空闲看门狗。 */
+  releaseTimeoutOnHeaders?: boolean;
 }
 
 export class LlamaCppClient {
@@ -95,19 +97,40 @@ export class LlamaCppClient {
     };
 
     let lastError: unknown;
+    const parentSignal = options?.signal;
     for (let attempt = 1; attempt <= this.retry.maxAttempts; attempt += 1) {
       // 每次尝试独立计时，避免第一次超时后重试立即复用已过期 signal。
-      const attemptSignal = withTimeoutSignal(options?.signal, requestTimeoutMs);
+      // — English: each attempt owns its controller and timer.
+      const controller = new AbortController();
+      const abortFromParent = () => controller.abort(parentSignal?.reason);
+      if (parentSignal) {
+        if (parentSignal.aborted) abortFromParent();
+        else parentSignal.addEventListener('abort', abortFromParent, { once: true });
+      }
+      let timedOut = false;
+      const timeoutTimer = setTimeout(() => {
+        timedOut = true;
+        controller.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+      }, requestTimeoutMs);
+      let response: Response | null = null;
       try {
-        const response = await fetch(url, { ...requestInit, signal: attemptSignal });
+        response = await fetch(url, { ...requestInit, signal: controller.signal });
+        /* 流式响应体可能持续很久；只有响应头阶段受总超时约束。 */
+        if (options?.releaseTimeoutOnHeaders) clearTimeout(timeoutTimer);
         if (!isRetryableStatus(response.status) || attempt >= this.retry.maxAttempts) return response;
+        clearTimeout(timeoutTimer);
         lastError = new HttpRetryError(response.status);
       } catch (error) {
-        if (options?.signal?.aborted) throw error;
-        lastError = isTimeoutAbort(attemptSignal, error)
+        if (parentSignal?.aborted) throw error;
+        lastError = timedOut || isTimeoutAbort(controller.signal, error)
           ? new ModelRequestTimeoutError(requestTimeoutMs, { cause: error })
           : error;
         if (!isRetryableFetchError(error) || attempt >= this.retry.maxAttempts) throw lastError;
+      } finally {
+        if (!response) {
+          clearTimeout(timeoutTimer);
+          parentSignal?.removeEventListener('abort', abortFromParent);
+        }
       }
 
       const delayMs = Math.min(
@@ -122,8 +145,8 @@ export class LlamaCppClient {
         error: lastError instanceof Error && !(lastError instanceof HttpRetryError) ? lastError.message : undefined,
       });
       // 重试等待不应继续占用上一轮请求的超时预算；只响应调用方主动取消。
-      await abortableSleep(delayMs, options?.signal);
-      if (options?.signal?.aborted) throw options.signal.reason ?? new DOMException('The operation was aborted', 'AbortError');
+      await abortableSleep(delayMs, parentSignal);
+      if (parentSignal?.aborted) throw parentSignal.reason ?? new DOMException('The operation was aborted', 'AbortError');
     }
     throw lastError instanceof Error ? lastError : new Error(String(lastError));
   }
@@ -140,18 +163,6 @@ export function normalizeLlamaUrls(baseUrl: string): { serverBaseUrl: string; ap
   const serverBaseUrl = `${origin}${serverPath}` || origin;
   const apiBaseUrl = hasV1 ? `${origin}${pathname}` : `${origin}${pathname}/v1`;
   return { serverBaseUrl, apiBaseUrl };
-}
-
-function withTimeoutSignal(parent: AbortSignal | undefined, timeoutMs: number): AbortSignal {
-  const timeout = AbortSignal.timeout(timeoutMs);
-  if (!parent) return timeout;
-  if (parent.aborted) return parent;
-  const controller = new AbortController();
-  const abortFromParent = () => controller.abort(parent.reason);
-  const abortFromTimeout = () => controller.abort(timeout.reason);
-  parent.addEventListener('abort', abortFromParent, { once: true });
-  timeout.addEventListener('abort', abortFromTimeout, { once: true });
-  return controller.signal;
 }
 
 function isTimeoutAbort(signal: AbortSignal, error: unknown): boolean {

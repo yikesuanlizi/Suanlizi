@@ -16,9 +16,9 @@ describe('topbar actions', () => {
 
   it('routes the activity button to the unified task monitor entry', () => {
     const source = readFileSync(join(here, 'App.tsx'), 'utf-8');
-    const openUnifiedMonitor = source.match(/const openUnifiedMonitor[\s\S]*?\n  const mergeApproval/)?.[0] ?? '';
+    const openUnifiedMonitor = source.match(/const openUnifiedMonitor = useCallback\([\s\S]*?\}, \[runMonitor\]\);/)?.[0] ?? '';
     expect(source).toContain('openUnifiedMonitor');
-    expect(source).toContain("title={config.locale === 'zh' ? '任务监控' : 'Task monitor'}");
+    expect(source).toContain("title={config.locale === 'zh' ? '监控' : 'Monitor'}");
     expect(openUnifiedMonitor).toContain('runMonitor.openDrawer()');
     expect(openUnifiedMonitor).not.toContain("setRightPaneTab('status')");
     expect(openUnifiedMonitor).not.toContain('runMonitor.setOpen(false)');
@@ -44,7 +44,9 @@ describe('topbar actions', () => {
 
     /* 汉堡按钮已移除：窄屏不再提供第二条侧栏开关入口。 */
     expect(topbar).not.toContain('mobileMenuButton');
-    expect(topbar).toContain('helpButton');
+    expect(topbar).toContain('setSettingsHelpOpen(true)');
+    expect(topbar).toContain('role="menuitem"');
+    expect(topbar).toContain('<Icon name="question" />');
     expect(topbar).toContain('openUnifiedMonitor');
     expect(topbar).toContain('rightPaneToggleButton');
     expect(topbar).toContain('aria-label={themeShortcutTitle}');
@@ -54,7 +56,8 @@ describe('topbar actions', () => {
   it('keeps the real settings guide behind the help control', () => {
     const dialogs = readFileSync(join(here, 'components', 'Dialogs.tsx'), 'utf-8');
 
-    expect(dialogs).toContain('核心功能概览');
+    expect(dialogs).toContain('使用说明');
+    expect(dialogs).toContain('settingsHelpDialog');
     expect(dialogs).toContain('运行配置说明');
     expect(dialogs).toContain('使用小贴士');
   });

@@ -121,7 +121,7 @@ describe('followThemeCanvasColour', () => {
       mode: 'solid',
       color: '#18191b',
     }, 'light');
-    expect(followed?.color).toBe('#f5f7fa');
+    expect(followed?.color).toBe('#ffffff');
   });
 
   it('leaves a user-picked colour alone', () => {
@@ -142,7 +142,7 @@ describe('followThemeCanvasColour', () => {
       color: '#1b1d20',
       colorSource: 'theme',
     }, 'light');
-    expect(followed?.color).toBe('#f5f7fa');
+    expect(followed?.color).toBe('#ffffff');
   });
 
   it('does nothing while the custom background is disabled or in image mode', () => {
@@ -184,7 +184,7 @@ describe('mergeThreadSnapshotConfig', () => {
       customBackground: {
         ...defaultConfig.customBackground,
         enabled: false,
-        color: '#f5f7fa',
+        color: '#ffffff',
         colorSource: 'theme' as const,
       },
     } as RunConfig;
@@ -202,6 +202,6 @@ describe('mergeThreadSnapshotConfig', () => {
     expect(merged.model).toBe('thread-model');
     expect(merged.themeMode).toBe('light');
     expect(merged.customBackground.enabled).toBe(false);
-    expect(merged.customBackground.color).toBe('#f5f7fa');
+    expect(merged.customBackground.color).toBe('#ffffff');
   });
 });

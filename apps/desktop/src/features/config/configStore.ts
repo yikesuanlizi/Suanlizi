@@ -71,7 +71,10 @@ export const useConfigStore = create<ConfigState>()((set) => ({
   config: initialConfig(),
   configHydrated: false,
   apiUnavailable: false,
-  hasStoredRunConfig: Boolean(localStorage.getItem(RUN_CONFIG_STORAGE_KEY)),
+  /* 裸读 localStorage 在非浏览器环境（Node 测试、SSR）会直接抛
+     ReferenceError，把整个模块的导入链带崩。用 readStored 的兜底语义：
+     读不到就当没有本地记录。 — English: never touch localStorage unguarded. */
+  hasStoredRunConfig: readStored<unknown>(RUN_CONFIG_STORAGE_KEY, null) !== null,
   providers: [],
   keyStates: [],
   modelPresets: [],

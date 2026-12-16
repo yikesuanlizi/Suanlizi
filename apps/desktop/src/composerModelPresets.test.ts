@@ -19,6 +19,13 @@ describe('composer model presets', () => {
     expect(composer).not.toContain("group: config.locale === 'zh' ? '当前' : 'Current'");
     expect(composer).toContain('current: matchedModelPreset?.id === preset.id');
     expect(composer).toContain('modelPresetTooltip');
-    expect(composer).toContain('className="modelPresetSelect"');
+    expect(composer).toContain('<ModelThinkingSelect');
+    expect(composer).toContain('modelOptions={modelPresetOptions}');
+    expect(composer).toContain('if (preset) applyModelPreset(preset)');
+    const selector = readFileSync(join(here, 'components', 'ModelThinkingSelect.tsx'), 'utf-8');
+    expect(selector).toContain('<DropdownSelect');
+    expect(selector).toContain('options={modelOptions}');
+    const dropdown = readFileSync(join(here, 'components', 'DropdownSelect.tsx'), 'utf-8');
+    expect(dropdown).toContain('option.title');
   });
 });

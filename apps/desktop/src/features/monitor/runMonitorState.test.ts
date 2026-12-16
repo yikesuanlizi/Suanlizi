@@ -230,6 +230,32 @@ describe('runMonitorReducer', () => {
     expect(state.traceFocusVersion).toBe(1);
   });
 
+  /* 定位应该落在「有内容」的那条 trace 上：item.started 只有类型和状态，
+     用户看到的就是「啥也没说」。
+     — English: jump to the content-bearing trace, not item.started. */
+  it('select-by-itemId prefers the trace that carries tool content', () => {
+    const started = {
+      ...makeTrace('evt-1', 'run-x', 'item-x'),
+      category: 'item',
+      name: 'item.started',
+      lifecycle: 'instant',
+      payload: { itemType: 'tool_call', status: 'started' },
+    } as unknown as RunTraceEnvelope;
+    const completed = {
+      ...makeTrace('evt-2', 'run-x', 'item-x'),
+      name: 'tool.completed',
+      payload: { toolName: 'shell_command', argsSummary: { command: 'ls' }, resultSummary: { exitCode: 0 } },
+    } as unknown as RunTraceEnvelope;
+    const state = runMonitorReducer({
+      ...initialRunMonitorState,
+      selectedRunId: 'run-x',
+      activeRequestId: 1,
+      traces: [started, completed],
+    }, { type: 'select-by-itemId', itemId: 'item-x' });
+
+    expect(state.selectedEventId).toBe('evt-2');
+  });
+
   it('resolves a queued trace target by eventId after traces load', () => {
     let state: RunMonitorState = {
       ...initialRunMonitorState,

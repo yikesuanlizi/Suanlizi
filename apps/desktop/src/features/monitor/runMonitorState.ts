@@ -109,13 +109,49 @@ function targetMatchesRun(target: PendingTraceTarget | null, runId: string): boo
   return !target.runId || target.runId === runId;
 }
 
+/** 条目的「定位」应该落在**有内容**的那条 trace 上，而不是 item.started。
+ *  一个 tool_call 条目会产生 item.started + tool.* + item.completed 多条；
+ *  取第一条（以前是 find）只会得到「条目类型 / 状态」两行，用户看到的是
+ *  「啥也没说」。这里按类别与载荷内容打分，同类取更晚的一条。
+ *  — English: jump to the trace that actually carries content, not the
+ *    first `item.started` envelope for the same item. */
+const TRACE_CATEGORY_RANK: Record<string, number> = {
+  error: 6, tool: 5, model: 4, file: 4, approval: 3, checkpoint: 2, agent: 2, control: 1, evidence: 1, item: 0,
+};
+
+function traceContentScore(trace: RunTraceEnvelope): number {
+  const payload = trace.payload as Record<string, unknown>;
+  let score = (TRACE_CATEGORY_RANK[trace.category] ?? 1) * 10;
+  if (trace.lifecycle === 'completed' || trace.lifecycle === 'failed') score += 3;
+  else if (trace.lifecycle === 'instant') score += 1;
+  for (const key of ['argsSummary', 'resultSummary', 'command', 'message', 'output', 'toolName']) {
+    if (payload[key] != null) score += 2;
+  }
+  return score;
+}
+
+function pickTraceForItem(traces: RunTraceEnvelope[], itemId: string): RunTraceEnvelope | undefined {
+  let best: RunTraceEnvelope | undefined;
+  let bestScore = -1;
+  for (const trace of traces) {
+    if (trace.itemId !== itemId) continue;
+    const score = traceContentScore(trace);
+    /* >= 而不是 >：同分取更晚的一条（completed 在 started 之后）。 */
+    if (score >= bestScore) {
+      best = trace;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
 function resolveTraceTarget(traces: RunTraceEnvelope[], target: PendingTraceTarget | null, runId: string): string {
   if (!targetMatchesRun(target, runId)) return '';
   if (target?.eventId && traces.some((t) => t.eventId === target.eventId)) {
     return target.eventId;
   }
   if (target?.itemId) {
-    return traces.find((t) => t.itemId === target.itemId)?.eventId ?? '';
+    return pickTraceForItem(traces, target.itemId)?.eventId ?? '';
   }
   return '';
 }
@@ -306,7 +342,7 @@ export function runMonitorReducer(state: RunMonitorState, action: RunMonitorActi
       };
     }
     case 'select-by-itemId': {
-      const found = state.traces.find((t) => t.itemId === action.itemId);
+      const found = pickTraceForItem(state.traces, action.itemId);
       if (found) {
         return {
           ...state,

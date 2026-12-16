@@ -15,7 +15,7 @@ export type RightPaneSizingMode = 'standard' | 'wide' | 'files' | 'browser' | 't
 export type BrowserRequest = { threadId: string; version: number } | null;
 /** Agent/用户请求打开终端面板；version 自增以触发重复请求。 */
 export type TerminalRequest = { threadId: string; version: number } | null;
-export type AgentDetailRequest = { threadId: string; nonce: number } | null;
+export type AgentDetailRequest = { ownerThreadId: string; threadId: string; nonce: number } | null;
 /** Agent 请求打开的右侧面板；threadId 用于丢弃跨线程的迟到请求。 */
 export type AgentPanelRequest = { threadId: string; panel: 'files' | 'browser' | 'terminal'; path?: string; nonce: number } | null;
 export type ResponsiveMode = 'side' | 'overlay' | 'sheet';

@@ -1,300 +1,54 @@
-/* Agents panel: left agent list, right chat, mirroring prototype new-ui.html:647-677.
-   Both columns scroll on their own so neither side pushes the other around.
-   Chinese: 智能体面板分栏，左列表右聊天，各自内部滚动，互不影响。 */
-
-.appShell .workbenchAgents .agSplit {
-  display: grid;
-  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
-  gap: 10px;
-  height: 100%;
-  min-height: 0;
-  align-items: stretch;
-}
-
-.appShell .workbenchAgents .agList {
-  display: grid;
-  gap: 10px;
-  align-content: start;
-  min-height: 0;
-  overflow-y: auto;
-  padding-right: 2px;
-  scrollbar-width: thin;
-}
-
-.appShell .workbenchAgents .agList::-webkit-scrollbar { width: 8px; }
-.appShell .workbenchAgents .agList::-webkit-scrollbar-thumb { background: var(--sl-border); border-radius: 99px; }
-.appShell .workbenchAgents .agList::-webkit-scrollbar-thumb:hover { background: var(--sl-ink-faint); }
-
-.appShell .workbenchAgents .agChatCol {
-  display: grid;
-  min-height: 0;
-  min-width: 0;
-}
-
-.appShell .workbenchAgents .agChatCol > .agChat {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.appShell .workbenchAgents .agChatCol > .agChat > .agGroupBody {
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-.appShell .workbenchAgents .agChatCol > .agChat > .agGroupBody::-webkit-scrollbar { width: 8px; }
-.appShell .workbenchAgents .agChatCol > .agChat > .agGroupBody::-webkit-scrollbar-thumb { background: var(--sl-border); border-radius: 99px; }
-.appShell .workbenchAgents .agChatCol > .agChat > .agGroupBody::-webkit-scrollbar-thumb:hover { background: var(--sl-ink-faint); }
-
-/* Narrow panes fall back to a single column; the chat stays below the list
-   instead of being squeezed into a sliver. Prototype new-ui.html:664.
-
-   The prototype guards this with @media (max-width:1180px), which keys on the
-   VIEWPORT. Here the constraint is the right pane's own width, and the default
-   pane is only 272px inside a 1500px window -- so a viewport media query never
-   fires and `minmax(0,1fr)` collapses the chat column to 0px. Measure the pane
-   itself instead. The media query is kept as a fallback for engines without
-   container-query support.
-   Chinese: 原型用视口媒体查询，但这里真正的约束是右栏自身宽度（默认仅 272px，
-   视口 1500px 时媒体查询不触发，聊天列会被压成 0px）。改为按容器宽度判断。 */
-.appShell .workbenchAgents { container-type: inline-size; }
-
-@container (max-width: 560px) {
-  .appShell .workbenchAgents .agSplit { grid-template-columns: minmax(0, 1fr); }
-}
-
-@media (max-width: 1180px) {
-  .appShell .workbenchAgents .agSplit { grid-template-columns: minmax(0, 1fr); }
-}
-
-/* Card shell for the two list groups and the chat column. The prototype uses the
-   shared .card/.cardHead/.cardBody here; those names are already taken in this
-   stylesheet by unrelated components, so the group shell is .agGroup* here.
-   .agCard stays the prototype's clickable agent card (see below).
-   Chinese: 列表组与聊天列的卡片外壳；原型此处用通用 .card，类名被占用故改名，
-     .agCard 仍保留给可点击的 agent 卡。 */
-.appShell .workbenchAgents .agGroup {
-  border: 1px solid var(--sl-border);
-  border-radius: var(--sl-radius-md);
-  background: var(--sl-card);
-  overflow: hidden;
-}
-
-.appShell .workbenchAgents .agGroupHead {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--sl-border);
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--sl-ink);
-}
-
-.appShell .workbenchAgents .agGroupHead .pxAgent {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 18px;
-}
-
-/* 子 Agent 组头改成可点开的折叠钮：默认收起，点一下才展开名单。
-   视觉沿用组头，只是把 button 的默认外观抹平。
-   — English: the sub-agent group head doubles as a collapse toggle. */
-.appShell .workbenchAgents .agGroupToggle {
-  width: 100%;
-  border: 0;
-  border-bottom: 1px solid var(--sl-border);
-  background: transparent;
-  text-align: left;
-  font: inherit;
-  color: var(--sl-ink);
-  cursor: pointer;
-}
-
-.appShell .workbenchAgents .agGroupToggle:hover {
-  background: color-mix(in srgb, var(--sl-ink) 4%, transparent);
-}
-
-.appShell .workbenchAgents .agGroupToggle:focus-visible {
-  outline: none;
-  box-shadow: var(--sl-azure-focus);
-}
-
-.appShell .workbenchAgents .agGroupToggle > svg {
-  width: 13px;
-  height: 13px;
-  flex: 0 0 13px;
-  margin-left: 2px;
-  color: var(--sl-ink-faint);
-}
-
-.appShell .workbenchAgents .agGroupHead .r {
-  margin-left: auto;
-  font-size: 10px;
-  font-weight: 500;
-  color: var(--sl-ink-faint);
-}
-
-.appShell .workbenchAgents .agGroupBody {
-  padding: 9px 10px;
-  display: grid;
-  gap: 7px;
-  font-size: 11.5px;
-  color: var(--sl-ink-muted);
-}
-
-/* Agent card: whole card is clickable, depth drives the indent.
-   Prototype new-ui.html:1353-1377. */
-.appShell .workbenchAgents .agCard {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 9px;
-  align-items: start;
-  width: 100%;
-  padding: 8px 9px;
-  margin-left: calc(var(--depth, 0) * 14px);
-  border: 1px solid var(--sl-border);
-  border-radius: var(--sl-radius-md);
-  background: var(--sl-card);
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  transition: border-color var(--sl-motion-fast) var(--sl-ease),
-    background-color var(--sl-motion-fast) var(--sl-ease);
-}
-
-.appShell .workbenchAgents .agCard:hover {
-  border-color: var(--sl-azure);
-  background: var(--sl-azure-soft);
-}
-
-.appShell .workbenchAgents .agCard:focus-visible {
-  outline: none;
-  box-shadow: var(--sl-azure-focus);
-}
-
-.appShell .workbenchAgents .agCard.sel {
-  border-color: var(--sl-azure);
-  background: var(--sl-azure-soft);
-}
-
-.appShell .workbenchAgents .agTop {
+.appShell .composerAgents {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 2px;
 }
-
-.appShell .workbenchAgents .agTitle {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--sl-ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.appShell .workbenchAgents .agRole {
-  font-size: 10px;
-  color: var(--sl-ink-faint);
-  font-family: ui-monospace, Menlo, Consolas, monospace;
-  flex: 0 0 auto;
-}
-
-.appShell .workbenchAgents .agBadge {
-  height: 17px;
-  padding: 0 6px;
-  border-radius: 999px;
+.appShell .composerAgents button {
   display: inline-flex;
   align-items: center;
-  font-size: 10px;
-  white-space: nowrap;
-  margin-left: auto;
-  flex: 0 0 auto;
-}
-
-.appShell .workbenchAgents .agBadge.running { background: color-mix(in srgb, var(--sl-azure) 16%, transparent); color: var(--sl-azure-strong); }
-.appShell .workbenchAgents .agBadge.success { background: color-mix(in srgb, var(--sl-ok) 15%, transparent); color: var(--sl-ok); }
-.appShell .workbenchAgents .agBadge.warning { background: color-mix(in srgb, var(--sl-warn) 17%, transparent); color: var(--sl-warn); }
-.appShell .workbenchAgents .agBadge.danger  { background: color-mix(in srgb, var(--sl-danger) 15%, transparent); color: var(--sl-danger); }
-.appShell .workbenchAgents .agBadge.muted   { background: color-mix(in srgb, var(--sl-ink) 8%, transparent); color: var(--sl-ink-faint); }
-
-.appShell .workbenchAgents .agAction {
-  margin: 4px 0 0;
-  font-size: 11px;
-  color: var(--sl-ink-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.appShell .workbenchAgents .agFoot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 5px;
-  font-size: 10px;
-  color: var(--sl-ink-faint);
-}
-
-.appShell .workbenchAgents .agBar {
-  flex: 1;
-  height: 3px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--sl-ink) 10%, transparent);
-  overflow: hidden;
-}
-
-.appShell .workbenchAgents .agBar i {
-  display: block;
-  height: 100%;
-  background: var(--sl-azure);
-  border-radius: 999px;
-}
-
-/* Pixel badges: crisp integer grid, never interpolated. Prototype new-ui.html:1382-1384. */
-.appShell .workbenchAgents .pxAgent {
-  image-rendering: pixelated;
-  flex: 0 0 auto;
-  display: block;
-}
-
-/* Chat column. Prototype new-ui.html:666-677. */
-.appShell .workbenchAgents .agChatTitle {
-  font-size: 12px;
-  color: var(--sl-ink);
-  margin-bottom: 4px;
-}
-
-.appShell .workbenchAgents .agMsg {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  flex: none;
   gap: 7px;
-  padding: 5px 0;
-  font-size: 11.5px;
-  line-height: 1.6;
-}
-
-.appShell .workbenchAgents .agMsg + .agMsg {
-  border-top: 1px solid color-mix(in srgb, var(--sl-border) 60%, transparent);
-}
-
-.appShell .workbenchAgents .agMsgWho {
-  font-size: 10px;
-  color: var(--sl-ink-faint);
-  white-space: nowrap;
-  padding-top: 1px;
-  font-family: ui-monospace, Menlo, Consolas, monospace;
-}
-
-.appShell .workbenchAgents .agMsg--a .agMsgWho { color: var(--sl-plum); }
-.appShell .workbenchAgents .agMsg--s .agMsgWho { color: var(--sl-ok); }
-.appShell .workbenchAgents .agMsg--s .agMsgText { color: var(--sl-ink-muted); }
-
-.appShell .workbenchAgents .agMsgText {
-  min-width: 0;
+  max-width: min(240px, 100%);
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--sl-border);
+  background: color-mix(in srgb, var(--sl-card) 84%, transparent);
   color: var(--sl-ink);
-  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
 }
+.appShell .composerAgents button:is(:hover,:focus-visible) {
+  border-color: var(--sl-ink-faint);
+  background: var(--sl-panel);
+}
+.appShell .composerAgents button[aria-pressed='true'] {
+  background: var(--sl-azure-soft);
+  border-color: color-mix(in srgb, var(--sl-azure) 56%, var(--sl-border));
+}
+.appShell .composerAgents button svg { width: 15px; height: 15px; flex: none; }
+.appShell .composerAgents button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appShell .agentState { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 11px; color: var(--sl-ink-muted); }
+.appShell .agentState::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--state-color, currentColor); }
+.appShell .agentState[data-tone='success'] { --state-color: #22b07d; }
+.appShell .agentState[data-tone='running'] { --state-color: #568df3; }
+.appShell .agentState[data-tone='danger'] { --state-color: #e05252; }
+.appShell .agentState[data-tone='warning'] { --state-color: #e29b34; }
+.appShell .agentDetail { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; min-width: 0; width: 100%; color: var(--sl-ink); overflow-wrap: anywhere; font-size: 13px; line-height: 1.65; }
+.appShell .agentDetail header { padding-block: 2px 12px; border-bottom: 1px solid var(--sl-border); }
+.appShell .agentDetail header > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.appShell .agentDetail header p { margin: 6px 0; }
+.appShell .agentDetail .agentContext { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--sl-ink-muted); }
+.appShell .agentContext progress { flex: 1; min-width: 40px; height: 5px; border: none; border-radius: 8px; overflow: hidden; }
+.appShell .agentContext progress::-webkit-progress-bar { background: var(--sl-border); }
+.appShell .agentContext progress::-webkit-progress-value { background: var(--sl-azure, #568df3); border-radius: 8px; }
+.appShell .agentDetailEntry { padding: 10px 0; }
+.appShell .agentDetailEntry strong { font-size: 12px; color: var(--sl-ink-muted); }
+.appShell .agentDetailEntry > div { white-space: pre-wrap; }
+.appShell .agentDetailEntry[data-speaker='s'] { color: var(--sl-ink-muted); font-size: 12px; padding-block: 5px; }

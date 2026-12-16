@@ -18,7 +18,18 @@ export interface ThreadEventBus {
   /** 订阅表与回放缓冲：仍由 server.ts 的 SSE 端点直接挂接新客户端。 */
   clients: Map<string, Set<ServerResponse>>;
   history: ThreadEventHistory;
+  /**
+   * 为一条 SSE 连接启动心跳，返回停止函数。
+   *
+   * 一次工具调用可能几分钟不产生任何事件，中间层（代理、防火墙、浏览器）
+   * 会把空闲连接判为死连接并断开；前端随即丢失后续的 item.completed，工具
+   * 一直显示「进行中」。定时写一行 SSE 注释（`: ping`）即可保活，且不会
+   * 被前端当作事件解析（注释帧不触发 onmessage）。
+   */
+  attachHeartbeat(res: ServerResponse, intervalMs?: number): () => void;
 }
+
+export const SSE_HEARTBEAT_INTERVAL_MS = 15_000;
 
 export function createThreadEventBus(historyLimit = 500): ThreadEventBus {
   const clients = new Map<string, Set<ServerResponse>>();
@@ -64,5 +75,21 @@ export function createThreadEventBus(historyLimit = 500): ThreadEventBus {
     history.clearThread(tenantId, threadId);
   }
 
-  return { publishEvent, publishCompletedItems, closeThreadEventClients, clients, history };
+  function attachHeartbeat(res: ServerResponse, intervalMs = SSE_HEARTBEAT_INTERVAL_MS): () => void {
+    const timer = setInterval(() => {
+      try {
+        /* 写成具名事件而不是 `: ping` 注释：注释帧不触发浏览器 onmessage，
+           前端的静默断线看门狗收不到任何字节，会把健康连接误判成已死。
+           具名事件能真正到达前端，同时不进入线程事件历史（无 id、无 sequence）。 */
+        res.write('event: stream.heartbeat\ndata: {"type":"stream.heartbeat"}\n\n');
+      } catch {
+        clearInterval(timer);
+      }
+    }, intervalMs);
+    /* 不阻止进程退出（测试与关闭流程依赖这一点）。 */
+    if (typeof timer.unref === 'function') timer.unref();
+    return () => clearInterval(timer);
+  }
+
+  return { publishEvent, publishCompletedItems, closeThreadEventClients, clients, history, attachHeartbeat };
 }

@@ -87,15 +87,18 @@ font-size: var(--nx-text-md);
   color: var(--sl-ink);
 }
 
-/* 工具调用卡片：1px 细边框 + card 面，不用重色块 */
+/* 工具行：无框轻量行（与思考行同一套语言）。
+   旧版是「1px 细边框 + card 面」的小卡片，连续多条时就是用户截图里那列方框的
+   来源之一；现在行本身不带任何边框和底色，展开的明细在同一条行里往下排。
+   — English: tool rows are frameless now; the card language is gone for good. */
 .appShell .message.tool,
 .appShell .message.inlineTool {
-  padding: 5px 9px;
+  padding: 4px 0;
   font-size: 11.5px;
   color: var(--sl-ink-muted);
-  border: 1px solid var(--sl-border);
-  border-radius: var(--sl-radius-sm);
-  background: var(--sl-card);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   box-shadow: none;
 }
 
@@ -140,14 +143,27 @@ font-size: var(--nx-text-base);
   box-shadow: none;
 }
 
-/* 思考块与工具批次：同一套行卡片语言 */
+/* 思考块与工具批次：与工具行同一套「无框行」语言。
+   方框由过程组（.turnProcessGroup）的纵轨承担，单独的思考/工具不再是一张卡片。
+   internalItemDetails 是兜底调试块，保留它的卡片外观。
+   — English: reasoning and tool batches are frameless rows; only the process-group
+   rail draws structure. The internal fallback block keeps its card. */
 .appShell .reasoningDetails,
-.appShell .toolBatchDetails,
+.appShell .toolBatchDetails {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
 .appShell .internalItemDetails {
   border: 1px solid var(--sl-border);
   border-radius: var(--sl-radius-sm);
   background: var(--sl-card);
   box-shadow: none;
+}
+/* 耗时是次级信息：不要跟着标题一起被刷成整黑。 */
+.appShell .reasoningDetails .reasoningElapsed {
+  color: var(--sl-ink-faint) !important;
 }
 
 .appShell .reasoningDetailsBody,
@@ -175,13 +191,15 @@ font-size: var(--nx-text-base);
 }
 
 /* ══ 右侧栏（.workbenchPane）═══════════════════════════════
-   面板底色 + 左侧 1px 分隔线；标签条夹在固定标签与「+」之间，
+   面板底色统一 --sl-panel（浅色下 = 纯白）；左侧分隔线交给
+   .rightPaneDivider 的 1px ::after 统一提供 —— 这里再画一条会与它
+   并排成两道线（用户反馈「隔离线怎么这么粗」）。
    scroller 必须 flex:1 才会被约束住，否则标签溢出被裁且滚不动。 */
 .appShell .eventPane.workbenchPane,
 .appShell .rightPane {
   color: var(--sl-ink);
   background: var(--sl-panel);
-  border-left: 1px solid var(--sl-border);
+  border-left: 0;
 }
 
 .appShell .workbenchTabs {
@@ -478,6 +496,33 @@ font-size: var(--nx-text-base);
   height: 14px;
   flex: 0 0 14px;
   color: var(--sl-ink-faint);
+}
+
+/* 文件树行不许把树撑宽：文件名是 flex 项，`truncate` 只给了
+   overflow/text-overflow，没有 min-width:0，最小宽度仍等于整段文件名的
+   内容宽 —— 右栏统一到 602px 后，中文长文件名把行撑到 343px，
+   于是 180px 的树里横向溢出、名字被硬裁掉（用户截图里「文本化办公图表生成」
+   断在半截、右侧没有省略号）。
+   — English: the flex name needs min-width:0 to shrink; otherwise long names
+     blow the row past the tree width and get hard-clipped. */
+.appShell .workspaceFileRow {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.appShell .workspaceFileRow > span:not(.workspaceFileLeading) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appShell .workspaceFileRow > small {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .appShell .workspaceFileError {
@@ -2120,43 +2165,87 @@ font-size: var(--nx-text-base);
   pointer-events: none !important;
 }
 
-/* 头像网格在分组卡内：横向铺开的小圆选项，不再是 494px 的大面板 */
-.settingsLayer .settingsDrawer .appearanceGroup .userAvatarGrid {
-  display: flex !important;
-  flex-wrap: wrap !important;
-  gap: 8px !important;
-  padding-top: 10px !important;
+/* 内置头像选择：14 款平铺成小圆片，不是 112px 的卡片九宫格 ——
+   一屏铺 14 张大卡会把外观页撑得比背景那组还高。
+   — English: compact chips, not 112px cards; 14 cards would dwarf the page. */
+.settingsLayer .settingsDrawer .avatarGroup .avatarPickerBlock {
+  container-type: inline-size;
+  padding: 10px 0 12px !important;
   border-top: 1px solid var(--sl-border) !important;
-  margin-top: 2px !important;
 }
 
-.settingsLayer .settingsDrawer .appearanceGroup .userAvatarOption {
+.settingsLayer .settingsDrawer .avatarGroup .avatarPickerBlockLabel {
+  display: flex !important;
+  align-items: baseline !important;
+  gap: 6px !important;
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  color: var(--sl-ink) !important;
+}
+
+.settingsLayer .settingsDrawer .avatarGroup .avatarPickerBlockLabel em {
+  font-style: normal !important;
+  font-size: 11px !important;
+  color: var(--sl-ink-faint) !important;
+}
+
+/* 固定 7 列：14 款正好两排，不会出现「13 + 1」的孤儿瓦片。
+   窄窗（容器 < 560px）退成 5 列，否则每格只剩 40px、标签要挤成两行。 */
+.settingsLayer .settingsDrawer .avatarGroup .userAvatarGrid {
+  display: grid !important;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+  justify-items: center !important;
+  gap: 4px !important;
+  margin-top: 8px !important;
+}
+
+@container (max-width: 560px) {
+  .settingsLayer .settingsDrawer .avatarGroup .userAvatarGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  }
+}
+
+.settingsLayer .settingsDrawer .avatarGroup .userAvatarOption {
   display: inline-flex !important;
   flex-direction: column !important;
   align-items: center !important;
   gap: 4px !important;
-  width: 60px !important;
-  padding: 6px 0 !important;
+  width: auto !important;
+  min-width: 62px !important;
+  min-height: 0 !important;
+  padding: 6px 8px 5px !important;
   border: 1px solid transparent !important;
-  border-radius: 8px !important;
+  border-radius: 9px !important;
   background: transparent !important;
-  font-size: 10.5px !important;
+  box-shadow: none !important;
   color: var(--sl-ink-muted) !important;
 }
 
-.settingsLayer .settingsDrawer .appearanceGroup .userAvatarOption:hover {
+.settingsLayer .settingsDrawer .avatarGroup .userAvatarOption:hover {
+  border-color: var(--sl-border) !important;
   background: var(--sl-panel) !important;
+  box-shadow: none !important;
+  transform: none !important;
 }
 
-.settingsLayer .settingsDrawer .appearanceGroup .userAvatarOption.active {
-  border-color: var(--sl-plum) !important;
-  background: var(--sl-plum-soft) !important;
+.settingsLayer .settingsDrawer .avatarGroup .userAvatarOption.active {
+  border-color: var(--sl-azure) !important;
+  background: var(--sl-azure-soft) !important;
+  box-shadow: none !important;
   color: var(--sl-ink) !important;
 }
 
-/* 头像组只有一行（标题 + 预览 + 按钮），原型是 113px；
-   不要在这里渲染头像网格 —— 原型这一组没有它。 */
-.settingsLayer .settingsDrawer .appearanceGroup .setRowCtl {
+/* 头像瓦片里的说明文字用独立类：旧的 `.userAvatarOption span` 会连
+   34px 的 .userAvatar 一起命中，字号/字重被改成 12px 700。 */
+.settingsLayer .settingsDrawer .avatarGroup .userAvatarOptionLabel {
+  font-size: 10.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+}
+
+/* 头像组第一行：预览 + 上传 + 恢复默认。 */
+.settingsLayer .settingsDrawer .avatarGroup .setRowCtl {
   display: inline-flex !important;
   align-items: center !important;
   gap: 8px !important;
@@ -2610,4 +2699,116 @@ font-size: var(--nx-text-base);
 }
 .settingsLayer .settingsDrawer .pluginTabPanelHidden {
   display: none;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   涉及文件：单行摘要 + 文件 chip（按期望模板）
+   旧版是「灰底板 + 两行白卡片」，在一屏纯白里是第二块灰、也是第二个方框。
+   现在：一行里放「涉及文件 · 阅读 N · 修改 M」+ 若干圆角 chip，
+   chip 前的小圆点区分读（蓝）/ 改（紫），修改行尾带 +N -M。
+   放在这里是因为本文件最后加载，才能压住 components.css 的网格与灰底。
+   ══════════════════════════════════════════════════════════════ */
+.appShell .turnFileSummary {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px !important;
+  padding: 7px 10px !important;
+  border: 1px solid var(--sl-border) !important;
+  border-radius: var(--sl-radius-md) !important;
+  background: var(--sl-card) !important;
+}
+.appShell .turnFileSummaryHeader {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  justify-content: flex-start;
+}
+.appShell .turnFileSummaryHeader strong {
+  margin: 0;
+  font-size: var(--nx-text-sm);
+  font-weight: 600;
+  color: var(--sl-ink);
+}
+.appShell .turnFileSummaryHeader span {
+  font-size: var(--nx-text-xs);
+  font-weight: 400;
+  color: var(--sl-ink-faint);
+}
+.appShell .turnFileSummaryRows {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.appShell .turnFileSummaryRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 9px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: color-mix(in srgb, var(--sl-ink) 4%, transparent) !important;
+}
+.appShell .turnFileSummaryRow:hover {
+  background: color-mix(in srgb, var(--sl-ink) 7%, transparent) !important;
+}
+/* 徽标退成一个小圆点：文字对屏幕阅读器保留，视觉上不再重复「阅读文件 / 修改文件」。
+   选择器要压过 .message.agent .turnFileSummaryBadge（(0,3,0) 的旧底色）。 */
+.appShell .turnFileSummary .turnFileSummaryBadge,
+.appShell .turnFileSummary .turnFileSummaryBadge.changed {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 50%;
+  background: var(--sl-azure);
+  color: transparent;
+  font-size: 0;
+  line-height: 0;
+  white-space: nowrap;
+}
+.appShell .turnFileSummary .turnFileSummaryBadge.changed {
+  background: var(--sl-plum);
+}
+.appShell .turnFileSummaryRow .turnFileSummaryPath,
+.appShell .turnFileSummaryRow .turnFileSummaryPathText,
+.appShell .turnFileSummaryRow code {
+  min-width: 0;
+  max-width: 42ch;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--sl-ink-muted);
+  font-size: var(--nx-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.appShell .turnFileSummaryRow:hover .turnFileSummaryPathText,
+.appShell .turnFileSummaryRow .turnFileSummaryPath:hover code {
+  color: var(--sl-ink);
+  text-decoration: none;
+}
+.appShell .turnFileSummaryStats {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--nx-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.appShell .turnFileSummaryMore {
+  flex: 0 0 auto;
+}
+.appShell .turnFileSummaryMore > summary {
+  font-size: var(--nx-text-xs);
+  color: var(--sl-ink-faint);
+  cursor: pointer;
 }

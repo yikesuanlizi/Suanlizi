@@ -66,11 +66,12 @@ export function terminalTimestampForItem(
     const parsed = value ? Date.parse(value) : Number.NaN;
     return Number.isFinite(parsed) && (!Number.isFinite(start) || parsed > start);
   };
-  const completedCandidates = items
-    .map((candidate) => (candidate as ThreadItem & { completedAt?: string | null }).completedAt)
-    .filter(isAfterStart)
-    .sort((a, b) => Date.parse(a) - Date.parse(b));
-  if (completedCandidates.length > 0) return completedCandidates.at(-1) ?? null;
+  /* 条目自己的 completedAt 优先，且只认它自己的。
+     此前在没有自身 completedAt 时会退到「同组其他条目的 completedAt」，
+     把一个 10 秒的命令算成整组的跨度（显示成 2 分 41 秒）。 */
+  if (isAfterStart((item as ThreadItem & { completedAt?: string | null }).completedAt)) {
+    return (item as ThreadItem & { completedAt: string }).completedAt;
+  }
   const laterStart = items
     .slice(Math.max(0, items.indexOf(item) + 1))
     .map((candidate) => candidate.timestamp)
@@ -307,6 +308,7 @@ export function TurnPreparingIndicator({ locale }: { locale: Locale }) {
 
 export const AssistantTurnView = memo(function AssistantTurnView({
   group,
+  running = false,
   locale,
   canRegenerate = false,
   onBranch,
@@ -321,6 +323,9 @@ export const AssistantTurnView = memo(function AssistantTurnView({
   onPreviewCommand,
 }: {
   group: AssistantTurnGroup;
+  /** 线程仍在运行（runningTurnIds）；与 items 的 in_progress 相互补充，
+   *  避免快照校准短暂丢失 live 状态时思考条/头像闪烁下线。 */
+  running?: boolean;
   locale: Locale;
   canRegenerate?: boolean;
   onBranch?: (turnId: string) => void;
@@ -354,7 +359,7 @@ export const AssistantTurnView = memo(function AssistantTurnView({
   const timestamp = group.timestamp ?? group.items.find((item) => item.timestamp)?.timestamp ?? new Date().toISOString();
   const assistantTimestamp = [...group.items].reverse().find((item) => item.type === 'agent_message' && item.timestamp)?.timestamp;
   const hasRunningItem = group.items.some((item) => item.status === 'in_progress');
-  const live = group.status === 'running' || hasRunningItem;
+  const live = running || group.status === 'running' || hasRunningItem;
   const agentItems = group.items.filter((item) => item.type === 'agent_message' && item.text);
   const streamingAgentItemId = [...agentItems].reverse().find((item) => item.status === 'in_progress')?.id
     ?? (live ? agentItems.at(-1)?.id : undefined);
@@ -378,6 +383,124 @@ export const AssistantTurnView = memo(function AssistantTurnView({
         return isToolItem(item) && item.status === 'in_progress';
       })?.id
     : undefined;
+
+  // 渲染回合里的单个条目。index 是它在整个回合 items 里的下标（工具归批要用）。
+  // — English: render one turn item; `index` is its position in the whole turn.
+  const renderTurnItem = (item: ThreadItem, index: number, inProcessGroup = false) => {
+    if (item.type === 'agent_message') {
+      const itemText = sanitizeAgentMessageTextForDisplay(item.text ?? '', locale);
+      return itemText ? (
+        <RichMessageText
+          className="assistantTurnText"
+          key={item.id}
+          showStreamingOutputIcon={item.id === streamingAgentItemId}
+          text={itemText}
+          onCopy={onCopy}
+          onPreviewFile={onPreviewFile}
+        />
+      ) : null;
+    }
+    if (item.type === 'reasoning') {
+      // 回合进行中所有思考块保持展开（固定比例高度内滚动），
+      // 回合结束才统一折叠；active 只决定当前流式块的高亮。
+      // — Chinese: while the turn is live, every reasoning block stays open
+      //   (scrolling inside a capped height); they fold together when the turn ends.
+      return <ReasoningDetails item={item} key={item.id} locale={locale} onCopy={onCopy} active={item.id === activeExpandableId} keepOpen={false} inProcessGroup={inProcessGroup} endIso={terminalTimestampForItem(item, group.items, group.completedAt, assistantTimestamp)} />;
+    }
+    if (isToolItem(item)) {
+      // 同一回合内即使夹着思考块或子 Agent 行，工具也归并为一个批次；
+      // 子 Agent 行仍按桌面端专用样式单独展示。
+      // — Chinese: group every tool item in the turn, even when reasoning
+      //   blocks or agent rows appear between tool calls.
+      if (index !== group.items.findIndex((candidate) => isToolItem(candidate))) return null;
+      const batch = collectTurnToolItems(group.items);
+      return (
+        <ToolBatchDetails
+          childActivityByThread={childActivityByThread}
+          inProcessGroup={inProcessGroup}
+          items={batch}
+          key={`tool-batch-${item.id}`}
+          locale={locale}
+          activeId={activeExpandableId}
+          completedAt={group.completedAt}
+          assistantTimestamp={assistantTimestamp}
+          onPreviewFile={onPreviewFile}
+          onOpenFile={onOpenFile}
+          onPreviewCommand={onPreviewCommand}
+        />
+      );
+    }
+    if (item.type === 'command_execution') {
+      return <CommandExecutionBlock
+        elapsedMs={useElapsedMs(
+          item.timestamp,
+          item.status ?? 'completed',
+          terminalTimestampForItem(item, group.items, group.completedAt, assistantTimestamp),
+        )}
+        item={item}
+        key={item.id}
+        locale={locale}
+        onOpenFile={onOpenFile}
+        onPreviewCommand={onPreviewCommand}
+        onPreviewFile={onPreviewFile}
+      />;
+    }
+    if (item.type === 'rollback_conflict') {
+      return <RollbackConflictBlock item={item} locale={locale} key={item.id} />;
+    }
+    if (item.type === 'collab_tool_call') {
+      return <AgentTurnRow
+        childActivity={childActivityForCollabItem(item, childActivityByThread)}
+        directory={directory}
+        item={item}
+        key={item.id}
+        locale={locale}
+        onOpenAgent={onOpenAgent}
+      />;
+    }
+    if (item.type === 'error') {
+      return (
+        <ErrorNotice
+          info={item.info}
+          message={item.message ?? item.text ?? item.error?.message}
+          detail={item.detail}
+          locale={locale}
+          className="assistantTurnError"
+          key={item.id}
+        />
+      );
+    }
+    return <InternalItemDetails item={item} key={item.id} locale={locale} />;
+  };
+
+  // 没有正文隔开的连续「思考 / 工具 / 命令」合成一个过程组（TurnProcessGroup）：
+  // 折叠后只有一行摘要，展开后由左侧纵轨串联，不再是一列独立方框。
+  // 条目本身的渲染完全不变，只是外面多包一层。
+  // — English: a run of process items with no body text between them is wrapped
+  //   in one group; each item still renders exactly as before.
+  const processRuns = collectTurnProcessRuns(group.items);
+  const renderTurnContent = () => {
+    const nodes: React.ReactNode[] = [];
+    let cursor = 0;
+    for (const run of processRuns) {
+      for (let index = cursor; index < run.start; index += 1) nodes.push(renderTurnItem(group.items[index], index));
+      const runItems = group.items.slice(run.start, run.end);
+      nodes.push(
+        <TurnProcessGroup
+          endIso={processRunEndIso(runItems, group.items[run.end], group.completedAt)}
+          items={runItems}
+          key={`turn-process-${runItems[0].id}`}
+          live={live}
+          locale={locale}
+        >
+          {runItems.map((item, offset) => renderTurnItem(item, run.start + offset, true))}
+        </TurnProcessGroup>,
+      );
+      cursor = run.end;
+    }
+    for (let index = cursor; index < group.items.length; index += 1) nodes.push(renderTurnItem(group.items[index], index));
+    return nodes;
+  };
   return (
     <MessageFrame
       align="agent"
@@ -413,134 +536,168 @@ export const AssistantTurnView = memo(function AssistantTurnView({
         </span>
       </div>
       <article className="message agent assistantTurnBubble">
-        {group.items.map((item, index) => {
-          if (item.type === 'agent_message') {
-            const itemText = sanitizeAgentMessageTextForDisplay(item.text ?? '', locale);
-            return itemText ? (
-              <RichMessageText
-                className="assistantTurnText"
-                key={item.id}
-                showStreamingOutputIcon={item.id === streamingAgentItemId}
-                text={itemText}
-                onCopy={onCopy}
-                onPreviewFile={onPreviewFile}
-              />
-            ) : null;
-          }
-          if (item.type === 'reasoning') {
-            // 回合进行中所有思考块保持展开（固定比例高度内滚动），
-            // 回合结束才统一折叠；active 只决定当前流式块的高亮。
-            // — Chinese: while the turn is live, every reasoning block stays open
-            //   (scrolling inside a capped height); they fold together when the turn ends.
-            return <ReasoningDetails item={item} key={item.id} locale={locale} onCopy={onCopy} active={item.id === activeExpandableId} keepOpen={false} endIso={terminalTimestampForItem(item, group.items, group.completedAt, assistantTimestamp)} />;
-          }
-          if (
-            isToolItem(item)
-          ) {
-            // 同一回合内即使夹着思考块或子 Agent 行，工具也归并为一个批次；
-            // 子 Agent 行仍按桌面端专用样式单独展示。
-            // — Chinese: group every tool item in the turn, even when reasoning
-            //   blocks or agent rows appear between tool calls.
-            if (index !== group.items.findIndex((candidate) => isToolItem(candidate))) return null;
-            const batch = collectTurnToolItems(group.items);
-            return (
-              <ToolBatchDetails
-                childActivityByThread={childActivityByThread}
-                items={batch}
-                key={`tool-batch-${item.id}`}
-                locale={locale}
-                activeId={activeExpandableId}
-                completedAt={group.completedAt}
-                assistantTimestamp={assistantTimestamp}
-                onPreviewFile={onPreviewFile}
-                onOpenFile={onOpenFile}
-                onPreviewCommand={onPreviewCommand}
-              />
-            );
-          }
-          if (item.type === 'command_execution') {
-            return <CommandExecutionBlock
-              elapsedMs={useElapsedMs(
-                item.timestamp,
-                item.status ?? 'completed',
-                terminalTimestampForItem(item, group.items, group.completedAt, assistantTimestamp),
-              )}
-              item={item}
-              key={item.id}
-              locale={locale}
-              onOpenFile={onOpenFile}
-              onPreviewCommand={onPreviewCommand}
-              onPreviewFile={onPreviewFile}
-            />;
-          }
-          if (item.type === 'rollback_conflict') {
-            return <RollbackConflictBlock item={item} locale={locale} key={item.id} />;
-          }
-          if (item.type === 'collab_tool_call') {
-            return <AgentTurnRow
-              childActivity={childActivityForCollabItem(item, childActivityByThread)}
-              directory={directory}
-              item={item}
-              key={item.id}
-              locale={locale}
-              onOpenAgent={onOpenAgent}
-            />;
-          }
-          if (item.type === 'error') {
-            return (
-              <ErrorNotice
-                info={item.info}
-                message={item.message ?? item.text ?? item.error?.message}
-                detail={item.detail}
-                locale={locale}
-                className="assistantTurnError"
-                key={item.id}
-              />
-            );
-          }
-          return <InternalItemDetails item={item} key={item.id} locale={locale} />;
-        })}
+        {renderTurnContent()}
         {!live ? <TurnFileSummaryBlock items={group.items as ThreadItem[]} locale={locale} onPreviewFile={onPreviewFile} workspaceRoot={workspaceRoot} /> : null}
       </article>
     </MessageFrame>
   );
 });
 
-/** 运行中只展示最新完成段落的首行，避免每个 delta 都驱动完整 Markdown 重排。 */
-function latestCompletedParagraphFirstLine(text: string): string {
-  const paragraphs = text.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
-  const latest = paragraphs.at(-1) ?? '';
-  const line = latest.split(/\n/).map((part) => part.trim()).find(Boolean) ?? '';
-  return stripInlineMarkdown(line);
-}
-
-/** 只剥掉行首的 Markdown 标记，避免误伤 `[a](b)`、`` `=>` ``、`` `x[0]` `` 这类正文。 */
-function stripInlineMarkdown(line: string): string {
-  let out = line.replace(/^(?:#{1,6}|[-*+]|\d+[.)])\s+/, '').trim();
-  while (out.length > 2 && /^([*_`~])\1?[\s\S]*\1\1?$/.test(out)) {
-    const inner = out.slice(1, -1).trim().replace(/^([*_`~])\1?/, '').replace(/\1?([*_`~])$/, '');
-    // 剥完明显变短（如把 `a*b` 当强调）说明不是包裹标记，保留原文。
-    if (inner.length < 2 || inner.length < out.length - 4) break;
-    out = inner;
-  }
-  return out;
-}
-
 /** 独立计时组件：秒级 tick 只重渲染这个 span，不牵动整棵回合树。 */
-const ElapsedLabel = memo(function ElapsedLabel({ startIso, status, endIso, locale }: {
+const ElapsedLabel = memo(function ElapsedLabel({ startIso, status, endIso, locale, bare = false }: {
   startIso: string | undefined;
   status: string;
   endIso?: string | null;
   locale: Locale;
+  /** 只在过程组里用：前缀「思考」已由标题给出，这里只出时长。 */
+  bare?: boolean;
 }) {
   const elapsedMs = useElapsedMs(startIso, status, endIso);
   if (elapsedMs === null) return null;
   return (
     <span className="reasoningElapsed">
-      {locale === 'zh' ? `思考 ${formatElapsed(elapsedMs)}` : `think ${formatElapsed(elapsedMs)}`}
+      {bare
+        ? formatElapsed(elapsedMs)
+        : locale === 'zh' ? `思考 ${formatElapsed(elapsedMs)}` : `think ${formatElapsed(elapsedMs)}`}
     </span>
   );
 });
+
+/** 回合里的「过程项」：思考、工具类条目、命令执行。它们之间没有正文时会连成一段。 */
+export function isTurnProcessItem(item: ThreadItem | undefined): boolean {
+  return Boolean(item && (item.type === 'reasoning' || item.type === 'command_execution' || isToolItem(item)));
+}
+
+/**
+ * 渲染为空的条目：模型在思考之后、调工具之前常会先吐一个 text 为空的
+ * agent_message。它什么都不显示，不能当成正文的边界，否则一轮会被切成好几段。
+ * — English: items that render nothing. An empty agent_message between reasoning
+ *   and a tool call is not a body-text boundary.
+ */
+function isSilentTurnItem(item: ThreadItem | undefined): boolean {
+  return Boolean(item && item.type === 'agent_message' && !(item.text ?? '').trim());
+}
+
+/**
+ * 找出需要合成过程组的分段：连续的过程项（中间没有正文、子 Agent 行、错误等
+ * 非过程条目），且会渲染成两个及以上的过程块。
+ * 只有一个工具批的分段本来就是单个框，不成组。
+ * — English: runs of consecutive process items that render as two or more
+ *   blocks. A lone tool batch is already a single box, so it is left alone.
+ */
+export function collectTurnProcessRuns(items: ThreadItem[]): Array<{ start: number; end: number }> {
+  const firstToolIndex = items.findIndex((item) => isToolItem(item));
+  const runs: Array<{ start: number; end: number }> = [];
+  let start = -1;
+  for (let index = 0; index <= items.length; index += 1) {
+    const item = items[index];
+    const inRun = index < items.length && (isTurnProcessItem(item) || isSilentTurnItem(item));
+    if (inRun) {
+      if (start < 0) start = index;
+      continue;
+    }
+    if (start >= 0) {
+      let blocks = 0;
+      for (let cursor = start; cursor < index; cursor += 1) {
+        const item = items[cursor];
+        if (item.type === 'reasoning' || item.type === 'command_execution' || cursor === firstToolIndex) blocks += 1;
+      }
+      if (blocks >= 2) runs.push({ start, end: index });
+      start = -1;
+    }
+  }
+  return runs;
+}
+
+/**
+ * 过程组的结束点：末项自己的完成时间 → 紧随其后的条目的开始时间 → 回合完成时间。
+ * 不借用回合末尾的时间，避免把后面正文的时长算进这段过程。
+ * — English: the run ends when its last item completed, or when the next
+ *   item started; never borrow the turn's final timestamp.
+ */
+function processRunEndIso(
+  runItems: ThreadItem[],
+  nextItem: ThreadItem | undefined,
+  turnCompletedAt?: string | null,
+): string | null {
+  // 起止点只看过程项：段里可能夹着渲染为空的 agent_message，不能用它计时。
+  const processItems = runItems.filter(isTurnProcessItem);
+  const own = (processItems[processItems.length - 1] as ThreadItem & { completedAt?: string | null } | undefined)?.completedAt;
+  if (own) return own;
+  if (nextItem?.timestamp) return nextItem.timestamp;
+  return turnCompletedAt ?? null;
+}
+
+/** 过程组计时：独立成件，秒级 tick 只重渲染这一个 span。 */
+const ProcessElapsedLabel = memo(function ProcessElapsedLabel({ startIso, status, endIso }: {
+  startIso: string | undefined;
+  status: string;
+  endIso?: string | null;
+}) {
+  const elapsedMs = useElapsedMs(startIso, status, endIso);
+  if (elapsedMs === null) return null;
+  return <span className="pgElapsed">{formatElapsed(elapsedMs)}</span>;
+});
+
+/**
+ * 过程组：把一段连续的思考 / 工具 / 命令包成一行可展开的摘要。
+ * 回合进行中保持展开；回合结束整组收起，用户可手动再展开。
+ * 内部各条目仍按原来的 <details> 渲染，只是样式由过程组接管（去框、挂轨）。
+ * — English: one collapsible summary line for a run of process items. It stays
+ *   open while the turn is live and folds to a single line once the turn ends.
+ */
+function TurnProcessGroup({ children, endIso, items, live, locale }: {
+  children: React.ReactNode;
+  endIso?: string | null;
+  items: ThreadItem[];
+  live: boolean;
+  locale: Locale;
+}) {
+  const [userExpanded, setUserExpanded] = useState(false);
+  const zh = locale === 'zh';
+  const reasoningCount = items.filter((item) => item.type === 'reasoning').length;
+  const toolCount = items.filter((item) => isToolItem(item)).length;
+  const commandCount = items.filter((item) => item.type === 'command_execution').length;
+  const parts: string[] = [];
+  if (reasoningCount > 0) parts.push(zh ? `思考 ${reasoningCount} 段` : `${reasoningCount} reasoning`);
+  if (toolCount > 0) parts.push(zh ? `工具 ${toolCount} 次` : `${toolCount} tool calls`);
+  if (commandCount > 0) parts.push(zh ? `命令 ${commandCount} 次` : `${commandCount} commands`);
+  const anyRunning = items.some((item) => item.status === 'in_progress');
+  return (
+    <details
+      className="turnProcessGroup"
+      data-live={live ? 'true' : undefined}
+      open={live || userExpanded || undefined}
+      onToggle={(event) => {
+        // 进行中的开合是受控的（强制展开），不记为用户意图；
+        // 否则挂载 / 收起时触发的事件会让回合结束后无法自动折叠。
+        if (!live) setUserExpanded(event.currentTarget.open);
+      }}
+    >
+      <summary
+        aria-label={zh ? `过程：${parts.join('，')}` : `Process: ${parts.join(', ')}`}
+        // 进行中强制展开：点击不收起，避免 DOM 与受控的 open 不一致。
+        onClick={live ? (event) => event.preventDefault() : undefined}
+      >
+        <span className="pgDot" aria-hidden="true" />
+        <strong className="pgTitle">{live ? (zh ? '正在进行' : 'In progress') : (zh ? '过程' : 'Process')}</strong>
+        <ProcessElapsedLabel
+          endIso={endIso}
+          startIso={items.find(isTurnProcessItem)?.timestamp}
+          status={anyRunning ? 'in_progress' : 'completed'}
+        />
+        {parts.map((part) => (
+          <span className="pgPart" key={part}>
+            <span aria-hidden="true">·</span>
+            {part}
+          </span>
+        ))}
+        <span className="pgChevron" aria-hidden="true"><Icon name="chevronRight" /></span>
+      </summary>
+      <div className="pgBody">{children}</div>
+    </details>
+  );
+}
 
 const ReasoningDetails = memo(function ReasoningDetails({
   item,
@@ -549,23 +706,26 @@ const ReasoningDetails = memo(function ReasoningDetails({
   active = false,
   endIso,
   keepOpen = false,
+  inProcessGroup = false,
 }: {
   item: ThreadItem;
   locale: Locale;
   onCopy?: (text: string) => void;
   active?: boolean;
   endIso?: string | null;
+  /** 在过程组里：标题压成「思考」，不再重复「思考过程 + 思考 13s」。 */
+  inProcessGroup?: boolean;
   /** 手动展开优先；思考段落结束后默认回到摘要行。 */
   // — Chinese: manual expansion wins; a finished reasoning segment returns to
   //   its lightweight summary line unless the user explicitly opened it.
   keepOpen?: boolean;
 }) {
-  const text = item.text?.trim() ?? '';
   const [userExpanded, setUserExpanded] = useState(false);
+  const text = userExpanded ? item.text?.trim() ?? '' : '';
   const isCompactionProgress = item.id.startsWith('compaction-progress:');
   const isLive = active || keepOpen;
   const expanded = userExpanded;
-  const liveSummary = isLive && !expanded ? latestCompletedParagraphFirstLine(text) : '';
+
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const userScrolledRef = useRef(false);
   const lastTextLengthRef = useRef(text.length);
@@ -606,24 +766,28 @@ const ReasoningDetails = memo(function ReasoningDetails({
             4 个 · 2 进行中」）。原先摘要行里只有耗时标签，已结束的思考项
             两个子节点都为空，summary 塌成一条无文字的细线（实测 808×14）。
             这里补上标题；耗时与流式预览沿用原有内容。 */}
+        {inProcessGroup ? null : <span className="nodeDot" aria-hidden="true" />}
         {isCompactionProgress ? (
           <span className="reasoningElapsed">{compactionLabel}</span>
         ) : (
           <>
             <span className="reasoningTitle">
-              {item.status === 'in_progress'
+              {isLive
                 ? (locale === 'zh' ? '思考中' : 'Thinking')
-                : (locale === 'zh' ? '思考过程' : 'Reasoning')}
+                : inProcessGroup
+                  ? (locale === 'zh' ? '思考' : 'Thought')
+                  : (locale === 'zh' ? '思考过程' : 'Reasoning')}
             </span>
             <ElapsedLabel
               startIso={item.timestamp}
               status={item.status ?? 'completed'}
               endIso={(item as ThreadItem & { completedAt?: string | null }).completedAt ?? endIso}
               locale={locale}
+              bare={inProcessGroup}
             />
           </>
         )}
-        {liveSummary ? <span className="reasoningPreview">{liveSummary}</span> : null}
+        <span className="nodeChevron" aria-hidden="true"><Icon name="chevronRight" /></span>
       </summary>
       {expanded && text ? (
         isLive
@@ -813,6 +977,7 @@ function CommandExecutionBlock({
 
 function ToolBatchDetails({
   childActivityByThread,
+  inProcessGroup = false,
   items,
   locale,
   activeId,
@@ -831,6 +996,8 @@ function ToolBatchDetails({
   onPreviewFile?: (path: string) => void;
   onOpenFile?: (path: string) => void;
   onPreviewCommand?: (itemId: string) => void;
+  /** 位于过程组内：摘要行是时间线上的一个节点，文案改用「工具调用 N 次」。 */
+  inProcessGroup?: boolean;
 }) {
   // 批统计：工具数量 + 批总时长（首工具开始 → 末工具完成/实时）。
   // 思考时长显示在 THINK 折叠旁（ReasoningDetails），不混入工具批。
@@ -843,15 +1010,17 @@ function ToolBatchDetails({
     : null;
   const batchElapsedMs = useElapsedMs(items[0]?.timestamp, anyRunning ? 'in_progress' : 'completed', batchEndIso);
   const zh = locale === 'zh';
-  const stats = batchElapsedMs !== null
-    ? (zh ? `共 ${items.length} 个 · ${formatElapsed(batchElapsedMs)}` : `${items.length} calls · ${formatElapsed(batchElapsedMs)}`)
+  // 位于过程组内时是时间线上的一个节点，文案用「工具调用 N 次」而不是「共 N 个」。
+  const countLabel = inProcessGroup
+    ? (zh ? `工具调用 ${items.length} 次` : `${items.length} tool calls`)
     : (zh ? `共 ${items.length} 个` : `${items.length} calls`);
+  const stats = batchElapsedMs !== null ? `${countLabel} · ${formatElapsed(batchElapsedMs)}` : countLabel;
   const failedCount = items.filter((item) => item.status === 'failed').length;
   const failureStats = failedCount > 0 ? (zh ? ` · ${failedCount} 个失败` : ` · ${failedCount} failed`) : '';
   return (
-    <details className="toolBatchDetails" open={Boolean(activeId && items.some((item) => item.id === activeId)) || anyRunning ? true : undefined}>
+    <details className="toolBatchDetails" data-running={anyRunning ? 'true' : undefined} open={Boolean(activeId && items.some((item) => item.id === activeId)) || anyRunning ? true : undefined}>
       <summary aria-label={zh ? `${items.length} 个工具调用` : `${items.length} tool calls`}>
-        <span aria-hidden="true" className="toolBatchIcon"><Icon name="wrench" /></span>
+        <span aria-hidden="true" className="nodeDot" />
         <span aria-hidden="true" className="toolBatchStats">{stats}{failureStats}</span>
         <span aria-hidden="true" className="toolBatchChevron"><Icon name="chevronRight" /></span>
       </summary>
@@ -1972,7 +2141,8 @@ function AgentTurnRow({
   const threadId = item.newThreadId ?? item.receiverThreadId ?? '';
   const entry = threadId ? directory[threadId] : undefined;
   const label = entry?.label || item.prompt?.replace(/\s+/g, ' ').slice(0, 24) || (zh ? '子 Agent' : 'Sub-agent');
-  const live = isAgentRowLive(item);
+  // spawn 事件里的 running 是历史快照，子线程已结束时不应继续计时。
+  const live = entry ? entry.status === 'running' : isAgentRowLive(item);
   const status = entry?.status ?? (live ? 'running' : item.agentStatus ?? item.status);
   const elapsedMs = useElapsedMs(item.timestamp, live ? 'in_progress' : 'completed', (item as ThreadItem & { completedAt?: string | null }).completedAt);
   const latestActivity = childActivity[childActivity.length - 1];
@@ -1984,7 +2154,7 @@ function AgentTurnRow({
     <button
       type="button"
       className="agentNameButton"
-      title={zh ? '查看该 Agent 详情' : 'View agent details'}
+      title={label}
       aria-label={zh ? `查看 ${label} 详情` : `View ${label} details`}
       onClick={() => onOpenAgent(threadId)}
     >

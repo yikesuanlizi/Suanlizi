@@ -8,6 +8,7 @@ import {
 
 export const WORKBENCH_STATE_STORAGE_KEY = 'suanlizi.workbench.state.v1';
 export const WORKBENCH_VISIBILITY_STORAGE_KEY = 'suanlizi.workbench.visibility.v1';
+export const WORKBENCH_FILES_PREVIEW_STORAGE_KEY = 'suanlizi.workbench.filesPreview.v1';
 
 function storageKey(scope: string): string {
   return `${WORKBENCH_STATE_STORAGE_KEY}:${encodeURIComponent(scope)}`;
@@ -15,6 +16,55 @@ function storageKey(scope: string): string {
 
 function visibilityStorageKey(scope: string): string {
   return `${WORKBENCH_VISIBILITY_STORAGE_KEY}:${encodeURIComponent(scope)}`;
+}
+
+function filesPreviewStorageKey(scope: string): string {
+  return `${WORKBENCH_FILES_PREVIEW_STORAGE_KEY}:${encodeURIComponent(scope)}`;
+}
+
+/* 常驻「文件」标签上次预览的是哪个文件，按会话单独存。
+   ── 为什么不能塞进 openUtilityTabs：那儿只记标签 id。
+   双击开出来的文件标签自带路径（`files:<路径>`），刷新后天然能还原；
+   而单击文件是「就地替换常驻标签的预览」，路径只活在 RightPane 的
+   useState 里，刷新或切走再切回来就没了。用户原话：
+   「打开的文件预览没有记忆啊，是我只打开了一个的问题吗，两个的话有记忆」
+   —— 少的那份记忆就是这条常驻预览路径。
+   — English: the resident Files tab's previewed path lives only in component
+     state, so a single opened file is forgotten while a second file opened as
+     its own tab survives. Persist it per conversation. */
+export function readStoredFilesPreview(scope?: string, workspaceRoot?: string): string | null {
+  const normalized = scope?.trim();
+  if (!normalized || !workspaceRoot) return null;
+  try {
+    const raw = localStorage.getItem(filesPreviewStorageKey(normalized));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { workspaceRoot?: unknown; path?: unknown };
+    /* 工作区换了就不认旧路径：同一个会话可以切工作区，
+       旧工作区的相对/绝对路径在新根下没有意义。 */
+    if (parsed.workspaceRoot !== workspaceRoot) return null;
+    return typeof parsed.path === 'string' && parsed.path.trim() ? parsed.path : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeStoredFilesPreview(input: {
+  scope?: string;
+  workspaceRoot?: string;
+  path: string | null;
+}): void {
+  const normalized = input.scope?.trim();
+  if (!normalized || !input.workspaceRoot) return;
+  try {
+    const key = filesPreviewStorageKey(normalized);
+    if (!input.path) {
+      localStorage.removeItem(key);
+      return;
+    }
+    localStorage.setItem(key, JSON.stringify({ workspaceRoot: input.workspaceRoot, path: input.path }));
+  } catch {
+    // UI state persistence is best effort.
+  }
 }
 
 export function readStoredWorkbenchVisibility(scope?: string, fallback = true): boolean {
@@ -49,7 +99,7 @@ const DEFAULT_STATE: PersistedWorkbenchState = {
 };
 
 function normalizeUtilityTab(tab: unknown): UtilityWorkbenchTab | null {
-  if (tab === 'activity' || tab === 'agents' || tab === 'files' || tab === 'browser' || tab === 'knowledge') return tab;
+  if (tab === 'activity' || tab === 'files' || tab === 'browser' || tab === 'knowledge') return tab;
   /* 文件预览标签（files:<路径>）也要能落盘 —— 刷新后双击开出的文件标签
      不该丢。 — English: file preview tabs survive a reload too. */
   return typeof tab === 'string'
@@ -87,9 +137,9 @@ export function readStoredWorkbenchState(scope?: string): PersistedWorkbenchStat
       : [];
     const utilityActiveTab = normalizeUtilityTab(parsed.activeTab);
     const activeTab: WorkbenchTab = utilityActiveTab
-      ?? (parsed.activeTab === 'agents' || parsed.activeTab === 'activity' || parsed.activeTab === 'ops' || parsed.activeTab === 'knowledge' ? parsed.activeTab : 'activity');
+      ?? (parsed.activeTab === 'activity' || parsed.activeTab === 'ops' || parsed.activeTab === 'knowledge' ? parsed.activeTab : 'activity');
     const normalizedTabs = [...new Set(openUtilityTabs)];
-    if (utilityActiveTab && !normalizedTabs.includes(utilityActiveTab)) normalizedTabs.push(utilityActiveTab);
+    if (utilityActiveTab && utilityActiveTab !== 'activity' && !normalizedTabs.includes(utilityActiveTab)) normalizedTabs.push(utilityActiveTab);
     const state = { activeTab, openUtilityTabs: normalizedTabs };
     stateCache.set(normalized, { raw, state });
     return state;
@@ -103,8 +153,9 @@ export function writeStoredWorkbenchState(state: PersistedWorkbenchState, scope?
   if (!normalized) return;
   try {
     localStorage.setItem(storageKey(normalized), JSON.stringify({
-      activeTab: state.activeTab,
-      openUtilityTabs: [...new Set(state.openUtilityTabs)],
+      // 子智能体详情依赖当次点击的子线程，不能恢复成空的固定页面。
+      activeTab: state.activeTab === 'agents' ? 'activity' : state.activeTab,
+      openUtilityTabs: [...new Set(state.openUtilityTabs)].filter((tab) => tab !== 'agents'),
     }));
     /* 写入后立刻让缓存指向最新字符串，避免同一帧内接着读又解析一遍。 */
     stateCache.delete(normalized);

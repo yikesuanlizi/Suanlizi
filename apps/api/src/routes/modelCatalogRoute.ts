@@ -125,17 +125,27 @@ export async function handleModelCatalogRoute(input: {
 
   if (req.method === 'DELETE' && segments[0] === 'api' && segments[1] === 'providers' && segments.length === 3) {
     const providerId = segments[2];
-    if (!listAllProviders().some((provider) => provider.id === providerId && providerId.startsWith('custom_'))) {
+    // GET 会从 model preset 反向合成"孤儿厂商"（配置定义丢失、只剩 preset），
+    // DELETE 必须同样接受这类厂商，否则列表能点到删除、接口却 404。
+    const presetsBefore = await repo.listModelPresets();
+    const inConfig = listAllProviders().some((provider) => provider.id === providerId && providerId.startsWith('custom_'));
+    const inPresets = providerId.startsWith('custom_') && presetsBefore.some((preset) => preset.config.provider === providerId);
+    if (!inConfig && !inPresets) {
       sendError(res, 404, 'Custom provider not found');
       return true;
     }
-    for (const preset of (await repo.listModelPresets()).filter((item) => item.config.provider === providerId)) {
-      await repo.deleteModelPreset(preset.id);
+    try {
+      for (const preset of presetsBefore.filter((item) => item.config.provider === providerId)) {
+        await repo.deleteModelPreset(preset.id);
+      }
+      const presets = await repo.listModelPresets();
+      await reconcileRemovedModelSelection({ repo, store, removed: { providerId }, remaining: presets, saveDefault });
+      // 合成厂商没有配置定义，removeCustomProvider 返回 false 是预期，不代表失败。
+      if (inConfig && !removeCustomProvider(providerId)) throw new Error('Custom provider delete failed');
+      sendJson(res, 200, { ok: true, providers: listAllProviders(), presets });
+    } catch (error) {
+      sendError(res, 400, error instanceof Error ? error.message : String(error));
     }
-    const presets = await repo.listModelPresets();
-    await reconcileRemovedModelSelection({ repo, store, removed: { providerId }, remaining: presets, saveDefault });
-    if (!removeCustomProvider(providerId)) throw new Error('Custom provider delete failed');
-    sendJson(res, 200, { ok: true, providers: listAllProviders(), presets });
     return true;
   }
 

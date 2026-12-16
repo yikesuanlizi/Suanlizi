@@ -105,7 +105,7 @@ export function DropdownSelect<T extends string>({
         disabled={disabled}
         onClick={() => setOpen((value) => !value)}
         ref={buttonRef}
-        title={title}
+        title={title ?? selected?.title}
         type="button"
       >
         <span className="dropdownSelectedValue">
@@ -127,6 +127,7 @@ export function DropdownSelect<T extends string>({
           acc[acc.length - 1]!.items.push({
             key: `${option.group ?? 'group'}-${option.value}`,
             label: option.label,
+            title: option.title,
             icon: option.icon,
             badge: option.badge,
             detail: option.detail,

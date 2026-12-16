@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm';
 import type { Locale } from '../config/config.js';
 import { formatTimestamp } from '../shared/i18n.js';
 import type { WorkspaceFileEntry, WorkspaceFilePreview } from '../shared/types.js';
+import { highlightCode, languageForFileName, languageFromClassName } from '../features/files/syntaxHighlight.js';
 import { Icon, type IconName } from './Icon.js';
 
 interface TreeRow {
@@ -279,7 +280,41 @@ function workspaceDefaultPreviewMode(preview: WorkspaceFilePreview): WorkspacePr
 }
 
 function renderSourcePreview(preview: WorkspaceFilePreview, text: string): React.ReactNode {
-  return <pre className="workspaceSourcePreview">{text}{preview.truncated ? '\n\n... truncated' : ''}</pre>;
+  // 源码视图走语法高亮：用户要「vscode 风格多彩颜色」。
+  // 语言按扩展名推断，推断不出来就退回纯文本（highlightCode 内部已转义）。
+  const highlighted = highlightCode(text, languageForFileName(preview.name || preview.path));
+  const truncated = preview.truncated ? '\n\n... truncated' : '';
+  return (
+    <pre className={`workspaceSourcePreview${highlighted.language ? ' hljs' : ''}`}>
+      <code
+        className={highlighted.language ? `language-${highlighted.language}` : undefined}
+        // highlight.js 的输出只含它自己生成的 span，源码已转义，不会注入标签。
+        dangerouslySetInnerHTML={{ __html: highlighted.html + escapeForHtml(truncated) }}
+      />
+    </pre>
+  );
+}
+
+/** 预览里的固定文案也要转义，避免和 dangerouslySetInnerHTML 拼接时出问题。 */
+function escapeForHtml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** Markdown 渲染里的围栏代码块：同样上色，行内代码保持原样。 */
+function previewMarkdownCode({ className, children }: { className?: string; children?: React.ReactNode }): React.ReactNode {
+  const language = languageFromClassName(className);
+  const raw = String(children ?? '').replace(/\n$/, '');
+  if (!language && !className) {
+    // 行内代码：没有 language- 类名。
+    return <code>{children}</code>;
+  }
+  const highlighted = highlightCode(raw, language);
+  return (
+    <code
+      className={`hljs${highlighted.language ? ` language-${highlighted.language}` : ''}`}
+      dangerouslySetInnerHTML={{ __html: highlighted.html }}
+    />
+  );
 }
 
 function renderPreviewContent(preview: WorkspaceFilePreview, locale: Locale, previewMode: WorkspacePreviewMode): React.ReactNode {
@@ -299,7 +334,7 @@ function renderPreviewContent(preview: WorkspaceFilePreview, locale: Locale, pre
     if (previewMode === 'source') return renderSourcePreview(preview, preview.text);
     return (
       <div className="workspaceMarkdownPreview workspaceRenderedPreview">
-        <ReactMarkdown remarkPlugins={[remarkGfm]}>{`${preview.text}${preview.truncated ? '\n\n... truncated' : ''}`}</ReactMarkdown>
+        <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ code: previewMarkdownCode }}>{`${preview.text}${preview.truncated ? '\n\n... truncated' : ''}`}</ReactMarkdown>
       </div>
     );
   }
@@ -368,38 +403,6 @@ function workspaceEntryIsHtml(entry: WorkspaceFileEntry): boolean {
   return extension === 'html' || extension === 'htm';
 }
 
-const WORKSPACE_FILE_SESSION_STORAGE_KEY = 'suanlizi.workspace.file.session.v1';
-
-interface PersistedWorkspaceFileSession {
-  workspaceRoot: string;
-  previewPath?: string;
-  openedBy?: 'user' | 'agent';
-}
-
-function readStoredWorkspaceFileSession(): PersistedWorkspaceFileSession | null {
-  try {
-    const raw = localStorage.getItem(WORKSPACE_FILE_SESSION_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<PersistedWorkspaceFileSession>;
-    if (typeof parsed.workspaceRoot !== 'string' || !parsed.workspaceRoot.trim()) return null;
-    return {
-      workspaceRoot: parsed.workspaceRoot,
-      previewPath: typeof parsed.previewPath === 'string' ? parsed.previewPath : undefined,
-      openedBy: parsed.openedBy === 'agent' || parsed.openedBy === 'user' ? parsed.openedBy : undefined,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function writeStoredWorkspaceFileSession(input: PersistedWorkspaceFileSession): void {
-  try {
-    localStorage.setItem(WORKSPACE_FILE_SESSION_STORAGE_KEY, JSON.stringify(input));
-  } catch {
-    // File session metadata is best effort; the filesystem remains authoritative.
-  }
-}
-
 export function WorkspaceFilesPanel({
   locale,
   workspaceRoot,
@@ -409,12 +412,12 @@ export function WorkspaceFilesPanel({
   onSelectFileTab,
   onCloseFileTab,
   onSelectFile,
-  onRestoreFile,
   onOpenFileTab,
   onOpenTerminalAt,
   onOpenSystemLocation,
   onOpenHtmlInBrowser,
   onAddFileToConversation,
+  refreshKey = 0,
 }: {
   locale: Locale;
   workspaceRoot: string;
@@ -435,9 +438,6 @@ export function WorkspaceFilesPanel({
   /** 单击一个文件：把当前标签的预览换成这个文件（标签随之改名）。 */
   // — Chinese: a single click replaces the current tab's preview.
   onSelectFile?(path: string | null): void;
-  /** 恢复上次预览的文件（面板挂载时）。只影响常驻的「文件」标签。 */
-  // — Chinese: restore the last previewed file; affects the resident Files tab.
-  onRestoreFile?(path: string | null): void;
   /** 双击一个文件：在顶部标签条上新建一枚文件标签。 */
   // — Chinese: a double click opens a new file tab on the top strip.
   onOpenFileTab?(path: string): void;
@@ -445,6 +445,8 @@ export function WorkspaceFilesPanel({
   onOpenSystemLocation?(path: string): void;
   onOpenHtmlInBrowser?(path: string): void;
   onAddFileToConversation?(path: string): void;
+  /** 文件变更时递增。面板据此重载根目录，让新建/写入后的文件立刻出现。 */
+  refreshKey?: number;
 }) {
   const [entriesByPath, setEntriesByPath] = useState<Record<string, WorkspaceFileEntry[]>>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set(['']));
@@ -460,13 +462,38 @@ export function WorkspaceFilesPanel({
   const [contextMenu, setContextMenu] = useState<WorkspaceFileContextMenuState | null>(null);
   /* 文件名上的右键菜单（复制地址 / 复制名字 / 关闭预览）。 */
   const [previewMenu, setPreviewMenu] = useState<{ preview: WorkspaceFilePreview; x: number; y: number } | null>(null);
-  // 文件树宽度百分比从 localStorage 读取，默认 28% 让预览框更宽（约 2.5 倍）
-  // — English: tree width % from localStorage, default 28% for wider preview (~2.5x)
+  // 文件树宽度百分比从 localStorage 读取。右栏统一到 602px 之后，28% 只剩
+  // 168px（比 180px 的下限还窄），中文文件名全被截断，这里抬到 35%。
+  // — English: with the unified 602px pane, 28% falls under the tree's own
+  // min width; 35% keeps the tree readable.
   const [treeWidth, setTreeWidth] = useState(() => {
     const stored = Number(localStorage.getItem('suanlizi.fileTreeWidth') ?? 0);
-    return stored >= 15 && stored <= 60 ? stored : 28;
+    return stored >= 15 && stored <= 60 ? stored : 31;
   });
+  /* 文件树收起状态单独持久化：收起后只留预览列，避免右栏被树占满。 */
+  const [treeCollapsed, setTreeCollapsed] = useState(() => localStorage.getItem('suanlizi.fileTreeCollapsed') === '1');
+  const lastRefreshKeyRef = useRef(refreshKey);
   const bodyRef = useRef<HTMLDivElement>(null);
+
+  /* Agent 写入文件后刷新根目录：这样新建/改名的文件会立刻出现在树里，
+     同时顶部重新闪一下「读取中」，而不是等用户手动切目录。 */
+  useEffect(() => {
+    if (lastRefreshKeyRef.current === refreshKey) return;
+    lastRefreshKeyRef.current = refreshKey;
+    setReloadKey((current) => current + 1);
+  }, [refreshKey]);
+
+  function toggleFileTree(): void {
+    setTreeCollapsed((current) => {
+      const next = !current;
+      try {
+        localStorage.setItem('suanlizi.fileTreeCollapsed', next ? '1' : '0');
+      } catch {
+        // 存储失败时仍然保持本次会话的折叠状态。
+      }
+      return next;
+    });
+  }
   const fileRowRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const revealNonceRef = useRef(0);
   const copyPreviewPathTimerRef = useRef<number | undefined>(undefined);
@@ -482,14 +509,14 @@ export function WorkspaceFilesPanel({
     setRevealedPath(null);
     setSpotlightPath('');
     fileRowRefs.current = {};
-    /* 恢复上次预览的文件：交给上层写回「文件」标签，标签名与预览才对得上。
-       面板自己不再直接 setPreview —— 预览一律由「当前文件标签」决定。
-       — Chinese: the restored path goes back to the tab; the panel never
-         sets the preview on its own. */
-    const restored = readStoredWorkspaceFileSession();
-    if (!restored || restored.workspaceRoot !== workspaceRoot || !restored.previewPath || externalPreviewRequest?.path) return;
-    onRestoreFile?.(restored.previewPath);
-    void loadDirectoryChainForTarget(workspaceRelativePathForTree(restored.previewPath, workspaceRoot), 'file');
+    /* 恢复上次预览的文件：路径由上层按会话存着（常驻标签的预览路径），
+       这里只负责把文件树展开到那个文件。预览内容由 activeFilePath 决定，
+       面板自己不再读存储、也不直接 setPreview。
+       — Chinese: the parent owns the remembered path; this effect only expands
+         the tree to it. Preview content still comes from activeFilePath. */
+    if (activeFilePath && !externalPreviewRequest?.path) {
+      void loadDirectoryChainForTarget(workspaceRelativePathForTree(activeFilePath, workspaceRoot), 'file');
+    }
   }, [externalPreviewRequest?.path, workspaceRoot]);
 
   /* 预览内容完全由「当前文件标签」决定：activeFilePath 是唯一权威来源。
@@ -512,8 +539,6 @@ export function WorkspaceFilesPanel({
         if (cancelled) return;
         setPreview(data);
         setPreviewMode(workspaceDefaultPreviewMode(data));
-        /* 记住最后预览的文件，下次进面板能恢复。 */
-        writeStoredWorkspaceFileSession({ workspaceRoot, previewPath: data.path, openedBy: 'user' });
         setError('');
       })
       .catch(() => undefined);
@@ -581,7 +606,6 @@ export function WorkspaceFilesPanel({
       try {
         // 先尝试当作文件预览 — English: try as file preview first
         const data = await fetchJson<WorkspaceFilePreview>(`/api/workspaces/preview?root=${encodeURIComponent(workspaceRoot)}&path=${encodeURIComponent(requestPath)}`);
-        writeStoredWorkspaceFileSession({ workspaceRoot, previewPath: data.path, openedBy: externalPreviewRequest.openedBy ?? 'user' });
         /* 交给标签：预览一律由「当前文件标签」决定，这里不直接 setPreview ——
            否则会与标签抢预览（用户反馈：双击新建的标签不显示内容）。
            — Chinese: the tab owns the preview; never set it from here. */
@@ -746,7 +770,6 @@ export function WorkspaceFilesPanel({
     try {
       const data = await fetchJson<WorkspaceFilePreview>(`/api/workspaces/preview?root=${encodeURIComponent(workspaceRoot)}&path=${encodeURIComponent(entry.path)}`);
       setPreview(data);
-      writeStoredWorkspaceFileSession({ workspaceRoot, previewPath: data.path, openedBy: 'user' });
       setPreviewMode(workspaceDefaultPreviewMode(data));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -918,39 +941,59 @@ export function WorkspaceFilesPanel({
           <span className="workspacePreviewFileName placeholder" aria-hidden="true" />
         ) : null}
       </div>
-      <div className="workspaceFileBody" ref={bodyRef} style={{ gridTemplateColumns: `minmax(0, 1fr) 7px minmax(180px, ${treeWidth}%)` }}>
+      <div
+        className={treeCollapsed ? 'workspaceFileBody treeCollapsed' : 'workspaceFileBody'}
+        ref={bodyRef}
+        style={{ gridTemplateColumns: treeCollapsed ? 'minmax(0, 1fr)' : `minmax(0, 1fr) 7px minmax(185px, ${treeWidth}%)` }}
+      >
         <section className="workspacePreviewPane noPreviewTabs">
           <div className="workspacePreview">
+            {/* 元数据行常驻：没有预览时也给文件树收起按钮留位置，
+                否则收起后无法再展开。整行不换行，地址过长时从中间省略。
+                — Chinese: the meta row stays visible so the tree can always
+                  be re-opened; long paths truncate in the middle. */}
+            <div className="workspacePreviewMetaRow">
+              <span className="workspacePreviewPath" title={preview ? previewPath : undefined}>
+                {preview
+                  ? middleTruncate(previewPath, 56)
+                  : (locale === 'zh' ? '未选择文件' : 'No file selected')}
+              </span>
+              {/* 没有切换按钮时留一个等宽的占位，行高才不会跳。 */}
+              {preview && workspaceSupportsDualPreview(preview) ? (
+                /* 渲染 / 源码不再并排两枚：只留一枚，点了之后换成另一枚。
+                   源码那枚用 </> 字形（用户要求）。 */
+                <button
+                  type="button"
+                  className="miniIconButton workspacePreviewModeToggle"
+                  aria-label={previewMode === 'rendered'
+                    ? (locale === 'zh' ? '查看源码' : 'View source')
+                    : (locale === 'zh' ? '查看渲染' : 'View rendered')}
+                  title={previewMode === 'rendered'
+                    ? (locale === 'zh' ? '查看源码' : 'View source')
+                    : (locale === 'zh' ? '查看渲染' : 'View rendered')}
+                  onClick={() => setPreviewMode(previewMode === 'rendered' ? 'source' : 'rendered')}
+                >
+                  <Icon name={previewMode === 'rendered' ? 'code' : 'eye'} />
+                </button>
+              ) : <span className="workspacePreviewModeToggleSpacer" aria-hidden="true" />}
+              <button
+                type="button"
+                className="miniIconButton workspaceFileTreeToggle"
+                aria-label={treeCollapsed
+                  ? (locale === 'zh' ? '展开文件树' : 'Expand file tree')
+                  : (locale === 'zh' ? '折叠文件树' : 'Collapse file tree')}
+                title={treeCollapsed
+                  ? (locale === 'zh' ? '展开文件树' : 'Expand file tree')
+                  : (locale === 'zh' ? '折叠文件树' : 'Collapse file tree')}
+                aria-expanded={!treeCollapsed}
+                aria-controls="workspace-file-tree"
+                onClick={toggleFileTree}
+              >
+                <Icon name="panel" />
+              </button>
+            </div>
             {preview ? (
               <>
-                {/* 元数据行：文件地址 + 右侧的视图切换。整行不换行，地址过长时
-                    从中间省略（两端都留着）。行高固定 —— 有的文件有切换按钮、
-                    有的没有，若让高度跟着内容走，两种文件的这一行就一高一低
-                    （用户反馈）。 — Chinese: one non-wrapping row of fixed
-                      height: the path, and the view toggle on the right. */}
-                <div className="workspacePreviewMetaRow">
-                  <span className="workspacePreviewPath" title={previewPath}>
-                    {middleTruncate(previewPath, 56)}
-                  </span>
-                  {/* 没有切换按钮时留一个等宽的占位，行高才不会跳。 */}
-                  {workspaceSupportsDualPreview(preview) ? (
-                    /* 渲染 / 源码不再并排两枚：只留一枚，点了之后换成另一枚。
-                       源码那枚用 </> 字形（用户要求）。 */
-                    <button
-                      type="button"
-                      className="miniIconButton workspacePreviewModeToggle"
-                      aria-label={previewMode === 'rendered'
-                        ? (locale === 'zh' ? '查看源码' : 'View source')
-                        : (locale === 'zh' ? '查看渲染' : 'View rendered')}
-                      title={previewMode === 'rendered'
-                        ? (locale === 'zh' ? '查看源码' : 'View source')
-                        : (locale === 'zh' ? '查看渲染' : 'View rendered')}
-                      onClick={() => setPreviewMode(previewMode === 'rendered' ? 'source' : 'rendered')}
-                    >
-                      <Icon name={previewMode === 'rendered' ? 'code' : 'eye'} />
-                    </button>
-                  ) : <span className="workspacePreviewModeToggleSpacer" aria-hidden="true" />}
-                </div>
                 {/* 正文区：复制按钮放在正文右上角，复制的是文件内容（不是地址）。
                     — Chinese: the copy button lives on the body's top-right and
                       copies the file's content, not its path. */}
@@ -976,7 +1019,7 @@ export function WorkspaceFilesPanel({
           </div>
         </section>
         <button className="workspaceFileDivider" type="button" aria-label={locale === 'zh' ? '调整文件面板宽度' : 'Resize file panes'} onPointerDown={startResize} />
-        <section className="workspaceFileTreePane">
+        <section className="workspaceFileTreePane" id="workspace-file-tree">
           {/* 搜索框属于文件树：留在自己这栏的顶上，不上移到整行那一条。
               — Chinese: the search box belongs to the tree pane. */}
           <label className="workspaceFileSearch">
@@ -988,7 +1031,11 @@ export function WorkspaceFilesPanel({
           </label>
           {error ? <p className="workspaceFileError">{error}</p> : null}
           <div className="workspaceFileList" aria-busy={loadingPaths.size > 0}>
-            {loadingPaths.has('') ? <p>{locale === 'zh' ? '读取中...' : 'Loading...'}</p> : null}
+            {loadingPaths.has('') ? (
+              <p className="workspaceFileLoading" role="status">
+                {locale === 'zh' ? '读取中...' : 'Loading...'}
+              </p>
+            ) : null}
             {!loadingPaths.has('') && rows.length === 0 ? <p>{locale === 'zh' ? '没有文件' : 'No files'}</p> : null}
             {rows.map(({ depth, entry }) => {
               const opened = expanded.has(entry.path);

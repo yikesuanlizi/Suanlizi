@@ -14,6 +14,7 @@ import {
   normalizeAccessPolicyConfig,
   normalizeReasoningEffort,
   redactAccessPolicyForPublicConfig,
+  RUNTIME_TIMEOUT_LIMITS,
   type AccessPolicyConfig,
   type AccessRule,
   type ModelPresetConfig,
@@ -398,8 +399,10 @@ export function resolveConfig(patch: Partial<AgentRunConfig> = {}): AgentRunConf
   const modelTimeoutSeconds = Number(merged.modelTimeoutSeconds);
   const streamIdleTimeoutSeconds = Number(merged.streamIdleTimeoutSeconds);
   merged.streamIdleTimeoutSeconds = Number.isFinite(streamIdleTimeoutSeconds)
-    ? Math.max(5, Math.min(3600, Math.floor(streamIdleTimeoutSeconds)))
-
+    ? Math.max(
+      RUNTIME_TIMEOUT_LIMITS.streamIdleTimeoutSeconds.min,
+      Math.min(RUNTIME_TIMEOUT_LIMITS.streamIdleTimeoutSeconds.max, Math.floor(streamIdleTimeoutSeconds)),
+    )
     : defaultConfig.streamIdleTimeoutSeconds;
   const eventStreamReconnectLimit = Number(merged.eventStreamReconnectLimit);
   merged.eventStreamReconnectLimit = Number.isFinite(eventStreamReconnectLimit)
@@ -410,11 +413,17 @@ export function resolveConfig(patch: Partial<AgentRunConfig> = {}): AgentRunConf
     ? Math.max(0, Math.min(20, Math.floor(offlineReconnectLimit)))
     : defaultConfig.offlineReconnectLimit;
   merged.modelTimeoutSeconds = Number.isFinite(modelTimeoutSeconds)
-    ? Math.max(10, Math.min(3600, Math.floor(modelTimeoutSeconds)))
+    ? Math.max(
+      RUNTIME_TIMEOUT_LIMITS.modelTimeoutSeconds.min,
+      Math.min(RUNTIME_TIMEOUT_LIMITS.modelTimeoutSeconds.max, Math.floor(modelTimeoutSeconds)),
+    )
     : defaultConfig.modelTimeoutSeconds;
   const toolTimeoutSeconds = Number(merged.toolTimeoutSeconds);
   merged.toolTimeoutSeconds = Number.isFinite(toolTimeoutSeconds)
-    ? Math.max(10, Math.min(600, Math.floor(toolTimeoutSeconds)))
+    ? Math.max(
+      RUNTIME_TIMEOUT_LIMITS.toolTimeoutSeconds.min,
+      Math.min(RUNTIME_TIMEOUT_LIMITS.toolTimeoutSeconds.max, Math.floor(toolTimeoutSeconds)),
+    )
     : defaultConfig.toolTimeoutSeconds;
   // 压缩阈值：越界值收敛到允许区间，非法值回退默认。
   merged.compactionThreshold = normalizeCompactionThreshold(merged.compactionThreshold);

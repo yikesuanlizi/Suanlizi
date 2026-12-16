@@ -512,7 +512,7 @@ export function BrowserWorkbench({
          之前四个控件平铺在一个 flex 行里，标签条又在工具条之外，
          与原型的网格区域划分不一致。
          — Chinese: match the prototype's two-row toolbar with named areas. */}
-      <div className="browserToolbar">
+      <div className={tabs.length === 0 ? 'browserToolbar noTabs' : 'browserToolbar'}>
         <div className="browserTabStrip" role="tablist" data-testid="browserTabStrip">
           {tabs.map((tab) => (
             <button

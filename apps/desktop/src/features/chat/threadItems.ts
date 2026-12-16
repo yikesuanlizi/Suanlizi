@@ -17,6 +17,44 @@ export function mergeIncomingItems(current: ThreadItem[], incoming: ThreadItem[]
   return orderTurnItems(mergeThreadItems(base, normalized) as ThreadItem[]);
 }
 
+/**
+ * 重启 / 切换对话后收敛悬挂条目（根因修复，非补丁）。
+ *
+ * 问题：快照里 item 的 status 与 turn 的终态是各自持久化的。进程重启后
+ * 回合已经终止（completed / failed / interrupted），但工具卡、思考块、
+ * agent 回复仍带着重启前最后一次 item.started 写下的 in_progress。
+ * UI 的实时计时器（useElapsedMs）只在 status==='in_progress' 时用
+ * Date.now() - item.timestamp 跑计时，于是把「重启后至今」算成了
+ * 「该工具运行了 16 分钟」。
+ *
+ * 修复：快照落地前，把「已终态回合里仍为 in_progress 的条目」收敛成
+ * 终态。只动非活跃回合（活跃回合的 live item 交给 merge 保留）。
+ * — English: converge in_progress items that belong to a terminal turn.
+ *   Their status and completedAt were never written because the process
+ *   died between item.started and the terminal event, so the UI kept a
+ *   live elapsed timer running across the restart gap.
+ */
+export function finalizeSnapshotItems<T extends ThreadItem>(items: T[], turnById: Map<string, { status?: string }>): T[] {
+  return items.map((item) => {
+    if (item.status !== 'in_progress') return item;
+    const turnStatus = item.turnId ? turnById.get(item.turnId)?.status : undefined;
+    // 没有回合信息时不收敛：可能是刚发出的 pending item，回合事件还没到。
+    if (!turnStatus || turnStatus === 'running') return item;
+    const terminal = turnStatus === 'interrupted' ? 'interrupted' : 'completed';
+    if (item.type === 'tool_call' || item.type === 'mcp_tool_call' || item.type === 'collab_tool_call') {
+      return { ...item, status: terminal, completedAt: (item as ThreadItem & { completedAt?: string }).completedAt ?? new Date().toISOString() } as T;
+    }
+    if (item.type === 'reasoning' || item.type === 'command_execution') {
+      return { ...item, status: terminal } as T;
+    }
+    if (item.type === 'agent_message') {
+      // 终态回合里仍 streaming 的 agent 回复是断流残留，清空而非留半句。
+      return { ...item, status: terminal } as T;
+    }
+    return item;
+  });
+}
+
 export function removeLocalThreadItems(current: ThreadItem[], localItems: ThreadItem[]): ThreadItem[] {
   const localIds = new Set(localItems.map((item) => item.id));
   return current.filter((item) => !localIds.has(item.id));

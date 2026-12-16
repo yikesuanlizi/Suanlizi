@@ -79,7 +79,7 @@ function applyWindowAppearance(host: BrowserWindow, visualTheme: VisualTheme, ca
      — English: the renderer resolves the real canvas colour; without it
        fall back to the theme default. It must match the page, or the
        DWM-rounded corners show a seam. */
-  const bg = canvasColor ?? (dark ? '#18191b' : '#f5f7fa');
+  const bg = canvasColor ?? (dark ? '#18191b' : '#ffffff');
   host.setBackgroundColor(bg);
   // 主窗口是 frame:false（无边框，窗口按钮由 React 顶栏渲染），
   // 这种窗口没有原生标题栏，调用 setTitleBarOverlay 会抛

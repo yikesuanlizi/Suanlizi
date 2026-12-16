@@ -22,7 +22,7 @@ describe('light theme skin', () => {
     const styles = readStyles();
     const contract = styles.slice(styles.lastIndexOf('/* Suanlizi visual contract:'));
 
-    expect(contract).toContain('--nx-surface-canvas: #f8fafc;');
+    expect(contract).toContain('--nx-surface-canvas: #ffffff;');
     expect(contract).toContain('--nx-text-primary: #0f172a;');
     expect(contract).not.toContain('.appShell.theme-light {\n  --nx-surface-canvas: #0a0e13;');
   });
