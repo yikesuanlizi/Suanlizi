@@ -1,6 +1,6 @@
 {
   "name": "@suanlizi/bot",
-  "version": "1.9.3",
+  "version": "1.9.4",
   "private": true,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -12,8 +12,8 @@
     }
   },
   "dependencies": {
-    "@suanlizi/protocol": "1.9.3",
-    "@suanlizi/storage": "1.9.3",
+    "@suanlizi/protocol": "1.9.4",
+    "@suanlizi/storage": "1.9.4",
     "dingtalk-stream": "^2.1.6-beta.1",
     "dingtalk-workspace-cli": "^1.0.0"
   }

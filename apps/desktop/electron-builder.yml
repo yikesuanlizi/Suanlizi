@@ -2,6 +2,8 @@
 # — English: electron-builder configuration (Phase 5).
 appId: com.suanlizi.desktop
 productName: Suanlizi
+# 保持附件名与 SHA256SUMS 一致，避免上传时空格被 GitHub 规范化。
+artifactName: 'Suanlizi.Setup.${version}.${ext}'
 directories:
   output: release
   buildResources: build

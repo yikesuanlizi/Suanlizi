@@ -1,6 +1,6 @@
 {
   "name": "suanlizi",
-  "version": "1.9.3",
+  "version": "1.9.4",
   "private": true,
   "description": "Suanlizi — local-first TypeScript Agent OS runtime",
   "packageManager": "npm@10.9.0",

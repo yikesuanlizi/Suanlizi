@@ -1,18 +1,18 @@
 {
   "name": "@suanlizi/tests",
-  "version": "1.9.3",
+  "version": "1.9.4",
   "private": true,
   "devDependencies": {
-    "@suanlizi/protocol": "1.9.3",
-    "@suanlizi/model-gateway": "1.9.3",
-    "@suanlizi/tools": "1.9.3",
-    "@suanlizi/sandbox": "1.9.3",
-    "@suanlizi/storage": "1.9.3",
-    "@suanlizi/runtime": "1.9.3",
-    "@suanlizi/browser-runtime": "1.9.3",
-    "@suanlizi/memory": "1.9.3",
-    "@suanlizi/extensions": "1.9.3",
-    "@suanlizi/i18n": "1.9.3",
+    "@suanlizi/protocol": "1.9.4",
+    "@suanlizi/model-gateway": "1.9.4",
+    "@suanlizi/tools": "1.9.4",
+    "@suanlizi/sandbox": "1.9.4",
+    "@suanlizi/storage": "1.9.4",
+    "@suanlizi/runtime": "1.9.4",
+    "@suanlizi/browser-runtime": "1.9.4",
+    "@suanlizi/memory": "1.9.4",
+    "@suanlizi/extensions": "1.9.4",
+    "@suanlizi/i18n": "1.9.4",
     "vitest": "^3.0.0"
   }
 }

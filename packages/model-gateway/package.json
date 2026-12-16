@@ -1,6 +1,6 @@
 {
   "name": "@suanlizi/model-gateway",
-  "version": "1.9.3",
+  "version": "1.9.4",
   "private": true,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -12,7 +12,7 @@
     }
   },
   "dependencies": {
-    "@suanlizi/protocol": "1.9.3",
+    "@suanlizi/protocol": "1.9.4",
     "zod": "^3.24.0"
   }
 }

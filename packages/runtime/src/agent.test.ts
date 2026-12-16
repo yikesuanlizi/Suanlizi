@@ -27,6 +27,12 @@ import type { RuntimeMiddleware } from './middleware.js';
 import { AutoApproveHandler, getPreset } from '@suanlizi/sandbox';
 import { LIGHT_MEMORY_KEY, type LightMemoryState } from '@suanlizi/memory';
 
+// Windows runner 的 TMP 可能是 RUNNER~1 短路径；fixture 使用真实路径，
+// 与工具的 canonical-path 安全契约一致，避免路径拼写影响权限/文档断言。
+async function makeCanonicalTempDirectory(prefix: string): Promise<string> {
+  return fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), prefix)));
+}
+
 function deferred<T>(): { promise: Promise<T>; resolve: (value: T | PromiseLike<T>) => void; reject: (reason?: unknown) => void } {
   let resolve!: (value: T | PromiseLike<T>) => void;
   let reject!: (reason?: unknown) => void;
@@ -1365,8 +1371,8 @@ describe('AgentLoop runTurn failure handling', () => {
     const store = new FakeStore(threadId, 'previous-turn');
     store.thread.turnCount = 0;
     store.turns = [];
-    const workspaceRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'suanlizi-runtime-access-workspace-'));
-    const externalRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'suanlizi-runtime-access-external-'));
+    const workspaceRoot = await makeCanonicalTempDirectory('suanlizi-runtime-access-workspace-');
+    const externalRoot = await makeCanonicalTempDirectory('suanlizi-runtime-access-external-');
     const externalFile = path.join(externalRoot, 'note.txt');
     await fs.writeFile(externalFile, 'external note\n', 'utf-8');
     const approvals: unknown[] = [];
@@ -1505,7 +1511,7 @@ describe('AgentLoop runTurn failure handling', () => {
     const store = new FakeStore(threadId, 'previous-turn');
     store.thread.turnCount = 0;
     store.turns = [];
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'suanlizi-runtime-document-trace-'));
+    const root = await makeCanonicalTempDirectory('suanlizi-runtime-document-trace-');
     await writeRuntimeMinimalDocx(path.join(root, 'brief.docx'), 'trace 内容');
     const model = new SequenceToolModel([{ name: 'read_document', args: { filePath: 'brief.docx' } }]);
     const agent = new AgentLoop({
@@ -1534,7 +1540,7 @@ describe('AgentLoop runTurn failure handling', () => {
 
   it('injects a freshness warning before the next model call when a document artifact is stale', async () => {
     const threadId = 'thread-preflight-stale';
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'suanlizi-agent-preflight-'));
+    const root = await makeCanonicalTempDirectory('suanlizi-agent-preflight-');
     await writeRuntimeMinimalDocx(path.join(root, 'brief.docx'), '版本一');
 
     const store = new FakeStore(threadId, 'previous-turn');
@@ -1571,7 +1577,7 @@ describe('AgentLoop runTurn failure handling', () => {
 
   it('injects a document verification notice for follow-up questions before relying on previous document context', async () => {
     const threadId = 'thread-preflight-followup-document';
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'suanlizi-agent-followup-document-'));
+    const root = await makeCanonicalTempDirectory('suanlizi-agent-followup-document-');
     await writeRuntimeMinimalDocx(path.join(root, 'brief.docx'), '版本一');
 
     const store = new FakeStore(threadId, 'previous-turn');
@@ -1616,7 +1622,7 @@ describe('AgentLoop runTurn failure handling', () => {
 
   it('auto refreshes a recently discussed document before a follow-up answer even when the model does not call tools', async () => {
     const threadId = 'thread-preflight-auto-document';
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'suanlizi-agent-auto-document-'));
+    const root = await makeCanonicalTempDirectory('suanlizi-agent-auto-document-');
     await writeRuntimeMinimalDocx(path.join(root, 'brief.docx'), '旧版本内容');
 
     const store = new FakeStore(threadId, 'previous-turn');
@@ -1659,7 +1665,7 @@ describe('AgentLoop runTurn failure handling', () => {
 
   it('records observed document knowledge on project checkpoints', async () => {
     const threadId = 'thread-checkpoint-knowledge';
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'suanlizi-checkpoint-knowledge-'));
+    const root = await makeCanonicalTempDirectory('suanlizi-checkpoint-knowledge-');
     await writeRuntimeMinimalDocx(path.join(root, 'brief.docx'), '检查点知识');
     const model = new SequenceToolModel([
       { name: 'read_document', args: { filePath: 'brief.docx' } },
@@ -3734,7 +3740,7 @@ describe('AgentLoop message history', () => {
   });
 
   it('normalizes common hallucinated tool names before execution', async () => {
-    const workspaceRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'suanlizi-tool-alias-'));
+    const workspaceRoot = await makeCanonicalTempDirectory('suanlizi-tool-alias-');
     await fs.writeFile(path.join(workspaceRoot, 'README.md'), '# test\n', 'utf-8');
     const threadId = 'thread-tool-alias';
     const store = new FakeStore(threadId, 'previous-turn');
