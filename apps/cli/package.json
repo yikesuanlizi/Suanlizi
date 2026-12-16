@@ -1,6 +1,6 @@
 {
   "name": "@suanlizi/cli",
-  "version": "1.9.2",
+  "version": "1.9.3",
   "private": true,
   "type": "module",
   "description": "Suanlizi 无界面命令行入口：headless 运行内核、基准测试与线程检查",
@@ -11,11 +11,11 @@
     "build": "tsc -b"
   },
   "dependencies": {
-    "@suanlizi/model-gateway": "1.9.2",
-    "@suanlizi/protocol": "1.9.2",
-    "@suanlizi/runtime": "1.9.2",
-    "@suanlizi/sandbox": "1.9.2",
-    "@suanlizi/storage": "1.9.2",
-    "@suanlizi/tools": "1.9.2"
+    "@suanlizi/model-gateway": "1.9.3",
+    "@suanlizi/protocol": "1.9.3",
+    "@suanlizi/runtime": "1.9.3",
+    "@suanlizi/sandbox": "1.9.3",
+    "@suanlizi/storage": "1.9.3",
+    "@suanlizi/tools": "1.9.3"
   }
 }

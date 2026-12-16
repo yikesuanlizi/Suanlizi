@@ -3,14 +3,20 @@
   "compilerOptions": {
     "outDir": "dist",
     "rootDir": "src",
-    "tsBuildInfoFile": "dist/.tsbuildinfo",
-    "paths": {
-      "@suanlizi/browser-runtime": ["node_modules/@suanlizi/browser-runtime/dist/index.d.ts"]
-    }
+    "tsBuildInfoFile": "dist/.tsbuildinfo"
   },
-  "include": ["src"],
+  "include": [
+    "src"
+  ],
   "references": [
-    { "path": "../protocol" },
-    { "path": "../sandbox" }
+    {
+      "path": "../protocol"
+    },
+    {
+      "path": "../sandbox"
+    },
+    {
+      "path": "../browser-runtime"
+    }
   ]
 }
