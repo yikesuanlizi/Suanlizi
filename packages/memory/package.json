@@ -1,6 +1,6 @@
 {
   "name": "@suanlizi/memory",
-  "version": "1.9.1",
+  "version": "1.9.2",
   "private": true,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -12,9 +12,9 @@
     }
   },
   "dependencies": {
-    "@suanlizi/protocol": "1.9.1",
-    "@suanlizi/storage": "1.9.1",
-    "@suanlizi/model-gateway": "1.9.1",
+    "@suanlizi/protocol": "1.9.2",
+    "@suanlizi/storage": "1.9.2",
+    "@suanlizi/model-gateway": "1.9.2",
     "zod": "^3.24.0"
   }
 }

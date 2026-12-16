@@ -1,6 +1,6 @@
 {
   "name": "@suanlizi/tools",
-  "version": "1.9.1",
+  "version": "1.9.2",
   "private": true,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -12,8 +12,8 @@
     }
   },
   "dependencies": {
-    "@suanlizi/protocol": "1.9.1",
-    "@suanlizi/sandbox": "1.9.1",
+    "@suanlizi/protocol": "1.9.2",
+    "@suanlizi/sandbox": "1.9.2",
     "jszip": "^3.10.1",
     "mammoth": "^1.12.0",
     "pdf-parse": "^2.4.5",

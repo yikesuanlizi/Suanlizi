@@ -19,8 +19,8 @@ jobs:
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '24'
           cache: npm
@@ -30,7 +30,11 @@ jobs:
           $version = node -p "require('./package.json').version"
           if ($env:GITHUB_REF_NAME -ne "v$version") { throw "标签与 package.json 版本不一致" }
       - name: 安装依赖
-        run: npm ci
+        shell: pwsh
+        run: |
+          # 钉钉 CLI 会调用 Windows PowerShell 5，不能让它加载 runner 的 PowerShell 7 模块。
+          $env:PSModulePath = "$env:WINDIR\System32\WindowsPowerShell\v1.0\Modules"
+          npm ci
       - name: 检查源码与构建
         run: |
           npm run check:source-artifacts
